@@ -2,4 +2,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\Blueprints\Blueprints.Store\Blueprints.Store.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
 </Project>
