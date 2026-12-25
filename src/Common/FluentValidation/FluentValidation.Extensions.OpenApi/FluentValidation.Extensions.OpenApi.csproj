@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="Microsoft.OpenApi" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Humanizer" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
