@@ -86,3 +86,7 @@ debug*.json
 *.temp
 temp/
 
+# Serena local overrides and symbol cache
+.serena/project.local.yml
+.serena/cache/
+
