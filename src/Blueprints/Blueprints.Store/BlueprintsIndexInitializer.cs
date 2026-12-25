@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
 using Dilcore.Blueprints.Store.Entities;
+using Dilcore.MongoDb.Migrations;
 using Dilcore.MongoDB.Abstractions;
 using Dilcore.MongoDB.Abstractions.Keys;
 using FluentResults;
+using Microsoft.Extensions.Logging;
 
 namespace Dilcore.Blueprints.Store;
 
@@ -12,7 +14,13 @@ namespace Dilcore.Blueprints.Store;
 /// </summary>
 public sealed class BlueprintsIndexInitializer
 {
-    private readonly ConcurrentDictionary<string, Task> _indexesByTenant = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Lazy<Task>> _indexesByTenant = new(StringComparer.Ordinal);
+    private readonly ILogger<BlueprintsIndexInitializer> _logger;
+
+    public BlueprintsIndexInitializer(ILogger<BlueprintsIndexInitializer> logger)
+    {
+        _logger = logger;
+    }
 
     public async Task<Result> EnsureAsync(
         string storageIdentifier,
@@ -26,20 +34,21 @@ public sealed class BlueprintsIndexInitializer
 
         var creation = _indexesByTenant.GetOrAdd(
             storageIdentifier,
-            _ => CreateIndexesAsync(collectionFactory));
+            _ => new Lazy<Task>(() => CreateIndexesAsync(collectionFactory)));
 
         try
         {
-            await creation.WaitAsync(cancellationToken);
+            await creation.Value.WaitAsync(cancellationToken);
             return Result.Ok();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
-            _indexesByTenant.TryRemove(new KeyValuePair<string, Task>(storageIdentifier, creation));
+            _logger.LogBlueprintsIndexCreationFailed(exception, storageIdentifier);
+            _indexesByTenant.TryRemove(new KeyValuePair<string, Lazy<Task>>(storageIdentifier, creation));
             return Result.Fail("Failed to create Blueprints indexes.");
         }
     }
@@ -57,6 +66,9 @@ public sealed class BlueprintsIndexInitializer
             throw new InvalidOperationException(message);
         }
 
+        await collection.Value.Indexes.DropIndexesIfExistAsync(
+            MongoDbExtensions.LegacyIndexNames,
+            CancellationToken.None);
         await collection.Value.Indexes.CreateManyAsync(MongoDbExtensions.CreateIndexes());
     }
 }

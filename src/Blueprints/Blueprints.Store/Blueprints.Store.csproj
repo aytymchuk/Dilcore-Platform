@@ -2,11 +2,16 @@
   <ItemGroup>
     <PackageReference Include="AutoMapper" />
     <PackageReference Include="Dilcore.MongoDB" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\Common\MongoDb\MongoDb.Migrations\MongoDb.Migrations.csproj" />
     <ProjectReference Include="..\..\Common\MultiTenant\MultiTenant.Abstractions\MultiTenant.Abstractions.csproj" />
     <ProjectReference Include="..\..\Common\MultiTenant\MultiTenant.MongoDb\MultiTenant.MongoDb.csproj" />
     <ProjectReference Include="..\Blueprints.Core\Blueprints.Core.csproj" />
     <ProjectReference Include="..\Blueprints.Domain\Blueprints.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="WebApi.IntegrationTests" />
   </ItemGroup>
 </Project>

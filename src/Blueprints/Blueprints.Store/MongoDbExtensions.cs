@@ -60,17 +60,14 @@ public static class MongoDbExtensions
                     PartialFilterExpression = Builders<EntityDefinitionDocument>.Filter.Eq(x => x.IsDeleted, false)
                 }),
             new CreateIndexModel<EntityDefinitionDocument>(
-                Builders<EntityDefinitionDocument>.IndexKeys.Ascending(x => x.DisplayName),
-                new CreateIndexOptions
-                {
-                    Name = "entity_definitions_display_name"
-                }),
+                Builders<EntityDefinitionDocument>.IndexKeys.Ascending(x => x.DisplayName)),
             new CreateIndexModel<EntityDefinitionDocument>(
-                Builders<EntityDefinitionDocument>.IndexKeys.Ascending(x => x.Metadata.Tags),
-                new CreateIndexOptions
-                {
-                    Name = "entity_definitions_metadata_tags"
-                })
+                Builders<EntityDefinitionDocument>.IndexKeys.Ascending(x => x.Metadata.Tags))
         ];
     }
+
+    /// <summary>
+    /// Default camelCase unique index replaced by the partial schema-name index.
+    /// </summary>
+    internal static readonly string[] LegacyIndexNames = ["schemaName_1"];
 }

@@ -1,4 +1,5 @@
 using Dilcore.Identity.Store.Entities;
+using Dilcore.MongoDb.Migrations;
 using Dilcore.MongoDB.Abstractions;
 using Dilcore.MongoDB.Abstractions.Keys;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,6 +32,9 @@ internal sealed class UserCollectionIndexInitializer : IHostedService
             throw new InvalidOperationException(message);
         }
 
+        await collection.Value.Indexes.DropIndexesIfExistAsync(
+            MongoDbExtensions.LegacyIndexNames,
+            cancellationToken);
         await collection.Value.Indexes.CreateManyAsync(MongoDbExtensions.CreateIndexes(), cancellationToken);
     }
 

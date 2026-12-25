@@ -66,4 +66,9 @@ public static class MongoDbExtensions
                 })
         ];
     }
+
+    /// <summary>
+    /// Default camelCase unique indexes replaced by the partial user indexes.
+    /// </summary>
+    internal static readonly string[] LegacyIndexNames = ["identityId_1", "email_1"];
 }

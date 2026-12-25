@@ -9,6 +9,7 @@ using Dilcore.MultiTenant.Abstractions;
 using Dilcore.Results.Abstractions;
 using FluentAssertions;
 using FluentResults;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 
 namespace Dilcore.Blueprints.Store.Tests;
@@ -42,7 +43,7 @@ public class EntityDefinitionRepositoryTests
             mapper.Object,
             tenantContextResolver.Object,
             Mock.Of<IMongoDbCollectionFactory>(),
-            new BlueprintsIndexInitializer());
+            new BlueprintsIndexInitializer(NullLogger<BlueprintsIndexInitializer>.Instance));
 
         var result = await sut.StoreAsync(entity);
 

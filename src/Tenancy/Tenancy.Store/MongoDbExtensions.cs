@@ -58,4 +58,9 @@ public static class MongoDbExtensions
                 })
         ];
     }
+
+    /// <summary>
+    /// Default camelCase unique index replaced by the partial system-name index.
+    /// </summary>
+    internal static readonly string[] LegacyIndexNames = ["systemName_1"];
 }

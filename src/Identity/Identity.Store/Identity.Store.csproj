@@ -5,6 +5,11 @@
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\Common\MongoDb\MongoDb.Migrations\MongoDb.Migrations.csproj" />
     <ProjectReference Include="..\Identity.Core\Identity.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Identity.Store.Tests" />
+    <InternalsVisibleTo Include="WebApi.IntegrationTests" />
   </ItemGroup>
 </Project>

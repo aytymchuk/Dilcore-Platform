@@ -18,6 +18,7 @@
       "src/Common/FluentValidation/FluentValidation.Extensions.OpenApi/FluentValidation.Extensions.OpenApi.csproj",
       "src/Common/MediatR/MediatR.Abstractions/MediatR.Abstractions.csproj",
       "src/Common/MediatR/MediatR.Extensions/MediatR.Extensions.csproj",
+      "src/Common/MongoDb/MongoDb.Migrations/MongoDb.Migrations.csproj",
       "src/Common/MultiTenant/MultiTenant.Abstractions/MultiTenant.Abstractions.csproj",
       "src/Common/MultiTenant/MultiTenant.Extensions.OpenApi/MultiTenant.Extensions.OpenApi.csproj",
       "src/Common/MultiTenant/MultiTenant.Http.Extensions/MultiTenant.Http.Extensions.csproj",
