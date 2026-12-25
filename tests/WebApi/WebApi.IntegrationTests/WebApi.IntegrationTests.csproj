@@ -1,15 +1,22 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="Dilcore.MongoDB" />
+    <PackageReference Include="FluentAssertions" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" />
     <PackageReference Include="Microsoft.Extensions.Logging.Console" />
+    <PackageReference Include="MongoDB.Driver" />
     <PackageReference Include="Testcontainers.MongoDb" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\Blueprints\Blueprints.Contracts\Blueprints.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\src\Blueprints\Blueprints.Store\Blueprints.Store.csproj" />
+    <ProjectReference Include="..\..\..\src\Common\MultiTenant\MultiTenant.Abstractions\MultiTenant.Abstractions.csproj" />
     <ProjectReference Include="..\..\..\src\Identity\Identity.Contracts\Identity.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\src\Identity\Identity.Store\Identity.Store.csproj" />
     <ProjectReference Include="..\..\..\src\Tenancy\Tenancy.Contracts\Tenancy.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\src\Tenancy\Tenancy.Store\Tenancy.Store.csproj" />
     <ProjectReference Include="..\..\..\src\WebApi.Client\WebApi.Client.csproj" />
     <ProjectReference Include="..\..\..\src\WebApi\WebApi.csproj" />
   </ItemGroup>

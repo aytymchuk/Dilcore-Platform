@@ -1,10 +1,13 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <PackageReference Include="Dilcore.DocumentDb.MongoDb" />
-    <PackageReference Include="Dilcore.DocumentDb.MongoDb.Repositories" />
+    <PackageReference Include="Dilcore.MongoDB" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\Common\Configuration\Configuration.Extensions\Configuration.Extensions.csproj" />
+    <ProjectReference Include="..\..\Common\MongoDb\MongoDb.Migrations\MongoDb.Migrations.csproj" />
     <ProjectReference Include="..\Tenancy.Core\Tenancy.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="WebApi.IntegrationTests" />
   </ItemGroup>
 </Project>
