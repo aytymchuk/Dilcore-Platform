@@ -1,7 +1,3 @@
-using Dilcore.Extensions.OpenApi.Abstractions;
-using Microsoft.AspNetCore.OpenApi;
-using Microsoft.OpenApi;
-
 namespace Dilcore.Extensions.OpenApi;
 
 /// <summary>
@@ -34,35 +30,45 @@ internal sealed class OpenApiSecurityTransformer(OpenApiSettings settings) : IOp
 
     private static void AddBearerSecurityScheme(OpenApiDocument document)
     {
-        document.Components!.SecuritySchemes![Constants.Security.BearerSchemeName] = new OpenApiSecurityScheme
+        document.Components!.SecuritySchemes![OpenApiSecurityConstants.BearerSchemeName] = new OpenApiSecurityScheme
         {
             Type = SecuritySchemeType.Http,
-            Scheme = Constants.Security.BearerHttpScheme,
-            BearerFormat = Constants.Security.BearerFormat,
-            Description = Constants.Security.BearerDescription
+            Scheme = OpenApiSecurityConstants.BearerHttpScheme,
+            BearerFormat = OpenApiSecurityConstants.BearerFormat,
+            Description = OpenApiSecurityConstants.BearerDescription
         };
     }
 
     private static void AddAuth0SecurityScheme(OpenApiDocument document, string auth0Domain)
     {
-        var scopes = new Dictionary<string, string>
-        {
-            { Constants.Security.OpenIdScope, Constants.Security.OpenIdScopeDescription }
-        };
+        document.Components!.SecuritySchemes![OpenApiSecurityConstants.Auth0SchemeName] = CreateAuth0SecurityScheme(auth0Domain);
+    }
 
-        document.Components!.SecuritySchemes![Constants.Security.Auth0SchemeName] = new OpenApiSecurityScheme
+    private static OpenApiSecurityScheme CreateAuth0SecurityScheme(string auth0Domain)
+    {
+        return new OpenApiSecurityScheme
         {
             Type = SecuritySchemeType.OAuth2,
-            Scheme = Constants.Security.OAuth2Scheme,
-            Description = Constants.Security.Auth0Description,
-            Flows = new OpenApiOAuthFlows
+            Scheme = OpenApiSecurityConstants.OAuth2Scheme,
+            Description = OpenApiSecurityConstants.Auth0Description,
+            Flows = CreateAuth0Flows(auth0Domain)
+        };
+    }
+
+    private static OpenApiOAuthFlows CreateAuth0Flows(string auth0Domain)
+    {
+        var scopes = new Dictionary<string, string>
+        {
+            { OpenApiSecurityConstants.OpenIdScope, OpenApiSecurityConstants.OpenIdScopeDescription }
+        };
+
+        return new OpenApiOAuthFlows
+        {
+            AuthorizationCode = new OpenApiOAuthFlow
             {
-                AuthorizationCode = new OpenApiOAuthFlow
-                {
-                    AuthorizationUrl = new Uri($"https://{auth0Domain}/authorize"),
-                    TokenUrl = new Uri($"https://{auth0Domain}/oauth/token"),
-                    Scopes = scopes
-                }
+                AuthorizationUrl = new Uri($"https://{auth0Domain}/authorize"),
+                TokenUrl = new Uri($"https://{auth0Domain}/oauth/token"),
+                Scopes = scopes
             }
         };
     }
@@ -71,12 +77,12 @@ internal sealed class OpenApiSecurityTransformer(OpenApiSettings settings) : IOp
     {
         var bearerRequirement = new OpenApiSecurityRequirement
         {
-            [new OpenApiSecuritySchemeReference(Constants.Security.BearerSchemeName, document)] = new List<string>()
+            [new OpenApiSecuritySchemeReference(OpenApiSecurityConstants.BearerSchemeName, document)] = new List<string>()
         };
 
         var oauth2Requirement = new OpenApiSecurityRequirement
         {
-            [new OpenApiSecuritySchemeReference(Constants.Security.Auth0SchemeName, document)] = new List<string> { Constants.Security.OpenIdScope }
+            [new OpenApiSecuritySchemeReference(OpenApiSecurityConstants.Auth0SchemeName, document)] = new List<string> { OpenApiSecurityConstants.OpenIdScope }
         };
 
         document.Security = [bearerRequirement, oauth2Requirement];

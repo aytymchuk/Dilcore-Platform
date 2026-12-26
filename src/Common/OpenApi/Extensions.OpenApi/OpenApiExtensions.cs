@@ -1,4 +1,3 @@
-using Dilcore.Extensions.OpenApi.Abstractions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -17,28 +16,9 @@ public static class OpenApiExtensions
         }
 
         services.AddSingleton(settings);
+        services.AddOpenApi(Configure);
 
-        services.AddOpenApi(options =>
-        {
-            options.AddDocumentTransformer((document, context, cancellationToken) =>
-            {
-                document.Info = new()
-                {
-                    Title = settings.Name,
-                    Version = settings.Version,
-                    Description = settings.Description
-                };
-                return Task.CompletedTask;
-            });
-
-            // Add security schemes for authentication (Bearer + OAuth2)
-            options.AddDocumentTransformer<OpenApiSecurityTransformer>();
-            // Add global Problem Details responses
-            options.AddDocumentTransformer<OpenApiProblemDetailsTransformer>();
-            options.AddOperationTransformer<OpenApiProblemDetailsTransformer>();
-
-            settings.ConfigureOptions?.Invoke(options);
-        });
+        void Configure(OpenApiOptions options) => ConfigureOpenApiOptions(options, settings);
 
         return services;
     }
@@ -49,5 +29,34 @@ public static class OpenApiExtensions
         configure?.Invoke(builder);
 
         return app;
+    }
+
+    private static void ConfigureOpenApiOptions(OpenApiOptions options, OpenApiSettings settings)
+    {
+        options.AddDocumentTransformer(TransformDocument);
+
+        Task TransformDocument(OpenApiDocument document, OpenApiDocumentTransformerContext context, CancellationToken cancellationToken)
+        {
+            SetDocumentInfo(document, settings);
+            return Task.CompletedTask;
+        }
+
+        // Add security schemes for authentication (Bearer + OAuth2)
+        options.AddDocumentTransformer<OpenApiSecurityTransformer>();
+        // Add global Problem Details responses
+        options.AddDocumentTransformer<OpenApiProblemDetailsTransformer>();
+        options.AddOperationTransformer<OpenApiProblemDetailsTransformer>();
+
+        settings.ConfigureOptions?.Invoke(options);
+    }
+
+    private static void SetDocumentInfo(OpenApiDocument document, OpenApiSettings settings)
+    {
+        document.Info = new()
+        {
+            Title = settings.Name,
+            Version = settings.Version,
+            Description = settings.Description
+        };
     }
 }

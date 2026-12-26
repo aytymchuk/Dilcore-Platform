@@ -1,4 +1,3 @@
-using Dilcore.Authentication.Abstractions;
 using Dilcore.Telemetry.Abstractions;
 
 namespace Dilcore.Authentication.Http.Extensions;

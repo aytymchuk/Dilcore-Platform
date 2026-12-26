@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Logging;
-
 namespace Dilcore.Authentication.Http.Extensions;
 
 internal static partial class LoggerExtensions
@@ -15,4 +13,24 @@ internal static partial class LoggerExtensions
         Level = LogLevel.Warning,
         Message = "No user could be resolved from any registered provider")]
     public static partial void LogNoUserResolved(this ILogger logger);
+
+    [LoggerMessage(
+        EventId = 3001,
+        Level = LogLevel.Warning,
+        Message = "Authentication failed for {Path}: {ErrorMessage}")]
+    public static partial void LogAuthenticationFailed(
+        this ILogger logger,
+        Exception exception,
+        string path,
+        string errorMessage);
+
+    [LoggerMessage(
+        EventId = 3002,
+        Level = LogLevel.Warning,
+        Message = "Authentication challenge for {Path}: Error={Error}, Description={Description}")]
+    public static partial void LogAuthenticationChallenge(
+        this ILogger logger,
+        string path,
+        string error,
+        string description);
 }

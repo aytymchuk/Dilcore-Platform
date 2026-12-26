@@ -3,4 +3,3 @@
     <ProjectReference Include="..\..\..\src\Tenancy\Tenancy.Infrastructure\Tenancy.Infrastructure.csproj" />
   </ItemGroup>
 </Project>
-

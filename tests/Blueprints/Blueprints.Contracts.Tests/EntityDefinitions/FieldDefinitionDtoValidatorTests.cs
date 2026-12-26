@@ -1,4 +1,3 @@
-using Dilcore.Blueprints.Contracts.EntityDefinitions;
 using Shouldly;
 
 namespace Dilcore.Blueprints.Contracts.Tests.EntityDefinitions;

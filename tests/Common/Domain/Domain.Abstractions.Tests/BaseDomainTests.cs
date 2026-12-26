@@ -6,7 +6,6 @@ namespace Dilcore.Domain.Abstractions.Tests;
 
 public class BaseDomainTests
 {
-    private record TestDomain : BaseDomain;
     private Mock<TimeProvider> _timeProviderMock;
     private DateTimeOffset _fixedTime;
 

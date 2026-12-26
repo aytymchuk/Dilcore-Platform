@@ -6,7 +6,6 @@ using FluentResults;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Moq;
-using Shouldly;
 
 namespace Dilcore.Identity.Actors.Tests.Storage;
 
@@ -46,25 +45,14 @@ public class UserGrainStorageTests
     [Test]
     public async Task ReadStateAsync_ShouldLoadState_WhenUserExists()
     {
-        // Arrange
         var user = User.Create(IdentityId, "test@example.com", "First", "Last", TimeProvider.System);
-        var result = Result.Ok<User?>(user);
-
-        _userRepositoryMock.Setup(x => x.GetByIdentityIdAsync(IdentityId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(result);
-
+        SetupExistingUser(user);
         var userState = new UserState();
-        _mapperMock.Setup(x => x.Map<object>(user))
-            .Returns(userState);
+        _mapperMock.Setup(x => x.Map<object>(user)).Returns(userState);
 
-        // Act
         await _storage.ReadStateAsync("UserStore", _grainId, _grainStateMock.Object);
 
-        // Assert
-        _grainStateMock.VerifySet(x => x.State = userState);
-        _grainStateMock.VerifySet(x => x.RecordExists = true);
-        _grainStateMock.VerifySet(x => x.ETag = user.ETag.ToString());
-        _scopeFactoryMock.Verify(x => x.CreateScope(), Times.Once); // Verify scope creation
+        AssertLoadedState(userState, user.ETag.ToString());
     }
 
     [Test]
@@ -80,42 +68,24 @@ public class UserGrainStorageTests
         await _storage.ReadStateAsync("UserStore", _grainId, _grainStateMock.Object);
 
         // Assert
-        _grainStateMock.VerifySet(x => x.State = It.IsAny<object>()); // Should be new instance
-        _grainStateMock.VerifySet(x => x.RecordExists = false);
-        _grainStateMock.VerifySet(x => x.ETag = null);
+        _grainStateMock.VerifySet(SetStateAny); // Should be new instance
+        _grainStateMock.VerifySet(SetRecordExistsFalse);
+        _grainStateMock.VerifySet(SetETagNull);
         _scopeFactoryMock.Verify(x => x.CreateScope(), Times.Once);
     }
 
     [Test]
     public async Task WriteStateAsync_ShouldStoreUser_WhenStateIsValid()
     {
-        // Arrange
-        var userState = new UserState
-        {
-            Id = Guid.CreateVersion7(),
-            IdentityId = IdentityId,
-            Email = "test@example.com"
-        };
+        var userState = CreateUserState();
         _grainStateMock.SetupGet(x => x.State).Returns(userState);
-
         var user = User.Create(IdentityId, "test@example.com", "First", "Last", TimeProvider.System);
-        _mapperMock.Setup(x => x.Map<User>(userState))
-            .Returns(user);
+        _mapperMock.Setup(x => x.Map<User>(userState)).Returns(user);
+        SetupStoreSuccess(user, 12345);
 
-        var storedUser = user with { ETag = 12345 };
-        var result = Result.Ok(storedUser);
-
-        _userRepositoryMock.Setup(x => x.StoreAsync(user, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(result);
-
-        // Act
         await _storage.WriteStateAsync("UserStore", _grainId, _grainStateMock.Object);
 
-        // Assert
-        _userRepositoryMock.Verify(x => x.StoreAsync(user, It.IsAny<CancellationToken>()), Times.Once);
-        _grainStateMock.VerifySet(x => x.RecordExists = true);
-        _grainStateMock.VerifySet(x => x.ETag = "12345");
-        _scopeFactoryMock.Verify(x => x.CreateScope(), Times.Once);
+        AssertStoredState(user);
     }
 
     [Test]
@@ -134,8 +104,8 @@ public class UserGrainStorageTests
 
         // Assert
         _userRepositoryMock.Verify(x => x.DeleteByIdentityIdAsync(IdentityId, 123, It.IsAny<CancellationToken>()), Times.Once);
-        _grainStateMock.VerifySet(x => x.RecordExists = false);
-        _grainStateMock.VerifySet(x => x.ETag = null);
+        _grainStateMock.VerifySet(SetRecordExistsFalse);
+        _grainStateMock.VerifySet(SetETagNull);
         _scopeFactoryMock.Verify(x => x.CreateScope(), Times.Once);
     }
 
@@ -147,8 +117,7 @@ public class UserGrainStorageTests
             .ReturnsAsync(Result.Fail("DB error"));
 
         // Act & Assert
-        await Should.ThrowAsync<InvalidOperationException>(async () =>
-            await _storage.ReadStateAsync("UserStore", _grainId, _grainStateMock.Object));
+        await Should.ThrowAsync<InvalidOperationException>(ReadGrainStateAsync);
 
         // Verify scope was created before failure
         await Task.Delay(10); // Allow async to execute
@@ -167,14 +136,13 @@ public class UserGrainStorageTests
             .ReturnsAsync(Result.Fail("DB error"));
 
         // Act & Assert
-        await Should.ThrowAsync<InvalidOperationException>(async () =>
-            await _storage.WriteStateAsync("UserStore", _grainId, _grainStateMock.Object));
+        await Should.ThrowAsync<InvalidOperationException>(WriteGrainStateAsync);
 
         // Verify scope was created and RecordExists/ETag not set on failure
         await Task.Delay(10); // Allow async to execute
         _scopeFactoryMock.Verify(x => x.CreateScope(), Times.Once);
-        _grainStateMock.VerifySet(x => x.RecordExists = true, Times.Never);
-        _grainStateMock.VerifySet(x => x.ETag = It.IsAny<string>(), Times.Never);
+        _grainStateMock.VerifySet(SetRecordExistsTrue, Times.Never);
+        _grainStateMock.VerifySet(SetETagAny, Times.Never);
     }
 
     [Test]
@@ -192,9 +160,9 @@ public class UserGrainStorageTests
         await _storage.ClearStateAsync("UserStore", _grainId, _grainStateMock.Object);
 
         // Assert
-        _grainStateMock.VerifySet(x => x.State = It.IsAny<object>(), Times.Never);
-        _grainStateMock.VerifySet(x => x.RecordExists = false, Times.Never);
-        _grainStateMock.VerifySet(x => x.ETag = null, Times.Never);
+        _grainStateMock.VerifySet(SetStateAny, Times.Never);
+        _grainStateMock.VerifySet(SetRecordExistsFalse, Times.Never);
+        _grainStateMock.VerifySet(SetETagNull, Times.Never);
         _scopeFactoryMock.Verify(x => x.CreateScope(), Times.Once);
         _userRepositoryMock.Verify(x => x.DeleteByIdentityIdAsync(IdentityId, 123, It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -206,8 +174,7 @@ public class UserGrainStorageTests
         _grainStateMock.SetupGet(x => x.State).Returns(new object()); // Invalid type
 
         // Act & Assert
-        await Should.ThrowAsync<InvalidOperationException>(async () =>
-            await _storage.WriteStateAsync("UserStore", _grainId, _grainStateMock.Object));
+        await Should.ThrowAsync<InvalidOperationException>(WriteGrainStateAsync);
     }
 
     [Test]
@@ -217,8 +184,7 @@ public class UserGrainStorageTests
         _grainStateMock.SetupGet(x => x.State).Returns(new object()); // Invalid type
 
         // Act & Assert
-        await Should.ThrowAsync<InvalidOperationException>(async () =>
-            await _storage.ClearStateAsync("UserStore", _grainId, _grainStateMock.Object));
+        await Should.ThrowAsync<InvalidOperationException>(ClearGrainStateAsync);
     }
 
     [Test]
@@ -233,7 +199,99 @@ public class UserGrainStorageTests
             .ReturnsAsync(Result.Fail("DB error"));
 
         // Act & Assert
-        await Should.ThrowAsync<InvalidOperationException>(async () =>
-            await _storage.ClearStateAsync("UserStore", _grainId, _grainStateMock.Object));
+        await Should.ThrowAsync<InvalidOperationException>(ClearGrainStateAsync);
+    }
+
+    private void SetupExistingUser(User user)
+    {
+        _userRepositoryMock.Setup(x => x.GetByIdentityIdAsync(IdentityId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Ok<User?>(user));
+    }
+
+    private void AssertLoadedState(UserState userState, string eTag)
+    {
+        void SetLoadedUserState(IGrainState<object> state)
+        {
+            state.State = userState;
+        }
+
+        void SetLoadedETag(IGrainState<object> state)
+        {
+            state.ETag = eTag;
+        }
+
+        _grainStateMock.VerifySet(SetLoadedUserState);
+        _grainStateMock.VerifySet(SetRecordExistsTrue);
+        _grainStateMock.VerifySet(SetLoadedETag);
+        _scopeFactoryMock.Verify(x => x.CreateScope(), Times.Once);
+    }
+
+    private static UserState CreateUserState()
+    {
+        return new UserState
+        {
+            Id = Guid.CreateVersion7(),
+            IdentityId = IdentityId,
+            Email = "test@example.com"
+        };
+    }
+
+    private void SetupStoreSuccess(User user, long eTag)
+    {
+        _userRepositoryMock.Setup(x => x.StoreAsync(user, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Ok(user with { ETag = eTag }));
+    }
+
+    private void AssertStoredState(User user)
+    {
+        _userRepositoryMock.Verify(x => x.StoreAsync(user, It.IsAny<CancellationToken>()), Times.Once);
+        _grainStateMock.VerifySet(SetRecordExistsTrue);
+        _grainStateMock.VerifySet(SetStoredETag);
+        _scopeFactoryMock.Verify(x => x.CreateScope(), Times.Once);
+    }
+
+    private Task ReadGrainStateAsync()
+    {
+        return _storage.ReadStateAsync("UserStore", _grainId, _grainStateMock.Object);
+    }
+
+    private Task WriteGrainStateAsync()
+    {
+        return _storage.WriteStateAsync("UserStore", _grainId, _grainStateMock.Object);
+    }
+
+    private Task ClearGrainStateAsync()
+    {
+        return _storage.ClearStateAsync("UserStore", _grainId, _grainStateMock.Object);
+    }
+
+    private static void SetStateAny(IGrainState<object> state)
+    {
+        state.State = It.IsAny<object>();
+    }
+
+    private static void SetRecordExistsFalse(IGrainState<object> state)
+    {
+        state.RecordExists = false;
+    }
+
+    private static void SetRecordExistsTrue(IGrainState<object> state)
+    {
+        state.RecordExists = true;
+    }
+
+    private static void SetETagNull(IGrainState<object> state)
+    {
+        state.ETag = null;
+    }
+
+    private static void SetETagAny(IGrainState<object> state)
+    {
+        state.ETag = It.IsAny<string>();
+    }
+
+    private static void SetStoredETag(IGrainState<object> state)
+    {
+        state.ETag = "12345";
     }
 }

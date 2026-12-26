@@ -16,6 +16,7 @@ public class ValidationEndpointFilterTests
     private Mock<ILogger<ValidationEndpointFilter<TestDto>>> _loggerMock;
     private DefaultHttpContext _httpContext;
     private EndpointFilterInvocationContext _context = null!;
+    private bool _nextInvoked;
 
     [SetUp]
     public void SetUp()
@@ -24,6 +25,7 @@ public class ValidationEndpointFilterTests
         _validatorMock = new Mock<IValidator<TestDto>>();
         _loggerMock = new Mock<ILogger<ValidationEndpointFilter<TestDto>>>();
         _httpContext = new DefaultHttpContext { RequestServices = _serviceProviderMock.Object };
+        _nextInvoked = false;
 
         // Mock logging
         _serviceProviderMock.Setup(x => x.GetService(typeof(ILogger<ValidationEndpointFilter<TestDto>>)))
@@ -37,17 +39,12 @@ public class ValidationEndpointFilterTests
         _serviceProviderMock.Setup(x => x.GetService(typeof(IValidator<TestDto>))).Returns((IValidator<TestDto>?)null);
         var filter = new ValidationEndpointFilter<TestDto>();
         _context = CreateContext(new TestDto());
-        bool nextInvoked = false;
 
         // Act
-        await filter.InvokeAsync(_context, (ctx) =>
-        {
-            nextInvoked = true;
-            return ValueTask.FromResult<object?>(Microsoft.AspNetCore.Http.Results.Ok());
-        });
+        await filter.InvokeAsync(_context, InvokeNextAsync);
 
         // Assert
-        nextInvoked.ShouldBeTrue();
+        _nextInvoked.ShouldBeTrue();
     }
 
     [Test]
@@ -57,17 +54,12 @@ public class ValidationEndpointFilterTests
         _serviceProviderMock.Setup(x => x.GetService(typeof(IValidator<TestDto>))).Returns(_validatorMock.Object);
         var filter = new ValidationEndpointFilter<TestDto>();
         _context = CreateContext("something else"); // No TestDto here
-        bool nextInvoked = false;
 
         // Act
-        await filter.InvokeAsync(_context, (ctx) =>
-        {
-            nextInvoked = true;
-            return ValueTask.FromResult<object?>(Microsoft.AspNetCore.Http.Results.Ok());
-        });
+        await filter.InvokeAsync(_context, InvokeNextAsync);
 
         // Assert
-        nextInvoked.ShouldBeTrue();
+        _nextInvoked.ShouldBeTrue();
     }
 
     [Test]
@@ -81,16 +73,9 @@ public class ValidationEndpointFilterTests
 
         var filter = new ValidationEndpointFilter<TestDto>();
         _context = CreateContext(validDto);
-        bool nextInvoked = false;
 
-        // Act
-        await filter.InvokeAsync(_context, (ctx) =>
-        {
-            nextInvoked = true;
-            return ValueTask.FromResult<object?>(Microsoft.AspNetCore.Http.Results.Ok());
-        });
+        var nextInvoked = await InvokeAndTrackNextAsync(filter);
 
-        // Assert
         nextInvoked.ShouldBeTrue();
     }
 
@@ -107,17 +92,27 @@ public class ValidationEndpointFilterTests
 
         var filter = new ValidationEndpointFilter<TestDto>();
         _context = CreateContext(invalidDto);
-        bool nextInvoked = false;
 
-        // Act
-        var result = await filter.InvokeAsync(_context, (ctx) =>
-        {
-            nextInvoked = true;
-            return ValueTask.FromResult<object?>(Microsoft.AspNetCore.Http.Results.Ok());
-        });
+        var result = await filter.InvokeAsync(_context, InvokeNextAsync);
 
-        // Assert
-        nextInvoked.ShouldBeFalse();
+        _nextInvoked.ShouldBeFalse();
+        AssertValidationProblem(result);
+    }
+
+    private async Task<bool> InvokeAndTrackNextAsync(ValidationEndpointFilter<TestDto> filter)
+    {
+        await filter.InvokeAsync(_context, InvokeNextAsync);
+        return _nextInvoked;
+    }
+
+    private ValueTask<object?> InvokeNextAsync(EndpointFilterInvocationContext context)
+    {
+        _nextInvoked = true;
+        return ValueTask.FromResult<object?>(Microsoft.AspNetCore.Http.Results.Ok());
+    }
+
+    private static void AssertValidationProblem(object? result)
+    {
         result.ShouldBeOfType<ValidationProblem>();
         var problem = (ValidationProblem)result!;
         problem.ProblemDetails.Errors.ShouldContainKey("name");
@@ -127,10 +122,5 @@ public class ValidationEndpointFilterTests
     private EndpointFilterInvocationContext CreateContext(object argument)
     {
         return EndpointFilterInvocationContext.Create(_httpContext, argument);
-    }
-
-    public class TestDto
-    {
-        public string Name { get; set; } = string.Empty;
     }
 }

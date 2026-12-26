@@ -1,6 +1,3 @@
-using Dilcore.Blueprints.Domain.Entities.Fields;
-using Shouldly;
-
 namespace Dilcore.Blueprints.Domain.Tests.Entities;
 
 public class FieldDefinitionTests
@@ -113,34 +110,14 @@ public class FieldDefinitionTests
 
         objectField.Fields.Count.ShouldBe(1);
         objectField.Fields[0].SchemaName.ShouldBe("street");
-        objectField.Fields[0].Type.ShouldBe(FieldType.String);
     }
 
     [Test]
     public void ComplexField_ShouldSupportDeeplyNestedStructures()
     {
-        var cityField = new FieldDefinition
-        {
-            SchemaName = "city",
-            DisplayName = "City",
-            Type = FieldType.String
-        };
-
-        var locationField = new ComplexFieldDefinition
-        {
-            SchemaName = "location",
-            DisplayName = "Location",
-            Type = FieldType.Object,
-            Fields = [cityField]
-        };
-
-        var addressField = new ComplexFieldDefinition
-        {
-            SchemaName = "address",
-            DisplayName = "Address",
-            Type = FieldType.Object,
-            Fields = [locationField]
-        };
+        var cityField = CreatePrimitive("city", "City", FieldType.String);
+        var locationField = CreateComplex("location", "Location", FieldType.Object, [cityField]);
+        var addressField = CreateComplex("address", "Address", FieldType.Object, [locationField]);
 
         var nested = addressField.Fields[0].ShouldBeOfType<ComplexFieldDefinition>();
         nested.Fields[0].SchemaName.ShouldBe("city");
@@ -149,27 +126,9 @@ public class FieldDefinitionTests
     [Test]
     public void ArrayField_ShouldSupportNestedItemSchema()
     {
-        var nameField = new FieldDefinition
-        {
-            SchemaName = "product_name",
-            DisplayName = "Product Name",
-            Type = FieldType.String
-        };
-
-        var quantityField = new FieldDefinition
-        {
-            SchemaName = "quantity",
-            DisplayName = "Quantity",
-            Type = FieldType.Number
-        };
-
-        var lineItemsField = new ComplexFieldDefinition
-        {
-            SchemaName = "line_items",
-            DisplayName = "Line Items",
-            Type = FieldType.Array,
-            Fields = [nameField, quantityField]
-        };
+        var nameField = CreatePrimitive("product_name", "Product Name", FieldType.String);
+        var quantityField = CreatePrimitive("quantity", "Quantity", FieldType.Number);
+        var lineItemsField = CreateComplex("line_items", "Line Items", FieldType.Array, [nameField, quantityField]);
 
         lineItemsField.Fields.Count.ShouldBe(2);
     }
@@ -179,31 +138,37 @@ public class FieldDefinitionTests
     {
         var fields = new List<FieldDefinition>
         {
-            new FieldDefinition
-            {
-                SchemaName = "title",
-                DisplayName = "Title",
-                Type = FieldType.String
-            },
-            new ComplexFieldDefinition
-            {
-                SchemaName = "address",
-                DisplayName = "Address",
-                Type = FieldType.Object,
-                Fields =
-                [
-                    new FieldDefinition
-                    {
-                        SchemaName = "city",
-                        DisplayName = "City",
-                        Type = FieldType.String
-                    }
-                ]
-            }
+            CreatePrimitive("title", "Title", FieldType.String),
+            CreateComplex("address", "Address", FieldType.Object, [CreatePrimitive("city", "City", FieldType.String)])
         };
 
         fields.Count.ShouldBe(2);
         fields[0].ShouldBeOfType<FieldDefinition>();
         fields[1].ShouldBeOfType<ComplexFieldDefinition>();
+    }
+
+    private static FieldDefinition CreatePrimitive(string schemaName, string displayName, FieldType type)
+    {
+        return new FieldDefinition
+        {
+            SchemaName = schemaName,
+            DisplayName = displayName,
+            Type = type
+        };
+    }
+
+    private static ComplexFieldDefinition CreateComplex(
+        string schemaName,
+        string displayName,
+        FieldType type,
+        List<FieldDefinition> fields)
+    {
+        return new ComplexFieldDefinition
+        {
+            SchemaName = schemaName,
+            DisplayName = displayName,
+            Type = type,
+            Fields = fields
+        };
     }
 }

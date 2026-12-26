@@ -1,7 +1,4 @@
 using System.Diagnostics;
-using Dilcore.Telemetry.Abstractions;
-using Microsoft.Extensions.Logging;
-using OpenTelemetry;
 
 namespace Dilcore.Telemetry.Extensions.OpenTelemetry;
 
@@ -25,28 +22,39 @@ public class UnifiedActivityProcessor : BaseProcessor<Activity>
     {
         try
         {
-            // Collect attributes from all providers
-            foreach (var provider in _attributeProviders)
-            {
-                try
-                {
-                    var providerAttributes = provider.GetAttributes();
-                    foreach (var attribute in providerAttributes)
-                    {
-                        // SetTag will overwrite if key already exists
-                        data.SetTag(attribute.Key, attribute.Value);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "Failed to get attributes from provider {ProviderName}", provider.GetType().Name);
-                }
-            }
+            Enrich(data);
         }
         finally
         {
-            // Always call base.OnEnd even if enrichment fails
             base.OnEnd(data);
+        }
+    }
+
+    private void Enrich(Activity data)
+    {
+        foreach (var provider in _attributeProviders)
+        {
+            ApplyProvider(data, provider);
+        }
+    }
+
+    private void ApplyProvider(Activity data, ITelemetryAttributeProvider provider)
+    {
+        try
+        {
+            ApplyAttributes(data, provider.GetAttributes());
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to get attributes from provider {ProviderName}", provider.GetType().Name);
+        }
+    }
+
+    private static void ApplyAttributes(Activity data, IEnumerable<KeyValuePair<string, object?>> attributes)
+    {
+        foreach (var attribute in attributes)
+        {
+            data.SetTag(attribute.Key, attribute.Value);
         }
     }
 }

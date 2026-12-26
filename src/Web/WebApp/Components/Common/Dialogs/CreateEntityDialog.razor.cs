@@ -17,7 +17,7 @@ public partial class CreateEntityDialog
     [Parameter] public bool IsProcessing { get; set; }
 
     private void Cancel() => MudDialog.Cancel();
-    
+
     private async Task SubmitAsync()
     {
         if (OnSubmit.HasDelegate)

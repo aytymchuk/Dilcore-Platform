@@ -1,4 +1,3 @@
-using Dilcore.MultiTenant.Abstractions;
 using Dilcore.Telemetry.Abstractions;
 
 namespace Dilcore.MultiTenant.Http.Extensions.Telemetry;

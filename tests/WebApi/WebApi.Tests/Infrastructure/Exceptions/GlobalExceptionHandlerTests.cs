@@ -1,5 +1,4 @@
 using Dilcore.Results.Abstractions;
-using Shouldly;
 
 namespace Dilcore.WebApi.Tests.Infrastructure.Exceptions;
 

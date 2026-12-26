@@ -1,6 +1,3 @@
-using FluentResults;
-using MediatR;
-
 namespace Dilcore.MediatR.Abstractions;
 
 /// <summary>

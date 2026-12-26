@@ -26,15 +26,20 @@ internal sealed class SnackbarResultBehavior<TRequest, TResponse> : IPipelineBeh
         CancellationToken cancellationToken)
     {
         var response = await next();
+        ShowErrors(response);
+        return response;
+    }
 
-        if (response.IsFailed)
+    private void ShowErrors(TResponse response)
+    {
+        if (!response.IsFailed)
         {
-            foreach (var error in response.Errors)
-            {
-                _snackbar.Add(error.Message, Severity.Error);
-            }
+            return;
         }
 
-        return response;
+        foreach (var error in response.Errors)
+        {
+            _snackbar.Add(error.Message, Severity.Error);
+        }
     }
 }

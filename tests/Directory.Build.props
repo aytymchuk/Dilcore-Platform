@@ -18,7 +18,7 @@
   </ItemGroup>
 
   <!-- Common test utilities - exclude for Tests.Common itself to avoid circular dependency -->
-  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Tests.Common'">
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Tests.Common' AND '$(MSBuildProjectName)' != 'Dilcore.Analyzers.Tests'">
     <ProjectReference Include="$(MSBuildThisFileDirectory)Common\Tests.Common\Tests.Common.csproj" />
   </ItemGroup>
 
@@ -26,7 +26,7 @@
     <Using Include="NUnit.Framework" />
   </ItemGroup>
 
-  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Tests.Common'">
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Tests.Common' AND '$(MSBuildProjectName)' != 'Dilcore.Analyzers.Tests'">
     <Using Include="Dilcore.Tests.Common" />
   </ItemGroup>
 

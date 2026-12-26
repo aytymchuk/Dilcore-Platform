@@ -1,6 +1,5 @@
 using Dilcore.WebApi.Client.Errors;
 using FluentResults;
-using Refit;
 
 namespace Dilcore.WebApi.Client.Extensions;
 
@@ -21,27 +20,9 @@ internal static class SafeApiInvoker
             await apiCall();
             return Result.Ok();
         }
-        catch (ApiException apiEx)
-        {
-            var error = await ApiErrorHelper.ParseApiException(apiEx);
-            return Result.Fail(error);
-        }
-        catch (HttpRequestException httpEx)
-        {
-            var error = ApiErrorHelper.CreateNetworkError(httpEx);
-            return Result.Fail(error);
-        }
-        catch (TaskCanceledException ex)
-        {
-            var error = ex.CancellationToken.IsCancellationRequested
-                ? ApiErrorHelper.CreateCancellationError()
-                : ApiErrorHelper.CreateTimeoutError();
-            return Result.Fail(error);
-        }
         catch (Exception ex)
         {
-            var error = ApiErrorHelper.CreateUnexpectedError(ex);
-            return Result.Fail(error);
+            return Result.Fail(await MapExceptionAsync(ex));
         }
     }
 
@@ -58,27 +39,44 @@ internal static class SafeApiInvoker
             var result = await apiCall();
             return Result.Ok(result);
         }
-        catch (ApiException apiEx)
-        {
-            var error = await ApiErrorHelper.ParseApiException(apiEx);
-            return Result.Fail(error);
-        }
-        catch (HttpRequestException httpEx)
-        {
-            var error = ApiErrorHelper.CreateNetworkError(httpEx);
-            return Result.Fail(error);
-        }
-        catch (TaskCanceledException ex)
-        {
-            var error = ex.CancellationToken.IsCancellationRequested
-                ? ApiErrorHelper.CreateCancellationError()
-                : ApiErrorHelper.CreateTimeoutError();
-            return Result.Fail(error);
-        }
         catch (Exception ex)
         {
-            var error = ApiErrorHelper.CreateUnexpectedError(ex);
-            return Result.Fail(error);
+            return Result.Fail(await MapExceptionAsync(ex));
         }
+    }
+
+    private static async Task<ApiError> MapExceptionAsync(Exception exception)
+    {
+        if (exception is ApiException apiException)
+        {
+            return await ApiErrorHelper.ParseApiExceptionAsync(apiException);
+        }
+
+        return MapNonApiException(exception);
+    }
+
+    private static ApiError MapNonApiException(Exception exception)
+    {
+        if (exception is HttpRequestException httpException)
+        {
+            return ApiErrorHelper.CreateNetworkError(httpException);
+        }
+
+        if (exception is TaskCanceledException canceledException)
+        {
+            return MapCanceledException(canceledException);
+        }
+
+        return ApiErrorHelper.CreateUnexpectedError(exception);
+    }
+
+    private static ApiError MapCanceledException(TaskCanceledException exception)
+    {
+        if (exception.CancellationToken.IsCancellationRequested)
+        {
+            return ApiErrorHelper.CreateCancellationError();
+        }
+
+        return ApiErrorHelper.CreateTimeoutError();
     }
 }

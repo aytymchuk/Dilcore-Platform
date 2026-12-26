@@ -1,10 +1,7 @@
 using Dilcore.Results.Abstractions;
-using FluentValidation;
 using FluentValidation.Results;
 using Humanizer;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Dilcore.FluentValidation.Extensions.MinimalApi;
@@ -23,29 +20,53 @@ public sealed partial class ValidationEndpointFilter<T> : IEndpointFilter where 
 
         if (validator is null)
         {
-            if (logger is not null)
-            {
-                LogValidationSkippedNoValidatorRegisteredForTypeTypeNameRequestMethodPath(logger, typeof(T).Name,
-                    context.HttpContext.Request.Method, context.HttpContext.Request.Path);
-            }
-
-            return await next(context);
+            return await SkipMissingValidatorAsync(context, next, logger);
         }
 
-        // Find the parameter of type T in the endpoint arguments
         var argument = context.Arguments.OfType<T>().FirstOrDefault();
-
         if (argument is null)
         {
-            if (logger is not null)
-            {
-                LogValidationSkippedArgumentOfTypeTypeNameNotFoundRequestMethodPath(logger, typeof(T).Name,
-                    context.HttpContext.Request.Method, context.HttpContext.Request.Path);
-            }
-
-            return await next(context);
+            return await SkipMissingArgumentAsync(context, next, logger);
         }
 
+        return await ValidateAndContinueAsync(context, next, logger, validator, argument);
+    }
+
+    private static async ValueTask<object?> SkipMissingValidatorAsync(
+        EndpointFilterInvocationContext context,
+        EndpointFilterDelegate next,
+        ILogger<ValidationEndpointFilter<T>>? logger)
+    {
+        if (logger is not null)
+        {
+            LogValidationSkippedNoValidatorRegisteredForTypeTypeNameRequestMethodPath(logger, typeof(T).Name,
+                context.HttpContext.Request.Method, context.HttpContext.Request.Path);
+        }
+
+        return await next(context);
+    }
+
+    private static async ValueTask<object?> SkipMissingArgumentAsync(
+        EndpointFilterInvocationContext context,
+        EndpointFilterDelegate next,
+        ILogger<ValidationEndpointFilter<T>>? logger)
+    {
+        if (logger is not null)
+        {
+            LogValidationSkippedArgumentOfTypeTypeNameNotFoundRequestMethodPath(logger, typeof(T).Name,
+                context.HttpContext.Request.Method, context.HttpContext.Request.Path);
+        }
+
+        return await next(context);
+    }
+
+    private static async ValueTask<object?> ValidateAndContinueAsync(
+        EndpointFilterInvocationContext context,
+        EndpointFilterDelegate next,
+        ILogger<ValidationEndpointFilter<T>>? logger,
+        IValidator<T> validator,
+        T argument)
+    {
         var validationResult = await validator.ValidateAsync(argument);
 
         if (validationResult.IsValid)
@@ -53,31 +74,39 @@ public sealed partial class ValidationEndpointFilter<T> : IEndpointFilter where 
             return await next(context);
         }
 
-        if (logger is not null)
+        LogValidationFailure(logger, context, validationResult);
+        return CreateValidationProblem(validationResult);
+    }
+
+    private static void LogValidationFailure(
+        ILogger<ValidationEndpointFilter<T>>? logger,
+        EndpointFilterInvocationContext context,
+        ValidationResult validationResult)
+    {
+        if (logger is null)
         {
-            LogValidationFailedForTypeTypenameRequestMethodPathErrorsErrors(logger, typeof(T).Name,
-                context.HttpContext.Request.Method, context.HttpContext.Request.Path,
-                FormatValidationErrors(validationResult));
+            return;
         }
 
-        return CreateValidationProblem(validationResult);
+        LogValidationFailedForTypeTypenameRequestMethodPathErrorsErrors(logger, typeof(T).Name,
+            context.HttpContext.Request.Method, context.HttpContext.Request.Path,
+            FormatValidationErrors(validationResult));
     }
 
     private static string FormatValidationErrors(ValidationResult validationResult)
     {
         return string.Join("; ", validationResult.Errors
-            .GroupBy(e => e.PropertyName)
-            .Select(g => $"{g.Key}: {string.Join(", ", g.Select(e => e.ErrorMessage))}"));
+            .GroupBy(GetPropertyName)
+            .Select(FormatPropertyErrors));
     }
 
     private static ValidationProblem CreateValidationProblem(ValidationResult validationResult)
     {
         var errors = validationResult.Errors
-            .GroupBy(e => e.PropertyName)
+            .GroupBy(GetPropertyName)
             .ToDictionary(
-                g => g.Key.Camelize(),
-                g => g.Select(e => e.ErrorMessage).ToArray()
-            );
+                GetCamelizedPropertyName,
+                GetErrorMessages);
 
         return TypedResults.ValidationProblem(
             errors,
@@ -90,6 +119,19 @@ public sealed partial class ValidationEndpointFilter<T> : IEndpointFilter where 
             }
         );
     }
+
+    private static string GetPropertyName(ValidationFailure error) => error.PropertyName;
+
+    private static string FormatPropertyErrors(IGrouping<string, ValidationFailure> group) =>
+        $"{group.Key}: {string.Join(", ", group.Select(GetErrorMessage))}";
+
+    private static string GetCamelizedPropertyName(IGrouping<string, ValidationFailure> group) =>
+        group.Key.Camelize();
+
+    private static string[] GetErrorMessages(IGrouping<string, ValidationFailure> group) =>
+        group.Select(GetErrorMessage).ToArray();
+
+    private static string GetErrorMessage(ValidationFailure error) => error.ErrorMessage;
 
     [LoggerMessage(LogLevel.Warning, "Validation failed for type {typeName}. Request: {method} {path}. Errors: {errors}")]
     static partial void LogValidationFailedForTypeTypenameRequestMethodPathErrorsErrors(ILogger<ValidationEndpointFilter<T>> logger, string typeName, string method, PathString path, string errors);

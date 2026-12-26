@@ -8,7 +8,7 @@ public partial class CreateEntityCard
     [Parameter] public string Subtitle { get; set; } = "";
     [Parameter] public EventCallback OnClick { get; set; }
 
-    private async Task HandleClick()
+    private async Task HandleClickAsync()
     {
         if (OnClick.HasDelegate)
         {

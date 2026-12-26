@@ -2,7 +2,6 @@ using Dilcore.WebApi.Client.Clients;
 using Microsoft.Extensions.DependencyInjection;
 using Polly;
 using Polly.Extensions.Http;
-using Refit;
 
 namespace Dilcore.WebApi.Client;
 
@@ -48,15 +47,17 @@ public static class ServiceCollectionExtensions
     {
         var builder = services
             .AddRefitClient<TClient>()
-            .ConfigureHttpClient(c =>
-            {
-                c.BaseAddress = options.BaseUrl;
-                c.Timeout = options.Timeout;
-            })
+            .ConfigureHttpClient(ConfigureClient)
             .AddPolicyHandler(GetRetryPolicy(options));
 
         // Apply common configuration if provided
         configureClient?.Invoke(builder);
+
+        void ConfigureClient(HttpClient client)
+        {
+            client.BaseAddress = options.BaseUrl;
+            client.Timeout = options.Timeout;
+        }
     }
 
     /// <summary>
@@ -68,7 +69,9 @@ public static class ServiceCollectionExtensions
             .HandleTransientHttpError() // Handles 5xx and 408
             .WaitAndRetryAsync(
                 retryCount: options.RetryCount,
-                sleepDurationProvider: retryAttempt =>
-                    TimeSpan.FromSeconds(options.RetryDelaySeconds * Math.Pow(2, retryAttempt)));
+                sleepDurationProvider: GetRetryDelay);
+
+        TimeSpan GetRetryDelay(int retryAttempt) =>
+            TimeSpan.FromSeconds(options.RetryDelaySeconds * Math.Pow(2, retryAttempt));
     }
 }

@@ -47,19 +47,7 @@ public sealed class EntityDefinitionRepository : IEntityDefinitionRepository
 
         var document = _mapper.Map<EntityDefinitionDocument>(entity);
         var result = await _repository.StoreAsync(document, cancellationToken);
-
-        if (result.HasError<DuplicateKeyError>())
-        {
-            return Result.Fail<EntityDefinition>(
-                new ConflictError($"An entity definition with schema name '{entity.SchemaName}' already exists."));
-        }
-
-        if (result.IsFailed)
-        {
-            return result.ToResult<EntityDefinition>();
-        }
-
-        return Result.Ok(_mapper.Map<EntityDefinition>(result.Value));
+        return MapStoreResult(result, entity.SchemaName);
     }
 
     public async Task<Result<EntityDefinition?>> GetByIdAsync(
@@ -73,23 +61,7 @@ public sealed class EntityDefinitionRepository : IEntityDefinitionRepository
 
         var filter = Builders<EntityDefinitionDocument>.Filter.Eq(x => x.Id, id);
         var result = await _repository.GetAsync(filter, cancellationToken);
-
-        if (result.IsSuccess)
-        {
-            if (result.Value is null)
-            {
-                return Result.Ok<EntityDefinition?>(null);
-            }
-
-            return Result.Ok<EntityDefinition?>(_mapper.Map<EntityDefinition>(result.Value));
-        }
-
-        if (result.HasError<DocumentNotFoundError>())
-        {
-            return Result.Ok<EntityDefinition?>(null);
-        }
-
-        return result.ToResult<EntityDefinition?>();
+        return MapOptional(result);
     }
 
     public async Task<Result<IReadOnlyList<EntityDefinition>>> GetAllAsync(
@@ -148,8 +120,7 @@ public sealed class EntityDefinitionRepository : IEntityDefinitionRepository
         IReadOnlyList<string>? tags = null,
         CancellationToken cancellationToken = default)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(skip);
-        ArgumentOutOfRangeException.ThrowIfLessThan(take, 1);
+        ValidatePaging(skip, take);
 
         var indexes = await EnsureIndexesAsync(cancellationToken);
         if (indexes.IsFailed)
@@ -157,35 +128,32 @@ public sealed class EntityDefinitionRepository : IEntityDefinitionRepository
             return indexes.ToResult<(IReadOnlyList<EntityDefinition>, long)>();
         }
 
-        var filter = BuildFilter(searchTerm, isAbstract, tags);
+        return await QueryPageAsync(skip, take, searchTerm, isAbstract, tags, cancellationToken);
+    }
 
+    private async Task<Result<(IReadOnlyList<EntityDefinition> Items, long TotalCount)>> QueryPageAsync(
+        int skip,
+        int take,
+        string? searchTerm,
+        bool? isAbstract,
+        IReadOnlyList<string>? tags,
+        CancellationToken cancellationToken)
+    {
+        var filter = BuildFilter(searchTerm, isAbstract, tags);
         var countResult = await _repository.CountAsync(filter, cancellationToken);
         if (countResult.IsFailed)
         {
             return countResult.ToResult<(IReadOnlyList<EntityDefinition>, long)>();
         }
 
-        var totalCount = countResult.Value;
+        var items = await CollectPageAsync(filter, skip, take, cancellationToken);
+        return Result.Ok<(IReadOnlyList<EntityDefinition>, long)>((items, countResult.Value));
+    }
 
-        var items = new List<EntityDefinition>();
-        var skipped = 0;
-        await foreach (var doc in _repository.GetAsyncEnumerable(filter).WithCancellation(cancellationToken))
-        {
-            if (skipped < skip)
-            {
-                skipped++;
-                continue;
-            }
-
-            items.Add(_mapper.Map<EntityDefinition>(doc));
-
-            if (items.Count >= take)
-            {
-                break;
-            }
-        }
-
-        return Result.Ok<(IReadOnlyList<EntityDefinition>, long)>((items, totalCount));
+    private static void ValidatePaging(int skip, int take)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(skip);
+        ArgumentOutOfRangeException.ThrowIfLessThan(take, 1);
     }
 
     private async Task<Result> EnsureIndexesAsync(CancellationToken cancellationToken)
@@ -206,29 +174,100 @@ public sealed class EntityDefinitionRepository : IEntityDefinitionRepository
             cancellationToken);
     }
 
+    private Result<EntityDefinition> MapStoreResult(Result<EntityDefinitionDocument> result, string schemaName)
+    {
+        if (result.HasError<DuplicateKeyError>())
+        {
+            return Result.Fail<EntityDefinition>(
+                new ConflictError($"An entity definition with schema name '{schemaName}' already exists."));
+        }
+
+        if (result.IsFailed)
+        {
+            return result.ToResult<EntityDefinition>();
+        }
+
+        return Result.Ok(_mapper.Map<EntityDefinition>(result.Value));
+    }
+
+    private Result<EntityDefinition?> MapOptional(Result<EntityDefinitionDocument> result)
+    {
+        if (result.IsSuccess)
+        {
+            return MapFound(result.Value);
+        }
+
+        if (result.HasError<DocumentNotFoundError>())
+        {
+            return Result.Ok<EntityDefinition?>(null);
+        }
+
+        return result.ToResult<EntityDefinition?>();
+    }
+
+    private Result<EntityDefinition?> MapFound(EntityDefinitionDocument? document)
+    {
+        if (document is null)
+        {
+            return Result.Ok<EntityDefinition?>(null);
+        }
+
+        return Result.Ok<EntityDefinition?>(_mapper.Map<EntityDefinition>(document));
+    }
+
+    private async Task<List<EntityDefinition>> CollectPageAsync(
+        FilterDefinition<EntityDefinitionDocument> filter,
+        int skip,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        var items = new List<EntityDefinition>();
+        var skipped = 0;
+        await foreach (var doc in _repository.GetAsyncEnumerable(filter).WithCancellation(cancellationToken))
+        {
+            CollectUntilFull(doc, skip, take, ref skipped, items);
+        }
+
+        return items;
+    }
+
+    private void CollectUntilFull(
+        EntityDefinitionDocument doc,
+        int skip,
+        int take,
+        ref int skipped,
+        List<EntityDefinition> items)
+    {
+        if (items.Count >= take)
+        {
+            return;
+        }
+
+        CollectPageItem(doc, skip, ref skipped, items);
+    }
+
+    private void CollectPageItem(
+        EntityDefinitionDocument doc,
+        int skip,
+        ref int skipped,
+        List<EntityDefinition> items)
+    {
+        if (skipped < skip)
+        {
+            skipped++;
+            return;
+        }
+
+        items.Add(_mapper.Map<EntityDefinition>(doc));
+    }
+
     private static FilterDefinition<EntityDefinitionDocument> BuildFilter(
         string? searchTerm, bool? isAbstract, IReadOnlyList<string>? tags)
     {
         var filters = new List<FilterDefinition<EntityDefinitionDocument>>();
-
-        if (!string.IsNullOrWhiteSpace(searchTerm))
-        {
-            filters.Add(Builders<EntityDefinitionDocument>.Filter.Regex(
-                x => x.DisplayName,
-                new BsonRegularExpression(Regex.Escape(searchTerm), "i")));
-        }
-
-        if (isAbstract.HasValue)
-        {
-            filters.Add(Builders<EntityDefinitionDocument>.Filter.Eq(
-                x => x.IsAbstract, isAbstract.Value));
-        }
-
-        if (tags is { Count: > 0 })
-        {
-            filters.Add(Builders<EntityDefinitionDocument>.Filter.AnyIn(
-                x => x.Metadata.Tags, tags));
-        }
+        AddSearchFilter(filters, searchTerm);
+        AddAbstractFilter(filters, isAbstract);
+        AddTagsFilter(filters, tags);
 
         if (filters.Count == 0)
         {
@@ -236,5 +275,37 @@ public sealed class EntityDefinitionRepository : IEntityDefinitionRepository
         }
 
         return Builders<EntityDefinitionDocument>.Filter.And(filters);
+    }
+
+    private static void AddSearchFilter(List<FilterDefinition<EntityDefinitionDocument>> filters, string? searchTerm)
+    {
+        if (string.IsNullOrWhiteSpace(searchTerm))
+        {
+            return;
+        }
+
+        filters.Add(Builders<EntityDefinitionDocument>.Filter.Regex(
+            x => x.DisplayName,
+            new BsonRegularExpression(Regex.Escape(searchTerm), "i")));
+    }
+
+    private static void AddAbstractFilter(List<FilterDefinition<EntityDefinitionDocument>> filters, bool? isAbstract)
+    {
+        if (!isAbstract.HasValue)
+        {
+            return;
+        }
+
+        filters.Add(Builders<EntityDefinitionDocument>.Filter.Eq(x => x.IsAbstract, isAbstract.Value));
+    }
+
+    private static void AddTagsFilter(List<FilterDefinition<EntityDefinitionDocument>> filters, IReadOnlyList<string>? tags)
+    {
+        if (tags is not { Count: > 0 })
+        {
+            return;
+        }
+
+        filters.Add(Builders<EntityDefinitionDocument>.Filter.AnyIn(x => x.Metadata.Tags, tags));
     }
 }

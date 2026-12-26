@@ -1,9 +1,7 @@
 using AutoMapper;
-using Dilcore.MediatR.Abstractions;
 using Dilcore.MultiTenant.Abstractions;
 using Dilcore.Results.Abstractions;
 using Dilcore.Tenancy.Actors.Abstractions;
-using Dilcore.Tenancy.Domain;
 using FluentResults;
 
 namespace Dilcore.Tenancy.Core.Features.Get;

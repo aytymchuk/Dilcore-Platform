@@ -1,4 +1,3 @@
-using Dilcore.MultiTenant.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dilcore.MultiTenant.Http.Extensions;

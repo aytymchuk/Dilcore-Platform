@@ -9,4 +9,3 @@
     <ProjectReference Include="..\..\..\src\Common\FluentResults\Results.Extensions.Api\Results.Extensions.Api.csproj" />
   </ItemGroup>
 </Project>
-

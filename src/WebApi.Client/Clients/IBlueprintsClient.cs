@@ -2,7 +2,6 @@ using Dilcore.Blueprints.Contracts;
 using Dilcore.Blueprints.Contracts.EntityDefinitions;
 using Dilcore.Blueprints.Contracts.EntityDefinitions.Create;
 using Dilcore.Blueprints.Contracts.EntityDefinitions.Update;
-using Refit;
 
 namespace Dilcore.WebApi.Client.Clients;
 

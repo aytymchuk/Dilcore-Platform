@@ -12,12 +12,14 @@ public abstract class ThemeAwareLayoutBase : LayoutComponentBase
     {
         if (firstRender)
         {
-            await _mudThemeProvider.WatchSystemDarkModeAsync(async (bool newValue) =>
-            {
-                _isDarkMode = newValue;
-                await InvokeAsync(StateHasChanged);
-            });
+            await _mudThemeProvider.WatchSystemDarkModeAsync(OnSystemDarkModeChangedAsync);
             StateHasChanged();
         }
+    }
+
+    private async Task OnSystemDarkModeChangedAsync(bool newValue)
+    {
+        _isDarkMode = newValue;
+        await InvokeAsync(StateHasChanged);
     }
 }

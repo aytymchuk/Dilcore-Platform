@@ -30,23 +30,7 @@ public static partial class SchemaNameGenerator
             throw new ArgumentException("Display name must contain at least one alphanumeric character.", nameof(displayName));
         }
 
-        var sb = new StringBuilder();
-        sb.Append(words[0].ToLowerInvariant());
-
-        for (var i = 1; i < words.Length; i++)
-        {
-            var word = words[i];
-            if (word.Length > 0)
-            {
-                sb.Append(char.ToUpperInvariant(word[0]));
-                if (word.Length > 1)
-                {
-                    sb.Append(word[1..].ToLowerInvariant());
-                }
-            }
-        }
-
-        return sb.ToString();
+        return BuildCamelCaseName(words);
     }
 
     /// <summary>
@@ -57,10 +41,14 @@ public static partial class SchemaNameGenerator
     public static string Resolve(string? name, string fallbackName)
     {
         if (string.IsNullOrWhiteSpace(name))
+        {
             return Generate(fallbackName);
+        }
 
         if (IsValid(name))
+        {
             return name;
+        }
 
         return Generate(name);
     }
@@ -91,4 +79,38 @@ public static partial class SchemaNameGenerator
 
     public static bool IsReserved(string schemaName) =>
         EntityDefinitionLimits.ReservedSchemaNames.Contains(schemaName);
+
+    private static string BuildCamelCaseName(string[] words)
+    {
+        var sb = new StringBuilder();
+        sb.Append(words[0].ToLowerInvariant());
+
+        for (var i = 1; i < words.Length; i++)
+        {
+            AppendCamelCaseWord(sb, words[i]);
+        }
+
+        return sb.ToString();
+    }
+
+    private static void AppendCamelCaseWord(StringBuilder sb, string word)
+    {
+        if (word.Length == 0)
+        {
+            return;
+        }
+
+        sb.Append(char.ToUpperInvariant(word[0]));
+        AppendRemainingLowercase(sb, word);
+    }
+
+    private static void AppendRemainingLowercase(StringBuilder sb, string word)
+    {
+        if (word.Length <= 1)
+        {
+            return;
+        }
+
+        sb.Append(word[1..].ToLowerInvariant());
+    }
 }

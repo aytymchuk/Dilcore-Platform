@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Bunit;
 using Bunit.TestDoubles;
 using Dilcore.WebApp.Features.Users.CurrentUser;
@@ -7,13 +8,11 @@ using Dilcore.WebApp.Services;
 using Dilcore.WebApp.Services.Loading;
 using FluentResults;
 using MediatR;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
-using Moq;
 using MudBlazor;
 using MudBlazor.Services;
-using Shouldly;
-using System.Security.Claims;
 
 namespace Dilcore.WebApp.Tests.Features.Users.Register;
 
@@ -36,25 +35,10 @@ public class RegisterTests
     {
         _ctx = new Bunit.TestContext();
         _ctx.JSInterop.Mode = JSRuntimeMode.Loose;
-
         _ctx.Services.AddMudServices();
-
-        var mockEnv = new Mock<IWebHostEnvironment>();
-        mockEnv.Setup(e => e.EnvironmentName).Returns("Development");
-        _ctx.Services.AddSingleton(mockEnv.Object);
-
+        RegisterDevelopmentEnvironment();
         _authContext = _ctx.AddTestAuthorization();
-
-        _mockSender = new Mock<ISender>();
-        _mockNavigator = new Mock<IAppNavigator>();
-        _mockSnackbar = new Mock<ISnackbar>();
-        _mockLoadingService = new Mock<ILoadingService>();
-
-        _ctx.Services.AddSingleton(_mockSender.Object);
-        _ctx.Services.AddSingleton(_mockNavigator.Object);
-        _ctx.Services.AddSingleton(_mockSnackbar.Object);
-        _ctx.Services.AddSingleton(_mockLoadingService.Object);
-
+        RegisterMocks();
         _ctx.RenderComponent<MudPopoverProvider>();
         _ctx.RenderComponent<MudDialogProvider>();
     }
@@ -66,16 +50,224 @@ public class RegisterTests
     }
 
     [Test]
-    public async Task RendersWithCorrectUIElements()
+    public async Task RendersWithCorrectUIElements_WhenNotAuthorized_ShowsRegistrationForm()
     {
-        // Arrange
-        _authContext.SetNotAuthorized();
+        ArrangeUnauthorizedUser();
+
+        var cut = RenderRegister();
+
+        AssertRegistrationFormMarkup(cut);
+    }
+
+    [Test]
+    public async Task DisplaysLoadingProgressBar_WhenInitializing()
+    {
+        ArrangeUnauthorizedUser();
+
+        var cut = RenderRegister();
+
+        cut.Markup.ShouldNotBeNullOrEmpty();
+    }
+
+    [Test]
+    public async Task PopulatesModelFromStandardClaims_WhenAuthenticated()
+    {
+        AuthorizeWithClaims(
+            new Claim(ClaimTypes.Email, TestEmail),
+            new Claim(ClaimTypes.GivenName, TestFirstName),
+            new Claim(ClaimTypes.Surname, TestLastName));
+
+        var cut = RenderRegister();
+
+        AssertPopulatedModel(cut);
+    }
+
+    [Test]
+    public async Task PopulatesModelFromAlternativeClaims_WhenAuthenticated()
+    {
+        AuthorizeWithClaims(
+            new Claim("email", TestEmail),
+            new Claim("given_name", TestFirstName),
+            new Claim("family_name", TestLastName));
+
+        var cut = RenderRegister();
+
+        AssertPopulatedModel(cut);
+    }
+
+    [Test]
+    public async Task ModelRemainsEmpty_WhenNotAuthenticated()
+    {
+        ArrangeUnauthorizedUser();
+
+        var cut = RenderRegister();
+
+        AssertEmptyModel(cut);
+    }
+
+    [Test]
+    public void RedirectsToHome_WhenUserAlreadyExists()
+    {
+        _authContext.SetAuthorized("Test User");
+        SetupIdentityClientWithExistingUser();
+
+        RenderRegister();
+
+        _mockNavigator.Verify(n => n.ToHome(true), Times.Once);
+    }
+
+    [Test]
+    public async Task DoesNotRedirect_WhenUserDoesNotExist()
+    {
+        _authContext.SetAuthorized("Test User");
         SetupIdentityClientNoUser();
 
-        // Act
-        var cut = _ctx.RenderComponent<Dilcore.WebApp.Features.Users.Register.Register>();
+        RenderRegister();
 
-        // Assert
+        _mockNavigator.Verify(n => n.ToHome(It.IsAny<bool>()), Times.Never);
+    }
+
+    [Test]
+    public async Task SubmitButtonDisabled_WhenFormIsInvalid()
+    {
+        ArrangeUnauthorizedUser();
+
+        var cut = RenderRegister();
+
+        cut.Find("button").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task SendsRegisterCommand_OnSuccessfulSubmit()
+    {
+        var cut = ArrangeSuccessfulRegistrationForm();
+
+        await FillAndSubmitFormAsync(cut);
+
+        VerifyRegisterCommandSent();
+    }
+
+    [Test]
+    public async Task NavigatesToHome_AfterSuccessfulRegistration()
+    {
+        var cut = ArrangeSuccessfulRegistrationForm();
+
+        await FillAndSubmitFormAsync(cut);
+
+        _mockNavigator.Verify(n => n.ToHome(true), Times.Once);
+    }
+
+    [Test]
+    public async Task DisplaysSuccessMessage_AfterSuccessfulRegistration()
+    {
+        var cut = ArrangeSuccessfulRegistrationForm();
+
+        await FillAndSubmitFormAsync(cut);
+
+        VerifySuccessSnackbar();
+    }
+
+    private void RegisterDevelopmentEnvironment()
+    {
+        var mockEnv = new Mock<IWebHostEnvironment>();
+        mockEnv.Setup(e => e.EnvironmentName).Returns("Development");
+        _ctx.Services.AddSingleton(mockEnv.Object);
+    }
+
+    private void RegisterMocks()
+    {
+        _mockSender = new Mock<ISender>();
+        _mockNavigator = new Mock<IAppNavigator>();
+        _mockSnackbar = new Mock<ISnackbar>();
+        _mockLoadingService = new Mock<ILoadingService>();
+
+        _ctx.Services.AddSingleton(_mockSender.Object);
+        _ctx.Services.AddSingleton(_mockNavigator.Object);
+        _ctx.Services.AddSingleton(_mockSnackbar.Object);
+        _ctx.Services.AddSingleton(_mockLoadingService.Object);
+    }
+
+    private void ArrangeUnauthorizedUser()
+    {
+        _authContext.SetNotAuthorized();
+        SetupIdentityClientNoUser();
+    }
+
+    private void AuthorizeWithClaims(params Claim[] claims)
+    {
+        _authContext.SetAuthorized("Test User");
+        _authContext.SetClaims(claims);
+        SetupIdentityClientNoUser();
+    }
+
+    private IRenderedComponent<Dilcore.WebApp.Features.Users.Register.Register> RenderRegister()
+    {
+        return _ctx.RenderComponent<Dilcore.WebApp.Features.Users.Register.Register>();
+    }
+
+    private IRenderedComponent<Dilcore.WebApp.Features.Users.Register.Register> ArrangeSuccessfulRegistrationForm()
+    {
+        AuthorizeWithClaims(
+            new Claim(ClaimTypes.Email, TestEmail),
+            new Claim(ClaimTypes.GivenName, TestFirstName),
+            new Claim(ClaimTypes.Surname, TestLastName));
+        SetupSuccessfulRegisterCommand();
+        return RenderRegister();
+    }
+
+    private void SetupSuccessfulRegisterCommand()
+    {
+        var successResult = Result.Ok(CreateRegisteredUser());
+        _mockSender
+            .Setup(s => s.Send(It.IsAny<RegisterCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(successResult);
+    }
+
+    private static UserModel CreateRegisteredUser()
+    {
+        return new UserModel(Guid.CreateVersion7(), TestEmail, TestFirstName, TestLastName);
+    }
+
+    private static async Task FillAndSubmitFormAsync(
+        IRenderedComponent<Dilcore.WebApp.Features.Users.Register.Register> cut)
+    {
+        FillRegistrationForm(cut);
+        await ValidateAndClickSubmitAsync(cut);
+    }
+
+    private static void FillRegistrationForm(
+        IRenderedComponent<Dilcore.WebApp.Features.Users.Register.Register> cut)
+    {
+        cut.Find("input[type='email']").Change(TestEmail);
+        var textInputs = cut.FindAll("input[type='text']");
+        textInputs[0].Change(TestFirstName);
+        textInputs[1].Change(TestLastName);
+    }
+
+    private static async Task ValidateAndClickSubmitAsync(
+        IRenderedComponent<Dilcore.WebApp.Features.Users.Register.Register> cut)
+    {
+        var form = cut.FindComponent<MudForm>().Instance;
+        await cut.InvokeAsync(ValidateFormAsync);
+
+        Task ValidateFormAsync()
+        {
+            return form.Validate();
+        }
+        cut.WaitForState(() => IsPrimaryButtonEnabled(cut));
+        var button = cut.Find("button.mud-button-filled-primary");
+        await button.ClickAsync(new MouseEventArgs());
+    }
+
+    private static bool IsPrimaryButtonEnabled(
+        IRenderedComponent<Dilcore.WebApp.Features.Users.Register.Register> cut)
+    {
+        return !cut.Find("button.mud-button-filled-primary").HasAttribute("disabled");
+    }
+
+    private static void AssertRegistrationFormMarkup(
+        IRenderedComponent<Dilcore.WebApp.Features.Users.Register.Register> cut)
+    {
         cut.Markup.ShouldContain("Complete Profile");
         cut.Markup.ShouldContain("Finalize your account setup to get started");
         cut.Find("input[type='email']").ShouldNotBeNull();
@@ -83,275 +275,46 @@ public class RegisterTests
         cut.Find("button").ShouldNotBeNull();
     }
 
-    [Test]
-    public async Task DisplaysLoadingProgressBar_WhenInitializing()
+    private static void AssertPopulatedModel(
+        IRenderedComponent<Dilcore.WebApp.Features.Users.Register.Register> cut)
     {
-        // Arrange
-        _authContext.SetNotAuthorized();
-        SetupIdentityClientNoUser();
-
-        // Act
-        var cut = _ctx.RenderComponent<Dilcore.WebApp.Features.Users.Register.Register>();
-
-        // Assert - Loading state is transient; we only verify the component renders.
-        // Transient loading UI (mud-progress-linear) is not asserted to avoid flakiness.
-        cut.Markup.ShouldNotBeNullOrEmpty();
-    }
-
-    [Test]
-    public async Task PopulatesModelFromStandardClaims_WhenAuthenticated()
-    {
-        // Arrange
-        _authContext.SetAuthorized("Test User");
-        _authContext.SetClaims(
-            new Claim(ClaimTypes.Email, TestEmail),
-            new Claim(ClaimTypes.GivenName, TestFirstName),
-            new Claim(ClaimTypes.Surname, TestLastName)
-        );
-        SetupIdentityClientNoUser();
-
-        // Act
-        var cut = _ctx.RenderComponent<Dilcore.WebApp.Features.Users.Register.Register>();
-
-        // Assert
-        var emailInput = cut.Find("input[type='email']");
-        emailInput.GetAttribute("value").ShouldBe(TestEmail);
+        cut.Find("input[type='email']").GetAttribute("value").ShouldBe(TestEmail);
 
         var textInputs = cut.FindAll("input[type='text']");
         textInputs[0].GetAttribute("value").ShouldBe(TestFirstName);
         textInputs[1].GetAttribute("value").ShouldBe(TestLastName);
     }
 
-    [Test]
-    public async Task PopulatesModelFromAlternativeClaims_WhenAuthenticated()
+    private static void AssertEmptyModel(
+        IRenderedComponent<Dilcore.WebApp.Features.Users.Register.Register> cut)
     {
-        // Arrange
-        _authContext.SetAuthorized("Test User");
-        _authContext.SetClaims(
-            new Claim("email", TestEmail),
-            new Claim("given_name", TestFirstName),
-            new Claim("family_name", TestLastName)
-        );
-        SetupIdentityClientNoUser();
-
-        // Act
-        var cut = _ctx.RenderComponent<Dilcore.WebApp.Features.Users.Register.Register>();
-
-        // Assert
-        var emailInput = cut.Find("input[type='email']");
-        emailInput.GetAttribute("value").ShouldBe(TestEmail);
+        cut.Find("input[type='email']").GetAttribute("value").ShouldBeNullOrEmpty();
 
         var textInputs = cut.FindAll("input[type='text']");
-        textInputs[0].GetAttribute("value").ShouldBe(TestFirstName);
-        textInputs[1].GetAttribute("value").ShouldBe(TestLastName);
+        textInputs[0].GetAttribute("value").ShouldBeNullOrEmpty();
+        textInputs[1].GetAttribute("value").ShouldBeNullOrEmpty();
     }
 
-    [Test]
-    public async Task ModelRemainsEmpty_WhenNotAuthenticated()
+    private void VerifyRegisterCommandSent()
     {
-        // Arrange
-        _authContext.SetNotAuthorized();
-        SetupIdentityClientNoUser();
-
-        // Act
-        var cut = _ctx.RenderComponent<Dilcore.WebApp.Features.Users.Register.Register>();
-
-        // Assert
-        var emailInput = cut.Find("input[type='email']");
-        var emailValue = emailInput.GetAttribute("value");
-        emailValue.ShouldBeNullOrEmpty();
-
-        var textInputs = cut.FindAll("input[type='text']");
-        var firstNameValue = textInputs[0].GetAttribute("value");
-        var lastNameValue = textInputs[1].GetAttribute("value");
-        firstNameValue.ShouldBeNullOrEmpty();
-        lastNameValue.ShouldBeNullOrEmpty();
-    }
-
-    [Test]
-    public void RedirectsToHome_WhenUserAlreadyExists()
-    {
-        // Arrange
-        _authContext.SetAuthorized("Test User");
-        SetupIdentityClientWithExistingUser();
-
-        // Act
-        _ctx.RenderComponent<Dilcore.WebApp.Features.Users.Register.Register>();
-
-        // Assert
-        _mockNavigator.Verify(n => n.ToHome(true), Times.Once);
-    }
-
-    [Test]
-    public async Task DoesNotRedirect_WhenUserDoesNotExist()
-    {
-        // Arrange
-        _authContext.SetAuthorized("Test User");
-        SetupIdentityClientNoUser();
-
-        // Act
-        _ctx.RenderComponent<Dilcore.WebApp.Features.Users.Register.Register>();
-
-        // Assert
-        _mockNavigator.Verify(n => n.ToHome(It.IsAny<bool>()), Times.Never);
-    }
-
-    [Test]
-    public async Task SubmitButtonDisabled_WhenFormIsInvalid()
-    {
-        // Arrange
-        _authContext.SetNotAuthorized();
-        SetupIdentityClientNoUser();
-
-        // Act
-        var cut = _ctx.RenderComponent<Dilcore.WebApp.Features.Users.Register.Register>();
-
-        // Assert
-        var button = cut.Find("button");
-        button.HasAttribute("disabled").ShouldBeTrue();
-    }
-
-    [Test]
-    public async Task SendsRegisterCommand_OnSuccessfulSubmit()
-    {
-        // Arrange
-        _authContext.SetAuthorized("Test User");
-        _authContext.SetClaims(
-            new Claim(ClaimTypes.Email, TestEmail),
-            new Claim(ClaimTypes.GivenName, TestFirstName),
-            new Claim(ClaimTypes.Surname, TestLastName)
-        );
-        SetupIdentityClientNoUser();
-
-        var successResult = Result.Ok(new UserModel(
-            Guid.CreateVersion7(),
-            TestEmail,
-            TestFirstName,
-            TestLastName));
-
-        _mockSender.Setup(s => s.Send(It.IsAny<RegisterCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(successResult);
-
-        var cut = _ctx.RenderComponent<Dilcore.WebApp.Features.Users.Register.Register>();
-
-        // Act
-        // Populate fields
-        cut.Find("input[type='email']").Change(TestEmail);
-        var textInputs = cut.FindAll("input[type='text']");
-        textInputs[0].Change(TestFirstName);
-        textInputs[1].Change(TestLastName);
-
-
-
-        // Force validation to ensure button state updates in test environment
-        var form = cut.FindComponent<MudBlazor.MudForm>().Instance;
-        await cut.InvokeAsync(() => form.Validate());
-
-        // Wait for the primary action button to be enabled (ignoring the hidden submit button)
-        cut.WaitForState(() => !cut.Find("button.mud-button-filled-primary").HasAttribute("disabled"));
-
-        var button = cut.Find("button.mud-button-filled-primary");
-        await button.ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
-
-        // Assert
         _mockSender.Verify(s => s.Send(
-            It.Is<RegisterCommand>(cmd =>
-                cmd.Parameters.Email == TestEmail &&
-                cmd.Parameters.FirstName == TestFirstName &&
-                cmd.Parameters.LastName == TestLastName),
+            It.Is<RegisterCommand>(cmd => MatchesRegisterCommand(cmd)),
             It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
-    [Test]
-    public async Task NavigatesToHome_AfterSuccessfulRegistration()
+    private static bool MatchesRegisterCommand(RegisterCommand cmd)
     {
-        // Arrange
-        _authContext.SetAuthorized("Test User");
-        _authContext.SetClaims(
-            new Claim(ClaimTypes.Email, TestEmail),
-            new Claim(ClaimTypes.GivenName, TestFirstName),
-            new Claim(ClaimTypes.Surname, TestLastName)
-        );
-        SetupIdentityClientNoUser();
-
-        var successResult = Result.Ok(new UserModel(
-            Guid.CreateVersion7(),
-            TestEmail,
-            TestFirstName,
-            TestLastName));
-
-        _mockSender.Setup(s => s.Send(It.IsAny<RegisterCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(successResult);
-
-        var cut = _ctx.RenderComponent<Dilcore.WebApp.Features.Users.Register.Register>();
-
-        cut.Find("input[type='email']").Change(TestEmail);
-        var textInputs = cut.FindAll("input[type='text']");
-        textInputs[0].Change(TestFirstName);
-        textInputs[1].Change(TestLastName);
-
-        // Act
-
-
-        // Force validation to ensure button state updates in test environment
-        var form = cut.FindComponent<MudBlazor.MudForm>().Instance;
-        await cut.InvokeAsync(() => form.Validate());
-
-        // Wait for the primary action button to be enabled (ignoring the hidden submit button)
-        cut.WaitForState(() => !cut.Find("button.mud-button-filled-primary").HasAttribute("disabled"));
-
-        var button = cut.Find("button.mud-button-filled-primary");
-        await button.ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
-
-        // Assert
-        _mockNavigator.Verify(n => n.ToHome(true), Times.Once);
+        return cmd.Parameters.Email == TestEmail
+            && cmd.Parameters.FirstName == TestFirstName
+            && cmd.Parameters.LastName == TestLastName;
     }
 
-    [Test]
-    public async Task DisplaysSuccessMessage_AfterSuccessfulRegistration()
+    private void VerifySuccessSnackbar()
     {
-        // Arrange
-        _authContext.SetAuthorized("Test User");
-        _authContext.SetClaims(
-            new Claim(ClaimTypes.Email, TestEmail),
-            new Claim(ClaimTypes.GivenName, TestFirstName),
-            new Claim(ClaimTypes.Surname, TestLastName)
-        );
-        SetupIdentityClientNoUser();
-
-        var successResult = Result.Ok(new UserModel(
-            Guid.CreateVersion7(),
-            TestEmail,
-            TestFirstName,
-            TestLastName));
-
-        _mockSender.Setup(s => s.Send(It.IsAny<RegisterCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(successResult);
-
-        var cut = _ctx.RenderComponent<Dilcore.WebApp.Features.Users.Register.Register>();
-
-        // Act
-        // Populate fields
-        cut.Find("input[type='email']").Change(TestEmail);
-        var textInputs = cut.FindAll("input[type='text']");
-        textInputs[0].Change(TestFirstName);
-        textInputs[1].Change(TestLastName);
-
-
-
-        // Force validation to ensure button state updates in test environment
-        var form = cut.FindComponent<MudBlazor.MudForm>().Instance;
-        await cut.InvokeAsync(() => form.Validate());
-
-        // Wait for the primary action button to be enabled (ignoring the hidden submit button)
-        cut.WaitForState(() => !cut.Find("button.mud-button-filled-primary").HasAttribute("disabled"));
-
-        var button = cut.Find("button.mud-button-filled-primary");
-        await button.ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
-
-        // Assert
-        _mockSnackbar.Verify(s => s.Add(SuccessMessage, Severity.Success, It.IsAny<Action<SnackbarOptions>?>(), It.IsAny<string?>()), Times.Once);
+        _mockSnackbar.Verify(
+            s => s.Add(SuccessMessage, Severity.Success, It.IsAny<Action<SnackbarOptions>?>(), It.IsAny<string?>()),
+            Times.Once);
     }
 
     private void SetupIdentityClientNoUser()
@@ -362,13 +325,7 @@ public class RegisterTests
 
     private void SetupIdentityClientWithExistingUser()
     {
-        var userModel = new UserModel(
-            Guid.CreateVersion7(),
-            TestEmail,
-            TestFirstName,
-            TestLastName);
-
         _mockSender.Setup(s => s.Send(It.IsAny<GetCurrentUserQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Ok<UserModel?>(userModel));
+            .ReturnsAsync(Result.Ok<UserModel?>(CreateRegisteredUser()));
     }
 }

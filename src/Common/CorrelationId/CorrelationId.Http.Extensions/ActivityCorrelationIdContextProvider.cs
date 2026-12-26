@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Dilcore.CorrelationId.Abstractions;
 
 namespace Dilcore.CorrelationId.Http.Extensions;
 

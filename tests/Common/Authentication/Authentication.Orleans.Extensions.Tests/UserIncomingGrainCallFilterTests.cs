@@ -1,4 +1,3 @@
-using Dilcore.Authentication.Abstractions;
 using Microsoft.Extensions.Logging;
 using Moq;
 
@@ -35,50 +34,41 @@ public class UserIncomingGrainCallFilterTests
     [Test]
     public async Task Invoke_Should_Extract_UserContext_And_Log_When_Present()
     {
-        // Arrange
         var userId = "user-123";
         var email = "test@example.com";
-        var userContext = new UserContext(userId, email, "Test User", [], []);
-        OrleansUserContextAccessor.SetUserContext(userContext);
+        OrleansUserContextAccessor.SetUserContext(new UserContext(userId, email, "Test User", [], []));
 
-        // Act
         await _filter.Invoke(_contextMock.Object);
 
-        // Assert
         _contextMock.Verify(c => c.Invoke(), Times.Once);
-
-        // Verify logger was called with extracted context info
-        // Since LoggerMessage source generator is used, we verify generic log call
-        _loggerMock.Verify(
-            x => x.Log(
-                LogLevel.Debug,
-                It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((v, t) => v.ToString().Contains(userId) && v.ToString().Contains(email)),
-                null,
-                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
-            Times.Once);
+        VerifyDebugLogContains(userId, email);
     }
 
     [Test]
     public async Task Invoke_Should_Log_NotFound_When_UserContext_Is_Null()
     {
-        // Arrange
         OrleansUserContextAccessor.SetUserContext(null);
 
-        // Act
         await _filter.Invoke(_contextMock.Object);
 
-        // Assert
         _contextMock.Verify(c => c.Invoke(), Times.Once);
+        VerifyDebugLogContains("No user context found");
+    }
 
-        // Verify logger was called with "not found" message
+    private void VerifyDebugLogContains(params string[] fragments)
+    {
         _loggerMock.Verify(
-           x => x.Log(
-               LogLevel.Debug,
-               It.IsAny<EventId>(),
-               It.Is<It.IsAnyType>((v, t) => v.ToString().Contains("No user context found")),
-               null,
-               It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
-           Times.Once);
+            x => x.Log(
+                LogLevel.Debug,
+                It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((v, t) => ContainsAll(v.ToString(), fragments)),
+                null,
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Once);
+    }
+
+    private static bool ContainsAll(string? value, string[] fragments)
+    {
+        return fragments.All(fragment => value?.Contains(fragment) == true);
     }
 }

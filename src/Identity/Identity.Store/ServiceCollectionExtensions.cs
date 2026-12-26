@@ -1,3 +1,4 @@
+using AutoMapper;
 using Dilcore.Identity.Core.Abstractions;
 using Dilcore.Identity.Store.Repositories;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,9 +24,12 @@ public static class ServiceCollectionExtensions
     {
         services.AddHostedService<UserCollectionIndexInitializer>();
 
-        services.AddAutoMapper(opts => opts.AddMaps(typeof(ServiceCollectionExtensions).Assembly));
+        services.AddAutoMapper(AddIdentityStoreMaps);
         services.AddScoped<IUserRepository, UserRepository>();
 
         return services;
     }
+
+    private static void AddIdentityStoreMaps(IMapperConfigurationExpression options) =>
+        options.AddMaps(typeof(ServiceCollectionExtensions).Assembly);
 }

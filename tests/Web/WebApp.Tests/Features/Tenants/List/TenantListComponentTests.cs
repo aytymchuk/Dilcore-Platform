@@ -6,10 +6,8 @@ using Dilcore.WebApp.Services.Loading;
 using FluentResults;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
-using Moq;
 using MudBlazor;
 using MudBlazor.Services;
-using Shouldly;
 
 namespace Dilcore.WebApp.Tests.Features.Tenants.List;
 
@@ -21,7 +19,7 @@ public class TenantListComponentTests
     private Mock<IAppNavigator> _mockNavigator = default!;
     private Mock<IDialogService> _mockDialogService = default!;
     private Mock<ILoadingService> _mockLoadingService = default!;
-    
+
     private const string ExpectedEntityCardSubtitle = "0 active projects • 0 members";
 
     [SetUp]
@@ -36,11 +34,7 @@ public class TenantListComponentTests
         _mockDialogService = new Mock<IDialogService>();
         _mockLoadingService = new Mock<ILoadingService>();
 
-        _ctx.Services.AddSingleton(_mockMediator.Object);
-        _ctx.Services.AddSingleton<IAppNavigator>(_mockNavigator.Object);
-        _ctx.Services.AddSingleton(_mockDialogService.Object);
-        _ctx.Services.AddSingleton(_mockLoadingService.Object);
-
+        RegisterServices();
         _ctx.RenderComponent<MudPopoverProvider>();
     }
 
@@ -50,119 +44,75 @@ public class TenantListComponentTests
         _ctx?.Dispose();
     }
 
-
-
     [Test]
     public void RendersTenantCards_WhenQuerySucceeds()
     {
-        // Arrange
-        var tenants = CreateTestTenants();
-        SetupSuccessfulQuery(tenants);
+        SetupSuccessfulQuery(CreateTestTenants());
 
-        // Act
         var cut = _ctx.RenderComponent<TenantList>();
 
-        // Assert — one EntityCard per tenant + one CreateEntityCard
-        var cards = cut.FindAll("div[data-testid='tenant-card']");
-        cards.Count.ShouldBe(2);
-        cards[0].TextContent.ShouldContain("Acme Corp");
-        cards[1].TextContent.ShouldContain("Fin Consult");
-        
+        AssertTenantCardsRendered(cut);
         cut.FindAll("div[data-testid='loading-tenants']").ShouldBeEmpty();
     }
 
     [Test]
     public void RendersTenantDetails_ForEachCard()
     {
-        // Arrange
-        var tenants = CreateTestTenants();
-        SetupSuccessfulQuery(tenants);
+        SetupSuccessfulQuery(CreateTestTenants());
 
-        // Act
         var cut = _ctx.RenderComponent<TenantList>();
 
-        // Assert — Name visible, Subtitle hardcoded
-        var cards = cut.FindAll("div[data-testid='tenant-card']");
-        
-        var card1 = cards[0];
-        card1.TextContent.ShouldContain("Acme Corp");
-        card1.TextContent.ShouldContain(ExpectedEntityCardSubtitle);
-
-        var card2 = cards[1];
-        card2.TextContent.ShouldContain("Fin Consult");
-        card2.TextContent.ShouldContain(ExpectedEntityCardSubtitle);
+        AssertTenantCardDetails(cut);
     }
 
     [Test]
     public void RendersCreateEntityCard_WhenQuerySucceeds()
     {
-        // Arrange
         SetupSuccessfulQuery(CreateTestTenants());
 
-        // Act
         var cut = _ctx.RenderComponent<TenantList>();
 
-        // Assert — CreateEntityCard always renders its "Deploy New Tenant" text
         cut.Find("div[data-testid='create-tenant-card']").TextContent.ShouldContain("Deploy New Tenant");
     }
 
     [Test]
     public void NavigatesToWorkspace_WhenTenantCardClicked()
     {
-        // Arrange
-        var tenants = new List<Tenant>
-        {
-            new() { Id = Guid.NewGuid(), Name = "Solo Tenant", SystemName = "solo-tenant", Description = "Only tenant" }
-        };
-        SetupSuccessfulQuery(tenants);
-
+        SetupSuccessfulQuery([CreateTenant("Solo Tenant", "solo-tenant", "Only tenant")]);
         var cut = _ctx.RenderComponent<TenantList>();
 
-        // Act — click the EntityCard button (EntityPrimaryButton renders as a MudButton)
-        // Find the card, then find the button inside it
-        var card = cut.Find("div[data-testid='tenant-card']");
-        var selectButton = card.QuerySelector("button");
-        selectButton.ShouldNotBeNull();
-        selectButton.Click();
+        ClickTenantSelectButton(cut);
 
-        // Assert
         _mockNavigator.Verify(n => n.ToTenantWorkspace("solo-tenant"), Times.Once);
     }
 
     [Test]
     public void RendersOnlyCreateCard_WhenQueryReturnsEmptyList()
     {
-        // Arrange
         SetupSuccessfulQuery(new List<Tenant>());
 
-        // Act
         var cut = _ctx.RenderComponent<TenantList>();
 
-        // Assert — no tenant cards, but CreateEntityCard still rendered
-        cut.FindAll("div[data-testid='loading-tenants']").ShouldBeEmpty();
-        cut.Find("div[data-testid='create-tenant-card']").TextContent.ShouldContain("Deploy New Tenant");
-        cut.FindAll("div[data-testid='tenant-card']").ShouldBeEmpty();
+        AssertEmptyTenantList(cut);
     }
 
     [Test]
     public void RendersEmptyState_WhenQueryFails()
     {
-        // Arrange
-        var failedResult = Result.Fail<List<Tenant>>("Something went wrong");
-        _mockMediator
-            .Setup(m => m.Send(It.IsAny<GetTenantListQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(failedResult);
+        SetupFailedQuery();
 
-        // Act
         var cut = _ctx.RenderComponent<TenantList>();
 
-        // Assert — should show CreateEntityCard but no tenant cards
-        cut.FindAll("div[data-testid='loading-tenants']").ShouldBeEmpty();
-        cut.Find("div[data-testid='create-tenant-card']").TextContent.ShouldContain("Deploy New Tenant");
-        cut.FindAll("div[data-testid='tenant-card']").ShouldBeEmpty();
+        AssertEmptyTenantList(cut);
     }
 
-
+    private void RegisterServices()
+    {
+        _ctx.Services.AddSingleton(_mockMediator.Object);
+        _ctx.Services.AddSingleton<IAppNavigator>(_mockNavigator.Object);
+        _ctx.Services.AddSingleton(_mockDialogService.Object);
+        _ctx.Services.AddSingleton(_mockLoadingService.Object);
+    }
 
     private void SetupSuccessfulQuery(List<Tenant> tenants)
     {
@@ -172,24 +122,63 @@ public class TenantListComponentTests
             .ReturnsAsync(result);
     }
 
+    private void SetupFailedQuery()
+    {
+        var failedResult = Result.Fail<List<Tenant>>("Something went wrong");
+        _mockMediator
+            .Setup(m => m.Send(It.IsAny<GetTenantListQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(failedResult);
+    }
+
+    private static void AssertTenantCardsRendered(IRenderedComponent<TenantList> cut)
+    {
+        var cards = cut.FindAll("div[data-testid='tenant-card']");
+        cards.Count.ShouldBe(2);
+        cards[0].TextContent.ShouldContain("Acme Corp");
+        cards[1].TextContent.ShouldContain("Fin Consult");
+    }
+
+    private static void AssertTenantCardDetails(IRenderedComponent<TenantList> cut)
+    {
+        var cards = cut.FindAll("div[data-testid='tenant-card']");
+        cards[0].TextContent.ShouldContain("Acme Corp");
+        cards[0].TextContent.ShouldContain(ExpectedEntityCardSubtitle);
+        cards[1].TextContent.ShouldContain("Fin Consult");
+        cards[1].TextContent.ShouldContain(ExpectedEntityCardSubtitle);
+    }
+
+    private static void ClickTenantSelectButton(IRenderedComponent<TenantList> cut)
+    {
+        var card = cut.Find("div[data-testid='tenant-card']");
+        var selectButton = card.QuerySelector("button");
+        selectButton.ShouldNotBeNull();
+        selectButton.Click();
+    }
+
+    private static void AssertEmptyTenantList(IRenderedComponent<TenantList> cut)
+    {
+        cut.FindAll("div[data-testid='loading-tenants']").ShouldBeEmpty();
+        cut.Find("div[data-testid='create-tenant-card']").TextContent.ShouldContain("Deploy New Tenant");
+        cut.FindAll("div[data-testid='tenant-card']").ShouldBeEmpty();
+    }
+
     private static List<Tenant> CreateTestTenants()
     {
         return
         [
-            new Tenant
-            {
-                Id = Guid.NewGuid(),
-                Name = "Acme Corp",
-                SystemName = "acme-corp",
-                Description = "Enterprise solutions provider"
-            },
-            new Tenant
-            {
-                Id = Guid.NewGuid(),
-                Name = "Fin Consult",
-                SystemName = "fin-consult",
-                Description = "Financial consulting services"
-            }
+            CreateTenant("Acme Corp", "acme-corp", "Enterprise solutions provider"),
+            CreateTenant("Fin Consult", "fin-consult", "Financial consulting services")
         ];
+    }
+
+    private static Tenant CreateTenant(string name, string systemName, string description)
+    {
+        return new Tenant
+        {
+            Id = Guid.NewGuid(),
+            Name = name,
+            SystemName = systemName,
+            Description = description
+        };
     }
 }

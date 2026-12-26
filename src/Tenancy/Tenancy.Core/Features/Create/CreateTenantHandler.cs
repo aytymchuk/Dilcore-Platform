@@ -1,8 +1,6 @@
 using AutoMapper;
-using Dilcore.MediatR.Abstractions;
 using Dilcore.Results.Abstractions;
 using Dilcore.Tenancy.Actors.Abstractions;
-using Dilcore.Tenancy.Domain;
 using FluentResults;
 
 namespace Dilcore.Tenancy.Core.Features.Create;
@@ -23,30 +21,51 @@ public class CreateTenantHandler : ICommandHandler<CreateTenantCommand, Tenant>
 
     public async Task<Result<Tenant>> Handle(CreateTenantCommand request, CancellationToken cancellationToken)
     {
-        // 1. Generate SystemName
-        if (string.IsNullOrWhiteSpace(request.Name))
+        var systemNameResult = ResolveSystemName(request.Name);
+        if (systemNameResult.IsFailed)
         {
-            return Result.Fail<Tenant>(new ValidationError("Name is required"));
+            return Result.Fail<Tenant>(systemNameResult.Errors);
         }
 
-        var systemName = Tenant.ToKebabCase(request.Name);
+        var grain = _grainFactory.GetGrain<ITenantGrain>(systemNameResult.Value);
+        var existsError = await EnsureTenantDoesNotExistAsync(grain);
+        if (existsError is not null)
+        {
+            return existsError;
+        }
+
+        return await CreateTenantAsync(grain, request);
+    }
+
+    private static Result<string> ResolveSystemName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return Result.Fail<string>(new ValidationError("Name is required"));
+        }
+
+        var systemName = Tenant.ToKebabCase(name);
         if (string.IsNullOrWhiteSpace(systemName))
         {
-            return Result.Fail<Tenant>(new ValidationError("Tenant name is invalid after normalization"));
+            return Result.Fail<string>(new ValidationError("Tenant name is invalid after normalization"));
         }
 
-        // 2. Validate Tenant Uniqueness
-        var grain = _grainFactory.GetGrain<ITenantGrain>(systemName);
+        return Result.Ok(systemName);
+    }
 
+    private static async Task<Result<Tenant>?> EnsureTenantDoesNotExistAsync(ITenantGrain grain)
+    {
         var existingTenant = await grain.GetAsync();
-
-        if (existingTenant is { IsCreated: true })
+        if (existingTenant is not { IsCreated: true })
         {
-            return Result.Fail<Tenant>(new ConflictError("Tenant already exists"));
+            return null;
         }
 
-        // 3. Create Tenant Grain
-        // The grain handles uniqueness check atomically inside CreateAsync.
+        return Result.Fail<Tenant>(new ConflictError("Tenant already exists"));
+    }
+
+    private async Task<Result<Tenant>> CreateTenantAsync(ITenantGrain grain, CreateTenantCommand request)
+    {
         var command = new CreateTenantGrainCommand
         {
             DisplayName = request.Name,
@@ -54,7 +73,11 @@ public class CreateTenantHandler : ICommandHandler<CreateTenantCommand, Tenant>
         };
 
         var result = await grain.CreateAsync(command);
+        return MapCreateResult(result);
+    }
 
+    private Result<Tenant> MapCreateResult(TenantCreationResult result)
+    {
         if (!result.IsSuccess)
         {
             return Result.Fail<Tenant>(new ConflictError(result?.ErrorMessage ?? "Failed to create tenant"));

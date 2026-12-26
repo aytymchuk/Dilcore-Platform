@@ -1,4 +1,3 @@
-using Dilcore.CorrelationId.Abstractions;
 using Microsoft.Extensions.Logging;
 
 namespace Dilcore.CorrelationId.Http.Extensions;
@@ -21,7 +20,7 @@ public sealed class CorrelationIdContextResolver : ICorrelationIdContextResolver
         IEnumerable<ICorrelationIdContextProvider> providers,
         ILogger<CorrelationIdContextResolver> logger)
     {
-        _providers = providers.OrderByDescending(p => p.Priority).ToList();
+        _providers = providers.OrderByDescending(GetProviderPriority).ToList();
         _logger = logger;
     }
 
@@ -38,18 +37,33 @@ public sealed class CorrelationIdContextResolver : ICorrelationIdContextResolver
 
     public bool TryResolve(out ICorrelationIdContext? correlationIdContext)
     {
-        foreach (var provider in _providers)
+        correlationIdContext = ResolveFromProviders();
+        return correlationIdContext is not null;
+    }
+
+    private ICorrelationIdContext? ResolveFromProviders()
+    {
+        return _providers
+            .Select(TryResolveProvider)
+            .FirstOrDefault(context => context is not null);
+    }
+
+    private ICorrelationIdContext? TryResolveProvider(ICorrelationIdContextProvider provider)
+    {
+        var context = provider.GetCorrelationIdContext();
+        if (!IsUsableCorrelationIdContext(context))
         {
-            var context = provider.GetCorrelationIdContext();
-            if (context != null && !string.IsNullOrWhiteSpace(context.CorrelationId))
-            {
-                _logger.LogCorrelationIdResolved(provider.GetType().Name, context.CorrelationId);
-                correlationIdContext = context;
-                return true;
-            }
+            return null;
         }
 
-        correlationIdContext = null;
-        return false;
+        _logger.LogCorrelationIdResolved(provider.GetType().Name, context!.CorrelationId);
+        return context;
+    }
+
+    private static int GetProviderPriority(ICorrelationIdContextProvider provider) => provider.Priority;
+
+    private static bool IsUsableCorrelationIdContext(ICorrelationIdContext? context)
+    {
+        return context != null && !string.IsNullOrWhiteSpace(context.CorrelationId);
     }
 }

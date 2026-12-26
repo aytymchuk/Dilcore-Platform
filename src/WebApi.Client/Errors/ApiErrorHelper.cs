@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text.Json;
 using Dilcore.Results.Abstractions;
-using Refit;
 
 namespace Dilcore.WebApi.Client.Errors;
 
@@ -10,43 +9,61 @@ namespace Dilcore.WebApi.Client.Errors;
 /// </summary>
 internal static class ApiErrorHelper
 {
+    private static readonly JsonSerializerOptions ProblemDetailsJsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
     /// <summary>
     /// Parses an ApiException and extracts ProblemDetails information.
     /// </summary>
-    public static async Task<ApiError> ParseApiException(ApiException apiException)
+    public static Task<ApiError> ParseApiExceptionAsync(ApiException apiException)
     {
-        var statusCode = (int)apiException.StatusCode;
-
-        // Try to parse ProblemDetails from response content
-        if (!string.IsNullOrEmpty(apiException.Content))
+        var parsed = TryParseProblemDetails(apiException);
+        if (parsed is not null)
         {
-            try
-            {
-                var problemDetails = JsonSerializer.Deserialize<ProblemDetailsResponse>(
-                    apiException.Content,
-                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-
-                if (problemDetails != null)
-                {
-                    return ApiError.FromStatusCode(
-                        statusCode,
-                        problemDetails.Title,
-                        problemDetails.Detail,
-                        problemDetails.Instance,
-                        problemDetails.ErrorCode,
-                        problemDetails.TraceId,
-                        problemDetails.Timestamp,
-                        problemDetails.Extensions);
-                }
-            }
-            catch (JsonException)
-            {
-                // If parsing fails, fall through to default error
-            }
+            return Task.FromResult(parsed);
         }
 
-        // Create default error from status code and exception message
-        return ApiError.FromStatusCode(statusCode, detail: apiException.Message);
+        return Task.FromResult(ApiError.FromStatusCode((int)apiException.StatusCode, detail: apiException.Message));
+    }
+
+    private static ApiError? TryParseProblemDetails(ApiException apiException)
+    {
+        if (string.IsNullOrEmpty(apiException.Content))
+        {
+            return null;
+        }
+
+        try
+        {
+            return CreateFromProblemDetails(apiException);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static ApiError? CreateFromProblemDetails(ApiException apiException)
+    {
+        var problemDetails = JsonSerializer.Deserialize<ProblemDetailsResponse>(
+            apiException.Content!, ProblemDetailsJsonOptions);
+
+        if (problemDetails is null)
+        {
+            return null;
+        }
+
+        return ApiError.FromStatusCode(
+            (int)apiException.StatusCode,
+            problemDetails.Title,
+            problemDetails.Detail,
+            problemDetails.Instance,
+            problemDetails.ErrorCode,
+            problemDetails.TraceId,
+            problemDetails.Timestamp,
+            problemDetails.Extensions);
     }
 
     /// <summary>
@@ -101,19 +118,5 @@ internal static class ApiErrorHelper
             ProblemDetailsConstants.UnexpectedError,
             ErrorType.Unexpected,
             (int)HttpStatusCode.InternalServerError);
-    }
-
-    private class ProblemDetailsResponse
-    {
-        public string? Type { get; set; }
-        public string? Title { get; set; }
-        public int? Status { get; set; }
-        public string? Detail { get; set; }
-        public string? Instance { get; set; }
-        public string? TraceId { get; set; }
-        public string? ErrorCode { get; set; }
-        public DateTime? Timestamp { get; set; }
-        [System.Text.Json.Serialization.JsonExtensionData]
-        public Dictionary<string, object>? Extensions { get; set; }
     }
 }

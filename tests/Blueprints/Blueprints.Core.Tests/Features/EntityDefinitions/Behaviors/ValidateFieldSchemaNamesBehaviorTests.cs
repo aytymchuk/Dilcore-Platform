@@ -3,9 +3,6 @@ using Dilcore.Blueprints.Core.Features.EntityDefinitions.Behaviors;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Create;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Update;
 using Dilcore.Blueprints.Domain;
-using Dilcore.Blueprints.Domain.Entities;
-using FluentAssertions;
-using FluentResults;
 
 namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.Behaviors;
 
@@ -15,7 +12,7 @@ public class ValidateFieldSchemaNamesBehaviorTests
     private ValidateFieldSchemaNamesBehavior<UpdateEntityDefinitionCommand> _updateBehavior = null!;
     private bool _nextCalled;
 
-    private Task<Result<EntityDefinition>> Next(CancellationToken cancellationToken)
+    private Task<Result<EntityDefinition>> NextAsync(CancellationToken cancellationToken)
     {
         _nextCalled = true;
         return Task.FromResult(Result.Ok(new EntityDefinition { DisplayName = "Test" }));
@@ -38,7 +35,7 @@ public class ValidateFieldSchemaNamesBehaviorTests
             Fields = [new FieldDefinitionParameters { DisplayName = "Name", Type = "string", SchemaName = "firstName" }]
         };
 
-        var result = await _createBehavior.Handle(command, Next, CancellationToken.None);
+        var result = await _createBehavior.Handle(command, NextAsync, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         _nextCalled.Should().BeTrue();
@@ -58,7 +55,7 @@ public class ValidateFieldSchemaNamesBehaviorTests
             ]
         };
 
-        var result = await _createBehavior.Handle(command, Next, CancellationToken.None);
+        var result = await _createBehavior.Handle(command, NextAsync, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         _nextCalled.Should().BeTrue();
@@ -75,7 +72,7 @@ public class ValidateFieldSchemaNamesBehaviorTests
             Fields = [new FieldDefinitionParameters { DisplayName = "Field", Type = "string", SchemaName = schemaName }]
         };
 
-        var result = await _createBehavior.Handle(command, Next, CancellationToken.None);
+        var result = await _createBehavior.Handle(command, NextAsync, CancellationToken.None);
 
         result.IsFailed.Should().BeTrue();
         result.Errors.Should().ContainSingle()
@@ -94,7 +91,7 @@ public class ValidateFieldSchemaNamesBehaviorTests
             Fields = [new FieldDefinitionParameters { DisplayName = "Field", Type = "string", SchemaName = schemaName }]
         };
 
-        var result = await _createBehavior.Handle(command, Next, CancellationToken.None);
+        var result = await _createBehavior.Handle(command, NextAsync, CancellationToken.None);
 
         result.IsFailed.Should().BeTrue();
         result.Errors.Should().ContainSingle()
@@ -112,7 +109,7 @@ public class ValidateFieldSchemaNamesBehaviorTests
             Fields = [new FieldDefinitionParameters { DisplayName = "Field", Type = "string", SchemaName = schemaName }]
         };
 
-        var result = await _createBehavior.Handle(command, Next, CancellationToken.None);
+        var result = await _createBehavior.Handle(command, NextAsync, CancellationToken.None);
 
         result.IsFailed.Should().BeTrue();
         _nextCalled.Should().BeFalse();
@@ -129,7 +126,7 @@ public class ValidateFieldSchemaNamesBehaviorTests
             Fields = [new FieldDefinitionParameters { DisplayName = "Field", Type = "string", SchemaName = schemaName }]
         };
 
-        var result = await _createBehavior.Handle(command, Next, CancellationToken.None);
+        var result = await _createBehavior.Handle(command, NextAsync, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         _nextCalled.Should().BeTrue();
@@ -138,25 +135,9 @@ public class ValidateFieldSchemaNamesBehaviorTests
     [Test]
     public async Task Handle_WhenNestedFieldHasInvalidSchemaName_ShouldReturnValidationError()
     {
-        var command = new CreateEntityDefinitionCommand
-        {
-            DisplayName = "Test",
-            Fields =
-            [
-                new FieldDefinitionParameters
-                {
-                    DisplayName = "Address",
-                    Type = "object",
-                    SchemaName = "address",
-                    Fields =
-                    [
-                        new FieldDefinitionParameters { DisplayName = "City", Type = "string", SchemaName = "123city" }
-                    ]
-                }
-            ]
-        };
+        var command = CreateNestedInvalidSchemaCommand();
 
-        var result = await _createBehavior.Handle(command, Next, CancellationToken.None);
+        var result = await _createBehavior.Handle(command, NextAsync, CancellationToken.None);
 
         result.IsFailed.Should().BeTrue();
         result.Errors.Should().ContainSingle()
@@ -174,7 +155,7 @@ public class ValidateFieldSchemaNamesBehaviorTests
             Fields = [new FieldDefinitionParameters { DisplayName = "Field", Type = "string", SchemaName = "123invalid" }]
         };
 
-        var result = await _updateBehavior.Handle(command, Next, CancellationToken.None);
+        var result = await _updateBehavior.Handle(command, NextAsync, CancellationToken.None);
 
         result.IsFailed.Should().BeTrue();
         result.Errors.Should().ContainSingle()
@@ -192,7 +173,7 @@ public class ValidateFieldSchemaNamesBehaviorTests
             Fields = [new FieldDefinitionParameters { DisplayName = "Name", Type = "string", SchemaName = "firstName" }]
         };
 
-        var result = await _updateBehavior.Handle(command, Next, CancellationToken.None);
+        var result = await _updateBehavior.Handle(command, NextAsync, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         _nextCalled.Should().BeTrue();
@@ -207,9 +188,30 @@ public class ValidateFieldSchemaNamesBehaviorTests
             Fields = []
         };
 
-        var result = await _createBehavior.Handle(command, Next, CancellationToken.None);
+        var result = await _createBehavior.Handle(command, NextAsync, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         _nextCalled.Should().BeTrue();
+    }
+
+    private static CreateEntityDefinitionCommand CreateNestedInvalidSchemaCommand()
+    {
+        return new CreateEntityDefinitionCommand
+        {
+            DisplayName = "Test",
+            Fields =
+            [
+                new FieldDefinitionParameters
+                {
+                    DisplayName = "Address",
+                    Type = "object",
+                    SchemaName = "address",
+                    Fields =
+                    [
+                        new FieldDefinitionParameters { DisplayName = "City", Type = "string", SchemaName = "123city" }
+                    ]
+                }
+            ]
+        };
     }
 }

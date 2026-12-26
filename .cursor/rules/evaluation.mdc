@@ -1,0 +1,6 @@
+---
+description: Mandatory evaluation after every Dilcore code change
+alwaysApply: true
+---
+
+Read and follow `.rules/evaluation.md` in full after every code change. That file is the canonical HOW for build, test, review, failure handling, and reporting.

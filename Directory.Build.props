@@ -5,5 +5,13 @@
     <Nullable>enable</Nullable>
     <Deterministic>true</Deterministic>
     <RootNamespace>Dilcore.$(MSBuildProjectName)</RootNamespace>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Dilcore.Analyzers'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)tools\Dilcore.Analyzers\Dilcore.Analyzers.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+  </ItemGroup>
 </Project>

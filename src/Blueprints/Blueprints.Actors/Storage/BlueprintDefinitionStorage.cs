@@ -18,9 +18,9 @@ public sealed class BlueprintDefinitionStorage : IGrainStorage
     private static readonly Dictionary<Type, IStateStorageHandler> Handlers = new()
     {
         [typeof(EntityDefinitionState)] = new StateStorageHandler<EntityDefinitionState, EntityDefinition, IEntityDefinitionRepository>(
-            (repo, id) => repo.GetByIdAsync(id),
-            (repo, entity) => repo.StoreAsync(entity),
-            (repo, id) => repo.DeleteAsync(id))
+            ReadDefinitionAsync,
+            StoreDefinitionAsync,
+            DeleteDefinitionAsync)
     };
 
     public BlueprintDefinitionStorage(
@@ -40,30 +40,8 @@ public sealed class BlueprintDefinitionStorage : IGrainStorage
 
         _logger.LogReadingState(typeof(T).Name, id);
 
-        using var scope = _scopeFactory.CreateScope();
-        var result = await handler.ReadAsync(scope.ServiceProvider, _mapper, id);
-
-        if (result.IsFailed)
-        {
-            _logger.LogReadStateError(null, typeof(T).Name, id);
-            throw new InvalidOperationException(
-                $"Failed to read {typeof(T).Name} '{id}': {string.Join(", ", result.Errors.Select(e => e.Message))}");
-        }
-
-        if (result.Value is null)
-        {
-            _logger.LogStateNotFoundForRead(typeof(T).Name, id);
-            grainState.State = Activator.CreateInstance<T>();
-            grainState.RecordExists = false;
-            grainState.ETag = null;
-            return;
-        }
-
-        grainState.State = _mapper.Map<T>(result.Value);
-        grainState.RecordExists = true;
-        grainState.ETag = ((BaseDomain)result.Value).ETag.ToString();
-
-        _logger.LogStateLoaded(typeof(T).Name, id);
+        var result = await ReadFromStoreAsync(handler, id);
+        ApplyReadResult(typeof(T).Name, id, grainState, result);
     }
 
     public async Task WriteStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState)
@@ -74,22 +52,8 @@ public sealed class BlueprintDefinitionStorage : IGrainStorage
         _logger.LogWritingState(typeof(T).Name, id);
 
         var domainEntity = handler.MapToDomain(_mapper, grainState.State!);
-
-        using var scope = _scopeFactory.CreateScope();
-        var result = await handler.WriteAsync(scope.ServiceProvider, _mapper, domainEntity);
-
-        if (result.IsFailed)
-        {
-            _logger.LogWriteStateError(null, typeof(T).Name, id);
-            throw new InvalidOperationException(
-                $"Failed to write {typeof(T).Name} '{id}': {string.Join(", ", result.Errors.Select(e => e.Message))}");
-        }
-
-        grainState.State = _mapper.Map<T>(result.Value);
-        grainState.RecordExists = true;
-        grainState.ETag = ((BaseDomain)result.Value).ETag.ToString();
-
-        _logger.LogStateWritten(typeof(T).Name, id);
+        var result = await WriteToStoreAsync(handler, domainEntity);
+        ApplyWriteResult(typeof(T).Name, id, grainState, result);
     }
 
     public async Task ClearStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState)
@@ -99,85 +63,105 @@ public sealed class BlueprintDefinitionStorage : IGrainStorage
 
         _logger.LogClearingState(typeof(T).Name, id);
 
-        using var scope = _scopeFactory.CreateScope();
-        var result = await handler.DeleteAsync(scope.ServiceProvider, id);
+        var result = await DeleteFromStoreAsync(handler, id);
+        ApplyClearResult(typeof(T).Name, id, grainState, result);
+    }
 
-        if (result.IsFailed)
+    private async Task<Result<BaseDomain?>> ReadFromStoreAsync(IStateStorageHandler handler, Guid id)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        return await handler.ReadAsync(scope.ServiceProvider, _mapper, id);
+    }
+
+    private async Task<Result<BaseDomain>> WriteToStoreAsync(IStateStorageHandler handler, BaseDomain domainEntity)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        return await handler.WriteAsync(scope.ServiceProvider, _mapper, domainEntity);
+    }
+
+    private async Task<Result> DeleteFromStoreAsync(IStateStorageHandler handler, Guid id)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        return await handler.DeleteAsync(scope.ServiceProvider, id);
+    }
+
+    private void ApplyReadResult<T>(string stateTypeName, Guid id, IGrainState<T> grainState, Result<BaseDomain?> result)
+    {
+        ThrowIfFailed(result, stateTypeName, id, "read", _logger.LogReadStateError);
+
+        if (result.Value is null)
         {
-            _logger.LogClearStateError(null, typeof(T).Name, id);
-            throw new InvalidOperationException(
-                $"Failed to clear {typeof(T).Name} '{id}': {string.Join(", ", result.Errors.Select(e => e.Message))}");
+            _logger.LogStateNotFoundForRead(stateTypeName, id);
+            SetMissingState(grainState);
+            return;
         }
 
+        SetLoadedState(grainState, result.Value);
+        _logger.LogStateLoaded(stateTypeName, id);
+    }
+
+    private void ApplyWriteResult<T>(string stateTypeName, Guid id, IGrainState<T> grainState, Result<BaseDomain> result)
+    {
+        ThrowIfFailed(result, stateTypeName, id, "write", _logger.LogWriteStateError);
+        SetLoadedState(grainState, result.Value);
+        _logger.LogStateWritten(stateTypeName, id);
+    }
+
+    private void ApplyClearResult<T>(string stateTypeName, Guid id, IGrainState<T> grainState, Result result)
+    {
+        ThrowIfFailed(result, stateTypeName, id, "clear", _logger.LogClearStateError);
+        SetMissingState(grainState);
+    }
+
+    private void SetLoadedState<T>(IGrainState<T> grainState, BaseDomain value)
+    {
+        grainState.State = _mapper.Map<T>(value);
+        grainState.RecordExists = true;
+        grainState.ETag = value.ETag.ToString();
+    }
+
+    private static void SetMissingState<T>(IGrainState<T> grainState)
+    {
         grainState.State = Activator.CreateInstance<T>();
         grainState.RecordExists = false;
         grainState.ETag = null;
     }
 
+    private static void ThrowIfFailed(
+        ResultBase result,
+        string stateTypeName,
+        Guid id,
+        string operation,
+        Action<Exception?, string, Guid> logError)
+    {
+        if (result.IsSuccess)
+        {
+            return;
+        }
+
+        logError(null, stateTypeName, id);
+        throw new InvalidOperationException(
+            $"Failed to {operation} {stateTypeName} '{id}': {string.Join(", ", result.Errors.Select(GetErrorMessage))}");
+    }
+
+    private static Task<Result<EntityDefinition?>> ReadDefinitionAsync(IEntityDefinitionRepository repository, Guid id) =>
+        repository.GetByIdAsync(id);
+
+    private static Task<Result<EntityDefinition>> StoreDefinitionAsync(IEntityDefinitionRepository repository, EntityDefinition entity) =>
+        repository.StoreAsync(entity);
+
+    private static Task<Result> DeleteDefinitionAsync(IEntityDefinitionRepository repository, Guid id) =>
+        repository.DeleteAsync(id);
+
+    private static string GetErrorMessage(IError error) => error.Message;
+
     private static IStateStorageHandler ResolveHandler(Type stateType)
     {
         if (!Handlers.TryGetValue(stateType, out var handler))
+        {
             throw new InvalidOperationException($"No storage handler registered for state type '{stateType.Name}'.");
+        }
 
         return handler;
-    }
-}
-
-internal interface IStateStorageHandler
-{
-    Task<Result<BaseDomain?>> ReadAsync(IServiceProvider services, IMapper mapper, Guid id);
-    BaseDomain MapToDomain(IMapper mapper, object state);
-    Task<Result<BaseDomain>> WriteAsync(IServiceProvider services, IMapper mapper, BaseDomain entity);
-    Task<Result> DeleteAsync(IServiceProvider services, Guid id);
-}
-
-internal sealed class StateStorageHandler<TState, TDomain, TRepository>
-    : IStateStorageHandler
-    where TDomain : BaseDomain
-    where TRepository : notnull
-{
-    private readonly Func<TRepository, Guid, Task<Result<TDomain?>>> _read;
-    private readonly Func<TRepository, TDomain, Task<Result<TDomain>>> _write;
-    private readonly Func<TRepository, Guid, Task<Result>>? _delete;
-
-    public StateStorageHandler(
-        Func<TRepository, Guid, Task<Result<TDomain?>>> read,
-        Func<TRepository, TDomain, Task<Result<TDomain>>> write,
-        Func<TRepository, Guid, Task<Result>>? delete = null)
-    {
-        _read = read;
-        _write = write;
-        _delete = delete;
-    }
-
-    public async Task<Result<BaseDomain?>> ReadAsync(IServiceProvider services, IMapper mapper, Guid id)
-    {
-        var repository = services.GetRequiredService<TRepository>();
-        var result = await _read(repository, id);
-
-        return result.IsSuccess
-            ? Result.Ok<BaseDomain?>(result.Value)
-            : Result.Fail<BaseDomain?>(result.Errors);
-    }
-
-    public BaseDomain MapToDomain(IMapper mapper, object state) =>
-        mapper.Map<TDomain>((TState)state);
-
-    public async Task<Result<BaseDomain>> WriteAsync(IServiceProvider services, IMapper mapper, BaseDomain entity)
-    {
-        var repository = services.GetRequiredService<TRepository>();
-        var result = await _write(repository, (TDomain)entity);
-
-        return result.IsSuccess
-            ? Result.Ok<BaseDomain>(result.Value)
-            : Result.Fail<BaseDomain>(result.Errors);
-    }
-
-    public async Task<Result> DeleteAsync(IServiceProvider services, Guid id)
-    {
-        if (_delete is null)
-            return Result.Fail($"Delete not configured for {typeof(TState).Name}.");
-        var repository = services.GetRequiredService<TRepository>();
-        return await _delete(repository, id);
     }
 }

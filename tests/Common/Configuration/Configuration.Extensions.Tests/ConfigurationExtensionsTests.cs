@@ -11,7 +11,6 @@ public class ConfigurationExtensionsTests
     [Test]
     public void RegisterConfiguration_Should_Bind_Configuration_To_Options()
     {
-        // Arrange
         var services = new ServiceCollection();
         var configBuilder = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -20,13 +19,9 @@ public class ConfigurationExtensionsTests
                 {"TestConfig:Number", "42"}
             });
         var configuration = configBuilder.Build();
-
-        // Act
         services.RegisterConfiguration<TestConfig>(configuration);
         using var provider = services.BuildServiceProvider();
         var options = provider.GetRequiredService<IOptions<TestConfig>>().Value;
-
-        // Assert
         options.Value.ShouldBe("SomeValue");
         options.Number.ShouldBe(42);
     }
@@ -72,13 +67,12 @@ public class ConfigurationExtensionsTests
         var configuration = new ConfigurationBuilder().Build();
 
         // Act & Assert
-        Should.Throw<InvalidOperationException>(() => configuration.GetRequiredSettings<TestConfig>())
+        Should.Throw<InvalidOperationException>(GetMissingRequiredSettings)
             .Message.ShouldContain("Required configuration section 'TestConfig' is missing");
-    }
 
-    private class TestConfig
-    {
-        public string Value { get; set; } = string.Empty;
-        public int Number { get; set; }
+        TestConfig GetMissingRequiredSettings()
+        {
+            return configuration.GetRequiredSettings<TestConfig>();
+        }
     }
 }

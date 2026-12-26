@@ -1,9 +1,9 @@
-using Dilcore.Identity.Store.Entities;
 using Dilcore.MongoDb.Migrations;
 using Dilcore.MongoDB.Abstractions;
 using Dilcore.MongoDB.Abstractions.Keys;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using MongoDB.Driver;
 
 namespace Dilcore.Identity.Store;
 
@@ -24,18 +24,22 @@ internal sealed class UserCollectionIndexInitializer : IHostedService
             new MongoDocumentBindingKey(MongoDbExtensions.UsersCollectionName),
             cancellationToken);
 
-        if (collection.IsFailed)
+        var users = ResolveCollection(collection);
+        await users.Indexes.DropIndexesIfExistAsync(MongoDbExtensions.LegacyIndexNames, cancellationToken);
+        await users.Indexes.CreateManyAsync(MongoDbExtensions.CreateIndexes(), cancellationToken);
+    }
+
+    private static IMongoCollection<UserDocument> ResolveCollection(FluentResults.Result<IMongoCollection<UserDocument>> collection)
+    {
+        if (collection.IsSuccess)
         {
-            var message = collection.Errors.Count > 0
-                ? collection.Errors[0].Message
-                : "Failed to resolve the users collection.";
-            throw new InvalidOperationException(message);
+            return collection.Value;
         }
 
-        await collection.Value.Indexes.DropIndexesIfExistAsync(
-            MongoDbExtensions.LegacyIndexNames,
-            cancellationToken);
-        await collection.Value.Indexes.CreateManyAsync(MongoDbExtensions.CreateIndexes(), cancellationToken);
+        var message = collection.Errors.Count > 0
+            ? collection.Errors[0].Message
+            : "Failed to resolve the users collection.";
+        throw new InvalidOperationException(message);
     }
 
     public Task StopAsync(CancellationToken cancellationToken)

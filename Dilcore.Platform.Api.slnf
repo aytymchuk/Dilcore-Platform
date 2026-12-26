@@ -96,7 +96,9 @@
       "tests/Blueprints/Blueprints.Store.Tests/Blueprints.Store.Tests.csproj",
       "tests/Blueprints/Blueprints.WebApi.Tests/Blueprints.WebApi.Tests.csproj",
       "tests/WebApi/WebApi.IntegrationTests/WebApi.IntegrationTests.csproj",
-      "tests/WebApi/WebApi.Tests/WebApi.Tests.csproj"
+      "tests/WebApi/WebApi.Tests/WebApi.Tests.csproj",
+      "tools/Dilcore.Analyzers/Dilcore.Analyzers.csproj",
+      "tests/Analyzers/Dilcore.Analyzers.Tests/Dilcore.Analyzers.Tests.csproj"
     ]
   }
 }

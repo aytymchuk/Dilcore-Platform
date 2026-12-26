@@ -19,4 +19,3 @@ public partial class EntityPrimaryButton
     [Parameter(CaptureUnmatchedValues = true)]
     public Dictionary<string, object> AdditionalAttributes { get; set; } = new();
 }
-

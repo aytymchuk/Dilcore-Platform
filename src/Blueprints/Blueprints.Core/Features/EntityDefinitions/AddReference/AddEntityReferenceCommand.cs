@@ -1,6 +1,3 @@
-using Dilcore.Blueprints.Domain.Entities;
-using Dilcore.MediatR.Abstractions;
-
 namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.AddReference;
 
 public record AddEntityReferenceCommand : ICommand<EntityDefinition>

@@ -1,17 +1,12 @@
 using System.Net;
 using Dilcore.Identity.Store;
-using Dilcore.Identity.Store.Entities;
 using Dilcore.MongoDB.Abstractions;
 using Dilcore.MongoDB.Abstractions.Keys;
-using FluentAssertions;
-using FluentResults;
 using Microsoft.Extensions.DependencyInjection;
 using MongoDB.Bson;
-using MongoDB.Driver;
 using MongoDB.Driver.Core.Clusters;
 using MongoDB.Driver.Core.Connections;
 using MongoDB.Driver.Core.Servers;
-using Moq;
 
 namespace Dilcore.Identity.Store.Tests;
 
@@ -23,16 +18,7 @@ public class UserCollectionIndexInitializerTests
     {
         var (sut, indexes) = CreateInitializer();
         var order = new List<string>();
-        indexes
-            .Setup(x => x.DropOneAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .Callback<string, CancellationToken>((name, _) => order.Add($"drop:{name}"))
-            .Returns(Task.CompletedTask);
-        indexes
-            .Setup(x => x.CreateManyAsync(
-                It.IsAny<IEnumerable<CreateIndexModel<UserDocument>>>(),
-                It.IsAny<CancellationToken>()))
-            .Callback(() => order.Add("create"))
-            .ReturnsAsync(["users_identity_id", "users_email"]);
+        SetupIndexOrderTracking(indexes, order);
 
         await sut.StartAsync(CancellationToken.None);
 
@@ -47,14 +33,8 @@ public class UserCollectionIndexInitializerTests
             .Setup(x => x.DropOneAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(CreateIndexNotFoundException());
 
-        var start = async () => await sut.StartAsync(CancellationToken.None);
-
-        await start.Should().NotThrowAsync();
-        indexes.Verify(
-            x => x.CreateManyAsync(
-                It.IsAny<IEnumerable<CreateIndexModel<UserDocument>>>(),
-                It.IsAny<CancellationToken>()),
-            Times.Once);
+        await StartShouldNotThrowAsync(sut);
+        VerifyIndexesCreated(indexes, Times.Once());
     }
 
     [Test]
@@ -65,17 +45,20 @@ public class UserCollectionIndexInitializerTests
             .Setup(x => x.DropOneAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("drop failed"));
 
-        var start = async () => await sut.StartAsync(CancellationToken.None);
-
-        await start.Should().ThrowAsync<InvalidOperationException>().WithMessage("drop failed");
-        indexes.Verify(
-            x => x.CreateManyAsync(
-                It.IsAny<IEnumerable<CreateIndexModel<UserDocument>>>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
+        await StartShouldThrowDropFailedAsync(sut);
+        VerifyIndexesCreated(indexes, Times.Never());
     }
 
     private static (UserCollectionIndexInitializer Initializer, Mock<IMongoIndexManager<UserDocument>> Indexes) CreateInitializer()
+    {
+        var indexes = CreateIndexesMock();
+        var collection = new Mock<IMongoCollection<UserDocument>>();
+        collection.SetupGet(x => x.Indexes).Returns(indexes.Object);
+        var sut = new UserCollectionIndexInitializer(CreateScopeFactory(collection.Object));
+        return (sut, indexes);
+    }
+
+    private static Mock<IMongoIndexManager<UserDocument>> CreateIndexesMock()
     {
         var indexes = new Mock<IMongoIndexManager<UserDocument>>();
         indexes
@@ -86,23 +69,20 @@ public class UserCollectionIndexInitializerTests
         indexes
             .Setup(x => x.DropOneAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
+        return indexes;
+    }
 
-        var collection = new Mock<IMongoCollection<UserDocument>>();
-        collection.SetupGet(x => x.Indexes).Returns(indexes.Object);
-
+    private static IServiceScopeFactory CreateScopeFactory(IMongoCollection<UserDocument> collection)
+    {
         var factory = new Mock<IMongoDbCollectionFactory>();
         factory
             .Setup(x => x.GetCollectionAsync<UserDocument>(
                 It.IsAny<MongoDocumentBindingKey>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Ok(collection.Object));
-
+            .ReturnsAsync(Result.Ok(collection));
         var services = new ServiceCollection();
         services.AddSingleton(factory.Object);
-        var provider = services.BuildServiceProvider();
-        var sut = new UserCollectionIndexInitializer(provider.GetRequiredService<IServiceScopeFactory>());
-
-        return (sut, indexes);
+        return services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
     }
 
     private static MongoCommandException CreateIndexNotFoundException()
@@ -118,5 +98,76 @@ public class UserCollectionIndexInitializerTests
         };
 
         return new MongoCommandException(connectionId, "index not found", command, result);
+    }
+
+    private static void SetupIndexOrderTracking(
+        Mock<IMongoIndexManager<UserDocument>> indexes,
+        List<string> order)
+    {
+        void RecordDrop(string name, CancellationToken _)
+        {
+            order.Add($"drop:{name}");
+        }
+
+        void RecordCreate()
+        {
+            order.Add("create");
+        }
+
+        SetupDropTracking(indexes, RecordDrop);
+        SetupCreateTracking(indexes, RecordCreate);
+    }
+
+    private static void SetupDropTracking(
+        Mock<IMongoIndexManager<UserDocument>> indexes,
+        Action<string, CancellationToken> recordDrop)
+    {
+        indexes
+            .Setup(x => x.DropOneAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback(recordDrop)
+            .Returns(Task.CompletedTask);
+    }
+
+    private static void SetupCreateTracking(
+        Mock<IMongoIndexManager<UserDocument>> indexes,
+        Action recordCreate)
+    {
+        indexes
+            .Setup(x => x.CreateManyAsync(
+                It.IsAny<IEnumerable<CreateIndexModel<UserDocument>>>(),
+                It.IsAny<CancellationToken>()))
+            .Callback(recordCreate)
+            .ReturnsAsync(["users_identity_id", "users_email"]);
+    }
+
+    private static async Task StartShouldNotThrowAsync(UserCollectionIndexInitializer sut)
+    {
+        Task StartAsync()
+        {
+            return sut.StartAsync(CancellationToken.None);
+        }
+
+        Func<Task> start = StartAsync;
+        await start.Should().NotThrowAsync();
+    }
+
+    private static async Task StartShouldThrowDropFailedAsync(UserCollectionIndexInitializer sut)
+    {
+        Task StartAsync()
+        {
+            return sut.StartAsync(CancellationToken.None);
+        }
+
+        Func<Task> start = StartAsync;
+        await start.Should().ThrowAsync<InvalidOperationException>().WithMessage("drop failed");
+    }
+
+    private static void VerifyIndexesCreated(Mock<IMongoIndexManager<UserDocument>> indexes, Times times)
+    {
+        indexes.Verify(
+            x => x.CreateManyAsync(
+                It.IsAny<IEnumerable<CreateIndexModel<UserDocument>>>(),
+                It.IsAny<CancellationToken>()),
+            times);
     }
 }

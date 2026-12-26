@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Logging;
-
 namespace Dilcore.MediatR.Extensions;
 
 internal static partial class LoggerExtensions

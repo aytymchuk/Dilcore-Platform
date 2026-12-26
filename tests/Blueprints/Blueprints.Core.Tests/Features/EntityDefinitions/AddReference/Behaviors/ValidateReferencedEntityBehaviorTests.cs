@@ -1,10 +1,5 @@
-using Dilcore.Blueprints.Actors.Abstractions;
-using Dilcore.Blueprints.Domain.Entities;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.AddReference;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.AddReference.Behaviors;
-using FluentAssertions;
-using FluentResults;
-using Moq;
 
 namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.AddReference.Behaviors;
 
@@ -28,27 +23,11 @@ public class ValidateReferencedEntityBehaviorTests
     public async Task Handle_WhenReferencedEntityExists_ShouldCallNext()
     {
         var relatedId = Guid.CreateVersion7();
-        var command = new AddEntityReferenceCommand
-        {
-            EntityDefinitionId = Guid.CreateVersion7(),
-            ReferenceType = EntityReferenceType.OneToOne,
-            RelatedEntityDefinitionId = relatedId
-        };
+        var command = CreateCommand(relatedId, EntityReferenceType.OneToOne);
 
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(relatedId))
-            .Returns(_relatedGrainMock.Object);
+        SetupRelatedGrain(relatedId, CreateRelatedDto(relatedId));
 
-        _relatedGrainMock
-            .Setup(x => x.GetAsync())
-            .ReturnsAsync(new EntityDefinitionGrainDto
-            {
-                Id = relatedId,
-                SchemaName = "customer",
-                DisplayName = "Customer"
-            });
-
-        var result = await _sut.Handle(command, Next, CancellationToken.None);
+        var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         _nextCalled.Should().BeTrue();
@@ -58,22 +37,11 @@ public class ValidateReferencedEntityBehaviorTests
     public async Task Handle_WhenReferencedEntityDoesNotExist_ShouldReturnValidationError()
     {
         var relatedId = Guid.CreateVersion7();
-        var command = new AddEntityReferenceCommand
-        {
-            EntityDefinitionId = Guid.CreateVersion7(),
-            ReferenceType = EntityReferenceType.OneToMany,
-            RelatedEntityDefinitionId = relatedId
-        };
+        var command = CreateCommand(relatedId, EntityReferenceType.OneToMany);
 
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(relatedId))
-            .Returns(_relatedGrainMock.Object);
+        SetupRelatedGrain(relatedId, null);
 
-        _relatedGrainMock
-            .Setup(x => x.GetAsync())
-            .ReturnsAsync((EntityDefinitionGrainDto?)null);
-
-        var result = await _sut.Handle(command, Next, CancellationToken.None);
+        var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
         result.IsFailed.Should().BeTrue();
         result.Errors.Should().ContainSingle()
@@ -81,9 +49,40 @@ public class ValidateReferencedEntityBehaviorTests
         _nextCalled.Should().BeFalse();
     }
 
-    private Task<Result<EntityDefinition>> Next(CancellationToken _)
+    private Task<Result<EntityDefinition>> NextAsync(CancellationToken _)
     {
         _nextCalled = true;
         return Task.FromResult(Result.Ok(new EntityDefinition(fields: null, references: null) { DisplayName = "Test" }));
+    }
+
+    private void SetupRelatedGrain(Guid relatedId, EntityDefinitionGrainDto? dto)
+    {
+        _grainFactoryMock
+            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(relatedId))
+            .Returns(_relatedGrainMock.Object);
+
+        _relatedGrainMock
+            .Setup(x => x.GetAsync())
+            .ReturnsAsync(dto);
+    }
+
+    private static AddEntityReferenceCommand CreateCommand(Guid relatedId, EntityReferenceType referenceType)
+    {
+        return new AddEntityReferenceCommand
+        {
+            EntityDefinitionId = Guid.CreateVersion7(),
+            ReferenceType = referenceType,
+            RelatedEntityDefinitionId = relatedId
+        };
+    }
+
+    private static EntityDefinitionGrainDto CreateRelatedDto(Guid relatedId)
+    {
+        return new EntityDefinitionGrainDto
+        {
+            Id = relatedId,
+            SchemaName = "customer",
+            DisplayName = "Customer"
+        };
     }
 }

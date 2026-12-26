@@ -1,6 +1,3 @@
-using Dilcore.MultiTenant.Abstractions;
-using Microsoft.Extensions.Logging;
-
 namespace Dilcore.MultiTenant.Orleans.Extensions;
 
 /// <summary>
@@ -25,29 +22,48 @@ public sealed class TenantOutgoingGrainCallFilter : IOutgoingGrainCallFilter
     /// </summary>
     public async Task Invoke(IOutgoingGrainCallContext context)
     {
-        // Try to resolve tenant context from the current execution context
-        if (_tenantContextResolver.TryResolve(out var tenantContext) && tenantContext is not null)
-        {
-            // Set tenant context in Orleans RequestContext for propagation
-            OrleansTenantContextAccessor.SetTenantContext(tenantContext);
-
-            _logger.LogTenantContextPropagated(
-                context.Grain?.GetType().Name ?? "Unknown",
-                context.InterfaceMethod?.Name ?? "Unknown",
-                tenantContext.Name,
-                tenantContext.StorageIdentifier);
-        }
-        else
-        {
-            // Clear any stale tenant context to prevent leakage between calls
-            OrleansTenantContextAccessor.SetTenantContext(null);
-
-            _logger.LogTenantContextNotPropagated(
-                context.Grain?.GetType().Name ?? "Unknown",
-                context.InterfaceMethod?.Name ?? "Unknown");
-        }
+        PropagateTenantContext(context);
 
         // Continue with the grain call
         await context.Invoke();
+    }
+
+    private void PropagateTenantContext(IOutgoingGrainCallContext context)
+    {
+        // Try to resolve tenant context from the current execution context
+        if (TryGetTenantContext(out var tenantContext))
+        {
+            SetAndLogPropagated(context, tenantContext!);
+            return;
+        }
+
+        ClearAndLogNotPropagated(context);
+    }
+
+    private bool TryGetTenantContext(out ITenantContext? tenantContext)
+    {
+        return _tenantContextResolver.TryResolve(out tenantContext) && tenantContext is not null;
+    }
+
+    private void SetAndLogPropagated(IOutgoingGrainCallContext context, ITenantContext tenantContext)
+    {
+        // Set tenant context in Orleans RequestContext for propagation
+        OrleansTenantContextAccessor.SetTenantContext(tenantContext);
+
+        _logger.LogTenantContextPropagated(
+            context.Grain?.GetType().Name ?? "Unknown",
+            context.InterfaceMethod?.Name ?? "Unknown",
+            tenantContext.Name,
+            tenantContext.StorageIdentifier);
+    }
+
+    private void ClearAndLogNotPropagated(IOutgoingGrainCallContext context)
+    {
+        // Clear any stale tenant context to prevent leakage between calls
+        OrleansTenantContextAccessor.SetTenantContext(null);
+
+        _logger.LogTenantContextNotPropagated(
+            context.Grain?.GetType().Name ?? "Unknown",
+            context.InterfaceMethod?.Name ?? "Unknown");
     }
 }

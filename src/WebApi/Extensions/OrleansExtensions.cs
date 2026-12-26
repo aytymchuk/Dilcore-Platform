@@ -16,51 +16,63 @@ internal static class OrleansExtensions
 
     public static IHostBuilder AddOrleansConfiguration(this IHostBuilder hostBuilder)
     {
-        return hostBuilder.UseOrleans((context, siloBuilder) =>
+        return hostBuilder.UseOrleans(ConfigureSilo);
+    }
+
+    private static void ConfigureSilo(HostBuilderContext context, ISiloBuilder siloBuilder)
+    {
+        var grainsSettings = GetGrainsSettings(context.Configuration);
+        ConfigureClustering(siloBuilder, grainsSettings);
+        ConfigureClusterOptions(siloBuilder, grainsSettings);
+        ConfigureSiloEndpoints(siloBuilder, grainsSettings);
+        RegisterGrainServices(siloBuilder);
+    }
+
+    private static GrainsSettings GetGrainsSettings(IConfiguration configuration)
+    {
+        return configuration
+            .GetSection(nameof(GrainsSettings))
+            .Get<GrainsSettings>() ?? new GrainsSettings();
+    }
+
+    private static void ConfigureClustering(ISiloBuilder siloBuilder, GrainsSettings grainsSettings)
+    {
+        if (!string.IsNullOrWhiteSpace(grainsSettings.StorageAccountName))
         {
-            var grainsSettings = context.Configuration
-                .GetSection(nameof(GrainsSettings))
-                .Get<GrainsSettings>() ?? new GrainsSettings();
+            siloBuilder.UseAzureTableStorage(grainsSettings.StorageAccountName);
+            return;
+        }
 
-            // Skip Orleans Azure clustering if StorageAccountName is missing
-            if (!string.IsNullOrWhiteSpace(grainsSettings.StorageAccountName))
-            {
-                siloBuilder.UseAzureTableStorage(grainsSettings.StorageAccountName);
-            }
-            else
-            {
-                siloBuilder.UseLocalhostServices();
-            }
+        siloBuilder.UseLocalhostServices();
+    }
 
-            siloBuilder.Configure<Orleans.Configuration.ClusterOptions>(options =>
-            {
-                options.ClusterId = grainsSettings.ClusterId;
-                options.ServiceId = grainsSettings.ServiceId;
-            });
+    private static void ConfigureClusterOptions(ISiloBuilder siloBuilder, GrainsSettings grainsSettings)
+    {
+        siloBuilder.Configure<Orleans.Configuration.ClusterOptions>(ApplyClusterOptions);
 
-            // Configure networking endpoints
-            siloBuilder.ConfigureEndpoints(
-                siloPort: grainsSettings.SiloPort,
-                gatewayPort: grainsSettings.GatewayPort);
+        void ApplyClusterOptions(Orleans.Configuration.ClusterOptions options)
+        {
+            options.ClusterId = grainsSettings.ClusterId;
+            options.ServiceId = grainsSettings.ServiceId;
+        }
+    }
 
-            // Identity custom grain storage
-            siloBuilder.AddUserGrainStorage();
-            // Register Tenant Grain Storage
-            siloBuilder.AddTenancyActors();
-            // Register Blueprint Grain Storage
-            siloBuilder.AddBlueprintsActors();
+    private static void ConfigureSiloEndpoints(ISiloBuilder siloBuilder, GrainsSettings grainsSettings)
+    {
+        siloBuilder.ConfigureEndpoints(
+            siloPort: grainsSettings.SiloPort,
+            gatewayPort: grainsSettings.GatewayPort);
+    }
 
-            // OpenTelemetry activity propagation
-            siloBuilder.AddActivityPropagation();
-
-            // Multi-tenancy support for Orleans
-            siloBuilder.AddOrleansTenantContext();
-
-            // User context support for Orleans
-            siloBuilder.AddOrleansUserContext();
-
-            siloBuilder.AddReminders();
-        });
+    private static void RegisterGrainServices(ISiloBuilder siloBuilder)
+    {
+        siloBuilder.AddUserGrainStorage();
+        siloBuilder.AddTenancyActors();
+        siloBuilder.AddBlueprintsActors();
+        siloBuilder.AddActivityPropagation();
+        siloBuilder.AddOrleansTenantContext();
+        siloBuilder.AddOrleansUserContext();
+        siloBuilder.AddReminders();
     }
 
     private static void UseLocalhostServices(this ISiloBuilder siloBuilder)
@@ -77,16 +89,14 @@ internal static class OrleansExtensions
         var client = GetTableServiceClient(storageAccountName);
 
         // Azure Storage clustering with Managed Identity
-        siloBuilder.UseAzureStorageClustering(options =>
-        {
-            options.TableServiceClient = client;
-        });
+        siloBuilder.UseAzureStorageClustering(ConfigureClusteringClient);
+        siloBuilder.UseAzureTableReminderService(ConfigureReminderClient);
 
-        // Azure Table Reminders
-        siloBuilder.UseAzureTableReminderService(options =>
-        {
+        void ConfigureClusteringClient(Orleans.Clustering.AzureStorage.AzureStorageClusteringOptions options) =>
             options.TableServiceClient = client;
-        });
+
+        void ConfigureReminderClient(Orleans.Reminders.AzureStorage.AzureTableReminderStorageOptions options) =>
+            options.TableServiceClient = client;
     }
 
     private static TableServiceClient GetTableServiceClient(string storageAccountName)

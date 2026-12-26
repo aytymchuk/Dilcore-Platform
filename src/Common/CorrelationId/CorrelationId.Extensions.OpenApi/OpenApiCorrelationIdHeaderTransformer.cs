@@ -1,5 +1,4 @@
 using Dilcore.CorrelationId.Abstractions;
-using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
 namespace Dilcore.CorrelationId.Extensions.OpenApi;
@@ -13,22 +12,29 @@ public sealed class OpenApiCorrelationIdHeaderTransformer : IOpenApiOperationTra
     public Task TransformAsync(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
     {
         operation.Parameters ??= [];
-
-        // Check if parameter already exists to avoid duplicates
-        var existingParam = operation.Parameters.FirstOrDefault(p =>
-            p.Name == CorrelationIdConstants.HeaderName &&
-            p.In == ParameterLocation.Header);
-
-        if (existingParam != null)
+        if (HasCorrelationHeader(operation))
         {
             return Task.CompletedTask;
         }
 
-        var correlationIdParameter = new OpenApiParameter
+        operation.Parameters.Add(CreateCorrelationParameter());
+        return Task.CompletedTask;
+    }
+
+    private static bool HasCorrelationHeader(OpenApiOperation operation)
+    {
+        return operation.Parameters!.Any(parameter =>
+            parameter.Name == CorrelationIdConstants.HeaderName &&
+            parameter.In == ParameterLocation.Header);
+    }
+
+    private static OpenApiParameter CreateCorrelationParameter()
+    {
+        return new OpenApiParameter
         {
             Name = CorrelationIdConstants.HeaderName,
             In = ParameterLocation.Header,
-            Required = false, // Optional - will be generated if not provided
+            Required = false,
             Schema = new OpenApiSchema
             {
                 Type = JsonSchemaType.String,
@@ -36,9 +42,5 @@ public sealed class OpenApiCorrelationIdHeaderTransformer : IOpenApiOperationTra
             },
             Description = "Correlation identifier for request tracking and distributed tracing. If not provided, a new GUID will be generated."
         };
-
-        operation.Parameters.Add(correlationIdParameter);
-
-        return Task.CompletedTask;
     }
 }

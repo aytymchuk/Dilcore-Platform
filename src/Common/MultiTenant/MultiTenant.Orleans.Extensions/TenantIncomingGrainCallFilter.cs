@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Logging;
-
 namespace Dilcore.MultiTenant.Orleans.Extensions;
 
 /// <summary>
@@ -20,24 +18,38 @@ public sealed class TenantIncomingGrainCallFilter : IIncomingGrainCallFilter
     /// </summary>
     public async Task Invoke(IIncomingGrainCallContext context)
     {
+        LogTenantContextState(context);
+
+        // Continue with the grain call
+        await context.Invoke();
+    }
+
+    private void LogTenantContextState(IIncomingGrainCallContext context)
+    {
         var tenantContext = OrleansTenantContextAccessor.GetTenantContext();
 
         if (tenantContext is not null)
         {
-            _logger.LogTenantContextExtracted(
-                context.Grain?.GetType().Name ?? "Unknown",
-                context.InterfaceMethod?.Name ?? "Unknown",
-                tenantContext.Name,
-                tenantContext.StorageIdentifier);
-        }
-        else
-        {
-            _logger.LogTenantContextNotFound(
-                context.Grain?.GetType().Name ?? "Unknown",
-                context.InterfaceMethod?.Name ?? "Unknown");
+            LogExtracted(context, tenantContext);
+            return;
         }
 
-        // Continue with the grain call
-        await context.Invoke();
+        LogNotFound(context);
+    }
+
+    private void LogExtracted(IIncomingGrainCallContext context, ITenantContext tenantContext)
+    {
+        _logger.LogTenantContextExtracted(
+            context.Grain?.GetType().Name ?? "Unknown",
+            context.InterfaceMethod?.Name ?? "Unknown",
+            tenantContext.Name,
+            tenantContext.StorageIdentifier);
+    }
+
+    private void LogNotFound(IIncomingGrainCallContext context)
+    {
+        _logger.LogTenantContextNotFound(
+            context.Grain?.GetType().Name ?? "Unknown",
+            context.InterfaceMethod?.Name ?? "Unknown");
     }
 }

@@ -77,73 +77,34 @@ public class HttpUserContextProviderTests
     [Test]
     public void GetUserContext_WithSubClaim_ReturnsUserContext()
     {
-        // Arrange
-        var httpContext = new DefaultHttpContext();
-        var claims = new[]
-        {
+        SetupAuthenticatedContext(
             new Claim(UserConstants.SubjectClaimType, "user-123"),
             new Claim(UserConstants.EmailClaimType, "test@example.com"),
-            new Claim(UserConstants.NameClaimType, "Test User")
-        };
-        httpContext.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Test"));
-        _httpContextAccessorMock.Setup(x => x.HttpContext).Returns(httpContext);
+            new Claim(UserConstants.NameClaimType, "Test User"));
 
-        // Act
-        var result = _provider.GetUserContext();
-
-        // Assert
-        result.ShouldNotBeNull();
-        result.Id.ShouldBe("user-123");
-        result.Email.ShouldBe("test@example.com");
-        result.FullName.ShouldBe("Test User");
+        AssertUserContext(_provider.GetUserContext(), "user-123", "test@example.com", "Test User");
     }
 
     [Test]
     public void GetUserContext_WithUidClaim_ReturnsUserContext()
     {
-        // Arrange
-        var httpContext = new DefaultHttpContext();
-        var claims = new[]
-        {
+        SetupAuthenticatedContext(
             new Claim(UserConstants.UserIdClaimType, "user-456"),
             new Claim(ClaimTypes.Email, "test2@example.com"),
-            new Claim(ClaimTypes.Name, "Test User 2")
-        };
-        httpContext.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Test"));
-        _httpContextAccessorMock.Setup(x => x.HttpContext).Returns(httpContext);
+            new Claim(ClaimTypes.Name, "Test User 2"));
 
-        // Act
-        var result = _provider.GetUserContext();
-
-        // Assert
-        result.ShouldNotBeNull();
-        result.Id.ShouldBe("user-456");
-        result.Email.ShouldBe("test2@example.com");
-        result.FullName.ShouldBe("Test User 2");
+        AssertUserContext(_provider.GetUserContext(), "user-456", "test2@example.com", "Test User 2");
     }
 
     [Test]
     public void GetUserContext_WithNameIdentifierClaim_ReturnsUserContext()
     {
-        // Arrange
-        var httpContext = new DefaultHttpContext();
-        var claims = new[]
-        {
+        SetupAuthenticatedContext(
             new Claim(ClaimTypes.NameIdentifier, "user-789"),
             new Claim(ClaimTypes.Email, "test3@example.com"),
-            new Claim(ClaimTypes.Name, "Test User 3")
-        };
-        httpContext.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Test"));
-        _httpContextAccessorMock.Setup(x => x.HttpContext).Returns(httpContext);
+            new Claim(ClaimTypes.Name, "Test User 3"));
 
-        // Act
-        var result = _provider.GetUserContext();
-
-        // Assert
-        result.ShouldNotBeNull();
-        result.Id.ShouldBe("user-789");
-        result.Email.ShouldBe("test3@example.com");
-        result.FullName.ShouldBe("Test User 3");
+        AssertUserContext(_provider.GetUserContext(), "user-789", "test3@example.com", "Test User 3");
     }
 
     [Test]
@@ -237,27 +198,36 @@ public class HttpUserContextProviderTests
     [Test]
     public void GetUserContext_CollectsRolesFromBothSources()
     {
-        // Arrange
-        var httpContext = new DefaultHttpContext();
-        var claims = new[]
-        {
+        SetupAuthenticatedContext(
             new Claim(ClaimTypes.NameIdentifier, "user-123"),
             new Claim(ClaimTypes.Role, "Admin"),
             new Claim(ClaimTypes.Role, "User"),
             new Claim(UserConstants.RolesClaimType, "Manager"),
-            new Claim(UserConstants.RolesClaimType, "User") // Duplicate
-        };
-        httpContext.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Test"));
-        _httpContextAccessorMock.Setup(x => x.HttpContext).Returns(httpContext);
+            new Claim(UserConstants.RolesClaimType, "User"));
 
-        // Act
         var result = _provider.GetUserContext();
 
-        // Assert
         result.ShouldNotBeNull();
         result.Roles.Count().ShouldBe(3);
         result.Roles.ShouldContain("Admin");
         result.Roles.ShouldContain("User");
         result.Roles.ShouldContain("Manager");
+    }
+
+    private void SetupAuthenticatedContext(params Claim[] claims)
+    {
+        var httpContext = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Test"))
+        };
+        _httpContextAccessorMock.Setup(x => x.HttpContext).Returns(httpContext);
+    }
+
+    private static void AssertUserContext(IUserContext? result, string id, string email, string fullName)
+    {
+        result.ShouldNotBeNull();
+        result.Id.ShouldBe(id);
+        result.Email.ShouldBe(email);
+        result.FullName.ShouldBe(fullName);
     }
 }
