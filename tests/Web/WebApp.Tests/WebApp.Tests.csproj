@@ -1,7 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
 
   <ItemGroup>
-    <PackageReference Include="bunit.web" />
+    <PackageReference Include="AngleSharp" />
+    <PackageReference Include="bunit" />
+    <PackageReference Include="Microsoft.Extensions.Validation" />
     <PackageReference Include="MudBlazor" />
     <PackageReference Include="Refit" />
   </ItemGroup>

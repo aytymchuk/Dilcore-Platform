@@ -6,6 +6,7 @@
     <PackageReference Include="Microsoft.AspNetCore.TestHost" />
     <PackageReference Include="Microsoft.Extensions.Logging.Console" />
     <PackageReference Include="MongoDB.Driver" />
+    <PackageReference Include="SSH.NET" />
     <PackageReference Include="Testcontainers.MongoDb" />
   </ItemGroup>
 

@@ -23,8 +23,8 @@ public class RegisterTests
     private const string TestLastName = "Doe";
     private const string SuccessMessage = "Registration successful! Welcome to the platform.";
 
-    private Bunit.TestContext _ctx = null!;
-    private TestAuthorizationContext _authContext = null!;
+    private BunitContext _ctx = null!;
+    private BunitAuthorizationContext _authContext = null!;
     private Mock<ISender> _mockSender = null!;
     private Mock<IAppNavigator> _mockNavigator = null!;
     private Mock<ISnackbar> _mockSnackbar = null!;
@@ -33,20 +33,23 @@ public class RegisterTests
     [SetUp]
     public void Setup()
     {
-        _ctx = new Bunit.TestContext();
+        _ctx = new BunitContext();
         _ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         _ctx.Services.AddMudServices();
         RegisterDevelopmentEnvironment();
-        _authContext = _ctx.AddTestAuthorization();
+        _authContext = _ctx.AddAuthorization();
         RegisterMocks();
-        _ctx.RenderComponent<MudPopoverProvider>();
-        _ctx.RenderComponent<MudDialogProvider>();
+        _ctx.Render<MudPopoverProvider>();
+        _ctx.Render<MudDialogProvider>();
     }
 
     [TearDown]
-    public void TearDown()
+    public async Task TearDownAsync()
     {
-        _ctx?.Dispose();
+        if (_ctx is not null)
+        {
+            await _ctx.DisposeAsync();
+        }
     }
 
     [Test]
@@ -202,7 +205,7 @@ public class RegisterTests
 
     private IRenderedComponent<Dilcore.WebApp.Features.Users.Register.Register> RenderRegister()
     {
-        return _ctx.RenderComponent<Dilcore.WebApp.Features.Users.Register.Register>();
+        return _ctx.Render<Dilcore.WebApp.Features.Users.Register.Register>();
     }
 
     private IRenderedComponent<Dilcore.WebApp.Features.Users.Register.Register> ArrangeSuccessfulRegistrationForm()
