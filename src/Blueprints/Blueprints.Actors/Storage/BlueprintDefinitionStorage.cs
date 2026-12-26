@@ -2,6 +2,9 @@ using AutoMapper;
 using Dilcore.Blueprints.Core.Abstractions;
 using Dilcore.Blueprints.Domain.Entities;
 using Dilcore.Domain.Abstractions;
+using Dilcore.MultiTenant.Abstractions;
+using Dilcore.MultiTenant.Abstractions.Exceptions;
+using Dilcore.MultiTenant.Orleans.Extensions;
 using FluentResults;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -14,6 +17,7 @@ public sealed class BlueprintDefinitionStorage : IGrainStorage
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IMapper _mapper;
     private readonly ILogger<BlueprintDefinitionStorage> _logger;
+    private readonly ITenantContextResolver _tenantContextResolver;
 
     private static readonly Dictionary<Type, IStateStorageHandler> Handlers = new()
     {
@@ -26,17 +30,19 @@ public sealed class BlueprintDefinitionStorage : IGrainStorage
     public BlueprintDefinitionStorage(
         IServiceScopeFactory scopeFactory,
         IMapper mapper,
-        ILogger<BlueprintDefinitionStorage> logger)
+        ILogger<BlueprintDefinitionStorage> logger,
+        ITenantContextResolver tenantContextResolver)
     {
         _scopeFactory = scopeFactory;
         _mapper = mapper;
         _logger = logger;
+        _tenantContextResolver = tenantContextResolver;
     }
 
     public async Task ReadStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState)
     {
         var handler = ResolveHandler(typeof(T));
-        var id = grainId.GetGuidKey();
+        var id = ResolveEntityId(grainId);
 
         _logger.LogReadingState(typeof(T).Name, id);
 
@@ -47,7 +53,7 @@ public sealed class BlueprintDefinitionStorage : IGrainStorage
     public async Task WriteStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState)
     {
         var handler = ResolveHandler(typeof(T));
-        var id = grainId.GetGuidKey();
+        var id = ResolveEntityId(grainId);
 
         _logger.LogWritingState(typeof(T).Name, id);
 
@@ -59,7 +65,7 @@ public sealed class BlueprintDefinitionStorage : IGrainStorage
     public async Task ClearStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState)
     {
         var handler = ResolveHandler(typeof(T));
-        var id = grainId.GetGuidKey();
+        var id = ResolveEntityId(grainId);
 
         _logger.LogClearingState(typeof(T).Name, id);
 
@@ -154,6 +160,31 @@ public sealed class BlueprintDefinitionStorage : IGrainStorage
         repository.DeleteAsync(id);
 
     private static string GetErrorMessage(IError error) => error.Message;
+
+    private Guid ResolveEntityId(GrainId grainId)
+    {
+        var tenantId = TenantGrainIdentity.GetTenantId(grainId);
+        EnsureTenantMatches(tenantId);
+        return TenantGrainIdentity.GetEntityId(grainId);
+    }
+
+    private void EnsureTenantMatches(Guid keyTenantId)
+    {
+        if (!_tenantContextResolver.TryResolve(out var tenantContext) || tenantContext is null)
+        {
+            throw new TenantNotResolvedException("Tenant context is required to persist an entity definition.");
+        }
+
+        EnsureMatchingTenant(keyTenantId, tenantContext.Id);
+    }
+
+    private static void EnsureMatchingTenant(Guid keyTenantId, Guid contextTenantId)
+    {
+        if (keyTenantId != contextTenantId)
+        {
+            throw new InvalidOperationException("Grain tenant does not match the current tenant.");
+        }
+    }
 
     private static IStateStorageHandler ResolveHandler(Type stateType)
     {

@@ -1,4 +1,5 @@
 using Dilcore.Blueprints.Domain;
+using Dilcore.MultiTenant.Abstractions;
 using Microsoft.Extensions.Logging;
 
 namespace Dilcore.Blueprints.Actors;
@@ -301,7 +302,7 @@ public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         string entitySchemaName,
         Guid grainId)
     {
-        var targetGrain = GrainFactory.GetGrain<IEntityDefinitionGrain>(reference.RelatedEntityDefinitionId);
+        var targetGrain = GetRelatedGrain(reference.RelatedEntityDefinitionId);
         var targetDto = await targetGrain.GetAsync();
         if (targetDto is null)
         {
@@ -496,7 +497,7 @@ public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         HashSet<int> consumedForwardReferenceIndexes)
     {
         var reverseCommand = reference.ToReverseCommand(entitySchemaName, grainId);
-        var targetGrain = GrainFactory.GetGrain<IEntityDefinitionGrain>(reference.RelatedEntityDefinitionId);
+        var targetGrain = GetRelatedGrain(reference.RelatedEntityDefinitionId);
         var reverseResult = await targetGrain.AddReferenceAsync(reverseCommand);
         RecordReverseReferenceResult(
             reference, reverseResult, grainId, entitySchemaName, errors, addedReverseRefs, consumedForwardReferenceIndexes);
@@ -582,7 +583,7 @@ public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
     {
         try
         {
-            var targetGrain = GrainFactory.GetGrain<IEntityDefinitionGrain>(targetGrainId);
+            var targetGrain = GetRelatedGrain(targetGrainId);
             await targetGrain.RemoveReferenceAsync(
                 new RemoveEntityReferenceGrainCommand { SchemaName = schemaName, SkipReverseReference = true });
         }
@@ -909,7 +910,7 @@ public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         }
 
         var reverseSchemaName = removedReference.ReverseSchemaName ?? _state.State.SchemaName;
-        var targetGrain = GrainFactory.GetGrain<IEntityDefinitionGrain>(removedReference.RelatedEntityDefinitionId);
+        var targetGrain = GetRelatedGrain(removedReference.RelatedEntityDefinitionId);
         var reverseResult = await targetGrain.RemoveReferenceAsync(
             new RemoveEntityReferenceGrainCommand { SchemaName = reverseSchemaName, SkipReverseReference = true });
 
@@ -1013,7 +1014,7 @@ public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         Guid relatedEntityDefinitionId,
         AddEntityReferenceGrainCommand reverseCommand)
     {
-        var targetGrain = GrainFactory.GetGrain<IEntityDefinitionGrain>(relatedEntityDefinitionId);
+        var targetGrain = GetRelatedGrain(relatedEntityDefinitionId);
         var reverseResult = await targetGrain.AddReferenceAsync(reverseCommand);
         return MapRemoteReverseReferenceResult(reverseResult);
     }
@@ -1208,5 +1209,18 @@ public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         }
 
         return (null, candidate);
+    }
+
+    private IEntityDefinitionGrain GetRelatedGrain(Guid entityDefinitionId)
+    {
+        return GrainFactory.GetGrain<IEntityDefinitionGrain>(
+            entityDefinitionId,
+            TenantGrainKey.Format(ReadTenantId()));
+    }
+
+    private Guid ReadTenantId()
+    {
+        this.GetPrimaryKey(out var keyExtension);
+        return TenantGrainKey.ParseTenantId(keyExtension);
     }
 }

@@ -9,6 +9,7 @@ public class GenerateSchemaNameTests
     [TestCase("simple", "simple")]
     public void ShouldConvertToCamelCase(string input, string expected)
     {
+        // Act & Assert
         SchemaNameGenerator.Generate(input).ShouldBe(expected);
     }
 
@@ -16,6 +17,7 @@ public class GenerateSchemaNameTests
     [TestCase("  hello  ", "hello")]
     public void ShouldTrimWhitespace(string input, string expected)
     {
+        // Act & Assert
         SchemaNameGenerator.Generate(input).ShouldBe(expected);
     }
 
@@ -26,6 +28,7 @@ public class GenerateSchemaNameTests
     [TestCase("a&b", "aB")]
     public void ShouldSplitOnSpecialCharsAndCamelCase(string input, string expected)
     {
+        // Act & Assert
         SchemaNameGenerator.Generate(input).ShouldBe(expected);
     }
 
@@ -34,6 +37,7 @@ public class GenerateSchemaNameTests
     [TestCase("one ! two", "oneTwo")]
     public void ShouldHandleMultipleDelimiters(string input, string expected)
     {
+        // Act & Assert
         SchemaNameGenerator.Generate(input).ShouldBe(expected);
     }
 
@@ -42,6 +46,7 @@ public class GenerateSchemaNameTests
     [TestCase("a-b-c", "aBC")]
     public void ShouldTreatHyphensAsWordSeparators(string input, string expected)
     {
+        // Act & Assert
         SchemaNameGenerator.Generate(input).ShouldBe(expected);
     }
 
@@ -51,6 +56,7 @@ public class GenerateSchemaNameTests
     [TestCase("---surrounded---", "surrounded")]
     public void ShouldIgnoreLeadingAndTrailingDelimiters(string input, string expected)
     {
+        // Act & Assert
         SchemaNameGenerator.Generate(input).ShouldBe(expected);
     }
 
@@ -59,6 +65,7 @@ public class GenerateSchemaNameTests
     [TestCase("HTMLParser", "htmlparser")]
     public void ShouldLowercaseFirstWordAndCapitalizeSubsequent(string input, string expected)
     {
+        // Act & Assert
         SchemaNameGenerator.Generate(input).ShouldBe(expected);
     }
 
@@ -67,6 +74,7 @@ public class GenerateSchemaNameTests
     [TestCase("dot.notation", "dotNotation")]
     public void ShouldTreatSeparatorsAsWordBoundaries(string input, string expected)
     {
+        // Act & Assert
         SchemaNameGenerator.Generate(input).ShouldBe(expected);
     }
 
@@ -75,6 +83,7 @@ public class GenerateSchemaNameTests
     [TestCase("v2 Release", "v2Release")]
     public void ShouldPreserveDigits(string input, string expected)
     {
+        // Act & Assert
         SchemaNameGenerator.Generate(input).ShouldBe(expected);
     }
 
@@ -82,7 +91,9 @@ public class GenerateSchemaNameTests
     [TestCase("@#$%")]
     public void ShouldThrowForNonAlphanumericInput(string input)
     {
+        // Act & Assert
         Should.Throw<ArgumentException>(GenerateSchemaName);
+
 
         void GenerateSchemaName()
         {
@@ -95,7 +106,9 @@ public class GenerateSchemaNameTests
     [TestCase("   ")]
     public void ShouldThrowForNullOrWhitespaceInput(string? input)
     {
+        // Act & Assert
         Should.Throw<ArgumentException>(GenerateSchemaName);
+
 
         void GenerateSchemaName()
         {

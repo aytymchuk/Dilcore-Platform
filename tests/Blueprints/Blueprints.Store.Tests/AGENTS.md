@@ -1,6 +1,6 @@
 # Blueprints.Store.Tests
 
-Covers the Store mapping profile, `EntityDefinitionRepository`, and `BlueprintsIndexInitializer`. This suite uses FluentAssertions.
+Covers the Store mapping profile, `EntityDefinitionRepository`, and `BlueprintsIndexInitializer`.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

@@ -45,13 +45,16 @@ public class UserGrainStorageTests
     [Test]
     public async Task ReadStateAsync_ShouldLoadState_WhenUserExists()
     {
+        // Arrange
         var user = User.Create(IdentityId, "test@example.com", "First", "Last", TimeProvider.System);
         SetupExistingUser(user);
         var userState = new UserState();
         _mapperMock.Setup(x => x.Map<object>(user)).Returns(userState);
 
+        // Act
         await _storage.ReadStateAsync("UserStore", _grainId, _grainStateMock.Object);
 
+        // Assert
         AssertLoadedState(userState, user.ETag.ToString());
     }
 
@@ -77,14 +80,17 @@ public class UserGrainStorageTests
     [Test]
     public async Task WriteStateAsync_ShouldStoreUser_WhenStateIsValid()
     {
+        // Arrange
         var userState = CreateUserState();
         _grainStateMock.SetupGet(x => x.State).Returns(userState);
         var user = User.Create(IdentityId, "test@example.com", "First", "Last", TimeProvider.System);
         _mapperMock.Setup(x => x.Map<User>(userState)).Returns(user);
         SetupStoreSuccess(user, 12345);
 
+        // Act
         await _storage.WriteStateAsync("UserStore", _grainId, _grainStateMock.Object);
 
+        // Assert
         AssertStoredState(user);
     }
 

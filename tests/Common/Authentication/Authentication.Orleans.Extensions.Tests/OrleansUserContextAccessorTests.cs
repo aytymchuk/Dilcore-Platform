@@ -14,12 +14,12 @@ public class OrleansUserContextAccessorTests
     [Test]
     public void SetUserContext_ShouldStoreContextInRequestContext()
     {
+        // Act
         var userContext = new UserContext("id", "email", "name", ["t1", "t2"], ["r1", "r2"]);
-
         OrleansUserContextAccessor.SetUserContext(userContext);
-
         var result = OrleansUserContextAccessor.GetUserContext();
 
+        // Assert
         result.ShouldNotBeNull();
         result.Id.ShouldBe("id");
         result.Email.ShouldBe("email");
@@ -31,13 +31,13 @@ public class OrleansUserContextAccessorTests
     [Test]
     public void SetUserContext_ShouldClearContext_WhenNullPassed()
     {
+        // Act
         var userContext = new UserContext("id", "email", "name", ["tenant1"], ["role1"]);
         OrleansUserContextAccessor.SetUserContext(userContext);
-
         OrleansUserContextAccessor.SetUserContext(null);
-
         var result = OrleansUserContextAccessor.GetUserContext();
 
+        // Assert
         result.ShouldBeNull();
     }
 
@@ -54,14 +54,15 @@ public class OrleansUserContextAccessorTests
     [Test]
     public void SetUserContext_ShouldOverwriteExistingContext()
     {
+        // Act
         var context1 = new UserContext("user1", "user1@test.com", "User One", ["t1"], ["r1"]);
         var context2 = new UserContext("user2", "user2@test.com", "User Two", ["t2"], ["r2"]);
-
         OrleansUserContextAccessor.SetUserContext(context1);
         var firstResult = OrleansUserContextAccessor.GetUserContext();
         OrleansUserContextAccessor.SetUserContext(context2);
         var secondResult = OrleansUserContextAccessor.GetUserContext();
 
+        // Assert
         AssertStoredContext(firstResult, "user1", "t1", "r1");
         AssertStoredContext(secondResult, "user2", "t2", "r2");
     }

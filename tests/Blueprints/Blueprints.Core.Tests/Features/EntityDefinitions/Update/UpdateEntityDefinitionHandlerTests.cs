@@ -5,7 +5,7 @@ namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.Update;
 
 public class UpdateEntityDefinitionHandlerTests
 {
-    private Mock<IGrainFactory> _grainFactoryMock = null!;
+    private EntityDefinitionGrainAccessorFixture _grains = null!;
     private Mock<IEntityDefinitionGrain> _grainMock = null!;
     private Mock<IMapper> _mapperMock = null!;
     private UpdateEntityDefinitionHandler _sut = null!;
@@ -13,16 +13,17 @@ public class UpdateEntityDefinitionHandlerTests
     [SetUp]
     public void Setup()
     {
-        _grainFactoryMock = new Mock<IGrainFactory>();
+        _grains = new EntityDefinitionGrainAccessorFixture();
         _grainMock = new Mock<IEntityDefinitionGrain>();
         _mapperMock = new Mock<IMapper>();
 
-        _sut = new UpdateEntityDefinitionHandler(_grainFactoryMock.Object, _mapperMock.Object);
+        _sut = new UpdateEntityDefinitionHandler(_grains.Accessor, _mapperMock.Object);
     }
 
     [Test]
     public async Task Handle_WhenGrainSucceeds_ShouldReturnMappedEntity()
     {
+        // Arrange
         var entityId = Guid.CreateVersion7();
         var dto = CreateGrainDto(entityId);
         var expectedEntity = new EntityDefinition(fields: null) { Id = entityId, SchemaName = "myEntity", DisplayName = "My Entity" };
@@ -31,49 +32,58 @@ public class UpdateEntityDefinitionHandlerTests
         SetupUpdateResult(EntityDefinitionGrainResult.Success(dto));
         SetupUpdateMapping(dto, expectedEntity);
 
+        // Act
         var result = await _sut.Handle(CreateCommand(entityId), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(expectedEntity);
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.ShouldBe(expectedEntity);
     }
 
     [Test]
     public async Task Handle_WhenGrainReturnsNotFound_ShouldMapToNotFoundError()
     {
+        // Arrange
         var entityId = Guid.CreateVersion7();
 
         SetupFailedUpdate(entityId, EntityDefinitionGrainResult.NotFound("Entity definition does not exist."));
 
+        // Act
         var result = await _sut.Handle(CreateCommand(entityId), CancellationToken.None);
 
+        // Assert
         AssertFailedWith<NotFoundError>(result, "does not exist");
     }
 
     [Test]
     public async Task Handle_WhenGrainReturnsETagMismatch_ShouldMapToConflictError()
     {
+        // Arrange
         var entityId = Guid.CreateVersion7();
 
         SetupFailedUpdate(entityId, EntityDefinitionGrainResult.ETagMismatch("ETag mismatch."));
 
+        // Act
         var result = await _sut.Handle(CreateCommand(entityId), CancellationToken.None);
 
+        // Assert
         AssertFailedWith<ConflictError>(result, "ETag");
     }
 
     [Test]
     public async Task Handle_WhenGrainReturnsValidationError_ShouldMapToValidationError()
     {
+        // Arrange
         var entityId = Guid.CreateVersion7();
 
         SetupFailedUpdate(entityId, EntityDefinitionGrainResult.Validation("Invalid field type."));
 
+        // Act
         var result = await _sut.Handle(CreateCommand(entityId), CancellationToken.None);
 
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Should().BeOfType<ValidationError>()
-            .Which.Message.Should().Be("Invalid field type.");
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>().Message.ShouldBe("Invalid field type.");
     }
 
     private void SetupFailedUpdate(Guid entityId, EntityDefinitionGrainResult result)
@@ -85,9 +95,7 @@ public class UpdateEntityDefinitionHandlerTests
 
     private void SetupGrain(Guid entityId)
     {
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(entityId))
-            .Returns(_grainMock.Object);
+        _grains.SetupGrain(entityId, _grainMock.Object);
     }
 
     private void SetupUpdateResult(EntityDefinitionGrainResult result)
@@ -134,9 +142,7 @@ public class UpdateEntityDefinitionHandlerTests
     private static void AssertFailedWith<TError>(ResultBase result, string messageFragment)
         where TError : IError
     {
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Should().BeOfType<TError>()
-            .Which.Message.Should().Contain(messageFragment);
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<TError>().Message.ShouldContain(messageFragment);
     }
 }

@@ -11,6 +11,7 @@ public class TenantRouteHelperTests
     [TestCase("/workspaces/my-tenant", ExpectedResult = "my-tenant")]
     public string? ExtractTenantFromPath_WithTenantRoute_ReturnsTenantName(string path)
     {
+        // Act & Assert
         return TenantRouteHelper.ExtractTenantFromPath(path);
     }
 
@@ -26,24 +27,30 @@ public class TenantRouteHelperTests
     [TestCase("/workspaces")]
     public void ExtractTenantFromPath_WithNonTenantRoute_ReturnsNull(string? path)
     {
+        // Act
         var result = TenantRouteHelper.ExtractTenantFromPath(path);
 
+        // Assert
         result.ShouldBeNull();
     }
 
     [Test]
     public void ExtractTenantFromPath_IsCaseInsensitiveForPrefix()
     {
+        // Act
         var result = TenantRouteHelper.ExtractTenantFromPath("/WORKSPACES/acme");
 
+        // Assert
         result.ShouldBe("acme");
     }
 
     [Test]
     public void ExtractTenantFromPath_PreservesTenantCasing()
     {
+        // Act
         var result = TenantRouteHelper.ExtractTenantFromPath("/workspaces/MyTenant");
 
+        // Assert
         result.ShouldBe("MyTenant");
     }
 }

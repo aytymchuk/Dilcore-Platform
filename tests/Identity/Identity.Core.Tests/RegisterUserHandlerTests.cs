@@ -29,12 +29,15 @@ public class RegisterUserHandlerTests
     [Test]
     public async Task Handle_ShouldCallGrain_WithUserContextId()
     {
+        // Arrange
         const string userId = "user-123";
         const string email = "test@example.com";
         var userGrainMock = SetupSuccessfulRegister(userId, email, "Test", "User", DateTime.UtcNow);
 
+        // Act
         var result = await _sut.Handle(new RegisterUserCommand(email, "Test", "User"), CancellationToken.None);
 
+        // Assert
         var user = result.ShouldBeSuccessWithValue();
         user.Id.ShouldNotBe(Guid.Empty);
         user.Email.ShouldBe(email);
@@ -45,26 +48,32 @@ public class RegisterUserHandlerTests
     [Test]
     public async Task Handle_ShouldReturnUserDto_FromGrain()
     {
+        // Arrange
         var registeredAt = DateTime.UtcNow;
         SetupSuccessfulRegister("user-456", "another@example.com", "Another", "User", registeredAt);
 
+        // Act
         var result = await _sut.Handle(
             new RegisterUserCommand("another@example.com", "Another", "User"),
             CancellationToken.None);
 
+        // Assert
         result.ShouldBeSuccessWithValue().RegisteredAt.ShouldBe(registeredAt);
     }
 
     [Test]
     public async Task Handle_ShouldReturnConflict_WhenUserAlreadyRegistered()
     {
+        // Arrange
         const string errorMessage = "User already registered";
         SetupRegisterResult("user-789", "conflict@example.com", "Conflict", "User", UserCreationResult.Failure(errorMessage));
 
+        // Act
         var result = await _sut.Handle(
             new RegisterUserCommand("conflict@example.com", "Conflict", "User"),
             CancellationToken.None);
 
+        // Assert
         result.ShouldBeFailedWithErrorAndMessage<ConflictError>(errorMessage);
     }
 

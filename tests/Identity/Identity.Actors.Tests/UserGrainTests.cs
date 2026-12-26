@@ -28,27 +28,33 @@ public class UserGrainTests
     [Test]
     public async Task RegisterAsync_ShouldCreateUser_WhenNotRegistered()
     {
+        // Arrange
         var grain = CreateGrain();
         const string email = "test@example.com";
         const string firstName = "Test";
         const string lastName = "User";
-
         var beforeRegister = DateTime.UtcNow;
+
+        // Act
         var result = await grain.RegisterAsync(email, firstName, lastName);
         var afterRegister = DateTime.UtcNow;
 
+        // Assert
         AssertRegisteredUser(result, email, firstName, lastName, beforeRegister, afterRegister);
     }
 
     [Test]
     public async Task RegisterAsync_ShouldReturnFailure_WhenAlreadyRegistered()
     {
+        // Arrange
         var grain = CreateGrain();
         var firstResult = await grain.RegisterAsync("existing@example.com", "Existing", "User");
         firstResult.IsSuccess.ShouldBeTrue();
 
+        // Act
         var secondResult = await grain.RegisterAsync("different@example.com", "Different", "Person");
 
+        // Assert
         secondResult.IsSuccess.ShouldBeFalse();
         secondResult.ErrorMessage.ShouldNotBeNullOrWhiteSpace();
         secondResult.ErrorMessage.ShouldContain("User is already registered");
@@ -71,27 +77,33 @@ public class UserGrainTests
     [Test]
     public async Task GetProfileAsync_ShouldReturnUser_WhenRegistered()
     {
+        // Arrange
         var grain = CreateGrain();
         const string email = "profile@example.com";
         const string firstName = "Profile";
         const string lastName = "User";
         (await grain.RegisterAsync(email, firstName, lastName)).IsSuccess.ShouldBeTrue();
 
+        // Act
         var result = await grain.GetProfileAsync();
 
+        // Assert
         AssertProfile(result, email, firstName, lastName);
     }
 
     [Test]
     public async Task UserState_ShouldBeAccessible_FromMultipleReferences()
     {
+        // Arrange
         var userId = Guid.CreateVersion7().ToString();
         var grain = Cluster.GrainFactory.GetGrain<IUserGrain>(userId);
         const string email = "persist@example.com";
         (await grain.RegisterAsync(email, "Persist", "User")).IsSuccess.ShouldBeTrue();
 
+        // Act
         var result = await Cluster.GrainFactory.GetGrain<IUserGrain>(userId).GetProfileAsync();
 
+        // Assert
         result.ShouldNotBeNull();
         result.Email.ShouldBe(email);
     }

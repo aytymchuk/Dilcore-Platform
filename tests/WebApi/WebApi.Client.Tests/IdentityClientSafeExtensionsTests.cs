@@ -27,10 +27,13 @@ public class IdentityClientSafeExtensionsTests
     [Test]
     public async Task SafeRegisterUserAsync_ShouldReturnSuccess_WhenApiReturnsOk()
     {
+        // Arrange
         RespondJson(HttpMethod.Post, "/users/register", CreateUser("test@example.com", "Test", "User"));
 
+        // Act
         var result = await _client.SafeRegisterUserAsync(CreateRegisterDto());
 
+        // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.Email.ShouldBe("test@example.com");
         result.Value.FirstName.ShouldBe("Test");
@@ -40,10 +43,13 @@ public class IdentityClientSafeExtensionsTests
     [Test]
     public async Task SafeRegisterUserAsync_ShouldReturnFailure_WhenConflict()
     {
+        // Arrange
         RespondProblem(HttpMethod.Post, "/users/register", HttpStatusCode.Conflict, CreateConflictProblem());
 
+        // Act
         var result = await _client.SafeRegisterUserAsync(new RegisterUserDto("existing@example.com", "Existing", "User"));
 
+        // Assert
         var error = AssertFailedApiError(result, 409, "USER_ALREADY_EXISTS", ErrorType.Conflict);
         error.Message.ShouldBe("A user with email 'existing@example.com' already exists.");
         error.TraceId.ShouldBe("00-abc123-def456-01");
@@ -53,10 +59,13 @@ public class IdentityClientSafeExtensionsTests
     [Test]
     public async Task SafeRegisterUserAsync_ShouldReturnFailure_WhenValidationError()
     {
+        // Arrange
         RespondProblem(HttpMethod.Post, "/users/register", HttpStatusCode.UnprocessableEntity, CreateValidationProblem());
 
+        // Act
         var result = await _client.SafeRegisterUserAsync(new RegisterUserDto("invalid-email", "Test", "User"));
 
+        // Assert
         var error = AssertFailedApiError(result, 422, "VALIDATION_ERROR", ErrorType.Validation);
         error.Message.ShouldBe("One or more validation errors occurred.");
         error.TraceId.ShouldBe("00-validation-trace-01");
@@ -66,20 +75,26 @@ public class IdentityClientSafeExtensionsTests
     [Test]
     public async Task SafeRegisterUserAsync_ShouldReturnFailure_WhenUnauthorized()
     {
+        // Arrange
         RespondProblem(HttpMethod.Post, "/users/register", HttpStatusCode.Unauthorized, CreateUnauthorizedProblem());
 
+        // Act
         var result = await _client.SafeRegisterUserAsync(CreateRegisterDto());
 
+        // Assert
         AssertFailedApiError(result, 401, "UNAUTHORIZED", ErrorType.Unauthorized);
     }
 
     [Test]
     public async Task SafeRegisterUserAsync_ShouldReturnFailure_WhenInternalServerError()
     {
+        // Arrange
         RespondProblem(HttpMethod.Post, "/users/register", HttpStatusCode.InternalServerError, CreateUnexpectedProblem());
 
+        // Act
         var result = await _client.SafeRegisterUserAsync(CreateRegisterDto());
 
+        // Assert
         var error = AssertFailedApiError(result, 500, "UNEXPECTED_ERROR", ErrorType.Unexpected);
         error.TraceId.ShouldBe("00-error-trace-01");
     }
@@ -112,10 +127,13 @@ public class IdentityClientSafeExtensionsTests
     [Test]
     public async Task SafeGetCurrentUserAsync_ShouldReturnSuccess_WhenUserExists()
     {
+        // Arrange
         RespondJson(HttpMethod.Get, "/users/me", CreateUser("current@example.com", "Current", "User"));
 
+        // Act
         var result = await _client.SafeGetCurrentUserAsync();
 
+        // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.Email.ShouldBe("current@example.com");
         result.Value.FirstName.ShouldBe("Current");
@@ -125,10 +143,13 @@ public class IdentityClientSafeExtensionsTests
     [Test]
     public async Task SafeGetCurrentUserAsync_ShouldReturnFailure_WhenNotFound()
     {
+        // Arrange
         RespondProblem(HttpMethod.Get, "/users/me", HttpStatusCode.NotFound, CreateNotFoundProblem());
 
+        // Act
         var result = await _client.SafeGetCurrentUserAsync();
 
+        // Assert
         var error = AssertFailedApiError(result, 404, "USER_NOT_FOUND", ErrorType.NotFound);
         error.Message.ShouldBe("The current user could not be found.");
         error.TraceId.ShouldBe("00-notfound-trace-01");
@@ -137,10 +158,13 @@ public class IdentityClientSafeExtensionsTests
     [Test]
     public async Task SafeGetCurrentUserAsync_ShouldReturnFailure_WhenForbidden()
     {
+        // Arrange
         RespondProblem(HttpMethod.Get, "/users/me", HttpStatusCode.Forbidden, CreateForbiddenProblem());
 
+        // Act
         var result = await _client.SafeGetCurrentUserAsync();
 
+        // Assert
         AssertFailedApiError(result, 403, "FORBIDDEN", ErrorType.Forbidden);
     }
 

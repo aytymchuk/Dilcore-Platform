@@ -32,11 +32,14 @@ public class GetTenantHandlerTests
     [Test]
     public async Task Handle_ShouldReturnTenant_WhenFound()
     {
+        // Arrange
         SetupTenant("test-tenant", new TenantDto(
             Guid.CreateVersion7(), "Test Tenant", "test-tenant", "A test tenant", "storage-identifier", true, DateTime.UtcNow, null));
 
+        // Act
         var result = await _sut.Handle(new GetTenantQuery(), CancellationToken.None);
 
+        // Assert
         var tenant = result.ShouldBeSuccessWithValue();
         tenant.Name.ShouldBe("Test Tenant");
         tenant.SystemName.ShouldBe("test-tenant");
@@ -45,10 +48,13 @@ public class GetTenantHandlerTests
     [Test]
     public async Task Handle_ShouldReturnFail_WhenTenantNotFound()
     {
+        // Arrange
         SetupTenant("nonexistent", null);
 
+        // Act
         var result = await _sut.Handle(new GetTenantQuery(), CancellationToken.None);
 
+        // Assert
         result.ShouldBeFailed();
         result.Errors.ShouldContain(e => e is NotFoundError);
     }

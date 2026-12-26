@@ -28,11 +28,11 @@ public class UserMappingProfileTests
     [Test]
     public void Configuration_ShouldBeValid()
     {
+        // Arrange
         var loggerFactory = new LoggerFactory([NullLoggerProvider.Instance]);
-
-        // Assert that the AutoMapper configuration is valid
         var configuration = new MapperConfiguration(AddUserMappingProfile, loggerFactory);
 
+        // Act & Assert
         configuration.AssertConfigurationIsValid();
     }
 
@@ -44,30 +44,39 @@ public class UserMappingProfileTests
     [Test]
     public void Map_UserToUserDocument_ShouldMapAllProperties()
     {
+        // Arrange
         var user = CreateUserWithTenants("auth0|123456", "test@example.com", "John", "Doe", "tenant1", ["admin", "user"]);
 
+        // Act
         var document = _mapper.Map<UserDocument>(user);
 
+        // Assert
         AssertMappedDocument(document, user, "tenant1", ["admin", "user"]);
     }
 
     [Test]
     public void Map_UserDocumentToUser_ShouldMapAllProperties()
     {
+        // Arrange
         var document = CreateUserDocument();
 
+        // Act
         var user = _mapper.Map<User>(document);
 
+        // Assert
         AssertMappedUser(user, document, "tenant2", ["viewer"]);
     }
 
     [Test]
     public void Map_RoundTrip_ShouldPreserveData()
     {
+        // Arrange
         var originalUser = User.Create("auth0|roundtrip", "roundtrip@example.com", "Round", "Trip", TimeProvider.System);
 
+        // Act
         var mappedUser = _mapper.Map<User>(_mapper.Map<UserDocument>(originalUser));
 
+        // Assert
         AssertRoundTrip(mappedUser, originalUser);
     }
 

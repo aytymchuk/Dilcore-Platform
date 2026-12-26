@@ -2,9 +2,9 @@ namespace Dilcore.Blueprints.Actors.Abstractions;
 
 /// <summary>
 /// Orleans grain representing an entity definition in the Blueprint system.
-/// Grain key is the entity definition Id (Guid).
+/// Grain key is the entity definition Id (Guid) plus the tenant Id as the key extension.
 /// </summary>
-public interface IEntityDefinitionGrain : IGrainWithGuidKey
+public interface IEntityDefinitionGrain : IGrainWithGuidCompoundKey
 {
     Task<EntityDefinitionGrainResult> CreateAsync(CreateEntityDefinitionGrainCommand command);
 

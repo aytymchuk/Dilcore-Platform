@@ -29,10 +29,11 @@ public class UserStateMappingProfileTests
     [Test]
     public void Configuration_ShouldBeValid()
     {
+        // Act
         var loggerFactory = new LoggerFactory([NullLoggerProvider.Instance]);
-
         var configuration = new MapperConfiguration(AddUserStateMappingProfile, loggerFactory);
 
+        // Assert
         configuration.AssertConfigurationIsValid();
     }
 
@@ -44,20 +45,26 @@ public class UserStateMappingProfileTests
     [Test]
     public void Map_UserToUserState_ShouldMapAllProperties()
     {
+        // Arrange
         var user = CreateUser("auth0|user1", "user1@example.com", "Actor", "Tester", "tenant-actor", "editor");
 
+        // Act
         var userState = _mapper.Map<UserState>(user);
 
+        // Assert
         AssertMappedUserState(userState, user, "tenant-actor", "editor");
     }
 
     [Test]
     public void Map_UserStateToUser_ShouldMapAllProperties()
     {
+        // Arrange
         var userState = CreateUserState();
 
+        // Act
         var user = _mapper.Map<User>(userState);
 
+        // Assert
         AssertMappedUser(user, userState, "tenant-state", "admin");
     }
 

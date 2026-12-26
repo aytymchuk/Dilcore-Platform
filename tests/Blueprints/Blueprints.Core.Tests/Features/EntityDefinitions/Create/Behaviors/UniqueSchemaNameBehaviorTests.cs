@@ -21,44 +21,40 @@ public class UniqueSchemaNameBehaviorTests
     [Test]
     public async Task Handle_WhenDisplayNameHasNoAlphanumeric_ShouldReturnValidationErrorWithoutCallingRepository()
     {
+        // Arrange
         var command = new CreateEntityDefinitionCommand
         {
             DisplayName = "!!!",
             Fields = []
         };
 
+        // Act
         var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Message.Should().Contain("alphanumeric");
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().Message.ShouldContain("alphanumeric");
         _repositoryMock.Verify(x => x.ExistsBySchemaNameAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]
     public async Task Handle_WhenSchemaNameDoesNotExist_ShouldCallNextAndInvokeRepositoryWithGeneratedSchemaName()
     {
-        var command = new CreateEntityDefinitionCommand
-        {
-            DisplayName = "My Entity",
-            Fields = []
-        };
-        _repositoryMock
-            .Setup(x => x.ExistsBySchemaNameAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Ok(false));
+        // Arrange
+        var command = CreateNamedCommand();
+        SetupSchemaNameExists(false);
 
+        // Act
         var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        _nextCalled.Should().BeTrue();
-        _repositoryMock.Verify(
-            x => x.ExistsBySchemaNameAsync("myEntity", It.IsAny<CancellationToken>()),
-            Times.Once);
+        // Assert
+        AssertGeneratedSchemaLookup(result);
     }
 
     [Test]
     public async Task Handle_WhenSchemaNameAlreadyExists_ShouldReturnConflictErrorWithoutCallingNext()
     {
+        // Arrange
         var command = new CreateEntityDefinitionCommand
         {
             DisplayName = "My Entity",
@@ -68,39 +64,34 @@ public class UniqueSchemaNameBehaviorTests
             .Setup(x => x.ExistsBySchemaNameAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Ok(true));
 
+        // Act
         var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Message.Should().Contain("already exists");
-        _nextCalled.Should().BeFalse();
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().Message.ShouldContain("already exists");
+        _nextCalled.ShouldBeFalse();
     }
 
     [Test]
     public async Task Handle_WhenRepositoryThrows_ShouldPropagateException()
     {
-        var command = new CreateEntityDefinitionCommand
-        {
-            DisplayName = "My Entity",
-            Fields = []
-        };
+        // Arrange
         var expectedMessage = "Database connection failed";
-        _repositoryMock
-            .Setup(x => x.ExistsBySchemaNameAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new InvalidOperationException(expectedMessage));
-        Func<Task<Result<EntityDefinition>>> act = HandleAsync;
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("*" + expectedMessage + "*");
-        _nextCalled.Should().BeFalse();
-        Task<Result<EntityDefinition>> HandleAsync()
-        {
-            return _sut.Handle(command, NextAsync, CancellationToken.None);
-        }
+        SetupRepositoryThrow(expectedMessage);
+
+        // Act
+        var exception = await Should.ThrowAsync<InvalidOperationException>(HandleNamedCommandAsync);
+
+        // Assert
+        exception.Message.ShouldContain(expectedMessage);
+        _nextCalled.ShouldBeFalse();
     }
 
     [Test]
     public async Task Handle_WhenSchemaNameIsReserved_ShouldReturnValidationErrorWithoutCallingRepository()
     {
+        // Arrange
         var command = new CreateEntityDefinitionCommand
         {
             SchemaName = "id",
@@ -108,45 +99,50 @@ public class UniqueSchemaNameBehaviorTests
             Fields = []
         };
 
+        // Act
         var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Message.Should().Contain("is not valid");
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().Message.ShouldContain("is not valid");
         _repositoryMock.Verify(x => x.ExistsBySchemaNameAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]
     public async Task Handle_WhenDisplayNameProducesReservedSchemaName_ShouldReturnValidationErrorWithoutCallingRepository()
     {
+        // Arrange
         var command = new CreateEntityDefinitionCommand
         {
             DisplayName = "Type",
             Fields = []
         };
 
+        // Act
         var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Message.Should().Contain("is not valid");
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().Message.ShouldContain("is not valid");
         _repositoryMock.Verify(x => x.ExistsBySchemaNameAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]
     public async Task Handle_WhenDisplayNameProducesInvalidFormatSchemaName_ShouldReturnValidationErrorWithoutCallingRepository()
     {
+        // Arrange
         var command = new CreateEntityDefinitionCommand
         {
             DisplayName = "123 Entity",
             Fields = []
         };
 
+        // Act
         var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Message.Should().Contain("is not valid");
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().Message.ShouldContain("is not valid");
         _repositoryMock.Verify(x => x.ExistsBySchemaNameAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -154,5 +150,42 @@ public class UniqueSchemaNameBehaviorTests
     {
         _nextCalled = true;
         return Task.FromResult(Result.Ok(new EntityDefinition { DisplayName = "Test" }));
+    }
+
+    private static CreateEntityDefinitionCommand CreateNamedCommand()
+    {
+        return new CreateEntityDefinitionCommand
+        {
+            DisplayName = "My Entity",
+            Fields = []
+        };
+    }
+
+    private void SetupSchemaNameExists(bool exists)
+    {
+        _repositoryMock
+            .Setup(x => x.ExistsBySchemaNameAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Ok(exists));
+    }
+
+    private void SetupRepositoryThrow(string message)
+    {
+        _repositoryMock
+            .Setup(x => x.ExistsBySchemaNameAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException(message));
+    }
+
+    private Task<Result<EntityDefinition>> HandleNamedCommandAsync()
+    {
+        return _sut.Handle(CreateNamedCommand(), NextAsync, CancellationToken.None);
+    }
+
+    private void AssertGeneratedSchemaLookup(Result<EntityDefinition> result)
+    {
+        result.IsSuccess.ShouldBeTrue();
+        _nextCalled.ShouldBeTrue();
+        _repositoryMock.Verify(
+            x => x.ExistsBySchemaNameAsync("myEntity", It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 }

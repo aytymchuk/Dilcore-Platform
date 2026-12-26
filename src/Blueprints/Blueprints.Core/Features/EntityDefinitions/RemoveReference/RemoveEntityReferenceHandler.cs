@@ -7,17 +7,17 @@ namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.RemoveReference;
 
 public class RemoveEntityReferenceHandler : ICommandHandler<RemoveEntityReferenceCommand>
 {
-    private readonly IGrainFactory _grainFactory;
+    private readonly EntityDefinitionGrainAccessor _grains;
 
-    public RemoveEntityReferenceHandler(IGrainFactory grainFactory)
+    public RemoveEntityReferenceHandler(EntityDefinitionGrainAccessor grains)
     {
-        _grainFactory = grainFactory;
+        _grains = grains;
     }
 
     public async Task<Result> Handle(
         RemoveEntityReferenceCommand request, CancellationToken cancellationToken)
     {
-        var sourceGrain = _grainFactory.GetGrain<IEntityDefinitionGrain>(request.EntityDefinitionId);
+        var sourceGrain = _grains.Get(request.EntityDefinitionId);
         var normalizedSchemaName = string.IsNullOrWhiteSpace(request.SchemaName)
             ? request.SchemaName ?? string.Empty
             : SchemaNameGenerator.Resolve(request.SchemaName, request.SchemaName);

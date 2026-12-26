@@ -29,22 +29,191 @@ public class ValidateFieldSchemaNamesBehaviorTests
     [Test]
     public async Task Handle_WhenFieldsHaveValidSchemaNames_ShouldCallNext()
     {
+        // Arrange
         var command = new CreateEntityDefinitionCommand
         {
             DisplayName = "Test",
             Fields = [new FieldDefinitionParameters { DisplayName = "Name", Type = "string", SchemaName = "firstName" }]
         };
 
+        // Act
         var result = await _createBehavior.Handle(command, NextAsync, CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        _nextCalled.Should().BeTrue();
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        _nextCalled.ShouldBeTrue();
     }
 
     [Test]
     public async Task Handle_WhenFieldSchemaNameIsNullOrEmpty_ShouldCallNext()
     {
+        // Arrange
+        var command = CreateBlankSchemaNameCommand();
+
+        // Act
+        var result = await _createBehavior.Handle(command, NextAsync, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        _nextCalled.ShouldBeTrue();
+    }
+
+    [TestCase("type")]
+    [TestCase("id")]
+    [TestCase("eTag")]
+    public async Task Handle_WhenFieldSchemaNameIsReserved_ShouldReturnReservedErrorMessage(string schemaName)
+    {
+        // Arrange
         var command = new CreateEntityDefinitionCommand
+        {
+            DisplayName = "Test",
+            Fields = [new FieldDefinitionParameters { DisplayName = "Field", Type = "string", SchemaName = schemaName }]
+        };
+
+        // Act
+        var result = await _createBehavior.Handle(command, NextAsync, CancellationToken.None);
+
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().Message.ShouldBe($"Field schema name '{schemaName}' is reserved and cannot be used.");
+        _nextCalled.ShouldBeFalse();
+    }
+
+    [TestCase("123schemaName")]
+    [TestCase("123")]
+    [TestCase("!!!")]
+    public async Task Handle_WhenFieldSchemaNameNormalizesToInvalid_ShouldReturnValidationError(string schemaName)
+    {
+        // Arrange
+        var command = new CreateEntityDefinitionCommand
+        {
+            DisplayName = "Test",
+            Fields = [new FieldDefinitionParameters { DisplayName = "Field", Type = "string", SchemaName = schemaName }]
+        };
+
+        // Act
+        var result = await _createBehavior.Handle(command, NextAsync, CancellationToken.None);
+
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().Message.ShouldContain(schemaName);
+        _nextCalled.ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task Handle_WhenFieldSchemaNameExceedsMaxLength_ShouldReturnValidationError()
+    {
+        // Arrange
+        var schemaName = "a" + new string('a', EntityDefinitionLimits.SchemaNameMaxLength);
+        var command = new CreateEntityDefinitionCommand
+        {
+            DisplayName = "Test",
+            Fields = [new FieldDefinitionParameters { DisplayName = "Field", Type = "string", SchemaName = schemaName }]
+        };
+
+        // Act
+        var result = await _createBehavior.Handle(command, NextAsync, CancellationToken.None);
+
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        _nextCalled.ShouldBeFalse();
+    }
+
+    [TestCase("camelCase")]
+    [TestCase("phone-number")]
+    [TestCase("my-custom-schema")]
+    public async Task Handle_WhenFieldSchemaNameIsNormalizableToValid_ShouldCallNext(string schemaName)
+    {
+        // Arrange
+        var command = new CreateEntityDefinitionCommand
+        {
+            DisplayName = "Test",
+            Fields = [new FieldDefinitionParameters { DisplayName = "Field", Type = "string", SchemaName = schemaName }]
+        };
+
+        // Act
+        var result = await _createBehavior.Handle(command, NextAsync, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        _nextCalled.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Handle_WhenNestedFieldHasInvalidSchemaName_ShouldReturnValidationError()
+    {
+        // Arrange
+        var command = CreateNestedInvalidSchemaCommand();
+
+        // Act
+        var result = await _createBehavior.Handle(command, NextAsync, CancellationToken.None);
+
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().Message.ShouldContain("123city");
+        _nextCalled.ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task Handle_WhenUpdateCommandHasInvalidFieldSchemaName_ShouldReturnValidationError()
+    {
+        // Arrange
+        var command = new UpdateEntityDefinitionCommand
+        {
+            Id = Guid.NewGuid(),
+            ETag = 1,
+            Fields = [new FieldDefinitionParameters { DisplayName = "Field", Type = "string", SchemaName = "123invalid" }]
+        };
+
+        // Act
+        var result = await _updateBehavior.Handle(command, NextAsync, CancellationToken.None);
+
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().Message.ShouldContain("123invalid");
+        _nextCalled.ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task Handle_WhenUpdateCommandHasValidFields_ShouldCallNext()
+    {
+        // Arrange
+        var command = new UpdateEntityDefinitionCommand
+        {
+            Id = Guid.NewGuid(),
+            ETag = 1,
+            Fields = [new FieldDefinitionParameters { DisplayName = "Name", Type = "string", SchemaName = "firstName" }]
+        };
+
+        // Act
+        var result = await _updateBehavior.Handle(command, NextAsync, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        _nextCalled.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Handle_WhenFieldsAreEmpty_ShouldCallNext()
+    {
+        // Arrange
+        var command = new CreateEntityDefinitionCommand
+        {
+            DisplayName = "Test",
+            Fields = []
+        };
+
+        // Act
+        var result = await _createBehavior.Handle(command, NextAsync, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        _nextCalled.ShouldBeTrue();
+    }
+
+    private static CreateEntityDefinitionCommand CreateBlankSchemaNameCommand()
+    {
+        return new CreateEntityDefinitionCommand
         {
             DisplayName = "Test",
             Fields =
@@ -54,144 +223,6 @@ public class ValidateFieldSchemaNamesBehaviorTests
                 new FieldDefinitionParameters { DisplayName = "Email", Type = "string", SchemaName = "   " }
             ]
         };
-
-        var result = await _createBehavior.Handle(command, NextAsync, CancellationToken.None);
-
-        result.IsSuccess.Should().BeTrue();
-        _nextCalled.Should().BeTrue();
-    }
-
-    [TestCase("type")]
-    [TestCase("id")]
-    [TestCase("eTag")]
-    public async Task Handle_WhenFieldSchemaNameIsReserved_ShouldReturnReservedErrorMessage(string schemaName)
-    {
-        var command = new CreateEntityDefinitionCommand
-        {
-            DisplayName = "Test",
-            Fields = [new FieldDefinitionParameters { DisplayName = "Field", Type = "string", SchemaName = schemaName }]
-        };
-
-        var result = await _createBehavior.Handle(command, NextAsync, CancellationToken.None);
-
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Message.Should().Be($"Field schema name '{schemaName}' is reserved and cannot be used.");
-        _nextCalled.Should().BeFalse();
-    }
-
-    [TestCase("123schemaName")]
-    [TestCase("123")]
-    [TestCase("!!!")]
-    public async Task Handle_WhenFieldSchemaNameNormalizesToInvalid_ShouldReturnValidationError(string schemaName)
-    {
-        var command = new CreateEntityDefinitionCommand
-        {
-            DisplayName = "Test",
-            Fields = [new FieldDefinitionParameters { DisplayName = "Field", Type = "string", SchemaName = schemaName }]
-        };
-
-        var result = await _createBehavior.Handle(command, NextAsync, CancellationToken.None);
-
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Message.Should().Contain(schemaName);
-        _nextCalled.Should().BeFalse();
-    }
-
-    [Test]
-    public async Task Handle_WhenFieldSchemaNameExceedsMaxLength_ShouldReturnValidationError()
-    {
-        var schemaName = "a" + new string('a', EntityDefinitionLimits.SchemaNameMaxLength);
-        var command = new CreateEntityDefinitionCommand
-        {
-            DisplayName = "Test",
-            Fields = [new FieldDefinitionParameters { DisplayName = "Field", Type = "string", SchemaName = schemaName }]
-        };
-
-        var result = await _createBehavior.Handle(command, NextAsync, CancellationToken.None);
-
-        result.IsFailed.Should().BeTrue();
-        _nextCalled.Should().BeFalse();
-    }
-
-    [TestCase("camelCase")]
-    [TestCase("phone-number")]
-    [TestCase("my-custom-schema")]
-    public async Task Handle_WhenFieldSchemaNameIsNormalizableToValid_ShouldCallNext(string schemaName)
-    {
-        var command = new CreateEntityDefinitionCommand
-        {
-            DisplayName = "Test",
-            Fields = [new FieldDefinitionParameters { DisplayName = "Field", Type = "string", SchemaName = schemaName }]
-        };
-
-        var result = await _createBehavior.Handle(command, NextAsync, CancellationToken.None);
-
-        result.IsSuccess.Should().BeTrue();
-        _nextCalled.Should().BeTrue();
-    }
-
-    [Test]
-    public async Task Handle_WhenNestedFieldHasInvalidSchemaName_ShouldReturnValidationError()
-    {
-        var command = CreateNestedInvalidSchemaCommand();
-
-        var result = await _createBehavior.Handle(command, NextAsync, CancellationToken.None);
-
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Message.Should().Contain("123city");
-        _nextCalled.Should().BeFalse();
-    }
-
-    [Test]
-    public async Task Handle_WhenUpdateCommandHasInvalidFieldSchemaName_ShouldReturnValidationError()
-    {
-        var command = new UpdateEntityDefinitionCommand
-        {
-            Id = Guid.NewGuid(),
-            ETag = 1,
-            Fields = [new FieldDefinitionParameters { DisplayName = "Field", Type = "string", SchemaName = "123invalid" }]
-        };
-
-        var result = await _updateBehavior.Handle(command, NextAsync, CancellationToken.None);
-
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Message.Should().Contain("123invalid");
-        _nextCalled.Should().BeFalse();
-    }
-
-    [Test]
-    public async Task Handle_WhenUpdateCommandHasValidFields_ShouldCallNext()
-    {
-        var command = new UpdateEntityDefinitionCommand
-        {
-            Id = Guid.NewGuid(),
-            ETag = 1,
-            Fields = [new FieldDefinitionParameters { DisplayName = "Name", Type = "string", SchemaName = "firstName" }]
-        };
-
-        var result = await _updateBehavior.Handle(command, NextAsync, CancellationToken.None);
-
-        result.IsSuccess.Should().BeTrue();
-        _nextCalled.Should().BeTrue();
-    }
-
-    [Test]
-    public async Task Handle_WhenFieldsAreEmpty_ShouldCallNext()
-    {
-        var command = new CreateEntityDefinitionCommand
-        {
-            DisplayName = "Test",
-            Fields = []
-        };
-
-        var result = await _createBehavior.Handle(command, NextAsync, CancellationToken.None);
-
-        result.IsSuccess.Should().BeTrue();
-        _nextCalled.Should().BeTrue();
     }
 
     private static CreateEntityDefinitionCommand CreateNestedInvalidSchemaCommand()

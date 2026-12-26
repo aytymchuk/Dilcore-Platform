@@ -18,25 +18,26 @@ public class UnifiedLogRecordProcessorTests
     [Test]
     public void UnifiedLogRecordProcessor_ShouldEnrichLogs_WhenContextIsPresent()
     {
+        // Act
         var tenantContext = new TenantContext(Guid.CreateVersion7(), "test-tenant", "test-shard");
         var userContext = new UserContext("test-user", "test@test.com", "Test User", [], []);
-
         var unifiedProcessor = CreateLogProcessor(tenantContext, userContext);
         var logRecord = CreateLogRecord();
-
         unifiedProcessor.OnEnd(logRecord);
 
+        // Assert
         AssertEnrichedAttributes(logRecord);
     }
 
     [Test]
     public void UnifiedLogRecordProcessor_ShouldHandleMissingContext()
     {
+        // Act
         var unifiedProcessor = CreateLogProcessor(null, null);
         var logRecord = CreateLogRecord();
-
         unifiedProcessor.OnEnd(logRecord);
 
+        // Assert
         logRecord.Attributes!.ShouldNotContain(kv => kv.Key == TenantConstants.TelemetryTagName);
         logRecord.Attributes!.ShouldNotContain(kv => kv.Key == "user.id");
     }

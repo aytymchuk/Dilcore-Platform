@@ -1,24 +1,24 @@
 using AutoMapper;
-using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Results.Abstractions;
+using Dilcore.Blueprints.Core.Features.EntityDefinitions;
 
 namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.GetById;
 
 public class GetEntityDefinitionHandler : IQueryHandler<GetEntityDefinitionQuery, EntityDefinition>
 {
-    private readonly IGrainFactory _grainFactory;
+    private readonly EntityDefinitionGrainAccessor _grains;
     private readonly IMapper _mapper;
 
-    public GetEntityDefinitionHandler(IGrainFactory grainFactory, IMapper mapper)
+    public GetEntityDefinitionHandler(EntityDefinitionGrainAccessor grains, IMapper mapper)
     {
-        _grainFactory = grainFactory;
+        _grains = grains;
         _mapper = mapper;
     }
 
     public async Task<Result<EntityDefinition>> Handle(
         GetEntityDefinitionQuery request, CancellationToken cancellationToken)
     {
-        var grain = _grainFactory.GetGrain<IEntityDefinitionGrain>(request.Id);
+        var grain = _grains.Get(request.Id);
         var dto = await grain.GetAsync();
 
         if (dto is null)

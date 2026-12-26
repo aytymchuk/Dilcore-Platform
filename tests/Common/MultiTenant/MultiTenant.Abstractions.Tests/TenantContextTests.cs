@@ -8,7 +8,7 @@ public class TenantContextTests
     [Test]
     public void TenantContext_IsImmutable()
     {
-        // Arrange & Act
+        // Act
         var id = Guid.CreateVersion7();
         var context = new TenantContext(id, "Tenant1", "storage-01");
 
@@ -23,7 +23,7 @@ public class TenantContextTests
     [Test]
     public void TenantContext_Empty_HasNullValues()
     {
-        // Arrange & Act
+        // Act
         var context = TenantContext.Empty;
 
         // Assert
@@ -35,14 +35,14 @@ public class TenantContextTests
     [Test]
     public void TenantContext_Equality_WorksByValue()
     {
-        // Arrange
+        // Act
         var id1 = Guid.CreateVersion7();
         var id2 = Guid.CreateVersion7();
         var context1 = new TenantContext(id1, "T1", "storage");
         var context2 = new TenantContext(id1, "T1", "storage");
         var context3 = new TenantContext(id2, "T1", "storage");
 
-        // Assert - Records have value equality
+        // Assert
         context1.ShouldBe(context2);
         context1.ShouldNotBe(context3);
     }

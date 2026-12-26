@@ -12,6 +12,7 @@ public class EntityDefinitionRepositoryTests
     [Test]
     public async Task StoreAsync_WhenDuplicateKey_ReturnsConflictError()
     {
+        // Arrange
         var repository = new Mock<IGenericRepository<EntityDefinitionDocument>>();
         var mapper = new Mock<IMapper>();
         var entity = CreateCustomer();
@@ -19,11 +20,13 @@ public class EntityDefinitionRepositoryTests
         SetupDuplicateKey(repository);
 
         var sut = CreateRepository(repository, mapper);
+
+        // Act
         var result = await sut.StoreAsync(entity);
 
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle().Which.Should().BeOfType<ConflictError>()
-            .Which.Message.Should().Contain("customer");
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ConflictError>().Message.ShouldContain("customer");
     }
 
     private static EntityDefinition CreateCustomer()

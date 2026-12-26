@@ -43,6 +43,7 @@ public class ArchitectureTests
     [Test]
     public void Domain_Should_Not_Depend_On_Any_Other_Layer()
     {
+        // Arrange & Act & Assert
         Types().That().Are(_domainLayer)
             .Should().NotDependOnAny(_coreLayer)
             .AndShould().NotDependOnAny(_storeLayer)
@@ -57,6 +58,7 @@ public class ArchitectureTests
     [Test]
     public void Core_Should_Only_Depend_On_Domain_And_ActorsAbstractions()
     {
+        // Arrange & Act & Assert
         // Core -> Domain, Actors.Abstractions
         // Forbidden: Store, Infra, Actors, WebApi
         Types().That().Are(_coreLayer)
@@ -71,6 +73,7 @@ public class ArchitectureTests
     [Test]
     public void Store_Should_Only_Depend_On_Core_And_Domain()
     {
+        // Arrange & Act & Assert
         // Store -> Core (and transitively Domain)
         // Forbidden: Infra, Actors, Actors.Abstractions, WebApi
         Types().That().Are(_storeLayer)
@@ -85,6 +88,7 @@ public class ArchitectureTests
     [Test]
     public void Infrastructure_Should_Only_Depend_On_Core_And_Domain()
     {
+        // Arrange & Act & Assert
         // Infra -> Core (and transitively Domain)
         // Forbidden: Store, Actors, Actors.Abstractions, WebApi
         Types().That().Are(_infrastructureLayer)
@@ -99,6 +103,7 @@ public class ArchitectureTests
     [Test]
     public void ActorsAbstractions_Should_Only_Depend_On_Domain()
     {
+        // Arrange & Act & Assert
         // Actors.Abstractions -> Domain
         // Forbidden: Core, Store, Infra, Actors, WebApi
         Types().That().Are(_actorsAbstractionsLayer)
@@ -114,6 +119,7 @@ public class ArchitectureTests
     [Test]
     public void Actors_Should_Only_Depend_On_Store_And_Abstractions_And_Transitive()
     {
+        // Arrange & Act & Assert
         // Actors -> Store, Actors.Abstractions
         // Forbidden: Infra, WebApi
         Types().That().Are(_actorsLayer)
@@ -126,6 +132,7 @@ public class ArchitectureTests
     [Test]
     public void No_Cross_Domain_Dependencies_Except_ActorsAbstractions()
     {
+        // Arrange & Act & Assert
         Types().That().ResideInNamespace("Dilcore.Identity.*")
             .Should().NotDependOnAny(Types().That().ResideInNamespace("Dilcore.Tenancy.Core"))
             .AndShould().NotDependOnAny(Types().That().ResideInNamespace("Dilcore.Tenancy.Store"))

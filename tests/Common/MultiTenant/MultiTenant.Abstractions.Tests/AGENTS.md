@@ -1,6 +1,6 @@
 # MultiTenant.Abstractions.Tests
 
-Covers `TenantContext` values used by tenant-scoped code.
+Covers `TenantContext` values and `TenantGrainKey` encoding used by tenant-scoped code.
 
 Terms: [../../../../GLOSSARY.md](../../../../GLOSSARY.md)
 

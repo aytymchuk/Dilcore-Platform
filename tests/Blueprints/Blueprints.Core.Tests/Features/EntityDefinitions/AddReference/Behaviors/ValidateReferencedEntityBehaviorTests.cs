@@ -5,7 +5,7 @@ namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.AddReference.
 
 public class ValidateReferencedEntityBehaviorTests
 {
-    private Mock<IGrainFactory> _grainFactoryMock = null!;
+    private EntityDefinitionGrainAccessorFixture _grains = null!;
     private Mock<IEntityDefinitionGrain> _relatedGrainMock = null!;
     private ValidateReferencedEntityBehavior _sut = null!;
     private bool _nextCalled;
@@ -13,40 +13,45 @@ public class ValidateReferencedEntityBehaviorTests
     [SetUp]
     public void Setup()
     {
-        _grainFactoryMock = new Mock<IGrainFactory>();
+        _grains = new EntityDefinitionGrainAccessorFixture();
         _relatedGrainMock = new Mock<IEntityDefinitionGrain>();
-        _sut = new ValidateReferencedEntityBehavior(_grainFactoryMock.Object);
+        _sut = new ValidateReferencedEntityBehavior(_grains.Accessor);
         _nextCalled = false;
     }
 
     [Test]
     public async Task Handle_WhenReferencedEntityExists_ShouldCallNext()
     {
+        // Arrange
         var relatedId = Guid.CreateVersion7();
         var command = CreateCommand(relatedId, EntityReferenceType.OneToOne);
 
         SetupRelatedGrain(relatedId, CreateRelatedDto(relatedId));
 
+        // Act
         var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        _nextCalled.Should().BeTrue();
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        _nextCalled.ShouldBeTrue();
     }
 
     [Test]
-    public async Task Handle_WhenReferencedEntityDoesNotExist_ShouldReturnValidationError()
+    public async Task Handle_WhenReferencedEntityDoesNotExist_ShouldReturnNotFoundError()
     {
+        // Arrange
         var relatedId = Guid.CreateVersion7();
         var command = CreateCommand(relatedId, EntityReferenceType.OneToMany);
 
         SetupRelatedGrain(relatedId, null);
 
+        // Act
         var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Message.Should().Contain("does not exist");
-        _nextCalled.Should().BeFalse();
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<NotFoundError>();
+        _nextCalled.ShouldBeFalse();
     }
 
     private Task<Result<EntityDefinition>> NextAsync(CancellationToken _)
@@ -57,9 +62,7 @@ public class ValidateReferencedEntityBehaviorTests
 
     private void SetupRelatedGrain(Guid relatedId, EntityDefinitionGrainDto? dto)
     {
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(relatedId))
-            .Returns(_relatedGrainMock.Object);
+        _grains.SetupGrain(relatedId, _relatedGrainMock.Object);
 
         _relatedGrainMock
             .Setup(x => x.GetAsync())

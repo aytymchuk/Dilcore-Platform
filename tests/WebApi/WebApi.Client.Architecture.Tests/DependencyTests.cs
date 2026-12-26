@@ -61,7 +61,7 @@ public class DependencyTests
     [Test]
     public void ClientProject_ShouldOnlyHavePublicInterfaces()
     {
-        // Arrange - Verify that main API interfaces are public
+        // Act
         var identityClientType = typeof(IIdentityClient);
         var tenancyClientType = typeof(ITenancyClient);
 
@@ -73,6 +73,7 @@ public class DependencyTests
     [Test]
     public void Clients_Should_Only_Expose_Interfaces_Publicly()
     {
+        // Arrange & Act & Assert
         Types().That().ResideInNamespace("Dilcore.WebApi.Client.Clients")
             .Should().BePublic()
             .AndShould().Be(Interfaces())

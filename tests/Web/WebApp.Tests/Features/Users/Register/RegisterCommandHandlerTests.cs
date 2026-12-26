@@ -23,12 +23,15 @@ public class RegisterCommandHandlerTests
     [Test]
     public async Task Handle_Should_Call_SafeRegisterUserAsync_With_Correct_UserDto()
     {
+        // Arrange
         var parameters = CreateParameters("test@example.com", "John", "Doe");
         var expectedUserDto = CreateUserDto(parameters);
         SetupSuccessfulRegister(expectedUserDto);
 
+        // Act
         var result = await _handler.Handle(new RegisterCommand(parameters), CancellationToken.None);
 
+        // Assert
         AssertSuccessfulRegistration(result, expectedUserDto, parameters);
         VerifyRegisterCalled(parameters);
     }
@@ -36,12 +39,15 @@ public class RegisterCommandHandlerTests
     [Test]
     public async Task Handle_Should_Return_Fail_When_Client_Fails()
     {
+        // Arrange
         var parameters = CreateParameters("fail@example.com", "Fail", "User");
         const string expectedError = "API Error";
         SetupFailedRegister(expectedError);
 
+        // Act
         var result = await _handler.Handle(new RegisterCommand(parameters), CancellationToken.None);
 
+        // Assert
         AssertFailedRegistration(result, expectedError);
     }
 

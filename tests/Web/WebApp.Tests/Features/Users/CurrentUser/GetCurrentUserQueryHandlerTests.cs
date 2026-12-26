@@ -23,11 +23,14 @@ public class GetCurrentUserQueryHandlerTests
     [Test]
     public async Task Handle_Should_Return_User_When_Client_Returns_Success()
     {
+        // Arrange
         var expectedUserDto = CreateExpectedUserDto();
         SetupSuccessfulGetCurrentUser(expectedUserDto);
 
+        // Act
         var result = await _handler.Handle(new GetCurrentUserQuery(), CancellationToken.None);
 
+        // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.ShouldBe(UserModel.FromDto(expectedUserDto));
     }
@@ -35,11 +38,14 @@ public class GetCurrentUserQueryHandlerTests
     [Test]
     public async Task Handle_Should_Return_Null_When_Client_Returns_404()
     {
+        // Arrange
         var apiException = await CreateNotFoundExceptionAsync();
         SetupFailedGetCurrentUser(apiException);
 
+        // Act
         var result = await _handler.Handle(new GetCurrentUserQuery(), CancellationToken.None);
 
+        // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.ShouldBeNull();
     }
@@ -47,10 +53,13 @@ public class GetCurrentUserQueryHandlerTests
     [Test]
     public async Task Handle_Should_Return_Original_Error_When_Client_Returns_Other_Error()
     {
+        // Arrange
         SetupFailedGetCurrentUser(new Exception("Fail"));
 
+        // Act
         var result = await _handler.Handle(new GetCurrentUserQuery(), CancellationToken.None);
 
+        // Assert
         result.IsFailed.ShouldBeTrue();
         result.HasError<UserNotFoundError>().ShouldBeFalse();
     }

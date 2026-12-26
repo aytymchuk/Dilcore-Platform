@@ -9,101 +9,112 @@ public class FieldSchemaProcessorTests
     [Test]
     public void GenerateSchemaNames_WhenFieldsEmpty_ShouldReturnEmptyList()
     {
+        // Act
         var result = FieldSchemaProcessor.GenerateSchemaNames([]);
 
+        // Assert
         result.ShouldBeEmpty();
     }
 
     [Test]
     public void GenerateSchemaNames_WhenDisplayNameProvided_ShouldGenerateCamelCaseSchemaName()
     {
+        // Act
         var fields = new[] { Field("", "First Name") };
-
         var result = FieldSchemaProcessor.GenerateSchemaNames(fields);
 
+        // Assert
         AssertSingleSchemaName(result, "firstName");
     }
 
     [Test]
     public void GenerateSchemaNames_WhenExplicitSchemaNameNeedsNormalization_ShouldNormalize()
     {
+        // Act
         var fields = new[] { Field("Custom_Name", "Display Name") };
-
         var result = FieldSchemaProcessor.GenerateSchemaNames(fields);
 
+        // Assert
         AssertSingleSchemaName(result, "customName");
     }
 
     [Test]
     public void GenerateSchemaNames_WhenNestedFields_ShouldRecurse()
     {
+        // Act
         var fields = new[] { Field("", "Address", "Object", [Field("", "Street Name")]) };
-
         var result = FieldSchemaProcessor.GenerateSchemaNames(fields);
 
+        // Assert
         AssertNestedAddressSchemaNames(result);
     }
 
     [Test]
     public void MergeWithExisting_WhenIncomingMatchesExisting_ShouldPreserveSchemaName()
     {
+        // Act
         var existing = new[] { Field("existingField", "Existing") };
         var incoming = new[] { Field("existingField", "Updated Display") };
-
         var result = FieldSchemaProcessor.MergeWithExisting(incoming, existing);
 
+        // Assert
         AssertSingleSchemaName(result, "existingField");
     }
 
     [Test]
     public void MergeWithExisting_WhenIncomingNew_ShouldGenerateSchemaName()
     {
+        // Act
         var existing = new[] { Field("oldField", "Old") };
         var incoming = new[] { Field("", "New Field") };
-
         var result = FieldSchemaProcessor.MergeWithExisting(incoming, existing);
 
+        // Assert
         AssertSingleSchemaName(result, "newField");
     }
 
     [Test]
     public void MergeWithExisting_WhenCaseInsensitiveMatch_ShouldPreserveExistingSchemaName()
     {
+        // Act
         var existing = new[] { Field("myField", "My Field") };
         var incoming = new[] { Field("MYFIELD", "My Field") };
-
         var result = FieldSchemaProcessor.MergeWithExisting(incoming, existing);
 
+        // Assert
         AssertSingleSchemaName(result, "myField");
     }
 
     [Test]
     public void FindDuplicate_WhenNoDuplicates_ShouldReturnNull()
     {
+        // Act
         var fields = new[] { Field("a", "A"), Field("b", "B") };
-
         var result = FieldSchemaProcessor.FindDuplicate(fields);
 
+        // Assert
         result.ShouldBeNull();
     }
 
     [Test]
     public void FindDuplicate_WhenDuplicateAtSameLevel_ShouldReturnDuplicateName()
     {
+        // Act
         var fields = new[] { Field("a", "A"), Field("a", "A2") };
-
         var result = FieldSchemaProcessor.FindDuplicate(fields);
 
+        // Assert
         result.ShouldBe("a");
     }
 
     [Test]
     public void FindDuplicate_WhenCaseInsensitiveDuplicate_ShouldReturnDuplicateName()
     {
+        // Act
         var fields = new[] { Field("myField", "A"), Field("myfield", "B") };
-
         var result = FieldSchemaProcessor.FindDuplicate(fields);
 
+        // Assert
         result.ShouldNotBeNull();
         result.Equals("myfield", StringComparison.OrdinalIgnoreCase).ShouldBeTrue();
     }
@@ -111,10 +122,11 @@ public class FieldSchemaProcessorTests
     [Test]
     public void FindDuplicate_WhenDuplicateInNestedFields_ShouldReturnDuplicateName()
     {
+        // Act
         var fields = new[] { Field("parent", "Parent", "Object", [Field("a", "A"), Field("a", "A2")]) };
-
         var result = FieldSchemaProcessor.FindDuplicate(fields);
 
+        // Assert
         result.ShouldBe("a");
     }
 
@@ -134,41 +146,45 @@ public class FieldSchemaProcessorTests
     [Test]
     public void ValidateSchemaNames_WhenCollisionWithEntitySchemaName_ShouldReturnError()
     {
+        // Act
         var fields = new[] { Field("myEntity", "My Entity") };
-
         var result = FieldSchemaProcessor.ValidateSchemaNames(fields, "myEntity");
 
+        // Assert
         result.ShouldContain("collides with entity schema name");
     }
 
     [Test]
     public void ValidateSchemaNames_WhenDuplicateSchemaNamesDifferByCase_ShouldReturnError()
     {
+        // Act
         var fields = new[] { Field("dup", "Duplicate"), Field("DUP", "Duplicate Again") };
-
         var result = FieldSchemaProcessor.ValidateSchemaNames(fields);
 
+        // Assert
         result.ShouldContain("Duplicate field schema name");
     }
 
     [Test]
     public void ValidateSchemaNames_WhenValid_ShouldReturnNull()
     {
+        // Act
         var fields = new[] { Field("validField", "Valid") };
-
         var result = FieldSchemaProcessor.ValidateSchemaNames(fields, "myEntity");
 
+        // Assert
         result.ShouldBeNull();
     }
 
     [Test]
     public void ComputeChanges_WhenFieldAdded_ShouldIncludeInAdded()
     {
+        // Act
         var oldFields = new[] { Field("a", "A") };
         var newFields = new[] { Field("a", "A"), Field("b", "B") };
-
         var result = FieldSchemaProcessor.ComputeChanges(oldFields, newFields);
 
+        // Assert
         result.Added.ShouldContain("b");
         result.Removed.ShouldBeEmpty();
     }
@@ -176,11 +192,12 @@ public class FieldSchemaProcessorTests
     [Test]
     public void ComputeChanges_WhenFieldRemoved_ShouldIncludeInRemoved()
     {
+        // Act
         var oldFields = new[] { Field("a", "A"), Field("b", "B") };
         var newFields = new[] { Field("a", "A") };
-
         var result = FieldSchemaProcessor.ComputeChanges(oldFields, newFields);
 
+        // Assert
         result.Added.ShouldBeEmpty();
         result.Removed.ShouldContain("b");
     }
@@ -188,21 +205,24 @@ public class FieldSchemaProcessorTests
     [Test]
     public void ComputeChanges_WhenNestedFields_ShouldCollectAllSchemaNames()
     {
+        // Act
         var oldFields = new[] { Field("parent", "Parent", "Object", [Field("child", "Child")]) };
         var newFields = new[] { Field("parent", "Parent", "Object", []) };
-
         var result = FieldSchemaProcessor.ComputeChanges(oldFields, newFields);
 
+        // Assert
         result.Removed.ShouldContain("child");
     }
 
     [Test]
     public void MergeValidateAndComputeChanges_WithNestedFields_ShouldTrackNestedSchemaNameChanges()
     {
+        // Act
         var existing = CreateAddressFields("street", "zipCode");
         var incoming = CreateIncomingAddressFields();
-
         var merged = FieldSchemaProcessor.MergeWithExisting(incoming, existing);
+
+        // Assert
         FieldSchemaProcessor.ValidateSchemaNames(merged, "customer").ShouldBeNull();
         AssertNestedAddressChanges(FieldSchemaProcessor.ComputeChanges(existing, merged));
     }

@@ -5,7 +5,7 @@ namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.Create.Behavi
 
 public class ValidateExtendsEntityBehaviorTests
 {
-    private Mock<IGrainFactory> _grainFactoryMock = null!;
+    private EntityDefinitionGrainAccessorFixture _grains = null!;
     private Mock<IEntityDefinitionGrain> _extendsGrainMock = null!;
     private ValidateExtendsEntityBehavior _sut = null!;
     private bool _nextCalled;
@@ -13,15 +13,16 @@ public class ValidateExtendsEntityBehaviorTests
     [SetUp]
     public void Setup()
     {
-        _grainFactoryMock = new Mock<IGrainFactory>();
+        _grains = new EntityDefinitionGrainAccessorFixture();
         _extendsGrainMock = new Mock<IEntityDefinitionGrain>();
-        _sut = new ValidateExtendsEntityBehavior(_grainFactoryMock.Object);
+        _sut = new ValidateExtendsEntityBehavior(_grains.Accessor);
         _nextCalled = false;
     }
 
     [Test]
     public async Task Handle_WhenExtendsEntityIdIsNull_ShouldCallNextWithoutCallingGrain()
     {
+        // Arrange
         var command = new CreateEntityDefinitionCommand
         {
             DisplayName = "My Entity",
@@ -29,41 +30,48 @@ public class ValidateExtendsEntityBehaviorTests
             Fields = []
         };
 
+        // Act
         var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        _nextCalled.Should().BeTrue();
-        _grainFactoryMock.Verify(x => x.GetGrain<IEntityDefinitionGrain>(It.IsAny<Guid>()), Times.Never);
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        _nextCalled.ShouldBeTrue();
+        _grains.VerifyNeverCalled();
     }
 
     [Test]
     public async Task Handle_WhenExtendsEntityExists_ShouldCallNext()
     {
+        // Arrange
         var extendsId = Guid.CreateVersion7();
         var command = CreateCommand(extendsId);
 
         SetupExtendsGrain(extendsId, CreateExtendsDto(extendsId));
 
+        // Act
         var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        _nextCalled.Should().BeTrue();
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        _nextCalled.ShouldBeTrue();
     }
 
     [Test]
     public async Task Handle_WhenExtendsEntityDoesNotExist_ShouldReturnValidationError()
     {
+        // Arrange
         var extendsId = Guid.CreateVersion7();
         var command = CreateCommand(extendsId);
 
         SetupExtendsGrain(extendsId, null);
 
+        // Act
         var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Message.Should().Contain("does not exist");
-        _nextCalled.Should().BeFalse();
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().Message.ShouldContain("does not exist");
+        _nextCalled.ShouldBeFalse();
     }
 
     private Task<Result<EntityDefinition>> NextAsync(CancellationToken _)
@@ -74,9 +82,7 @@ public class ValidateExtendsEntityBehaviorTests
 
     private void SetupExtendsGrain(Guid extendsId, EntityDefinitionGrainDto? dto)
     {
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(extendsId))
-            .Returns(_extendsGrainMock.Object);
+        _grains.SetupGrain(extendsId, _extendsGrainMock.Object);
 
         _extendsGrainMock
             .Setup(x => x.GetAsync())

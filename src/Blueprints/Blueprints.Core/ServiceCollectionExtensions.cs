@@ -1,4 +1,5 @@
 using AutoMapper;
+using Dilcore.Blueprints.Core.Features.EntityDefinitions;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.AddReference.Behaviors;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Behaviors;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Create;
@@ -22,6 +23,7 @@ public static class ServiceCollectionExtensions
     {
         services.AddMediatRInfrastructure(typeof(ServiceCollectionExtensions).Assembly, RegisterEntityDefinitionBehaviors);
         services.AddAutoMapper(AddBlueprintsMaps);
+        services.AddSingleton<EntityDefinitionGrainAccessor>();
 
         return services;
     }

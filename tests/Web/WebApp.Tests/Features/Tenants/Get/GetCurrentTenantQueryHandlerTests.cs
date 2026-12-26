@@ -20,21 +20,27 @@ public class GetCurrentTenantQueryHandlerTests
     [Test]
     public async Task Handle_Should_Return_Tenant_When_Context_Is_Available()
     {
+        // Arrange
         var expectedTenant = CreateExpectedTenant();
         SetupSuccessfulGetTenant(expectedTenant);
 
+        // Act
         var result = await _handler.Handle(new GetCurrentTenantQuery(), CancellationToken.None);
 
+        // Assert
         AssertSuccessfulTenant(result, expectedTenant);
     }
 
     [Test]
     public async Task Handle_Should_Return_Fail_When_Context_Is_Missing()
     {
+        // Arrange
         SetupFailedGetTenant();
 
+        // Act
         var result = await _handler.Handle(new GetCurrentTenantQuery(), CancellationToken.None);
 
+        // Assert
         result.IsFailed.ShouldBeTrue();
     }
 

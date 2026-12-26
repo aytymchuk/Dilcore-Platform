@@ -11,17 +11,15 @@ public class ConfigurationExtensionsTests
     [Test]
     public void RegisterConfiguration_Should_Bind_Configuration_To_Options()
     {
+        // Arrange
         var services = new ServiceCollection();
-        var configBuilder = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                {"TestConfig:Value", "SomeValue"},
-                {"TestConfig:Number", "42"}
-            });
-        var configuration = configBuilder.Build();
-        services.RegisterConfiguration<TestConfig>(configuration);
+        services.RegisterConfiguration<TestConfig>(CreateBoundConfiguration());
+
+        // Act
         using var provider = services.BuildServiceProvider();
         var options = provider.GetRequiredService<IOptions<TestConfig>>().Value;
+
+        // Assert
         options.Value.ShouldBe("SomeValue");
         options.Number.ShouldBe(42);
     }
@@ -74,5 +72,16 @@ public class ConfigurationExtensionsTests
         {
             return configuration.GetRequiredSettings<TestConfig>();
         }
+    }
+
+    private static IConfiguration CreateBoundConfiguration()
+    {
+        return new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                {"TestConfig:Value", "SomeValue"},
+                {"TestConfig:Number", "42"}
+            })
+            .Build();
     }
 }

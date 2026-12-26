@@ -1,6 +1,6 @@
 # MultiTenant.Abstractions
 
-Tenant-context contracts: `ITenantContext`, `TenantContext`, `AppTenantInfo`, providers, and tenant constants. Stores and Core projects read the current tenant through these types.
+Tenant-context contracts: `ITenantContext`, `TenantContext`, `AppTenantInfo`, providers, and tenant constants. `TenantGrainKey` encodes and parses the tenant component of a compound Orleans grain key. Stores and Core projects read the current tenant through these types.
 
 Terms: [../../../../GLOSSARY.md](../../../../GLOSSARY.md)
 

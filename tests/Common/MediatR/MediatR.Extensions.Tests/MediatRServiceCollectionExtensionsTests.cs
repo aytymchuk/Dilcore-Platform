@@ -83,17 +83,18 @@ public class MediatRServiceCollectionExtensionsTests
     [Test]
     public async Task TracingBehavior_ShouldCreateActivity()
     {
+        // Arrange
         var activities = new List<Activity>();
         using var listener = CreateActivityListener(activities);
         ActivitySource.AddActivityListener(listener);
         var mediator = _serviceProvider.GetRequiredService<IMediator>();
 
+        // Act
         await mediator.Send(new ServiceCollectionTestCommand { Input = "Test" });
 
+        // Assert
         activities.ShouldNotBeEmpty();
-        var activity = activities.Single();
-        activity.OperationName.ShouldBe("Command: ServiceCollectionTestCommand");
-        activity.GetTagItem("mediatr.request_name").ShouldBe("ServiceCollectionTestCommand");
+        AssertCommandActivity(activities.Single());
     }
 
     private void ConfigureLogging(ILoggingBuilder builder)
@@ -114,5 +115,11 @@ public class MediatRServiceCollectionExtensionsTests
     private static ActivitySamplingResult SampleAllData(ref ActivityCreationOptions<ActivityContext> options)
     {
         return ActivitySamplingResult.AllData;
+    }
+
+    private static void AssertCommandActivity(Activity activity)
+    {
+        activity.OperationName.ShouldBe("Command: ServiceCollectionTestCommand");
+        activity.GetTagItem("mediatr.request_name").ShouldBe("ServiceCollectionTestCommand");
     }
 }

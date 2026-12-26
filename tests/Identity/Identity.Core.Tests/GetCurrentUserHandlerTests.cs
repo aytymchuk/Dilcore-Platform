@@ -29,12 +29,15 @@ public class GetCurrentUserHandlerTests
     [Test]
     public async Task Handle_ShouldReturnUser_WhenFound()
     {
+        // Arrange
         var registeredAt = DateTime.UtcNow;
         var expectedDto = new UserResponse(Guid.CreateVersion7(), "test@example.com", "Test", "User", registeredAt);
         var userGrainMock = SetupProfile("user-123", expectedDto);
 
+        // Act
         var result = await _sut.Handle(new GetCurrentUserQuery(), CancellationToken.None);
 
+        // Assert
         AssertUser(result.ShouldBeSuccessWithValue(), expectedDto);
         userGrainMock.Verify(x => x.GetProfileAsync(), Times.Once);
     }
@@ -64,10 +67,13 @@ public class GetCurrentUserHandlerTests
     [Test]
     public async Task Handle_ShouldUseUserContextId_ToGetGrain()
     {
+        // Arrange
         SetupProfile("specific-user-id", null);
 
+        // Act
         await _sut.Handle(new GetCurrentUserQuery(), CancellationToken.None);
 
+        // Assert
         _grainFactoryMock.Verify(x => x.GetGrain<IUserGrain>("specific-user-id", null), Times.Once);
         _userContextResolverMock.Verify(x => x.Resolve(), Times.Once);
     }

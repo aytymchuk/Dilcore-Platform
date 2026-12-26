@@ -21,36 +21,39 @@ public class OutgoingFilterTests
     [Test]
     public async Task Invoke_ShouldPropagateTenantContext_WhenResolverHasContext()
     {
+        // Arrange
         var resolver = new Mock<ITenantContextResolver>();
         var logger = new Mock<ILogger<TenantOutgoingGrainCallFilter>>();
         var filter = new TenantOutgoingGrainCallFilter(resolver.Object, logger.Object);
         var context = CreateContext();
-
         _resolvedContext = new TenantContext(Guid.CreateVersion7(), "test-tenant", "storage-123");
         resolver.Setup(r => r.TryResolve(out It.Ref<ITenantContext?>.IsAny))
             .Callback(new TryResolveDelegate(AssignResolvedContext))
             .Returns(true);
-
         context.Setup(c => c.Invoke()).Returns(AssertPropagatedContextAsync);
 
+        // Act
         await filter.Invoke(context.Object);
 
+        // Assert
         _invokeCalled.ShouldBeTrue();
     }
 
     [Test]
     public async Task Invoke_ShouldContinueChain_WhenNoTenantContext()
     {
+        // Arrange
         var resolver = new Mock<ITenantContextResolver>();
         var logger = new Mock<ILogger<TenantOutgoingGrainCallFilter>>();
         var filter = new TenantOutgoingGrainCallFilter(resolver.Object, logger.Object);
         var context = CreateContext();
         SetupMissingTenantContext(resolver);
-
         context.Setup(c => c.Invoke()).Returns(MarkInvokedAsync);
 
+        // Act
         await filter.Invoke(context.Object);
 
+        // Assert
         _invokeCalled.ShouldBeTrue();
     }
 

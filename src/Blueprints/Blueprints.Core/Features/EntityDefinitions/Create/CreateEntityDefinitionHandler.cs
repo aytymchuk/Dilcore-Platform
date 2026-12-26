@@ -1,18 +1,19 @@
 using AutoMapper;
 using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Results.Abstractions;
+using Dilcore.Blueprints.Core.Features.EntityDefinitions;
 
 namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.Create;
 
 public class CreateEntityDefinitionHandler
     : ICommandHandler<CreateEntityDefinitionCommand, EntityDefinition>
 {
-    private readonly IGrainFactory _grainFactory;
+    private readonly EntityDefinitionGrainAccessor _grains;
     private readonly IMapper _mapper;
 
-    public CreateEntityDefinitionHandler(IGrainFactory grainFactory, IMapper mapper)
+    public CreateEntityDefinitionHandler(EntityDefinitionGrainAccessor grains, IMapper mapper)
     {
-        _grainFactory = grainFactory;
+        _grains = grains;
         _mapper = mapper;
     }
 
@@ -25,7 +26,7 @@ public class CreateEntityDefinitionHandler
         }
 
         var grainId = Guid.CreateVersion7();
-        var grain = _grainFactory.GetGrain<IEntityDefinitionGrain>(grainId);
+        var grain = _grains.Get(grainId);
 
         var grainCommand = _mapper.Map<CreateEntityDefinitionGrainCommand>(request);
         var result = await grain.CreateAsync(grainCommand);

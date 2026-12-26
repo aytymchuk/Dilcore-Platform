@@ -29,12 +29,15 @@ public class CreateTenantHandlerTests
     [Test]
     public async Task Handle_ShouldCallGrain_WithKebabCaseName()
     {
+        // Arrange
         const string displayName = "My Test Tenant";
         const string expectedKebabName = "my-test-tenant";
         var tenantGrainMock = SetupSuccessfulCreate(displayName, expectedKebabName, "A test tenant");
 
+        // Act
         var result = await _sut.Handle(new CreateTenantCommand(displayName, "A test tenant"), CancellationToken.None);
 
+        // Assert
         result.ShouldBeSuccessWithValue().SystemName.ShouldBe(expectedKebabName);
         tenantGrainMock.Verify(
             x => x.CreateAsync(It.Is<CreateTenantGrainCommand>(c => c.DisplayName == displayName && c.Description == "A test tenant")),
@@ -44,10 +47,13 @@ public class CreateTenantHandlerTests
     [Test]
     public async Task Handle_ShouldConvertName_ToKebabCase()
     {
+        // Arrange
         SetupSuccessfulCreate("UPPERCASE With Spaces", "uppercase-with-spaces", "Test");
 
+        // Act
         var result = await _sut.Handle(new CreateTenantCommand("UPPERCASE With Spaces", "Test"), CancellationToken.None);
 
+        // Assert
         result.ShouldBeSuccess();
         _grainFactoryMock.Verify(x => x.GetGrain<ITenantGrain>("uppercase-with-spaces", null), Times.Once);
     }
@@ -55,11 +61,14 @@ public class CreateTenantHandlerTests
     [Test]
     public async Task Handle_ShouldReturnTenantDto_FromGrain()
     {
+        // Arrange
         var createdAt = DateTime.UtcNow;
         SetupSuccessfulCreate("Return Test", "return-test", "Description", createdAt);
 
+        // Act
         var result = await _sut.Handle(new CreateTenantCommand("Return Test", "Description"), CancellationToken.None);
 
+        // Assert
         var tenant = result.ShouldBeSuccessWithValue();
         tenant.CreatedAt.ShouldBe(createdAt);
         tenant.Name.ShouldBe("Return Test");
@@ -69,10 +78,13 @@ public class CreateTenantHandlerTests
     [Test]
     public async Task Handle_ShouldFail_WhenTenantAlreadyExists()
     {
+        // Arrange
         var tenantGrainMock = SetupExistingTenant("Existing Tenant", "existing-tenant");
 
+        // Act
         var result = await _sut.Handle(new CreateTenantCommand("Existing Tenant", "Description"), CancellationToken.None);
 
+        // Assert
         result.IsSuccess.ShouldBeFalse();
         result.Errors.ShouldContain(e => e is ConflictError);
         tenantGrainMock.Verify(x => x.GetAsync(), Times.Once);
