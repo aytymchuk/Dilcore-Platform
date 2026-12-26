@@ -117,6 +117,43 @@ test.each([
   expect(errors).toMatchObject([{ code: ErrorCodes.invalidResponse, status: response.status }])
 })
 
+test.each([
+  ['Html', new Response('<h1>', { headers: { 'Content-Type': 'text/html' } })],
+  ['BrokenJson', new Response('{', { headers: { 'Content-Type': 'application/json' } })],
+])('Get_%sForNullableSchema_FailsAsInvalidResponse', async (_, response) => {
+  // Arrange
+  const { api } = clientReturning(response)
+
+  // Act
+  const result = await api.get('/users/me', userSchema.nullable())
+
+  // Assert
+  expect(result).toMatchObject({ ok: false, errors: [{ code: ErrorCodes.invalidResponse }] })
+})
+
+test('Get_JsonNullForNullableSchema_Succeeds', async () => {
+  // Arrange
+  const { api } = clientReturning(json(null))
+
+  // Act
+  const result = await api.get('/users/me', userSchema.nullable())
+
+  // Assert
+  expect(result).toEqual({ ok: true, value: null })
+})
+
+test('Get_TenantThatCannotBeAHeader_SendsRequestWithoutIt', async () => {
+  // Arrange
+  const { api, fetch } = clientReturning(json({ name: 'Ada' }), 'ацме')
+
+  // Act
+  const result = await api.get('/tenants/current', userSchema)
+
+  // Assert
+  expect(result.ok).toBe(true)
+  expect(sentRequest(fetch).headers.has('x-tenant')).toBe(false)
+})
+
 test('Get_ResultProblem_ReturnsEveryError', async () => {
   // Arrange
   const body = {

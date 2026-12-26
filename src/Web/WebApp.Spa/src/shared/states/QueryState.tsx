@@ -1,14 +1,14 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 
-import { RequestError } from '@/shared/data/RequestError'
+import { genericErrorMessage, RequestError } from '@/shared/data/RequestError'
 
 import { ErrorState } from './ErrorState'
 import { LoadingState } from './LoadingState'
 
 // Only request failures have a message written for users.
 function userMessage(error: Error) {
-  return error instanceof RequestError ? error.message : 'Something went wrong.'
+  return error instanceof RequestError ? error.message : genericErrorMessage
 }
 
 export function QueryState<T>({

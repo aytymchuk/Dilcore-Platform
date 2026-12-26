@@ -20,12 +20,15 @@ export type ApiClient = {
 }
 
 const basePath = '/api'
+const unreadable = Symbol('unreadable')
+// Headers.set throws on other characters, which no tenant name has.
+const headerValue = /^[\x20-\x7e]+$/
 
 function requestHeaders(tenant: string | undefined, hasBody: boolean) {
   // The BFF rejects API requests without this header, which other sites cannot send.
   const headers = new Headers({ Accept: 'application/json', 'X-CSRF': '1' })
 
-  if (tenant) {
+  if (tenant && headerValue.test(tenant)) {
     headers.set('x-tenant', tenant)
   }
 
@@ -36,7 +39,7 @@ function requestHeaders(tenant: string | undefined, hasBody: boolean) {
   return headers
 }
 
-// An empty body reads as undefined, and anything that is not JSON as null.
+// An empty body reads as undefined. `null` is valid JSON, so it cannot stand for a bad body.
 async function readBody(response: Response): Promise<unknown> {
   const text = await response.text()
 
@@ -45,13 +48,13 @@ async function readBody(response: Response): Promise<unknown> {
   }
 
   if (!response.headers.get('Content-Type')?.includes('json')) {
-    return null
+    return unreadable
   }
 
   try {
     return JSON.parse(text)
   } catch {
-    return null
+    return unreadable
   }
 }
 
@@ -62,9 +65,9 @@ async function toResult<T>(response: Response, schema: z.ZodType<T>): Promise<Re
     return failure(...problemErrors(body, response.status))
   }
 
-  const parsed = schema.safeParse(body)
+  const parsed = body === unreadable ? undefined : schema.safeParse(body)
 
-  if (parsed.success) {
+  if (parsed?.success) {
     return success(parsed.data)
   }
 
