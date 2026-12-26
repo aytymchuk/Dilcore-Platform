@@ -79,8 +79,12 @@ Never rely on color alone. Pair it with a word or a symbol.
 
 - Font: Inter. Body 14 px, page title 24 px, section 18 px, card title 16 px, small 13 px, caption 12 px.
 - Spacing: 4, 8, 12, 16, 24 and 32 px. Use 12 px inside rows, 16 px inside panels, 24 px between sections.
-- Corners: 8 px for controls, 12 px for panels.
-- No shadows. A 1 px line separates things. The one exception is the mobile sheet's backdrop.
+- Corners: 2 px for tags and navigation items, 6 px for buttons, inputs, cards and panels, 10 px for chat messages and the mobile sheet. No pill shapes.
+- No drop shadows. A 1 px line separates things. In the dark theme cards also take a 1 px top highlight. The one exception is the mobile sheet's backdrop.
+- Buttons, tags and navigation items are tracked at 0.025em.
+- A card's status sits in a header strip with a dot and words. The filled button has a 1 px `--primary-edge` outline.
+
+Component shapes take their inspiration from the [Depot style reference](https://styles.refero.design/style/f4636c5b-1342-48b2-b9b1-a82e2182440e). Its colors, fonts and wide spacing are not used.
 
 ## Attention
 
@@ -97,6 +101,7 @@ Each view has one filled button: the next thing the person should do. While a pr
 | Assistant panel | Messages, questions, proposals and one input. |
 | Question card | Choices as large buttons, none preselected. |
 | Proposal card | Status, preview of changes, confirm, edit, discard. |
+| Tag | One short fact, in sentence case. Never a button. |
 | Receipt | What happened and Undo. Stays in the conversation. |
 | Empty state | One sentence and one button. |
 | Loading, error, not found | As in `WebApp.Spa/src/shared/states`. |

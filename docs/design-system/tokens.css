@@ -26,9 +26,11 @@
   --space-5: 24px;
   --space-6: 32px;
 
-  --radius-sm: 8px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
+  --radius-sm: 2px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --primary-edge: #4f5ac4;
+  --edge-highlight: none;
 
   --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
   --text-caption: 12px;
@@ -58,5 +60,6 @@
   --success-text: #34d399;
   --warning-text: #fbbf24;
   --destructive-text: #f87171;
+  --edge-highlight: rgba(255, 255, 255, 0.06) 0px 1px 0px 0px inset;
   color-scheme: dark;
 }
