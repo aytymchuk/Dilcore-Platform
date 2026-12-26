@@ -17,6 +17,7 @@ Unit tests isolate domain rules, validators, handlers, grains, stores, and share
 | `tests/WebApi/WebApi.Client.Tests/` | Typed client and safe-call wrappers. |
 | `tests/WebApi/WebApi.Client.Architecture.Tests/` | Client dependency and public-surface boundaries. |
 | `tests/Web/WebApp.Tests/` | Blazor handlers, validators, routing, and components. |
+| `tests/Web/WebApp.Bff.Tests/` | BFF health and Development forwarding. |
 | `tests/Analyzers/Dilcore.Analyzers.Tests/` | Dilcore Roslyn analyzer diagnostics. |
 
 Several module test projects are scaffolds with placeholders or no test classes: some Actors.Abstractions, Infrastructure, and WebApi suites. Blueprints HTTP behavior is covered mainly by `WebApi.IntegrationTests`, not by `Blueprints.WebApi.Tests`.

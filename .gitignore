@@ -89,3 +89,7 @@ temp/
 # Serena local overrides and symbol cache
 .serena/project.local.yml
 .serena/cache/
+
+# React app
+src/Web/WebApp.Spa/node_modules/
+src/Web/WebApp.Spa/dist/
