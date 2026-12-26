@@ -1,4 +1,3 @@
-using Dilcore.CorrelationId.Abstractions;
 using Dilcore.Telemetry.Abstractions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;

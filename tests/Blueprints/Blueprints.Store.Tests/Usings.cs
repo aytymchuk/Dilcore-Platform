@@ -1,0 +1,9 @@
+global using AutoMapper;
+global using Dilcore.Blueprints.Domain.Entities;
+global using Dilcore.Blueprints.Store.Entities;
+global using Dilcore.MongoDB.Abstractions;
+global using FluentAssertions;
+global using FluentResults;
+global using Microsoft.Extensions.Logging;
+global using Microsoft.Extensions.Logging.Abstractions;
+global using Moq;

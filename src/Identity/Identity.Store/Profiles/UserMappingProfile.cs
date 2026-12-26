@@ -1,6 +1,5 @@
 using AutoMapper;
 using Dilcore.Identity.Domain;
-using Dilcore.Identity.Store.Entities;
 
 namespace Dilcore.Identity.Store.Profiles;
 
@@ -13,7 +12,7 @@ public class UserMappingProfile : Profile
     {
         // Map from User (domain) to UserDocument (storage)
         CreateMap<User, UserDocument>()
-            .ForMember(dest => dest.IsDeleted, opt => opt.Ignore());
+            .ForMember(dest => dest.IsDeleted, IgnoreDeleted);
 
         // Map from UserDocument (storage) to User (domain)
         CreateMap<UserDocument, User>();
@@ -22,4 +21,7 @@ public class UserMappingProfile : Profile
         CreateMap<Dilcore.Identity.Domain.TenantAccess, Dilcore.Identity.Store.Entities.TenantAccess>();
         CreateMap<Dilcore.Identity.Store.Entities.TenantAccess, Dilcore.Identity.Domain.TenantAccess>();
     }
+
+    private static void IgnoreDeleted(IMemberConfigurationExpression<User, UserDocument, bool> opt) =>
+        opt.Ignore();
 }

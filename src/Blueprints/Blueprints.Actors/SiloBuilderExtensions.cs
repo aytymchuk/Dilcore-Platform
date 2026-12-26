@@ -1,3 +1,4 @@
+using AutoMapper;
 using Dilcore.Blueprints.Actors.Profiles;
 using Dilcore.Blueprints.Actors.Storage;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,14 +12,20 @@ public static class SiloBuilderExtensions
 
     public static ISiloBuilder AddBlueprintsActors(this ISiloBuilder builder)
     {
-        builder.ConfigureServices(services =>
-        {
-            services.AddAutoMapper(opt => opt.AddMaps(typeof(EntityDefinitionStateMappingProfile).Assembly));
-
-            services.AddKeyedSingleton<IGrainStorage>(StoreName, (sp, _) =>
-                ActivatorUtilities.CreateInstance<BlueprintDefinitionStorage>(sp));
-        });
+        builder.ConfigureServices(RegisterBlueprintActors);
 
         return builder;
     }
+
+    private static void RegisterBlueprintActors(IServiceCollection services)
+    {
+        services.AddAutoMapper(AddBlueprintStateMaps);
+        services.AddKeyedSingleton<IGrainStorage>(StoreName, CreateBlueprintDefinitionStorage);
+    }
+
+    private static void AddBlueprintStateMaps(IMapperConfigurationExpression options) =>
+        options.AddMaps(typeof(EntityDefinitionStateMappingProfile).Assembly);
+
+    private static BlueprintDefinitionStorage CreateBlueprintDefinitionStorage(IServiceProvider serviceProvider, object? key) =>
+        ActivatorUtilities.CreateInstance<BlueprintDefinitionStorage>(serviceProvider);
 }

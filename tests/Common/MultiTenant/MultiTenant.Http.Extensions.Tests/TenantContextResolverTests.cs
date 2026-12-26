@@ -1,8 +1,4 @@
-using Dilcore.MultiTenant.Abstractions;
 using Dilcore.MultiTenant.Abstractions.Exceptions;
-using Microsoft.Extensions.Logging.Abstractions;
-using Moq;
-using Shouldly;
 
 namespace Dilcore.MultiTenant.Http.Extensions.Tests;
 
@@ -52,73 +48,58 @@ public class TenantContextResolverTests
     [Test]
     public void Resolve_MultipleProviders_UsesHighestPriority()
     {
-        // Arrange
-        var lowContext = new TenantContext(Guid.CreateVersion7(), "Low", "low-storage");
-        var lowProviderMock = new Mock<ITenantContextProvider>();
-        lowProviderMock.Setup(x => x.Priority).Returns(50);
-        lowProviderMock.Setup(x => x.GetTenantContext()).Returns(lowContext);
-
+        var lowProviderMock = CreateProvider(50, new TenantContext(Guid.CreateVersion7(), "Low", "low-storage"));
         var highContext = new TenantContext(Guid.CreateVersion7(), "High", "high-storage");
-        var highProviderMock = new Mock<ITenantContextProvider>();
-        highProviderMock.Setup(x => x.Priority).Returns(200);
-        highProviderMock.Setup(x => x.GetTenantContext()).Returns(highContext);
+        var highProviderMock = CreateProvider(200, highContext);
+        var resolver = CreateResolver(lowProviderMock.Object, highProviderMock.Object);
 
-        var resolver = new TenantContextResolver(
-            new[] { lowProviderMock.Object, highProviderMock.Object },
-            NullLogger<TenantContextResolver>.Instance);
-
-        // Act
         var result = resolver.Resolve();
 
-        // Assert
         result.ShouldBe(highContext);
         highProviderMock.Verify(x => x.GetTenantContext(), Times.Once);
-        lowProviderMock.Verify(x => x.GetTenantContext(), Times.Never); // Not called - higher priority succeeded
+        lowProviderMock.Verify(x => x.GetTenantContext(), Times.Never);
     }
 
     [Test]
     public void Resolve_HighPriorityReturnsNull_FallsBackToLowerPriority()
     {
-        // Arrange
         var lowContext = new TenantContext(Guid.CreateVersion7(), "Low", "low-storage");
-        var lowProviderMock = new Mock<ITenantContextProvider>();
-        lowProviderMock.Setup(x => x.Priority).Returns(50);
-        lowProviderMock.Setup(x => x.GetTenantContext()).Returns(lowContext);
+        var lowProviderMock = CreateProvider(50, lowContext);
+        var highProviderMock = CreateProvider(200, null);
+        var resolver = CreateResolver(lowProviderMock.Object, highProviderMock.Object);
 
-        var highProviderMock = new Mock<ITenantContextProvider>();
-        highProviderMock.Setup(x => x.Priority).Returns(200);
-        highProviderMock.Setup(x => x.GetTenantContext()).Returns((ITenantContext?)null);
-
-        var resolver = new TenantContextResolver(
-            new[] { lowProviderMock.Object, highProviderMock.Object },
-            NullLogger<TenantContextResolver>.Instance);
-
-        // Act
         var result = resolver.Resolve();
 
-        // Assert
         result.ShouldBe(lowContext);
         highProviderMock.Verify(x => x.GetTenantContext(), Times.Once);
-        lowProviderMock.Verify(x => x.GetTenantContext(), Times.Once); // Called after high priority failed
+        lowProviderMock.Verify(x => x.GetTenantContext(), Times.Once);
+    }
+
+    private static Mock<ITenantContextProvider> CreateProvider(int priority, ITenantContext? context)
+    {
+        var providerMock = new Mock<ITenantContextProvider>();
+        providerMock.Setup(x => x.Priority).Returns(priority);
+        providerMock.Setup(x => x.GetTenantContext()).Returns(context);
+        return providerMock;
+    }
+
+    private static TenantContextResolver CreateResolver(params ITenantContextProvider[] providers)
+    {
+        return new TenantContextResolver(providers, NullLogger<TenantContextResolver>.Instance);
     }
 
     [Test]
     public void Resolve_AllProvidersFail_ThrowsTenantNotResolvedException()
     {
-        // Arrange
-        var provider1Mock = new Mock<ITenantContextProvider>();
-        provider1Mock.Setup(x => x.Priority).Returns(100);
-        provider1Mock.Setup(x => x.GetTenantContext()).Returns((ITenantContext?)null);
+        var resolver = CreateResolver(
+            CreateProvider(100, null).Object,
+            CreateProvider(50, null).Object);
 
-        var provider2Mock = new Mock<ITenantContextProvider>();
-        provider2Mock.Setup(x => x.Priority).Returns(50);
-        provider2Mock.Setup(x => x.GetTenantContext()).Returns((ITenantContext?)null);
+        Should.Throw<TenantNotResolvedException>(ResolveMissingTenant);
 
-        var resolver = new TenantContextResolver(
-            new[] { provider1Mock.Object, provider2Mock.Object },
-            NullLogger<TenantContextResolver>.Instance);
-
-        // Act & Assert
-        Should.Throw<TenantNotResolvedException>(() => resolver.Resolve());
+        void ResolveMissingTenant()
+        {
+            resolver.Resolve();
+        }
     }
 }

@@ -1,6 +1,5 @@
 using AutoMapper;
 using Dilcore.Tenancy.Contracts.Tenants;
-using Dilcore.Tenancy.Domain;
 
 namespace Dilcore.Tenancy.Core;
 

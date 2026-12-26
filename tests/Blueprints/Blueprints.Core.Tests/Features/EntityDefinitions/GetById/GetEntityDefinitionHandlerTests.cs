@@ -1,11 +1,5 @@
 using AutoMapper;
-using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.GetById;
-using Dilcore.Blueprints.Domain.Entities;
-using Dilcore.Results.Abstractions;
-using FluentAssertions;
-using FluentResults;
-using Moq;
 
 namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.GetById;
 
@@ -30,33 +24,15 @@ public class GetEntityDefinitionHandlerTests
     public async Task Handle_WhenEntityExists_ShouldReturnMappedEntity()
     {
         var entityId = Guid.CreateVersion7();
-        var dto = new EntityDefinitionGrainDto
-        {
-            Id = entityId,
-            SchemaName = "myEntity",
-            DisplayName = "My Entity",
-            ETag = 1,
-            Fields = [],
-            References = [],
-            Tags = []
-        };
+        var dto = CreateGrainDto(entityId);
         var expectedEntity = new EntityDefinition(fields: null) { Id = entityId, SchemaName = "myEntity", DisplayName = "My Entity" };
 
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(entityId))
-            .Returns(_grainMock.Object);
-
-        _grainMock
-            .Setup(x => x.GetAsync())
-            .ReturnsAsync(dto);
-
+        SetupGrain(entityId, dto);
         _mapperMock
             .Setup(x => x.Map<EntityDefinition>(dto))
             .Returns(expectedEntity);
 
-        var query = new GetEntityDefinitionQuery(entityId);
-
-        var result = await _sut.Handle(query, CancellationToken.None);
+        var result = await _sut.Handle(new GetEntityDefinitionQuery(entityId), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(expectedEntity);
@@ -67,21 +43,38 @@ public class GetEntityDefinitionHandlerTests
     {
         var entityId = Guid.CreateVersion7();
 
+        SetupGrain(entityId, null);
+
+        var result = await _sut.Handle(new GetEntityDefinitionQuery(entityId), CancellationToken.None);
+
+        result.IsFailed.Should().BeTrue();
+        result.Errors.Should().ContainSingle()
+            .Which.Should().BeOfType<NotFoundError>()
+            .Which.Message.Should().Contain("not found");
+    }
+
+    private void SetupGrain(Guid entityId, EntityDefinitionGrainDto? dto)
+    {
         _grainFactoryMock
             .Setup(x => x.GetGrain<IEntityDefinitionGrain>(entityId))
             .Returns(_grainMock.Object);
 
         _grainMock
             .Setup(x => x.GetAsync())
-            .ReturnsAsync((EntityDefinitionGrainDto?)null);
+            .ReturnsAsync(dto);
+    }
 
-        var query = new GetEntityDefinitionQuery(entityId);
-
-        var result = await _sut.Handle(query, CancellationToken.None);
-
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Should().BeOfType<NotFoundError>()
-            .Which.Message.Should().Contain("not found");
+    private static EntityDefinitionGrainDto CreateGrainDto(Guid entityId)
+    {
+        return new EntityDefinitionGrainDto
+        {
+            Id = entityId,
+            SchemaName = "myEntity",
+            DisplayName = "My Entity",
+            ETag = 1,
+            Fields = [],
+            References = [],
+            Tags = []
+        };
     }
 }

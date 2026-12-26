@@ -26,34 +26,56 @@ public sealed class UserTenantAuthorizeMiddleware : IMiddleware
 
     public async Task InvokeAsync(HttpContext context, RequestDelegate next)
     {
+        if (ShouldSkipAuthorization(context, out var tenantContext))
+        {
+            await next(context);
+            return;
+        }
+
+        if (HasTenantAccess(context.User, tenantContext))
+        {
+            await next(context);
+            return;
+        }
+
+        throw CreateForbiddenException(context, tenantContext);
+    }
+
+    private bool ShouldSkipAuthorization(HttpContext context, out ITenantContext? tenantContext)
+    {
+        tenantContext = null;
         if (context.IsExcludedFromMultiTenant())
         {
-            await next(context);
-            return;
+            return true;
         }
 
-        if (!_tenantContextResolver.TryResolve(out var tenantContext))
+        if (!_tenantContextResolver.TryResolve(out tenantContext))
         {
-            await next(context);
-            return;
+            return true;
         }
 
-        if (context.User.Identity?.IsAuthenticated != true)
-        {
-            await next(context);
-            return;
-        }
-
-        var userTenants = context.User.FindAll(UserConstants.TenantsClaimType).Select(c => c.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        if (!string.IsNullOrWhiteSpace(tenantContext?.Name) && userTenants.Contains(tenantContext.Name))
-        {
-            await next(context);
-            return;
-        }
-
-        _logger.LogTenantAccessForbidden(context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "unknown", tenantContext?.Name ?? "unknown");
-
-        throw new ForbiddenException("Access to tenant is forbidden.");
+        return context.User.Identity?.IsAuthenticated != true;
     }
+
+    private static bool HasTenantAccess(ClaimsPrincipal user, ITenantContext? tenantContext)
+    {
+        var userTenants = user.FindAll(UserConstants.TenantsClaimType)
+            .Select(GetClaimValue)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var tenantName = tenantContext?.Name;
+        var hasTenantName = !string.IsNullOrWhiteSpace(tenantName);
+
+        return hasTenantName && userTenants.Contains(tenantName!);
+    }
+
+    private ForbiddenException CreateForbiddenException(HttpContext context, ITenantContext? tenantContext)
+    {
+        var userId = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "unknown";
+        var tenantName = tenantContext?.Name ?? "unknown";
+        _logger.LogTenantAccessForbidden(userId, tenantName);
+
+        return new ForbiddenException("Access to tenant is forbidden.");
+    }
+
+    private static string GetClaimValue(Claim claim) => claim.Value;
 }

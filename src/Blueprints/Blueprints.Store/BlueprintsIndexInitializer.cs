@@ -32,10 +32,20 @@ public sealed class BlueprintsIndexInitializer
             return Result.Fail("Tenant storage identifier is not available.");
         }
 
-        var creation = _indexesByTenant.GetOrAdd(
-            storageIdentifier,
-            _ => new Lazy<Task>(() => CreateIndexesAsync(collectionFactory)));
+        var creation = _indexesByTenant.GetOrAdd(storageIdentifier, CreateIndexLazy);
 
+        Lazy<Task> CreateIndexLazy(string _) => new(CreateIndexes);
+
+        Task CreateIndexes() => CreateIndexesAsync(collectionFactory);
+
+        return await WaitForIndexesAsync(storageIdentifier, creation, cancellationToken);
+    }
+
+    private async Task<Result> WaitForIndexesAsync(
+        string storageIdentifier,
+        Lazy<Task> creation,
+        CancellationToken cancellationToken)
+    {
         try
         {
             await creation.Value.WaitAsync(cancellationToken);
@@ -47,10 +57,15 @@ public sealed class BlueprintsIndexInitializer
         }
         catch (Exception exception)
         {
-            _logger.LogBlueprintsIndexCreationFailed(exception, storageIdentifier);
-            _indexesByTenant.TryRemove(new KeyValuePair<string, Lazy<Task>>(storageIdentifier, creation));
-            return Result.Fail("Failed to create Blueprints indexes.");
+            return FailIndexCreation(storageIdentifier, creation, exception);
         }
+    }
+
+    private Result FailIndexCreation(string storageIdentifier, Lazy<Task> creation, Exception exception)
+    {
+        _logger.LogBlueprintsIndexCreationFailed(exception, storageIdentifier);
+        _indexesByTenant.TryRemove(new KeyValuePair<string, Lazy<Task>>(storageIdentifier, creation));
+        return Result.Fail("Failed to create Blueprints indexes.");
     }
 
     private static async Task CreateIndexesAsync(IMongoDbCollectionFactory collectionFactory)

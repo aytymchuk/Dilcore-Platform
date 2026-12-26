@@ -74,16 +74,7 @@ public class ApiError : AppError
         IDictionary<string, object>? extensions = null)
     {
         var (message, code, errorType) = MapStatusCode(statusCode, title, detail, errorCode);
-
-        return new ApiError(
-            message,
-            code,
-            errorType,
-            statusCode,
-            instance,
-            traceId,
-            timestamp,
-            extensions);
+        return new ApiError(message, code, errorType, statusCode, instance, traceId, timestamp, extensions);
     }
 
     private static (string Message, string Code, ErrorType Type) MapStatusCode(

@@ -1,10 +1,5 @@
-using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Create;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Create.Behaviors;
-using Dilcore.Blueprints.Domain.Entities;
-using FluentAssertions;
-using FluentResults;
-using Moq;
 
 namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.Create.Behaviors;
 
@@ -34,7 +29,7 @@ public class ValidateExtendsEntityBehaviorTests
             Fields = []
         };
 
-        var result = await _sut.Handle(command, Next, CancellationToken.None);
+        var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         _nextCalled.Should().BeTrue();
@@ -45,27 +40,11 @@ public class ValidateExtendsEntityBehaviorTests
     public async Task Handle_WhenExtendsEntityExists_ShouldCallNext()
     {
         var extendsId = Guid.CreateVersion7();
-        var command = new CreateEntityDefinitionCommand
-        {
-            DisplayName = "Child Entity",
-            ExtendsEntityId = extendsId,
-            Fields = []
-        };
+        var command = CreateCommand(extendsId);
 
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(extendsId))
-            .Returns(_extendsGrainMock.Object);
+        SetupExtendsGrain(extendsId, CreateExtendsDto(extendsId));
 
-        _extendsGrainMock
-            .Setup(x => x.GetAsync())
-            .ReturnsAsync(new EntityDefinitionGrainDto
-            {
-                Id = extendsId,
-                SchemaName = "baseEntity",
-                DisplayName = "Base Entity"
-            });
-
-        var result = await _sut.Handle(command, Next, CancellationToken.None);
+        var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         _nextCalled.Should().BeTrue();
@@ -75,22 +54,11 @@ public class ValidateExtendsEntityBehaviorTests
     public async Task Handle_WhenExtendsEntityDoesNotExist_ShouldReturnValidationError()
     {
         var extendsId = Guid.CreateVersion7();
-        var command = new CreateEntityDefinitionCommand
-        {
-            DisplayName = "Child Entity",
-            ExtendsEntityId = extendsId,
-            Fields = []
-        };
+        var command = CreateCommand(extendsId);
 
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(extendsId))
-            .Returns(_extendsGrainMock.Object);
+        SetupExtendsGrain(extendsId, null);
 
-        _extendsGrainMock
-            .Setup(x => x.GetAsync())
-            .ReturnsAsync((EntityDefinitionGrainDto?)null);
-
-        var result = await _sut.Handle(command, Next, CancellationToken.None);
+        var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
         result.IsFailed.Should().BeTrue();
         result.Errors.Should().ContainSingle()
@@ -98,9 +66,40 @@ public class ValidateExtendsEntityBehaviorTests
         _nextCalled.Should().BeFalse();
     }
 
-    private Task<Result<EntityDefinition>> Next(CancellationToken _)
+    private Task<Result<EntityDefinition>> NextAsync(CancellationToken _)
     {
         _nextCalled = true;
         return Task.FromResult(Result.Ok(new EntityDefinition(fields: null) { DisplayName = "Test" }));
+    }
+
+    private void SetupExtendsGrain(Guid extendsId, EntityDefinitionGrainDto? dto)
+    {
+        _grainFactoryMock
+            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(extendsId))
+            .Returns(_extendsGrainMock.Object);
+
+        _extendsGrainMock
+            .Setup(x => x.GetAsync())
+            .ReturnsAsync(dto);
+    }
+
+    private static CreateEntityDefinitionCommand CreateCommand(Guid extendsId)
+    {
+        return new CreateEntityDefinitionCommand
+        {
+            DisplayName = "Child Entity",
+            ExtendsEntityId = extendsId,
+            Fields = []
+        };
+    }
+
+    private static EntityDefinitionGrainDto CreateExtendsDto(Guid extendsId)
+    {
+        return new EntityDefinitionGrainDto
+        {
+            Id = extendsId,
+            SchemaName = "baseEntity",
+            DisplayName = "Base Entity"
+        };
     }
 }

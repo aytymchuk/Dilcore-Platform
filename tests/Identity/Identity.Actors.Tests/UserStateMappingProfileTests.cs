@@ -3,7 +3,6 @@ using Dilcore.Identity.Actors.Profiles;
 using Dilcore.Identity.Domain;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Shouldly;
 using DomainTenantAccess = Dilcore.Identity.Domain.TenantAccess;
 using ActorsTenantAccess = Dilcore.Identity.Actors.Abstractions.TenantAccess;
 
@@ -22,10 +21,7 @@ public class UserStateMappingProfileTests
     {
         var loggerFactory = new LoggerFactory([NullLoggerProvider.Instance]);
 
-        var configuration = new MapperConfiguration(cfg =>
-        {
-            cfg.AddProfile<UserStateMappingProfile>();
-        }, loggerFactory);
+        var configuration = new MapperConfiguration(AddUserStateMappingProfile, loggerFactory);
 
         _mapper = configuration.CreateMapper();
     }
@@ -35,56 +31,53 @@ public class UserStateMappingProfileTests
     {
         var loggerFactory = new LoggerFactory([NullLoggerProvider.Instance]);
 
-        var configuration = new MapperConfiguration(cfg =>
-        {
-            cfg.AddProfile<UserStateMappingProfile>();
-        }, loggerFactory);
+        var configuration = new MapperConfiguration(AddUserStateMappingProfile, loggerFactory);
 
         configuration.AssertConfigurationIsValid();
+    }
+
+    private static void AddUserStateMappingProfile(IMapperConfigurationExpression configuration)
+    {
+        configuration.AddProfile<UserStateMappingProfile>();
     }
 
     [Test]
     public void Map_UserToUserState_ShouldMapAllProperties()
     {
-        // Arrange
-        var user = User.Create(
-            identityId: "auth0|user1",
-            email: "user1@example.com",
-            firstName: "Actor",
-            lastName: "Tester",
-            timeProvider: TimeProvider.System) with
-        {
-            Tenants = new List<DomainTenantAccess>
-            {
-                new() { TenantId = "tenant-actor", Roles = ["editor"] }
-            }
-        };
+        var user = CreateUser("auth0|user1", "user1@example.com", "Actor", "Tester", "tenant-actor", "editor");
 
-        // Act
         var userState = _mapper.Map<UserState>(user);
 
-        // Assert
-        userState.Id.ShouldBe(user.Id);
-        userState.ETag.ShouldBe(user.ETag);
-        userState.IdentityId.ShouldBe(user.IdentityId);
-        userState.Email.ShouldBe(user.Email);
-        userState.FirstName.ShouldBe(user.FirstName);
-        userState.LastName.ShouldBe(user.LastName);
-        userState.RegisteredAt.ShouldBe(user.CreatedAt);
-        userState.UpdatedAt.ShouldBe(user.UpdatedAt);
-        userState.IsRegistered.ShouldBeTrue();
-
-        userState.Tenants.ShouldNotBeNull();
-        userState.Tenants.Count.ShouldBe(1);
-        userState.Tenants[0].TenantId.ShouldBe("tenant-actor");
-        userState.Tenants[0].Roles.ShouldBe(["editor"]);
+        AssertMappedUserState(userState, user, "tenant-actor", "editor");
     }
 
     [Test]
     public void Map_UserStateToUser_ShouldMapAllProperties()
     {
-        // Arrange
-        var userState = new UserState
+        var userState = CreateUserState();
+
+        var user = _mapper.Map<User>(userState);
+
+        AssertMappedUser(user, userState, "tenant-state", "admin");
+    }
+
+    private static User CreateUser(
+        string identityId,
+        string email,
+        string firstName,
+        string lastName,
+        string tenantId,
+        string role)
+    {
+        return User.Create(identityId, email, firstName, lastName, TimeProvider.System) with
+        {
+            Tenants = [new DomainTenantAccess { TenantId = tenantId, Roles = [role] }]
+        };
+    }
+
+    private static UserState CreateUserState()
+    {
+        return new UserState
         {
             Id = Guid.CreateVersion7(),
             ETag = 999L,
@@ -95,16 +88,43 @@ public class UserStateMappingProfileTests
             RegisteredAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow.AddHours(1),
             IsRegistered = true,
-            Tenants = new List<ActorsTenantAccess>
-            {
-                new() { TenantId = "tenant-state", Roles = ["admin"] }
-            }
+            Tenants = [new ActorsTenantAccess { TenantId = "tenant-state", Roles = ["admin"] }]
         };
+    }
 
-        // Act
-        var user = _mapper.Map<User>(userState);
+    private static void AssertMappedUserState(UserState userState, User user, string tenantId, string role)
+    {
+        AssertUserStateIdentity(userState, user);
+        userState.IsRegistered.ShouldBeTrue();
+        userState.Tenants.ShouldNotBeNull();
+        userState.Tenants.Count.ShouldBe(1);
+        userState.Tenants[0].TenantId.ShouldBe(tenantId);
+        userState.Tenants[0].Roles.ShouldBe([role]);
+    }
 
-        // Assert
+    private static void AssertUserStateIdentity(UserState userState, User user)
+    {
+        userState.Id.ShouldBe(user.Id);
+        userState.ETag.ShouldBe(user.ETag);
+        userState.IdentityId.ShouldBe(user.IdentityId);
+        userState.Email.ShouldBe(user.Email);
+        userState.FirstName.ShouldBe(user.FirstName);
+        userState.LastName.ShouldBe(user.LastName);
+        userState.RegisteredAt.ShouldBe(user.CreatedAt);
+        userState.UpdatedAt.ShouldBe(user.UpdatedAt);
+    }
+
+    private static void AssertMappedUser(User user, UserState userState, string tenantId, string role)
+    {
+        AssertUserIdentity(user, userState);
+        user.Tenants.ShouldNotBeNull();
+        user.Tenants.Count.ShouldBe(1);
+        user.Tenants[0].TenantId.ShouldBe(tenantId);
+        user.Tenants[0].Roles.ShouldBe([role]);
+    }
+
+    private static void AssertUserIdentity(User user, UserState userState)
+    {
         user.Id.ShouldBe(userState.Id);
         user.ETag.ShouldBe(userState.ETag);
         user.IdentityId.ShouldBe(userState.IdentityId);
@@ -113,10 +133,5 @@ public class UserStateMappingProfileTests
         user.LastName.ShouldBe(userState.LastName);
         user.CreatedAt.ShouldBe(userState.RegisteredAt);
         user.UpdatedAt.ShouldBe(userState.UpdatedAt!.Value);
-
-        user.Tenants.ShouldNotBeNull();
-        user.Tenants.Count.ShouldBe(1);
-        user.Tenants[0].TenantId.ShouldBe("tenant-state");
-        user.Tenants[0].Roles.ShouldBe(["admin"]);
     }
 }

@@ -1,5 +1,3 @@
-using Dilcore.Blueprints.Actors.Abstractions;
-
 namespace Dilcore.Blueprints.Actors;
 
 public static class EntityDefinitionStateExtensions

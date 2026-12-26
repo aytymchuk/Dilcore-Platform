@@ -85,7 +85,7 @@ Additionally inherit from `tests/Directory.Build.props`:
     <!-- Only project-specific packages, common ones inherited -->
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
   </ItemGroup>
-  
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\WebApi\WebApi.csproj" />
   </ItemGroup>

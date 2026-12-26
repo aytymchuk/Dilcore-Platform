@@ -50,47 +50,45 @@ public class Auth0ClaimsTransformationTests
     [Test]
     public async Task TransformAsync_WithAuthorizationHeader_AddsEmailAndNameClaims()
     {
-        // Arrange
-        // 1. Setup Principal
-        var claims = new[]
-        {
-            new Claim(UserConstants.SubjectClaimType, "user-123")
-        };
-        var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "Test"));
+        var principal = CreatePrincipal(UserConstants.SubjectClaimType, "user-123");
+        SetupAuthorizedHttpContext();
+        SetupUserProfile("test@example.com", "Test User");
 
-        // 2. Setup HttpContext with Auth Header
+        var result = await _transformation.TransformAsync(principal);
+
+        result.ShouldNotBeNull();
+        result.ShouldNotBe(principal);
+        AssertClaim(result, ClaimTypes.Email, "test@example.com");
+        AssertClaim(result, ClaimTypes.Name, "Test User");
+    }
+
+    private static ClaimsPrincipal CreatePrincipal(string claimType, string value)
+    {
+        return new ClaimsPrincipal(new ClaimsIdentity([new Claim(claimType, value)], "Test"));
+    }
+
+    private void SetupAuthorizedHttpContext()
+    {
         var context = new Microsoft.AspNetCore.Http.DefaultHttpContext();
         context.Request.Headers.Authorization = "Bearer valid-token";
         context.Request.Scheme = "https";
         context.Request.Host = new Microsoft.AspNetCore.Http.HostString("localhost");
         _httpContextAccessorMock.Setup(x => x.HttpContext).Returns(context);
+    }
 
-        // 3. Setup Auth0 Service to return profile
-        var profile = new Auth0UserProfile
-        {
-            Email = "test@example.com",
-            Name = "Test User"
-        };
+    private void SetupUserProfile(string email, string name)
+    {
         _auth0UserServiceMock
             .Setup(x => x.GetUserProfileAsync("valid-token", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(profile);
+            .ReturnsAsync(new Auth0UserProfile { Email = email, Name = name });
+    }
 
-        // Act
-        var result = await _transformation.TransformAsync(principal);
-
-        // Assert
-        result.ShouldNotBeNull();
-        result.ShouldNotBe(principal); // Should be a clone
-
-        var emailClaim = result.FindFirst(ClaimTypes.Email);
-        emailClaim.ShouldNotBeNull();
-        emailClaim.Value.ShouldBe("test@example.com");
-        emailClaim.Issuer.ShouldBe("https://localhost");
-
-        var nameClaim = result.FindFirst(ClaimTypes.Name);
-        nameClaim.ShouldNotBeNull();
-        nameClaim.Value.ShouldBe("Test User");
-        nameClaim.Issuer.ShouldBe("https://localhost");
+    private static void AssertClaim(ClaimsPrincipal principal, string claimType, string expectedValue)
+    {
+        var claim = principal.FindFirst(claimType);
+        claim.ShouldNotBeNull();
+        claim.Value.ShouldBe(expectedValue);
+        claim.Issuer.ShouldBe("https://localhost");
     }
 
     [Test]

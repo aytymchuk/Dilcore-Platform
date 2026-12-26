@@ -1,11 +1,5 @@
 using AutoMapper;
-using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.AddReference;
-using Dilcore.Blueprints.Domain.Entities;
-using Dilcore.Results.Abstractions;
-using FluentAssertions;
-using FluentResults;
-using Moq;
 
 namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.AddReference;
 
@@ -33,55 +27,16 @@ public class AddEntityReferenceHandlerTests
     {
         var entityId = Guid.CreateVersion7();
         var relatedId = Guid.CreateVersion7();
-        var targetDto = new EntityDefinitionGrainDto
-        {
-            Id = relatedId,
-            SchemaName = "customer",
-            DisplayName = "Customer",
-            ETag = 1,
-            Fields = [],
-            References = [],
-            Tags = []
-        };
-        var updatedDto = new EntityDefinitionGrainDto
-        {
-            Id = entityId,
-            SchemaName = "order",
-            DisplayName = "Order",
-            ETag = 2,
-            Fields = [],
-            References = [new EntityReferenceGrainDto { SchemaName = "customer", ReferenceType = "OneToOne", RelatedEntityDefinitionId = relatedId, RelatedEntitySchemaName = "customer" }],
-            Tags = []
-        };
+        var updatedDto = CreateUpdatedDto(entityId, relatedId);
         var expectedEntity = new EntityDefinition(fields: null) { Id = entityId, SchemaName = "order", DisplayName = "Order" };
 
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(entityId))
-            .Returns(_sourceGrainMock.Object);
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(relatedId))
-            .Returns(_targetGrainMock.Object);
-
-        _targetGrainMock
-            .Setup(x => x.GetAsync())
-            .ReturnsAsync(targetDto);
-
-        _sourceGrainMock
-            .Setup(x => x.AddReferenceAsync(It.IsAny<AddEntityReferenceGrainCommand>()))
-            .ReturnsAsync(EntityDefinitionGrainResult.Success(updatedDto));
-
+        SetupExistingTarget(entityId, relatedId);
+        SetupAddReferenceResult(EntityDefinitionGrainResult.Success(updatedDto));
         _mapperMock
             .Setup(x => x.Map<EntityDefinition>(updatedDto))
             .Returns(expectedEntity);
 
-        var command = new AddEntityReferenceCommand
-        {
-            EntityDefinitionId = entityId,
-            RelatedEntityDefinitionId = relatedId,
-            ReferenceType = EntityReferenceType.OneToOne
-        };
-
-        var result = await _sut.Handle(command, CancellationToken.None);
+        var result = await _sut.Handle(CreateCommand(entityId, relatedId), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(expectedEntity);
@@ -92,45 +47,13 @@ public class AddEntityReferenceHandlerTests
     {
         var entityId = Guid.CreateVersion7();
         var relatedId = Guid.CreateVersion7();
-        var targetDto = new EntityDefinitionGrainDto
-        {
-            Id = relatedId,
-            SchemaName = "customer",
-            DisplayName = "Customer",
-            ETag = 1,
-            Fields = [],
-            References = [],
-            Tags = []
-        };
 
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(entityId))
-            .Returns(_sourceGrainMock.Object);
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(relatedId))
-            .Returns(_targetGrainMock.Object);
+        SetupExistingTarget(entityId, relatedId);
+        SetupAddReferenceResult(EntityDefinitionGrainResult.NotFound("Entity definition not found."));
 
-        _targetGrainMock
-            .Setup(x => x.GetAsync())
-            .ReturnsAsync(targetDto);
+        var result = await _sut.Handle(CreateCommand(entityId, relatedId), CancellationToken.None);
 
-        _sourceGrainMock
-            .Setup(x => x.AddReferenceAsync(It.IsAny<AddEntityReferenceGrainCommand>()))
-            .ReturnsAsync(EntityDefinitionGrainResult.NotFound("Entity definition not found."));
-
-        var command = new AddEntityReferenceCommand
-        {
-            EntityDefinitionId = entityId,
-            RelatedEntityDefinitionId = relatedId,
-            ReferenceType = EntityReferenceType.OneToOne
-        };
-
-        var result = await _sut.Handle(command, CancellationToken.None);
-
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Should().BeOfType<NotFoundError>()
-            .Which.Message.Should().Contain("not found");
+        AssertFailedWith<NotFoundError>(result, "not found");
     }
 
     [Test]
@@ -138,40 +61,11 @@ public class AddEntityReferenceHandlerTests
     {
         var entityId = Guid.CreateVersion7();
         var relatedId = Guid.CreateVersion7();
-        var targetDto = new EntityDefinitionGrainDto
-        {
-            Id = relatedId,
-            SchemaName = "customer",
-            DisplayName = "Customer",
-            ETag = 1,
-            Fields = [],
-            References = [],
-            Tags = []
-        };
 
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(entityId))
-            .Returns(_sourceGrainMock.Object);
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(relatedId))
-            .Returns(_targetGrainMock.Object);
+        SetupExistingTarget(entityId, relatedId);
+        SetupAddReferenceResult(EntityDefinitionGrainResult.Validation("Reference limit exceeded."));
 
-        _targetGrainMock
-            .Setup(x => x.GetAsync())
-            .ReturnsAsync(targetDto);
-
-        _sourceGrainMock
-            .Setup(x => x.AddReferenceAsync(It.IsAny<AddEntityReferenceGrainCommand>()))
-            .ReturnsAsync(EntityDefinitionGrainResult.Validation("Reference limit exceeded."));
-
-        var command = new AddEntityReferenceCommand
-        {
-            EntityDefinitionId = entityId,
-            RelatedEntityDefinitionId = relatedId,
-            ReferenceType = EntityReferenceType.OneToOne
-        };
-
-        var result = await _sut.Handle(command, CancellationToken.None);
+        var result = await _sut.Handle(CreateCommand(entityId, relatedId), CancellationToken.None);
 
         result.IsFailed.Should().BeTrue();
         result.Errors.Should().ContainSingle()
@@ -184,7 +78,69 @@ public class AddEntityReferenceHandlerTests
     {
         var entityId = Guid.CreateVersion7();
         var relatedId = Guid.CreateVersion7();
-        var targetDto = new EntityDefinitionGrainDto
+
+        SetupExistingTarget(entityId, relatedId);
+        SetupAddReferenceResult(new EntityDefinitionGrainResult { IsSuccess = true });
+
+        var result = await _sut.Handle(CreateCommand(entityId, relatedId), CancellationToken.None);
+
+        AssertFailedWith<UnexpectedError>(result, "without entity");
+    }
+
+    [Test]
+    public async Task Handle_WhenTargetIsDeletedConcurrently_ShouldReturnNotFoundError()
+    {
+        var entityId = Guid.CreateVersion7();
+        var relatedId = Guid.CreateVersion7();
+
+        SetupGrains(entityId, relatedId);
+        _targetGrainMock
+            .Setup(x => x.GetAsync())
+            .ReturnsAsync((EntityDefinitionGrainDto?)null);
+
+        var result = await _sut.Handle(CreateCommand(entityId, relatedId), CancellationToken.None);
+
+        AssertFailedWith<NotFoundError>(result, "Referenced entity definition not found");
+    }
+
+    private void SetupExistingTarget(Guid entityId, Guid relatedId)
+    {
+        SetupGrains(entityId, relatedId);
+        _targetGrainMock
+            .Setup(x => x.GetAsync())
+            .ReturnsAsync(CreateTargetDto(relatedId));
+    }
+
+    private void SetupGrains(Guid entityId, Guid relatedId)
+    {
+        _grainFactoryMock
+            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(entityId))
+            .Returns(_sourceGrainMock.Object);
+        _grainFactoryMock
+            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(relatedId))
+            .Returns(_targetGrainMock.Object);
+    }
+
+    private void SetupAddReferenceResult(EntityDefinitionGrainResult result)
+    {
+        _sourceGrainMock
+            .Setup(x => x.AddReferenceAsync(It.IsAny<AddEntityReferenceGrainCommand>()))
+            .ReturnsAsync(result);
+    }
+
+    private static AddEntityReferenceCommand CreateCommand(Guid entityId, Guid relatedId)
+    {
+        return new AddEntityReferenceCommand
+        {
+            EntityDefinitionId = entityId,
+            RelatedEntityDefinitionId = relatedId,
+            ReferenceType = EntityReferenceType.OneToOne
+        };
+    }
+
+    private static EntityDefinitionGrainDto CreateTargetDto(Guid relatedId)
+    {
+        return new EntityDefinitionGrainDto
         {
             Id = relatedId,
             SchemaName = "customer",
@@ -194,69 +150,28 @@ public class AddEntityReferenceHandlerTests
             References = [],
             Tags = []
         };
-
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(entityId))
-            .Returns(_sourceGrainMock.Object);
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(relatedId))
-            .Returns(_targetGrainMock.Object);
-
-        _targetGrainMock
-            .Setup(x => x.GetAsync())
-            .ReturnsAsync(targetDto);
-
-        _sourceGrainMock
-            .Setup(x => x.AddReferenceAsync(It.IsAny<AddEntityReferenceGrainCommand>()))
-            .ReturnsAsync(new EntityDefinitionGrainResult
-            {
-                IsSuccess = true
-            });
-
-        var command = new AddEntityReferenceCommand
-        {
-            EntityDefinitionId = entityId,
-            RelatedEntityDefinitionId = relatedId,
-            ReferenceType = EntityReferenceType.OneToOne
-        };
-
-        var result = await _sut.Handle(command, CancellationToken.None);
-
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Should().BeOfType<UnexpectedError>()
-            .Which.Message.Should().Contain("without entity");
     }
 
-    [Test]
-    public async Task Handle_WhenTargetIsDeletedConcurrently_ShouldReturnNotFoundError()
+    private static EntityDefinitionGrainDto CreateUpdatedDto(Guid entityId, Guid relatedId)
     {
-        var entityId = Guid.CreateVersion7();
-        var relatedId = Guid.CreateVersion7();
-
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(entityId))
-            .Returns(_sourceGrainMock.Object);
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(relatedId))
-            .Returns(_targetGrainMock.Object);
-
-        _targetGrainMock
-            .Setup(x => x.GetAsync())
-            .ReturnsAsync((EntityDefinitionGrainDto?)null);
-
-        var command = new AddEntityReferenceCommand
+        return new EntityDefinitionGrainDto
         {
-            EntityDefinitionId = entityId,
-            RelatedEntityDefinitionId = relatedId,
-            ReferenceType = EntityReferenceType.OneToOne
+            Id = entityId,
+            SchemaName = "order",
+            DisplayName = "Order",
+            ETag = 2,
+            Fields = [],
+            References = [new EntityReferenceGrainDto { SchemaName = "customer", ReferenceType = "OneToOne", RelatedEntityDefinitionId = relatedId, RelatedEntitySchemaName = "customer" }],
+            Tags = []
         };
+    }
 
-        var result = await _sut.Handle(command, CancellationToken.None);
-
+    private static void AssertFailedWith<TError>(ResultBase result, string messageFragment)
+        where TError : IError
+    {
         result.IsFailed.Should().BeTrue();
         result.Errors.Should().ContainSingle()
-            .Which.Should().BeOfType<NotFoundError>()
-            .Which.Message.Should().Contain("Referenced entity definition not found");
+            .Which.Should().BeOfType<TError>()
+            .Which.Message.Should().Contain(messageFragment);
     }
 }

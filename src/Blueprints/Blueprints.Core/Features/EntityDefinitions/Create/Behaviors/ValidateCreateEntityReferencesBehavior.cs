@@ -1,7 +1,5 @@
 using Dilcore.Blueprints.Actors.Abstractions;
-using Dilcore.Blueprints.Domain.Entities;
 using Dilcore.Results.Abstractions;
-using FluentResults;
 using MediatR;
 
 namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.Create.Behaviors;
@@ -22,21 +20,48 @@ public sealed class ValidateCreateEntityReferencesBehavior
         CancellationToken cancellationToken)
     {
         if (request.References is not { Count: > 0 })
-            return await next(cancellationToken);
-
-        var tasks = request.References.Select(reference =>
-            _grainFactory.GetGrain<IEntityDefinitionGrain>(reference.RelatedEntityDefinitionId).GetAsync()).ToList();
-        var results = await Task.WhenAll(tasks);
-
-        for (var i = 0; i < results.Length; i++)
         {
-            if (results[i] is null)
-            {
-                return Result.Fail<EntityDefinition>(
-                    new ValidationError($"Referenced entity definition '{request.References[i].RelatedEntityDefinitionId}' does not exist."));
-            }
+            return await next(cancellationToken);
+        }
+
+        var missingReference = await FindMissingReferenceAsync(request.References);
+        if (missingReference is not null)
+        {
+            return missingReference;
         }
 
         return await next(cancellationToken);
+    }
+
+    private async Task<Result<EntityDefinition>?> FindMissingReferenceAsync(
+        IReadOnlyList<EntityReferenceParameters> references)
+    {
+        var tasks = references.Select(GetReferencedEntityAsync).ToList();
+        var results = await Task.WhenAll(tasks);
+
+        return results
+            .Zip(references, CreateMissingFromPair)
+            .FirstOrDefault(missing => missing is not null);
+    }
+
+    private Task<EntityDefinitionGrainDto?> GetReferencedEntityAsync(EntityReferenceParameters reference) =>
+        _grainFactory.GetGrain<IEntityDefinitionGrain>(reference.RelatedEntityDefinitionId).GetAsync();
+
+    private static Result<EntityDefinition>? CreateMissingFromPair(
+        EntityDefinitionGrainDto? entity,
+        EntityReferenceParameters reference) =>
+        CreateMissingReferenceError(entity, reference.RelatedEntityDefinitionId);
+
+    private static Result<EntityDefinition>? CreateMissingReferenceError(
+        EntityDefinitionGrainDto? entity,
+        Guid relatedEntityDefinitionId)
+    {
+        if (entity is not null)
+        {
+            return null;
+        }
+
+        return Result.Fail<EntityDefinition>(
+            new ValidationError($"Referenced entity definition '{relatedEntityDefinitionId}' does not exist."));
     }
 }

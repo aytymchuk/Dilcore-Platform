@@ -3,6 +3,7 @@ using Dilcore.WebApp.Features.Tenants.Get;
 using Dilcore.WebApp.Models.Tenants;
 using Dilcore.WebApp.Services;
 using Dilcore.WebApp.Constants;
+using FluentResults;
 using MediatR;
 using Microsoft.AspNetCore.Components;
 
@@ -35,7 +36,7 @@ public partial class TenantStateProvider : AsyncComponentBase, IDisposable
         {
             return;
         }
-        
+
         await LoadTenantAsync();
     }
 
@@ -43,53 +44,89 @@ public partial class TenantStateProvider : AsyncComponentBase, IDisposable
 
     private async Task LoadTenantAsync()
     {
-        // Cancel previous load if any
-        _reloadCts?.Cancel();
-        _reloadCts?.Dispose();
-        _reloadCts = new CancellationTokenSource();
-        var token = _reloadCts.Token;
+        var token = RestartReloadToken();
 
-        try 
+        try
         {
-            await ExecuteAsync(async () =>
-            {
-                // Redundant check removed as OnParametersSetAsync handles it
-                
-                TenantAccessor.TenantName = SystemName;
+            await ExecuteAsync(LoadTenant, LoadingConstants.WorkspaceData);
 
-                var result = await Sender.Send(new GetCurrentTenantQuery(), token);
-
-                if (token.IsCancellationRequested) return;
-
-                if (result.IsFailed)
-                {
-                    CurrentTenantState = null;
-                    ErrorMessage = result.Errors.FirstOrDefault()?.Message ?? "Unspecified error occurred.";
-                    return;
-                }
-
-                if (result.ValueOrDefault is null)
-                {
-                    CurrentTenantState = null;
-                    ErrorMessage = "Tenant not found.";
-                    return;
-                }
-
-                if (!result.Value.SystemName.Equals(SystemName, StringComparison.OrdinalIgnoreCase))
-                {
-                    ErrorMessage = $"Tenant '{SystemName}' not found or you don't have access to it.";
-                    CurrentTenantState = null;
-                    return;
-                }
-
-                CurrentTenantState = new TenantState(result.Value.SystemName, result.Value.Name);
-                ErrorMessage = null;
-            }, LoadingConstants.WorkspaceData);
+            Task LoadTenant() => LoadTenantCoreAsync(token);
         }
         catch (OperationCanceledException)
         {
             // Ignore cancellation
         }
+    }
+
+    private CancellationToken RestartReloadToken()
+    {
+        // Cancel previous load if any
+        _reloadCts?.Cancel();
+        _reloadCts?.Dispose();
+        _reloadCts = new CancellationTokenSource();
+        return _reloadCts.Token;
+    }
+
+    private async Task LoadTenantCoreAsync(CancellationToken token)
+    {
+        // Redundant check removed as OnParametersSetAsync handles it
+        TenantAccessor.TenantName = SystemName;
+
+        var result = await Sender.Send(new GetCurrentTenantQuery(), token);
+
+        if (token.IsCancellationRequested)
+        {
+            return;
+        }
+
+        ApplyTenantResult(result);
+    }
+
+    private void ApplyTenantResult(Result<Tenant> result)
+    {
+        if (result.IsFailed)
+        {
+            ApplyFailedTenant(result);
+            return;
+        }
+
+        if (result.ValueOrDefault is null)
+        {
+            ApplyMissingTenant();
+            return;
+        }
+
+        ApplyLoadedTenant(result.Value);
+    }
+
+    private void ApplyFailedTenant(Result<Tenant> result)
+    {
+        CurrentTenantState = null;
+        ErrorMessage = result.Errors.FirstOrDefault()?.Message ?? "Unspecified error occurred.";
+    }
+
+    private void ApplyMissingTenant()
+    {
+        CurrentTenantState = null;
+        ErrorMessage = "Tenant not found.";
+    }
+
+    private void ApplyLoadedTenant(Tenant tenant)
+    {
+        if (!tenant.SystemName.Equals(SystemName, StringComparison.OrdinalIgnoreCase))
+        {
+            ApplyMismatchedTenant();
+            return;
+        }
+
+        CurrentTenantState = new TenantState(tenant.SystemName, tenant.Name);
+        ErrorMessage = null;
+    }
+
+    private void ApplyMismatchedTenant()
+    {
+        ErrorMessage = $"Tenant '{SystemName}' not found or you don't have access to it.";
+        CurrentTenantState = null;
     }
 
     public void Dispose()

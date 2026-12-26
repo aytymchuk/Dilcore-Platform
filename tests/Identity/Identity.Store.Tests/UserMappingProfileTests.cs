@@ -1,6 +1,3 @@
-using AutoMapper;
-using Dilcore.Identity.Domain;
-using Dilcore.Identity.Store.Entities;
 using Dilcore.Identity.Store.Profiles;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -23,10 +20,7 @@ public class UserMappingProfileTests
     {
         var loggerFactory = new LoggerFactory([NullLoggerProvider.Instance]);
 
-        var configuration = new MapperConfiguration(cfg =>
-        {
-            cfg.AddProfile<UserMappingProfile>();
-        }, loggerFactory);
+        var configuration = new MapperConfiguration(AddUserMappingProfile, loggerFactory);
 
         _mapper = configuration.CreateMapper();
     }
@@ -37,55 +31,63 @@ public class UserMappingProfileTests
         var loggerFactory = new LoggerFactory([NullLoggerProvider.Instance]);
 
         // Assert that the AutoMapper configuration is valid
-        var configuration = new MapperConfiguration(cfg =>
-        {
-            cfg.AddProfile<UserMappingProfile>();
-        }, loggerFactory);
+        var configuration = new MapperConfiguration(AddUserMappingProfile, loggerFactory);
 
         configuration.AssertConfigurationIsValid();
+    }
+
+    private static void AddUserMappingProfile(IMapperConfigurationExpression configuration)
+    {
+        configuration.AddProfile<UserMappingProfile>();
     }
 
     [Test]
     public void Map_UserToUserDocument_ShouldMapAllProperties()
     {
-        // Arrange
-        var user = User.Create(
-            identityId: "auth0|123456",
-            email: "test@example.com",
-            firstName: "John",
-            lastName: "Doe",
-            timeProvider: TimeProvider.System) with
-        {
-            Tenants = new List<DomainTenantAccess>
-            {
-                new() { TenantId = "tenant1", Roles = ["admin", "user"] }
-            }
-        };
+        var user = CreateUserWithTenants("auth0|123456", "test@example.com", "John", "Doe", "tenant1", ["admin", "user"]);
 
-        // Act
         var document = _mapper.Map<UserDocument>(user);
 
-        // Assert
-        document.Id.ShouldBe(user.Id);
-        document.ETag.ShouldBe(user.ETag);
-        document.IdentityId.ShouldBe(user.IdentityId);
-        document.Email.ShouldBe(user.Email);
-        document.FirstName.ShouldBe(user.FirstName);
-        document.LastName.ShouldBe(user.LastName);
-        document.CreatedAt.ShouldBe(user.CreatedAt);
-        document.UpdatedAt.ShouldBe(user.UpdatedAt);
-
-        document.Tenants.ShouldNotBeNull();
-        document.Tenants.Count.ShouldBe(1);
-        document.Tenants[0].TenantId.ShouldBe("tenant1");
-        document.Tenants[0].Roles.ShouldBe(["admin", "user"], ignoreOrder: true);
+        AssertMappedDocument(document, user, "tenant1", ["admin", "user"]);
     }
 
     [Test]
     public void Map_UserDocumentToUser_ShouldMapAllProperties()
     {
-        // Arrange
-        var document = new UserDocument
+        var document = CreateUserDocument();
+
+        var user = _mapper.Map<User>(document);
+
+        AssertMappedUser(user, document, "tenant2", ["viewer"]);
+    }
+
+    [Test]
+    public void Map_RoundTrip_ShouldPreserveData()
+    {
+        var originalUser = User.Create("auth0|roundtrip", "roundtrip@example.com", "Round", "Trip", TimeProvider.System);
+
+        var mappedUser = _mapper.Map<User>(_mapper.Map<UserDocument>(originalUser));
+
+        AssertRoundTrip(mappedUser, originalUser);
+    }
+
+    private static User CreateUserWithTenants(
+        string identityId,
+        string email,
+        string firstName,
+        string lastName,
+        string tenantId,
+        string[] roles)
+    {
+        return User.Create(identityId, email, firstName, lastName, TimeProvider.System) with
+        {
+            Tenants = [new DomainTenantAccess { TenantId = tenantId, Roles = [.. roles] }]
+        };
+    }
+
+    private static UserDocument CreateUserDocument()
+    {
+        return new UserDocument
         {
             Id = Guid.CreateVersion7(),
             ETag = 12345L,
@@ -96,16 +98,42 @@ public class UserMappingProfileTests
             CreatedAt = new DateTime(2024, 1, 15, 10, 30, 0, DateTimeKind.Utc),
             UpdatedAt = new DateTime(2024, 1, 16, 14, 45, 0, DateTimeKind.Utc),
             IsDeleted = false,
-            Tenants = new List<StoreTenantAccess>
-            {
-                new() { TenantId = "tenant2", Roles = ["viewer"] }
-            }
+            Tenants = [new StoreTenantAccess { TenantId = "tenant2", Roles = ["viewer"] }]
         };
+    }
 
-        // Act
-        var user = _mapper.Map<User>(document);
+    private static void AssertMappedDocument(UserDocument document, User user, string tenantId, string[] roles)
+    {
+        AssertDocumentIdentity(document, user);
+        document.Tenants.ShouldNotBeNull();
+        document.Tenants.Count.ShouldBe(1);
+        document.Tenants[0].TenantId.ShouldBe(tenantId);
+        document.Tenants[0].Roles.ShouldBe(roles, ignoreOrder: true);
+    }
 
-        // Assert
+    private static void AssertDocumentIdentity(UserDocument document, User user)
+    {
+        document.Id.ShouldBe(user.Id);
+        document.ETag.ShouldBe(user.ETag);
+        document.IdentityId.ShouldBe(user.IdentityId);
+        document.Email.ShouldBe(user.Email);
+        document.FirstName.ShouldBe(user.FirstName);
+        document.LastName.ShouldBe(user.LastName);
+        document.CreatedAt.ShouldBe(user.CreatedAt);
+        document.UpdatedAt.ShouldBe(user.UpdatedAt);
+    }
+
+    private static void AssertMappedUser(User user, UserDocument document, string tenantId, string[] roles)
+    {
+        AssertUserIdentity(user, document);
+        user.Tenants.ShouldNotBeNull();
+        user.Tenants.Count.ShouldBe(1);
+        user.Tenants[0].TenantId.ShouldBe(tenantId);
+        user.Tenants[0].Roles.ShouldBe(roles);
+    }
+
+    private static void AssertUserIdentity(User user, UserDocument document)
+    {
         user.Id.ShouldBe(document.Id);
         user.ETag.ShouldBe(document.ETag);
         user.IdentityId.ShouldBe(document.IdentityId);
@@ -114,29 +142,10 @@ public class UserMappingProfileTests
         user.LastName.ShouldBe(document.LastName);
         user.CreatedAt.ShouldBe(document.CreatedAt);
         user.UpdatedAt.ShouldBe(document.UpdatedAt);
-
-        user.Tenants.ShouldNotBeNull();
-        user.Tenants.Count.ShouldBe(1);
-        user.Tenants[0].TenantId.ShouldBe("tenant2");
-        user.Tenants[0].Roles.ShouldBe(["viewer"]);
     }
 
-    [Test]
-    public void Map_RoundTrip_ShouldPreserveData()
+    private static void AssertRoundTrip(User mappedUser, User originalUser)
     {
-        // Arrange
-        var originalUser = User.Create(
-            identityId: "auth0|roundtrip",
-            email: "roundtrip@example.com",
-            firstName: "Round",
-            lastName: "Trip",
-            timeProvider: TimeProvider.System);
-
-        // Act
-        var document = _mapper.Map<UserDocument>(originalUser);
-        var mappedUser = _mapper.Map<User>(document);
-
-        // Assert
         mappedUser.Id.ShouldBe(originalUser.Id);
         mappedUser.ETag.ShouldBe(originalUser.ETag);
         mappedUser.IdentityId.ShouldBe(originalUser.IdentityId);

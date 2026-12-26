@@ -1,0 +1,13 @@
+# Blueprints.WebApi
+
+Blueprints HTTP surface under `/blueprints/entity-definitions`, including references. Operations are tenant-scoped. The API host maps these endpoints and registers Blueprints actors and storage.
+
+Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
+
+## Rules
+
+- [Workflow](../../../.rules/workflow.md)
+- [Evaluation](../../../.rules/evaluation.md)
+- [Maintenance](../../../.rules/maintenance.md)
+- [Production](../../../.rules/production.md)
+- [Architecture](../../../.rules/architecture.md)

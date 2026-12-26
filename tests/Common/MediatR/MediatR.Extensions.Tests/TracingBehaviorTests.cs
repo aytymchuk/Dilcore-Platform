@@ -1,7 +1,5 @@
 using System.Diagnostics;
-using Dilcore.MediatR.Abstractions;
 using FluentResults;
-using MediatR;
 using Microsoft.Extensions.Hosting;
 using Moq;
 using Shouldly;
@@ -27,8 +25,8 @@ public class TracingBehaviorTests
         _activityListener = new ActivityListener
         {
             ShouldListenTo = _ => true,
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
-            ActivityStarted = activity => _activities.Add(activity)
+            Sample = SampleAllData,
+            ActivityStarted = RecordActivity
         };
 
         ActivitySource.AddActivityListener(_activityListener);
@@ -48,10 +46,9 @@ public class TracingBehaviorTests
         // Arrange
         var behavior = new TracingBehavior<TestCommand, Result>(_environmentMock.Object);
         var request = new TestCommand();
-        RequestHandlerDelegate<Result> next = (_) => Task.FromResult(Result.Ok());
 
         // Act
-        await behavior.Handle(request, next, CancellationToken.None);
+        await behavior.Handle(request, ReturnOkResultAsync, CancellationToken.None);
 
         // Assert
         var activity = _activities.Single();
@@ -63,20 +60,19 @@ public class TracingBehaviorTests
     [Test]
     public async Task Handle_ShouldCreateQueryActivity_WithJsonPayload_WhenRequestIsQuery()
     {
-        // Arrange
         var behavior = new TracingBehavior<TestQuery, Result<string>>(_environmentMock.Object);
         var request = new TestQuery { Id = 123, SearchTerm = "test" };
-        RequestHandlerDelegate<Result<string>> next = (_) => Task.FromResult(Result.Ok("success"));
 
-        // Act
-        await behavior.Handle(request, next, CancellationToken.None);
+        await behavior.Handle(request, ReturnSuccessResultAsync, CancellationToken.None);
 
-        // Assert
-        var activity = _activities.Single();
+        AssertQueryActivity(_activities.Single());
+    }
+
+    private static void AssertQueryActivity(Activity activity)
+    {
         activity.DisplayName.ShouldBe("Query: TestQuery");
         activity.Kind.ShouldBe(ActivityKind.Client);
         activity.GetTagItem("db.system").ShouldBe("mediatr");
-
         var json = activity.GetTagItem("db.statement") as string;
         json.ShouldNotBeNull();
         json.ShouldContain("\"Id\":123");
@@ -90,10 +86,9 @@ public class TracingBehaviorTests
         _environmentMock.Setup(x => x.EnvironmentName).Returns(Environments.Production);
         var behavior = new TracingBehavior<TestQuery, Result<string>>(_environmentMock.Object);
         var request = new TestQuery { Id = 123, SearchTerm = "test" };
-        RequestHandlerDelegate<Result<string>> next = (_) => Task.FromResult(Result.Ok("success"));
 
         // Act
-        await behavior.Handle(request, next, CancellationToken.None);
+        await behavior.Handle(request, ReturnSuccessResultAsync, CancellationToken.None);
 
         // Assert
         var activity = _activities.Single();
@@ -106,10 +101,9 @@ public class TracingBehaviorTests
         // Arrange
         var behavior = new TracingBehavior<TestRequest, Unit>(_environmentMock.Object);
         var request = new TestRequest();
-        RequestHandlerDelegate<Unit> next = (_) => Task.FromResult(Unit.Value);
 
         // Act
-        await behavior.Handle(request, next, CancellationToken.None);
+        await behavior.Handle(request, ReturnUnitAsync, CancellationToken.None);
 
         // Assert
         var activity = _activities.Single();
@@ -117,19 +111,28 @@ public class TracingBehaviorTests
         activity.Kind.ShouldBe(ActivityKind.Internal);
     }
 
-    // Test helper classes
-    public class TestCommand : ICommand
+    private static ActivitySamplingResult SampleAllData(ref ActivityCreationOptions<ActivityContext> options)
     {
+        return ActivitySamplingResult.AllData;
     }
 
-    // Checking if it handles generic IQuery<T>
-    public class TestQuery : IQuery<string>
+    private void RecordActivity(Activity activity)
     {
-        public int Id { get; set; }
-        public string? SearchTerm { get; set; }
+        _activities.Add(activity);
     }
 
-    public class TestRequest : IRequest<Unit>
+    private static Task<Result> ReturnOkResultAsync(CancellationToken cancellationToken)
     {
+        return Task.FromResult(Result.Ok());
+    }
+
+    private static Task<Result<string>> ReturnSuccessResultAsync(CancellationToken cancellationToken)
+    {
+        return Task.FromResult(Result.Ok("success"));
+    }
+
+    private static Task<Unit> ReturnUnitAsync(CancellationToken cancellationToken)
+    {
+        return Task.FromResult(Unit.Value);
     }
 }

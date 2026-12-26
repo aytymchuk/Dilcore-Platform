@@ -57,9 +57,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          
+
           TAG_NAME="${{ steps.calculate_version.outputs.tag }}"
-          
+
           # Check if tag exists remotely
           if git ls-remote --exit-code --tags origin "$TAG_NAME" >/dev/null 2>&1; then
             echo "::error::Tag $TAG_NAME already exists on remote. Aborting."
@@ -74,7 +74,7 @@ jobs:
 
           echo "Creating tag $TAG_NAME"
           git tag -a "$TAG_NAME" -m "Release $TAG_NAME"
-          
+
           echo "Pushing tag $TAG_NAME"
           git push origin "$TAG_NAME" || {
             echo "::error::Failed to push tag $TAG_NAME. It might have been created by another workflow."
@@ -93,7 +93,7 @@ jobs:
         run: |
           LOWER_NAME=${GITHUB_REPOSITORY,,}
           echo "IMAGE_NAME=$LOWER_NAME" >> $GITHUB_ENV
-          
+
           # Output canonical tag for consumers
           CANONICAL="${{ env.REGISTRY }}/$LOWER_NAME:${{ steps.calculate_version.outputs.tag }}"
           echo "canonical_tag=$CANONICAL" >> $GITHUB_OUTPUT

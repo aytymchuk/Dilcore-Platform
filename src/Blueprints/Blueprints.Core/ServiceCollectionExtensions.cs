@@ -1,9 +1,11 @@
+using AutoMapper;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.AddReference.Behaviors;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Behaviors;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Create;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Create.Behaviors;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Update;
 using Dilcore.MediatR.Extensions;
+using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dilcore.Blueprints.Core;
@@ -18,17 +20,15 @@ public static class ServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddBlueprintsApplication(this IServiceCollection services)
     {
-        services.AddMediatRInfrastructure(typeof(ServiceCollectionExtensions).Assembly, cfg =>
-        {
-            cfg.RegisterEntityDefinitionBehaviors();
-        });
-
-        services.AddAutoMapper(cfg =>
-        {
-            cfg.AddMaps(typeof(ServiceCollectionExtensions).Assembly);
-        });
+        services.AddMediatRInfrastructure(typeof(ServiceCollectionExtensions).Assembly, RegisterEntityDefinitionBehaviors);
+        services.AddAutoMapper(AddBlueprintsMaps);
 
         return services;
+    }
+
+    private static void AddBlueprintsMaps(IMapperConfigurationExpression cfg)
+    {
+        cfg.AddMaps(typeof(ServiceCollectionExtensions).Assembly);
     }
 
     private static void RegisterEntityDefinitionBehaviors(this MediatRServiceConfiguration cfg)

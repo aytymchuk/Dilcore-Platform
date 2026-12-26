@@ -1,9 +1,4 @@
-using Dilcore.Authentication.Abstractions;
-using Dilcore.Identity.Actors.Abstractions;
 using Dilcore.Identity.Core.Features.Register;
-using Dilcore.Results.Abstractions;
-using Moq;
-using Shouldly;
 
 namespace Dilcore.Identity.Core.Tests;
 
@@ -34,88 +29,68 @@ public class RegisterUserHandlerTests
     [Test]
     public async Task Handle_ShouldCallGrain_WithUserContextId()
     {
-        // Arrange
         const string userId = "user-123";
         const string email = "test@example.com";
-        const string firstName = "Test";
-        const string lastName = "User";
+        var userGrainMock = SetupSuccessfulRegister(userId, email, "Test", "User", DateTime.UtcNow);
 
-        _userContextMock.Setup(x => x.Id).Returns(userId);
+        var result = await _sut.Handle(new RegisterUserCommand(email, "Test", "User"), CancellationToken.None);
 
-        var expectedDto = new UserResponse(Guid.CreateVersion7(), email, firstName, lastName, DateTime.UtcNow);
-        var creationResult = UserCreationResult.Success(expectedDto);
-        var userGrainMock = new Mock<IUserGrain>();
-        userGrainMock.Setup(x => x.RegisterAsync(email, firstName, lastName)).ReturnsAsync(creationResult);
-
-        _grainFactoryMock.Setup(x => x.GetGrain<IUserGrain>(userId, null)).Returns(userGrainMock.Object);
-
-        var command = new RegisterUserCommand(email, firstName, lastName);
-
-        // Act
-        var result = await _sut.Handle(command, CancellationToken.None);
-
-        // Assert
         var user = result.ShouldBeSuccessWithValue();
         user.Id.ShouldNotBe(Guid.Empty);
         user.Email.ShouldBe(email);
-        userGrainMock.Verify(x => x.RegisterAsync(email, firstName, lastName), Times.Once);
+        userGrainMock.Verify(x => x.RegisterAsync(email, "Test", "User"), Times.Once);
         _userContextResolverMock.Verify(x => x.Resolve(), Times.Once);
     }
 
     [Test]
     public async Task Handle_ShouldReturnUserDto_FromGrain()
     {
-        // Arrange
-        const string userId = "user-456";
-        const string email = "another@example.com";
-        const string firstName = "Another";
-        const string lastName = "User";
         var registeredAt = DateTime.UtcNow;
+        SetupSuccessfulRegister("user-456", "another@example.com", "Another", "User", registeredAt);
 
-        _userContextMock.Setup(x => x.Id).Returns(userId);
+        var result = await _sut.Handle(
+            new RegisterUserCommand("another@example.com", "Another", "User"),
+            CancellationToken.None);
 
-        var expectedDto = new UserResponse(Guid.CreateVersion7(), email, firstName, lastName, registeredAt);
-        var creationResult = UserCreationResult.Success(expectedDto);
-        var userGrainMock = new Mock<IUserGrain>();
-        userGrainMock.Setup(x => x.RegisterAsync(email, firstName, lastName)).ReturnsAsync(creationResult);
-
-        _grainFactoryMock.Setup(x => x.GetGrain<IUserGrain>(userId, null)).Returns(userGrainMock.Object);
-
-        var command = new RegisterUserCommand(email, firstName, lastName);
-
-        // Act
-        var result = await _sut.Handle(command, CancellationToken.None);
-
-        // Assert
-        var user = result.ShouldBeSuccessWithValue();
-        user.RegisteredAt.ShouldBe(registeredAt);
+        result.ShouldBeSuccessWithValue().RegisteredAt.ShouldBe(registeredAt);
     }
 
     [Test]
     public async Task Handle_ShouldReturnConflict_WhenUserAlreadyRegistered()
     {
-        // Arrange
-        const string userId = "user-789";
-        const string email = "conflict@example.com";
-        const string firstName = "Conflict";
-        const string lastName = "User";
         const string errorMessage = "User already registered";
+        SetupRegisterResult("user-789", "conflict@example.com", "Conflict", "User", UserCreationResult.Failure(errorMessage));
 
+        var result = await _sut.Handle(
+            new RegisterUserCommand("conflict@example.com", "Conflict", "User"),
+            CancellationToken.None);
+
+        result.ShouldBeFailedWithErrorAndMessage<ConflictError>(errorMessage);
+    }
+
+    private Mock<IUserGrain> SetupSuccessfulRegister(
+        string userId,
+        string email,
+        string firstName,
+        string lastName,
+        DateTime registeredAt)
+    {
+        var expectedDto = new UserResponse(Guid.CreateVersion7(), email, firstName, lastName, registeredAt);
+        return SetupRegisterResult(userId, email, firstName, lastName, UserCreationResult.Success(expectedDto));
+    }
+
+    private Mock<IUserGrain> SetupRegisterResult(
+        string userId,
+        string email,
+        string firstName,
+        string lastName,
+        UserCreationResult creationResult)
+    {
         _userContextMock.Setup(x => x.Id).Returns(userId);
-
-        var creationResult = UserCreationResult.Failure(errorMessage);
         var userGrainMock = new Mock<IUserGrain>();
         userGrainMock.Setup(x => x.RegisterAsync(email, firstName, lastName)).ReturnsAsync(creationResult);
-
         _grainFactoryMock.Setup(x => x.GetGrain<IUserGrain>(userId, null)).Returns(userGrainMock.Object);
-
-        var command = new RegisterUserCommand(email, firstName, lastName);
-
-        // Act
-        var result = await _sut.Handle(command, CancellationToken.None);
-
-        // Assert
-        result.ShouldBeFailedWithErrorAndMessage<ConflictError>(errorMessage);
+        return userGrainMock;
     }
 
     [Test]

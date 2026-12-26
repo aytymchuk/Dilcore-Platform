@@ -2,10 +2,8 @@ using Dilcore.MongoDB.Abstractions.Repositories;
 using Dilcore.MongoDB.Abstractions.Results;
 using Dilcore.Tenancy.Core.Abstractions;
 using Dilcore.Tenancy.Domain;
-using Dilcore.Tenancy.Store.Entities;
 using FluentResults;
 using Microsoft.Extensions.Logging;
-using MongoDB.Driver;
 
 namespace Dilcore.Tenancy.Store.Repositories;
 
@@ -60,21 +58,14 @@ public sealed class TenantRepository : ITenantRepository
             return result.ToResult<IReadOnlyList<Tenant>>();
         }
 
-        var documents = result.Value ?? [];
-
-        return Result.Ok<IReadOnlyList<Tenant>>(documents.Select(d => d.ToDomain()).ToList());
+        return Result.Ok<IReadOnlyList<Tenant>>((result.Value ?? []).Select(MapTenant).ToList());
     }
 
     private static Result<Tenant?> MapOptional(Result<TenantDocument> result)
     {
         if (result.IsSuccess)
         {
-            if (result.Value is null)
-            {
-                return Result.Ok<Tenant?>(null);
-            }
-
-            return Result.Ok<Tenant?>(result.Value.ToDomain());
+            return MapSuccessfulOptional(result.Value);
         }
 
         if (result.HasError<DocumentNotFoundError>())
@@ -84,4 +75,16 @@ public sealed class TenantRepository : ITenantRepository
 
         return result.ToResult<Tenant?>();
     }
+
+    private static Result<Tenant?> MapSuccessfulOptional(TenantDocument? document)
+    {
+        if (document is null)
+        {
+            return Result.Ok<Tenant?>(null);
+        }
+
+        return Result.Ok<Tenant?>(document.ToDomain());
+    }
+
+    private static Tenant MapTenant(TenantDocument document) => document.ToDomain();
 }

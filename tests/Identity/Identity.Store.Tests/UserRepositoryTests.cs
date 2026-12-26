@@ -1,14 +1,7 @@
-using AutoMapper;
-using Dilcore.Identity.Domain;
-using Dilcore.Identity.Store.Entities;
 using Dilcore.Identity.Store.Repositories;
 using Dilcore.MongoDB.Abstractions.Repositories;
 using Dilcore.MongoDB.Abstractions.Results;
 using Dilcore.Results.Abstractions;
-using FluentAssertions;
-using FluentResults;
-using MongoDB.Driver;
-using Moq;
 
 namespace Dilcore.Identity.Store.Tests;
 
@@ -43,22 +36,8 @@ public class UserRepositoryTests
     [Test]
     public async Task StoreAsync_WhenDuplicateKey_ReturnsConflictError()
     {
-        var user = new User
-        {
-            IdentityId = "identity",
-            Email = "existing@example.com",
-            FirstName = "Existing",
-            LastName = "User"
-        };
-        _mapper
-            .Setup(x => x.Map<UserDocument>(user))
-            .Returns(new UserDocument
-            {
-                IdentityId = user.IdentityId,
-                Email = user.Email,
-                FirstName = user.FirstName,
-                LastName = user.LastName
-            });
+        var user = CreateUser();
+        SetupMappedDocument(user);
         _collection
             .Setup(x => x.StoreAsync(It.IsAny<UserDocument>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Fail<UserDocument>(new DuplicateKeyError()));
@@ -67,6 +46,28 @@ public class UserRepositoryTests
 
         result.IsFailed.Should().BeTrue();
         result.Errors.Should().ContainSingle().Which.Should().BeOfType<ConflictError>();
+    }
+
+    private static User CreateUser()
+    {
+        return new User
+        {
+            IdentityId = "identity",
+            Email = "existing@example.com",
+            FirstName = "Existing",
+            LastName = "User"
+        };
+    }
+
+    private void SetupMappedDocument(User user)
+    {
+        _mapper.Setup(x => x.Map<UserDocument>(user)).Returns(new UserDocument
+        {
+            IdentityId = user.IdentityId,
+            Email = user.Email,
+            FirstName = user.FirstName,
+            LastName = user.LastName
+        });
     }
 
     [Test]

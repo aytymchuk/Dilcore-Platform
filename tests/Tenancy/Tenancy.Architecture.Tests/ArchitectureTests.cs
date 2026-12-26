@@ -126,24 +126,13 @@ public class ArchitectureTests
     [Test]
     public void No_Cross_Domain_Dependencies_Except_ActorsAbstractions()
     {
-        var tenancyTypes = Types().That().ResideInNamespace("Dilcore.Tenancy.*");
-
-        // Identity Layers
-        var identityCore = Types().That().ResideInNamespace("Dilcore.Identity.Core");
-        var identityStore = Types().That().ResideInNamespace("Dilcore.Identity.Store");
-        var identityInfra = Types().That().ResideInNamespace("Dilcore.Identity.Infrastructure");
-        var identityWebApi = Types().That().ResideInNamespace("Dilcore.Identity.WebApi");
-        var identityDomain = Types().That().ResideInNamespace("Dilcore.Identity.Domain");
-        var identityActors = Types().That().ResideInNamespace("Dilcore.Identity.Actors");
-        // Identity.Actors.Abstractions is ALLOWED
-
-        tenancyTypes
-            .Should().NotDependOnAny(identityCore)
-            .AndShould().NotDependOnAny(identityStore)
-            .AndShould().NotDependOnAny(identityInfra)
-            .AndShould().NotDependOnAny(identityWebApi)
-            .AndShould().NotDependOnAny(identityDomain)
-            .AndShould().NotDependOnAny(identityActors)
+        Types().That().ResideInNamespace("Dilcore.Tenancy.*")
+            .Should().NotDependOnAny(Types().That().ResideInNamespace("Dilcore.Identity.Core"))
+            .AndShould().NotDependOnAny(Types().That().ResideInNamespace("Dilcore.Identity.Store"))
+            .AndShould().NotDependOnAny(Types().That().ResideInNamespace("Dilcore.Identity.Infrastructure"))
+            .AndShould().NotDependOnAny(Types().That().ResideInNamespace("Dilcore.Identity.WebApi"))
+            .AndShould().NotDependOnAny(Types().That().ResideInNamespace("Dilcore.Identity.Domain"))
+            .AndShould().NotDependOnAny(Types().That().ResideInNamespace("Dilcore.Identity.Actors"))
             .WithoutRequiringPositiveResults()
             .Check(Architecture);
     }

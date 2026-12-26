@@ -1,9 +1,4 @@
-using Dilcore.Authentication.Abstractions;
-using Dilcore.Identity.Actors.Abstractions;
 using Dilcore.Identity.Core.Features.GetCurrent;
-using Dilcore.Results.Abstractions;
-using Moq;
-using Shouldly;
 
 namespace Dilcore.Identity.Core.Tests;
 
@@ -34,34 +29,13 @@ public class GetCurrentUserHandlerTests
     [Test]
     public async Task Handle_ShouldReturnUser_WhenFound()
     {
-        // Arrange
-        const string userId = "user-123";
-        const string email = "test@example.com";
-        const string firstName = "Test";
-        const string lastName = "User";
         var registeredAt = DateTime.UtcNow;
+        var expectedDto = new UserResponse(Guid.CreateVersion7(), "test@example.com", "Test", "User", registeredAt);
+        var userGrainMock = SetupProfile("user-123", expectedDto);
 
-        _userContextMock.Setup(x => x.Id).Returns(userId);
+        var result = await _sut.Handle(new GetCurrentUserQuery(), CancellationToken.None);
 
-        var expectedDto = new UserResponse(Guid.CreateVersion7(), email, firstName, lastName, registeredAt);
-        var userGrainMock = new Mock<IUserGrain>();
-        userGrainMock.Setup(x => x.GetProfileAsync()).ReturnsAsync(expectedDto);
-
-        _grainFactoryMock.Setup(x => x.GetGrain<IUserGrain>(userId, null)).Returns(userGrainMock.Object);
-
-        var query = new GetCurrentUserQuery();
-
-        // Act
-        var result = await _sut.Handle(query, CancellationToken.None);
-
-        // Assert
-        var user = result.ShouldBeSuccessWithValue();
-        user.Id.ShouldNotBe(Guid.Empty);
-        user.Email.ShouldBe(email);
-        user.FirstName.ShouldBe(firstName);
-        user.LastName.ShouldBe(lastName);
-        user.RegisteredAt.ShouldBe(registeredAt);
-
+        AssertUser(result.ShouldBeSuccessWithValue(), expectedDto);
         userGrainMock.Verify(x => x.GetProfileAsync(), Times.Once);
     }
 
@@ -90,24 +64,30 @@ public class GetCurrentUserHandlerTests
     [Test]
     public async Task Handle_ShouldUseUserContextId_ToGetGrain()
     {
-        // Arrange
-        const string userId = "specific-user-id";
+        SetupProfile("specific-user-id", null);
 
-        _userContextMock.Setup(x => x.Id).Returns(userId);
+        await _sut.Handle(new GetCurrentUserQuery(), CancellationToken.None);
 
-        var userGrainMock = new Mock<IUserGrain>();
-        userGrainMock.Setup(x => x.GetProfileAsync()).ReturnsAsync((UserResponse?)null);
-
-        _grainFactoryMock.Setup(x => x.GetGrain<IUserGrain>(userId, null)).Returns(userGrainMock.Object);
-
-        var query = new GetCurrentUserQuery();
-
-        // Act
-        await _sut.Handle(query, CancellationToken.None);
-
-        // Assert
-        _grainFactoryMock.Verify(x => x.GetGrain<IUserGrain>(userId, null), Times.Once);
+        _grainFactoryMock.Verify(x => x.GetGrain<IUserGrain>("specific-user-id", null), Times.Once);
         _userContextResolverMock.Verify(x => x.Resolve(), Times.Once);
+    }
+
+    private Mock<IUserGrain> SetupProfile(string userId, UserResponse? profile)
+    {
+        _userContextMock.Setup(x => x.Id).Returns(userId);
+        var userGrainMock = new Mock<IUserGrain>();
+        userGrainMock.Setup(x => x.GetProfileAsync()).ReturnsAsync(profile);
+        _grainFactoryMock.Setup(x => x.GetGrain<IUserGrain>(userId, null)).Returns(userGrainMock.Object);
+        return userGrainMock;
+    }
+
+    private static void AssertUser(UserResponse user, UserResponse expected)
+    {
+        user.Id.ShouldNotBe(Guid.Empty);
+        user.Email.ShouldBe(expected.Email);
+        user.FirstName.ShouldBe(expected.FirstName);
+        user.LastName.ShouldBe(expected.LastName);
+        user.RegisteredAt.ShouldBe(expected.RegisteredAt);
     }
 
     [Test]

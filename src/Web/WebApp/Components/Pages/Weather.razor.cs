@@ -19,12 +19,4 @@ public partial class Weather
             Summary = summaries[Random.Shared.Next(summaries.Length)]
         }).ToArray();
     }
-
-    private sealed class WeatherForecast
-    {
-        public DateOnly Date { get; set; }
-        public int TemperatureC { get; set; }
-        public string? Summary { get; set; }
-        public int TemperatureF => 32 + (int)Math.Round(TemperatureC * 9.0 / 5.0);
-    }
 }

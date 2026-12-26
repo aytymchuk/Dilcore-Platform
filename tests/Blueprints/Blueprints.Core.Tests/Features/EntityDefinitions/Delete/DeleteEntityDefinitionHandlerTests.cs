@@ -1,9 +1,4 @@
-using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Delete;
-using Dilcore.Results.Abstractions;
-using FluentAssertions;
-using FluentResults;
-using Moq;
 
 namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.Delete;
 
@@ -26,28 +21,14 @@ public class DeleteEntityDefinitionHandlerTests
     public async Task Handle_WhenGrainSucceeds_ShouldReturnSuccess()
     {
         var entityId = Guid.CreateVersion7();
-        var dto = new EntityDefinitionGrainDto
-        {
-            Id = entityId,
-            SchemaName = "myEntity",
-            DisplayName = "My Entity",
-            ETag = 1,
-            Fields = [],
-            References = [],
-            Tags = []
-        };
+        var dto = CreateGrainDto(entityId);
 
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(entityId))
-            .Returns(_grainMock.Object);
-
+        SetupGrain(entityId);
         _grainMock
             .Setup(x => x.DeleteAsync())
             .ReturnsAsync(EntityDefinitionGrainResult.Success(dto));
 
-        var command = new DeleteEntityDefinitionCommand(entityId);
-
-        var result = await _sut.Handle(command, CancellationToken.None);
+        var result = await _sut.Handle(new DeleteEntityDefinitionCommand(entityId), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -57,21 +38,37 @@ public class DeleteEntityDefinitionHandlerTests
     {
         var entityId = Guid.CreateVersion7();
 
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(entityId))
-            .Returns(_grainMock.Object);
-
+        SetupGrain(entityId);
         _grainMock
             .Setup(x => x.DeleteAsync())
             .ReturnsAsync(EntityDefinitionGrainResult.NotFound("Entity definition does not exist."));
 
-        var command = new DeleteEntityDefinitionCommand(entityId);
-
-        var result = await _sut.Handle(command, CancellationToken.None);
+        var result = await _sut.Handle(new DeleteEntityDefinitionCommand(entityId), CancellationToken.None);
 
         result.IsFailed.Should().BeTrue();
         result.Errors.Should().ContainSingle()
             .Which.Should().BeOfType<NotFoundError>()
             .Which.Message.Should().Contain("does not exist");
+    }
+
+    private void SetupGrain(Guid entityId)
+    {
+        _grainFactoryMock
+            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(entityId))
+            .Returns(_grainMock.Object);
+    }
+
+    private static EntityDefinitionGrainDto CreateGrainDto(Guid entityId)
+    {
+        return new EntityDefinitionGrainDto
+        {
+            Id = entityId,
+            SchemaName = "myEntity",
+            DisplayName = "My Entity",
+            ETag = 1,
+            Fields = [],
+            References = [],
+            Tags = []
+        };
     }
 }

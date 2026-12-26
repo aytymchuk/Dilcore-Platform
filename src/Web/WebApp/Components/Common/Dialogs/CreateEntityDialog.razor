@@ -24,12 +24,12 @@
 
             <!-- Actions -->
             <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="2" Class="mt-8">
-                <EntitySecondaryButton 
+                <EntitySecondaryButton
                     ButtonText="Cancel"
                     OnClick="Cancel"
                     Disabled="@IsProcessing" />
-                <EntityPrimaryButton 
-                    OnClick="SubmitAsync" 
+                <EntityPrimaryButton
+                    OnClick="SubmitAsync"
                     ButtonText="@SubmitButtonText"
                     ButtonColor="@Color.Primary"
                     IsProcessing="@IsProcessing" />

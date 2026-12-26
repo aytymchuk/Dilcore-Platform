@@ -1,8 +1,6 @@
 using Dilcore.Authentication.Abstractions;
 using Dilcore.Identity.Actors.Abstractions;
-using Dilcore.MediatR.Abstractions;
 using Dilcore.Tenancy.Core.Abstractions;
-using Dilcore.Tenancy.Domain;
 using FluentResults;
 
 namespace Dilcore.Tenancy.Core.Features.GetList;
@@ -28,15 +26,13 @@ public class GetTenantsListHandler : IQueryHandler<GetTenantsListQuery, IReadOnl
         var userId = _userContext.Id;
         var userGrain = _grainFactory.GetGrain<IUserGrain>(userId);
         var tenantAccessList = await userGrain.GetTenantsAsync();
-        var tenantSystemNames = tenantAccessList.Select(ta => ta.TenantId).ToList();
-
+        var tenantSystemNames = tenantAccessList.Select(GetTenantId).ToList();
         if (tenantSystemNames.Count == 0)
         {
             return Result.Ok<IReadOnlyList<Tenant>>(Array.Empty<Tenant>());
         }
 
         var tenantsResult = await _tenantRepository.GetBySystemNamesAsync(tenantSystemNames, cancellationToken);
-
         if (tenantsResult.IsFailed)
         {
             return tenantsResult.ToResult<IReadOnlyList<Tenant>>();
@@ -44,4 +40,6 @@ public class GetTenantsListHandler : IQueryHandler<GetTenantsListQuery, IReadOnl
 
         return Result.Ok<IReadOnlyList<Tenant>>(tenantsResult.Value);
     }
+
+    private static string GetTenantId(TenantAccess tenantAccess) => tenantAccess.TenantId;
 }

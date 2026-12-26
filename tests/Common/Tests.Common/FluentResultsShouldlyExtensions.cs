@@ -124,7 +124,10 @@ public static class FluentResultsShouldlyExtensions
         where TError : class, IError
     {
         result.ShouldBeFailed(customMessage);
-        var error = result.Errors.OfType<TError>().FirstOrDefault(e => e.Message.Contains(expectedMessage, StringComparison.OrdinalIgnoreCase));
+        var error = result.Errors.OfType<TError>().FirstOrDefault(MatchesExpectedMessage);
+
+        bool MatchesExpectedMessage(TError candidate) =>
+            candidate.Message.Contains(expectedMessage, StringComparison.OrdinalIgnoreCase);
         error.ShouldNotBeNull(customMessage ?? $"Expected result to contain error of type {typeof(TError).Name} with message '{expectedMessage}', but found: {FormatErrors(result)}");
         return error;
     }
@@ -140,8 +143,11 @@ public static class FluentResultsShouldlyExtensions
             return "<no errors>";
         }
 
-        return string.Join(", ", result.Errors.Select(e => $"[{e.GetType().Name}] {e.Message}"));
+        return string.Join(", ", result.Errors.Select(FormatError));
     }
+
+    private static string FormatError(IError error) =>
+        $"[{error.GetType().Name}] {error.Message}";
 
     #endregion
 }

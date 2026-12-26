@@ -1,13 +1,5 @@
-using System.Net;
-using System.Text.Json;
-using Dilcore.Results.Abstractions;
 using Dilcore.Tenancy.Contracts.Tenants;
 using Dilcore.Tenancy.Contracts.Tenants.Create;
-using Dilcore.WebApi.Client.Clients;
-using Dilcore.WebApi.Client.Errors;
-using Dilcore.WebApi.Client.Extensions;
-using RichardSzalay.MockHttp;
-using Shouldly;
 
 namespace Dilcore.WebApi.Client.Tests;
 
@@ -40,27 +32,10 @@ public class TenancyClientSafeExtensionsTests
     [Test]
     public async Task SafeCreateTenantAsync_ShouldReturnSuccess_WhenApiReturnsOk()
     {
-        // Arrange
-        var request = new CreateTenantDto
-        {
-            Name = "Test Tenant",
-            Description = "Test Tenant Description",
-        };
-        var expectedTenant = new TenantDto
-        {
-            Name = "Test Tenant",
-            SystemName = "test-tenant",
-            Description = "Test Tenant Description",
-            CreatedAt = DateTime.UtcNow
-        };
+        RespondJson(HttpMethod.Post, "/tenants", CreateTenant("Test Tenant", "test-tenant", "Test Tenant Description"));
 
-        _mockHttp.When(HttpMethod.Post, "https://api.example.com/tenants")
-            .Respond("application/json", JsonSerializer.Serialize(expectedTenant));
+        var result = await _client.SafeCreateTenantAsync(CreateRequest("Test Tenant", "Test Tenant Description"));
 
-        // Act
-        var result = await _client.SafeCreateTenantAsync(request);
-
-        // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.SystemName.ShouldBe("test-tenant");
         result.Value.Name.ShouldBe("Test Tenant");
@@ -69,82 +44,23 @@ public class TenancyClientSafeExtensionsTests
     [Test]
     public async Task SafeCreateTenantAsync_ShouldReturnFailure_WhenConflict()
     {
-        // Arrange
-        var request = new CreateTenantDto
-        {
-            Name = "Test Tenant",
-            Description = "Test Tenant Description",
-        };
+        RespondProblem(HttpMethod.Post, "/tenants", HttpStatusCode.Conflict, CreateConflictProblem());
 
-        var problemDetails = new
-        {
-            type = "https://api.dilcore.com/errors/conflict",
-            title = "Tenant Already Exists",
-            status = 409,
-            detail = "A tenant with slug 'existing-tenant' already exists.",
-            instance = "/tenants",
-            traceId = "00-tenant-conflict-01",
-            errorCode = "TENANT_ALREADY_EXISTS",
-            timestamp = DateTime.UtcNow
-        };
+        var result = await _client.SafeCreateTenantAsync(CreateRequest("Test Tenant", "Test Tenant Description"));
 
-        _mockHttp.When(HttpMethod.Post, "https://api.example.com/tenants")
-            .Respond(HttpStatusCode.Conflict, "application/problem+json", JsonSerializer.Serialize(problemDetails));
-
-        // Act
-        var result = await _client.SafeCreateTenantAsync(request);
-
-        // Assert
-        result.IsFailed.ShouldBeTrue();
-        result.Errors.Count.ShouldBe(1);
-
-        var error = result.Errors.First().ShouldBeOfType<ApiError>();
-        error.StatusCode.ShouldBe(409);
-        error.Code.ShouldBe("TENANT_ALREADY_EXISTS");
+        var error = AssertFailedApiError(result, 409, "TENANT_ALREADY_EXISTS", ErrorType.Conflict);
         error.Message.ShouldBe("A tenant with slug 'existing-tenant' already exists.");
-        error.Type.ShouldBe(ErrorType.Conflict);
         error.TraceId.ShouldBe("00-tenant-conflict-01");
     }
 
     [Test]
     public async Task SafeCreateTenantAsync_ShouldReturnFailure_WhenValidationError()
     {
-        // Arrange
-        var request = new CreateTenantDto
-        {
-            Name = "",
-            Description = ""
-        };
-        var problemDetails = new
-        {
-            type = "https://api.dilcore.com/errors/validation",
-            title = "Validation Failed",
-            status = 422,
-            detail = "One or more validation errors occurred.",
-            instance = "/tenants",
-            traceId = "00-tenant-validation-01",
-            errorCode = "VALIDATION_ERROR",
-            timestamp = DateTime.UtcNow,
-            errors = new Dictionary<string, string[]>
-            {
-                ["Name"] = new[] { "Name is required." },
-                ["Description"] = new[] { "Description is required." }
-            }
-        };
+        RespondProblem(HttpMethod.Post, "/tenants", HttpStatusCode.UnprocessableEntity, CreateValidationProblem());
 
-        _mockHttp.When(HttpMethod.Post, "https://api.example.com/tenants")
-            .Respond(HttpStatusCode.UnprocessableEntity, "application/problem+json", JsonSerializer.Serialize(problemDetails));
+        var result = await _client.SafeCreateTenantAsync(CreateRequest("", ""));
 
-        // Act
-        var result = await _client.SafeCreateTenantAsync(request);
-
-        // Assert
-        result.IsFailed.ShouldBeTrue();
-
-        var error = result.Errors.First().ShouldBeOfType<ApiError>();
-        error.StatusCode.ShouldBe(422);
-        error.Code.ShouldBe("VALIDATION_ERROR");
-        error.Type.ShouldBe(ErrorType.Validation);
+        AssertFailedApiError(result, 422, "VALIDATION_ERROR", ErrorType.Validation);
     }
 
     #endregion
@@ -154,22 +70,10 @@ public class TenancyClientSafeExtensionsTests
     [Test]
     public async Task SafeGetTenantAsync_ShouldReturnSuccess_WhenTenantExists()
     {
-        // Arrange
-        var expectedTenant = new TenantDto
-        {
-            Name = "Current Tenant Display",
-            Description = "Current tenant description",
-            SystemName = "current-tenant",
-            CreatedAt = DateTime.UtcNow
-        };
+        RespondJson(HttpMethod.Get, "/tenants/current", CreateTenant("Current Tenant Display", "current-tenant", "Current tenant description"));
 
-        _mockHttp.When(HttpMethod.Get, "https://api.example.com/tenants/current")
-            .Respond("application/json", JsonSerializer.Serialize(expectedTenant));
-
-        // Act
         var result = await _client.SafeGetTenantAsync();
 
-        // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.SystemName.ShouldBe("current-tenant");
         result.Value.Name.ShouldBe("Current Tenant Display");
@@ -178,94 +82,33 @@ public class TenancyClientSafeExtensionsTests
     [Test]
     public async Task SafeGetTenantAsync_ShouldReturnFailure_WhenNotFound()
     {
-        // Arrange
-        var problemDetails = new
-        {
-            type = "https://api.dilcore.com/errors/not-found",
-            title = "Tenant Not Found",
-            status = 404,
-            detail = "The requested tenant could not be found.",
-            instance = "/tenants",
-            traceId = "00-tenant-notfound-01",
-            errorCode = "TENANT_NOT_FOUND",
-            timestamp = DateTime.UtcNow
-        };
+        RespondProblem(HttpMethod.Get, "/tenants/current", HttpStatusCode.NotFound, CreateNotFoundProblem());
 
-        _mockHttp.When(HttpMethod.Get, "https://api.example.com/tenants/current")
-            .Respond(HttpStatusCode.NotFound, "application/problem+json", JsonSerializer.Serialize(problemDetails));
-
-        // Act
         var result = await _client.SafeGetTenantAsync();
 
-        // Assert
-        result.IsFailed.ShouldBeTrue();
-
-        var error = result.Errors.First().ShouldBeOfType<ApiError>();
-        error.StatusCode.ShouldBe(404);
-        error.Code.ShouldBe("TENANT_NOT_FOUND");
+        var error = AssertFailedApiError(result, 404, "TENANT_NOT_FOUND", ErrorType.NotFound);
         error.Message.ShouldBe("The requested tenant could not be found.");
-        error.Type.ShouldBe(ErrorType.NotFound);
         error.TraceId.ShouldBe("00-tenant-notfound-01");
     }
 
     [Test]
     public async Task SafeGetTenantAsync_ShouldReturnFailure_WhenUnauthorized()
     {
-        // Arrange
-        var problemDetails = new
-        {
-            type = "https://api.dilcore.com/errors/unauthorized",
-            title = "Unauthorized",
-            status = 401,
-            detail = "You must be authenticated to access tenant information.",
-            instance = "/tenants",
-            traceId = "00-tenant-auth-01",
-            errorCode = "UNAUTHORIZED"
-        };
+        RespondProblem(HttpMethod.Get, "/tenants/current", HttpStatusCode.Unauthorized, CreateUnauthorizedProblem());
 
-        _mockHttp.When(HttpMethod.Get, "https://api.example.com/tenants/current")
-            .Respond(HttpStatusCode.Unauthorized, "application/problem+json", JsonSerializer.Serialize(problemDetails));
-
-        // Act
         var result = await _client.SafeGetTenantAsync();
 
-        // Assert
-        result.IsFailed.ShouldBeTrue();
-
-        var error = result.Errors.First().ShouldBeOfType<ApiError>();
-        error.StatusCode.ShouldBe(401);
-        error.Code.ShouldBe("UNAUTHORIZED");
-        error.Type.ShouldBe(ErrorType.Unauthorized);
+        AssertFailedApiError(result, 401, "UNAUTHORIZED", ErrorType.Unauthorized);
     }
 
     [Test]
     public async Task SafeGetTenantAsync_ShouldReturnFailure_WhenServiceUnavailable()
     {
-        // Arrange
-        var problemDetails = new
-        {
-            type = "https://api.dilcore.com/errors/service-unavailable",
-            title = "Service Unavailable",
-            status = 503,
-            detail = "The tenant service is temporarily unavailable.",
-            instance = "/tenants",
-            traceId = "00-service-unavailable-01",
-            errorCode = "TIMEOUT"
-        };
+        RespondProblem(HttpMethod.Get, "/tenants/current", HttpStatusCode.ServiceUnavailable, CreateUnavailableProblem());
 
-        _mockHttp.When(HttpMethod.Get, "https://api.example.com/tenants/current")
-            .Respond(HttpStatusCode.ServiceUnavailable, "application/problem+json", JsonSerializer.Serialize(problemDetails));
-
-        // Act
         var result = await _client.SafeGetTenantAsync();
 
-        // Assert
-        result.IsFailed.ShouldBeTrue();
-
-        var error = result.Errors.First().ShouldBeOfType<ApiError>();
-        error.StatusCode.ShouldBe(503);
-        error.Code.ShouldBe("TIMEOUT");
-        error.Type.ShouldBe(ErrorType.Unexpected);
+        AssertFailedApiError(result, 503, "TIMEOUT", ErrorType.Unexpected);
     }
 
     #endregion
@@ -275,69 +118,139 @@ public class TenancyClientSafeExtensionsTests
     [Test]
     public async Task SafeCreateTenantAsync_ShouldReturnFailure_OnNetworkError()
     {
-        // Arrange
-        var request = new CreateTenantDto
-        {
-            Name = "Test Tenant",
-            Description = "Test tenant for unit tests"
-        };
-
         _mockHttp.When(HttpMethod.Post, "https://api.example.com/tenants")
             .Throw(new HttpRequestException("Connection refused"));
 
-        // Act
-        var result = await _client.SafeCreateTenantAsync(request);
+        var result = await _client.SafeCreateTenantAsync(CreateRequest("Test Tenant", "Test tenant for unit tests"));
 
-        // Assert
-        result.IsFailed.ShouldBeTrue();
-
-        var error = result.Errors.First().ShouldBeOfType<ApiError>();
-        error.StatusCode.ShouldBe(503);
-        error.Code.ShouldBe("NETWORK_ERROR");
-        error.Type.ShouldBe(ErrorType.Unexpected);
+        AssertFailedApiError(result, 503, "NETWORK_ERROR", ErrorType.Unexpected);
     }
 
     [Test]
     public async Task SafeGetTenantAsync_ShouldReturnFailure_OnTimeout()
     {
-        // Arrange
         _mockHttp.When(HttpMethod.Get, "https://api.example.com/tenants/current")
             .Throw(new TaskCanceledException("Operation timed out"));
 
-        // Act
         var result = await _client.SafeGetTenantAsync();
 
-        // Assert
-        result.IsFailed.ShouldBeTrue();
-
-        var error = result.Errors.First().ShouldBeOfType<ApiError>();
-        error.StatusCode.ShouldBe(408);
-        error.Code.ShouldBe("TIMEOUT");
-        error.Type.ShouldBe(ErrorType.Unexpected);
+        AssertFailedApiError(result, 408, "TIMEOUT", ErrorType.Unexpected);
     }
 
     [Test]
     public async Task SafeGetTenantAsync_ShouldReturnFailure_OnCancellation()
     {
-        // Arrange
         var cts = new CancellationTokenSource();
         cts.Cancel();
-        var token = cts.Token;
 
         _mockHttp.When(HttpMethod.Get, "https://api.example.com/tenants/current")
-            .Throw(new TaskCanceledException("The API request was cancelled.", null, token));
+            .Throw(new TaskCanceledException("The API request was cancelled.", null, cts.Token));
 
-        // Act
         var result = await _client.SafeGetTenantAsync();
 
-        // Assert
-        result.IsFailed.ShouldBeTrue();
-
-        var error = result.Errors.First().ShouldBeOfType<ApiError>();
-        error.StatusCode.ShouldBe(400); // Bad Request (cancellation)
-        error.Code.ShouldBe("CANCELLED");
-        error.Type.ShouldBe(ErrorType.Unexpected);
+        AssertFailedApiError(result, 400, "CANCELLED", ErrorType.Unexpected);
     }
 
     #endregion
+
+    private void RespondJson(HttpMethod method, string path, object payload)
+    {
+        _mockHttp.When(method, $"https://api.example.com{path}")
+            .Respond("application/json", JsonSerializer.Serialize(payload));
+    }
+
+    private void RespondProblem(HttpMethod method, string path, HttpStatusCode statusCode, object problemDetails)
+    {
+        _mockHttp.When(method, $"https://api.example.com{path}")
+            .Respond(statusCode, "application/problem+json", JsonSerializer.Serialize(problemDetails));
+    }
+
+    private static CreateTenantDto CreateRequest(string name, string description)
+    {
+        return new CreateTenantDto { Name = name, Description = description };
+    }
+
+    private static TenantDto CreateTenant(string name, string systemName, string description)
+    {
+        return new TenantDto
+        {
+            Name = name,
+            SystemName = systemName,
+            Description = description,
+            CreatedAt = DateTime.UtcNow
+        };
+    }
+
+    private static ApiError AssertFailedApiError<T>(FluentResults.Result<T> result, int statusCode, string code, ErrorType type)
+    {
+        result.IsFailed.ShouldBeTrue();
+        var error = result.Errors.First().ShouldBeOfType<ApiError>();
+        error.StatusCode.ShouldBe(statusCode);
+        error.Code.ShouldBe(code);
+        error.Type.ShouldBe(type);
+        return error;
+    }
+
+    private static object CreateConflictProblem() => new
+    {
+        type = "https://api.dilcore.com/errors/conflict",
+        title = "Tenant Already Exists",
+        status = 409,
+        detail = "A tenant with slug 'existing-tenant' already exists.",
+        instance = "/tenants",
+        traceId = "00-tenant-conflict-01",
+        errorCode = "TENANT_ALREADY_EXISTS",
+        timestamp = DateTime.UtcNow
+    };
+
+    private static object CreateValidationProblem() => new
+    {
+        type = "https://api.dilcore.com/errors/validation",
+        title = "Validation Failed",
+        status = 422,
+        detail = "One or more validation errors occurred.",
+        instance = "/tenants",
+        traceId = "00-tenant-validation-01",
+        errorCode = "VALIDATION_ERROR",
+        timestamp = DateTime.UtcNow,
+        errors = new Dictionary<string, string[]>
+        {
+            ["Name"] = ["Name is required."],
+            ["Description"] = ["Description is required."]
+        }
+    };
+
+    private static object CreateNotFoundProblem() => new
+    {
+        type = "https://api.dilcore.com/errors/not-found",
+        title = "Tenant Not Found",
+        status = 404,
+        detail = "The requested tenant could not be found.",
+        instance = "/tenants",
+        traceId = "00-tenant-notfound-01",
+        errorCode = "TENANT_NOT_FOUND",
+        timestamp = DateTime.UtcNow
+    };
+
+    private static object CreateUnauthorizedProblem() => new
+    {
+        type = "https://api.dilcore.com/errors/unauthorized",
+        title = "Unauthorized",
+        status = 401,
+        detail = "You must be authenticated to access tenant information.",
+        instance = "/tenants",
+        traceId = "00-tenant-auth-01",
+        errorCode = "UNAUTHORIZED"
+    };
+
+    private static object CreateUnavailableProblem() => new
+    {
+        type = "https://api.dilcore.com/errors/service-unavailable",
+        title = "Service Unavailable",
+        status = 503,
+        detail = "The tenant service is temporarily unavailable.",
+        instance = "/tenants",
+        traceId = "00-service-unavailable-01",
+        errorCode = "TIMEOUT"
+    };
 }

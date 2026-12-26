@@ -17,14 +17,20 @@ public static class SiloBuilderExtensions
     /// <returns>The silo builder.</returns>
     public static ISiloBuilder AddUserGrainStorage(this ISiloBuilder siloBuilder)
     {
-        siloBuilder.ConfigureServices(services =>
-        {
-            services.AddAutoMapper(opt => opt.AddMaps(typeof(UserStateMappingProfile).Assembly));
-
-            services.AddKeyedSingleton<IGrainStorage>("UserStore", (sp, key) =>
-                ActivatorUtilities.CreateInstance<UserGrainStorage>(sp));
-        });
+        siloBuilder.ConfigureServices(RegisterUserGrainStorage);
 
         return siloBuilder;
     }
+
+    private static void RegisterUserGrainStorage(IServiceCollection services)
+    {
+        services.AddAutoMapper(AddUserStateMaps);
+        services.AddKeyedSingleton<IGrainStorage>("UserStore", CreateUserGrainStorage);
+    }
+
+    private static void AddUserStateMaps(IMapperConfigurationExpression options) =>
+        options.AddMaps(typeof(UserStateMappingProfile).Assembly);
+
+    private static UserGrainStorage CreateUserGrainStorage(IServiceProvider serviceProvider, object? key) =>
+        ActivatorUtilities.CreateInstance<UserGrainStorage>(serviceProvider);
 }

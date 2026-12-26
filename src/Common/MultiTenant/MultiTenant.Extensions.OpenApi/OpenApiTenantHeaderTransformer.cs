@@ -1,6 +1,5 @@
 using Dilcore.MultiTenant.Abstractions;
 using Finbuckle.MultiTenant.AspNetCore.Routing;
-using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
 namespace Dilcore.MultiTenant.Extensions.OpenApi;
@@ -13,43 +12,43 @@ public sealed class OpenApiTenantHeaderTransformer : IOpenApiOperationTransforme
 {
     public Task TransformAsync(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
     {
-        // Check if the endpoint has the IExcludeFromMultiTenantResolutionMetadata to skip adding the header
-        var excludeTenant = context.Description.ActionDescriptor.EndpointMetadata
+        if (ShouldSkipTenantHeader(context) || HasTenantHeader(operation))
+        {
+            return Task.CompletedTask;
+        }
+
+        operation.Parameters ??= [];
+        operation.Parameters.Add(CreateTenantParameter());
+        return Task.CompletedTask;
+    }
+
+    private static bool ShouldSkipTenantHeader(OpenApiOperationTransformerContext context)
+    {
+        return context.Description.ActionDescriptor.EndpointMetadata
             .OfType<IExcludeFromMultiTenantResolutionMetadata>()
             .Any();
+    }
 
-        if (excludeTenant)
-        {
-            return Task.CompletedTask;
-        }
-
-        // Add the x-tenant header parameter
+    private static bool HasTenantHeader(OpenApiOperation operation)
+    {
         operation.Parameters ??= [];
+        return operation.Parameters.Any(parameter =>
+            parameter.Name == TenantConstants.HeaderName &&
+            parameter.In == ParameterLocation.Header);
+    }
 
-        // Check if parameter already exists to avoid duplicates
-        var existingParam = operation.Parameters.FirstOrDefault(p =>
-            p.Name == TenantConstants.HeaderName &&
-            p.In == ParameterLocation.Header);
-
-        if (existingParam != null)
-        {
-            return Task.CompletedTask;
-        }
-
-        var tenantParameter = new OpenApiParameter
+    private static OpenApiParameter CreateTenantParameter()
+    {
+        return new OpenApiParameter
         {
             Name = TenantConstants.HeaderName,
             In = ParameterLocation.Header,
-            Required = true, // Required by TenantEnforcementMiddleware
+            Required = true,
             Schema = new OpenApiSchema
             {
                 Type = JsonSchemaType.String
             },
             Description = "Tenant identifier for multi-tenant operations"
         };
-
-        operation.Parameters.Add(tenantParameter);
-
-        return Task.CompletedTask;
     }
 }

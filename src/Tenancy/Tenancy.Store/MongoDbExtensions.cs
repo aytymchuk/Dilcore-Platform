@@ -1,7 +1,4 @@
-using Dilcore.MongoDB.Abstractions;
 using Dilcore.MongoDB.DependencyInjection;
-using Dilcore.Tenancy.Store.Entities;
-using MongoDB.Driver;
 
 namespace Dilcore.Tenancy.Store;
 
@@ -28,17 +25,21 @@ public static class MongoDbExtensions
     /// <returns>The builder for chaining.</returns>
     public static IMongoDbBuilder AddTenancyDatabase(this IMongoDbBuilder builder, string clusterName)
     {
-        builder.AddDatabase(DatabaseName, database =>
+        builder.AddDatabase(DatabaseName, ConfigureDatabase);
+
+        void ConfigureDatabase(IMongoDatabaseBuilder database)
         {
             database.OnCluster(clusterName);
-            database.AddDocumentBinding<TenantDocument>(TenantsCollectionName, binding =>
-            {
-                binding.WithCollectionName(TenantsCollectionName);
-                binding.WithGuidIdGeneration(GuidIdGenerationStrategy.SequentialVersion7);
-                binding.WithSoftDelete();
-                binding.WithIndexes(CreateIndexes());
-            });
-        });
+            database.AddDocumentBinding<TenantDocument>(TenantsCollectionName, ConfigureBinding);
+        }
+
+        static void ConfigureBinding(IMongoDocumentBindingBuilder<TenantDocument> binding)
+        {
+            binding.WithCollectionName(TenantsCollectionName);
+            binding.WithGuidIdGeneration(GuidIdGenerationStrategy.SequentialVersion7);
+            binding.WithSoftDelete();
+            binding.WithIndexes(CreateIndexes());
+        }
 
         return builder;
     }

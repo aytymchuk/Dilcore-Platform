@@ -1,5 +1,3 @@
-using Shouldly;
-
 namespace Dilcore.Blueprints.Domain.Tests.Entities;
 
 [TestFixture]
@@ -84,7 +82,12 @@ public class GenerateSchemaNameTests
     [TestCase("@#$%")]
     public void ShouldThrowForNonAlphanumericInput(string input)
     {
-        Should.Throw<ArgumentException>(() => SchemaNameGenerator.Generate(input));
+        Should.Throw<ArgumentException>(GenerateSchemaName);
+
+        void GenerateSchemaName()
+        {
+            SchemaNameGenerator.Generate(input);
+        }
     }
 
     [TestCase(null)]
@@ -92,6 +95,11 @@ public class GenerateSchemaNameTests
     [TestCase("   ")]
     public void ShouldThrowForNullOrWhitespaceInput(string? input)
     {
-        Should.Throw<ArgumentException>(() => SchemaNameGenerator.Generate(input!));
+        Should.Throw<ArgumentException>(GenerateSchemaName);
+
+        void GenerateSchemaName()
+        {
+            SchemaNameGenerator.Generate(input!);
+        }
     }
 }

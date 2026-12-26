@@ -1,10 +1,6 @@
 using Dilcore.Blueprints.Core.Abstractions;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Create;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Create.Behaviors;
-using Dilcore.Blueprints.Domain.Entities;
-using FluentAssertions;
-using FluentResults;
-using Moq;
 
 namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.Create.Behaviors;
 
@@ -31,7 +27,7 @@ public class UniqueSchemaNameBehaviorTests
             Fields = []
         };
 
-        var result = await _sut.Handle(command, Next, CancellationToken.None);
+        var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
         result.IsFailed.Should().BeTrue();
         result.Errors.Should().ContainSingle()
@@ -51,7 +47,7 @@ public class UniqueSchemaNameBehaviorTests
             .Setup(x => x.ExistsBySchemaNameAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Ok(false));
 
-        var result = await _sut.Handle(command, Next, CancellationToken.None);
+        var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         _nextCalled.Should().BeTrue();
@@ -72,7 +68,7 @@ public class UniqueSchemaNameBehaviorTests
             .Setup(x => x.ExistsBySchemaNameAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Ok(true));
 
-        var result = await _sut.Handle(command, Next, CancellationToken.None);
+        var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
         result.IsFailed.Should().BeTrue();
         result.Errors.Should().ContainSingle()
@@ -92,12 +88,14 @@ public class UniqueSchemaNameBehaviorTests
         _repositoryMock
             .Setup(x => x.ExistsBySchemaNameAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException(expectedMessage));
-
-        var act = () => _sut.Handle(command, Next, CancellationToken.None);
-
+        Func<Task<Result<EntityDefinition>>> act = HandleAsync;
         await act.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage("*" + expectedMessage + "*");
         _nextCalled.Should().BeFalse();
+        Task<Result<EntityDefinition>> HandleAsync()
+        {
+            return _sut.Handle(command, NextAsync, CancellationToken.None);
+        }
     }
 
     [Test]
@@ -110,7 +108,7 @@ public class UniqueSchemaNameBehaviorTests
             Fields = []
         };
 
-        var result = await _sut.Handle(command, Next, CancellationToken.None);
+        var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
         result.IsFailed.Should().BeTrue();
         result.Errors.Should().ContainSingle()
@@ -127,7 +125,7 @@ public class UniqueSchemaNameBehaviorTests
             Fields = []
         };
 
-        var result = await _sut.Handle(command, Next, CancellationToken.None);
+        var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
         result.IsFailed.Should().BeTrue();
         result.Errors.Should().ContainSingle()
@@ -144,7 +142,7 @@ public class UniqueSchemaNameBehaviorTests
             Fields = []
         };
 
-        var result = await _sut.Handle(command, Next, CancellationToken.None);
+        var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
         result.IsFailed.Should().BeTrue();
         result.Errors.Should().ContainSingle()
@@ -152,7 +150,7 @@ public class UniqueSchemaNameBehaviorTests
         _repositoryMock.Verify(x => x.ExistsBySchemaNameAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    private Task<Result<EntityDefinition>> Next(CancellationToken _)
+    private Task<Result<EntityDefinition>> NextAsync(CancellationToken _)
     {
         _nextCalled = true;
         return Task.FromResult(Result.Ok(new EntityDefinition { DisplayName = "Test" }));

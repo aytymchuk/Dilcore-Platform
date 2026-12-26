@@ -1,7 +1,4 @@
 using Dilcore.Blueprints.Core.Abstractions;
-using Dilcore.Blueprints.Domain.Entities;
-using Dilcore.MediatR.Abstractions;
-using FluentResults;
 
 namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.GetList;
 

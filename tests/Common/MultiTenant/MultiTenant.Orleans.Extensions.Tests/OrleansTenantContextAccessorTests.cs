@@ -1,4 +1,3 @@
-using Dilcore.MultiTenant.Abstractions;
 using Shouldly;
 
 namespace Dilcore.MultiTenant.Orleans.Extensions.Tests;

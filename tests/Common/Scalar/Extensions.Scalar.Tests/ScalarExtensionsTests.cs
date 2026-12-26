@@ -1,8 +1,6 @@
 using Dilcore.Extensions.OpenApi.Abstractions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
-using Scalar.AspNetCore;
-using Shouldly;
 
 namespace Dilcore.Extensions.Scalar.Tests;
 
@@ -28,57 +26,43 @@ public class ScalarExtensionsTests
     [Test]
     public async Task UseScalarDocumentation_WithCustomSettings_ShouldReturnApp()
     {
-        // Arrange
-        var builder = WebApplication.CreateBuilder();
-        builder.Services.AddOpenApi();
-        await using var app = builder.Build();
+        await using var app = await CreateAppAsync();
 
-        const string customTitle = "My Custom API";
-        const string customVersion = "v2.0";
-        const string customEndpoint = "/custom-api-doc";
+        var result = app.UseScalarDocumentation(ApplyCustomSettings);
 
-        // Act
-        var result = app.UseScalarDocumentation(settings =>
-        {
-            settings.Title = customTitle;
-            settings.Version = customVersion;
-            settings.Endpoint = customEndpoint;
-            settings.Theme = ScalarTheme.Mars;
-        });
-
-        // Assert
         result.ShouldNotBeNull();
         result.ShouldBe(app);
+    }
+
+    private static void ApplyCustomSettings(ScalarSettings settings)
+    {
+        settings.Title = "My Custom API";
+        settings.Version = "v2.0";
+        settings.Endpoint = "/custom-api-doc";
+        settings.Theme = ScalarTheme.Mars;
     }
 
     [Test]
     public async Task UseScalarDocumentation_WithAuthentication_ShouldReturnApp()
     {
-        // Arrange
-        var builder = WebApplication.CreateBuilder();
-        builder.Services.AddOpenApi();
-        await using var app = builder.Build();
+        await using var app = await CreateAppAsync();
 
-        const string clientId = "test-client-id";
-        const string clientSecret = "test-client-secret";
-        const string audience = "https://api.example.com";
+        var result = app.UseScalarDocumentation(ApplyAuthenticationSettings);
 
-        // Act
-        var result = app.UseScalarDocumentation(settings =>
-        {
-            settings.Authentication = new ScalarAuthenticationSettings
-            {
-                ClientId = clientId,
-                ClientSecret = clientSecret,
-                Audience = audience,
-                PreferredSecurityScheme = Constants.Security.Auth0SchemeName,
-                Scopes = ["openid", "profile", "email"]
-            };
-        });
-
-        // Assert
         result.ShouldNotBeNull();
         result.ShouldBe(app);
+    }
+
+    private static void ApplyAuthenticationSettings(ScalarSettings settings)
+    {
+        settings.Authentication = new ScalarAuthenticationSettings
+        {
+            ClientId = "test-client-id",
+            ClientSecret = "test-client-secret",
+            Audience = "https://api.example.com",
+            PreferredSecurityScheme = OpenApiSecurityConstants.Auth0SchemeName,
+            Scopes = ["openid", "profile", "email"]
+        };
     }
 
     [Test]
@@ -90,10 +74,7 @@ public class ScalarExtensionsTests
         await using var app = builder.Build();
 
         // Act
-        var result = app.UseScalarDocumentation(settings =>
-        {
-            settings.Authentication = null;
-        });
+        var result = app.UseScalarDocumentation(ClearAuthentication);
 
         // Assert
         result.ShouldNotBeNull();
@@ -103,25 +84,43 @@ public class ScalarExtensionsTests
     [Test]
     public async Task UseScalarDocumentation_WithConfigureAction_ShouldApplySettings()
     {
-        // Arrange
-        var builder = WebApplication.CreateBuilder();
-        builder.Services.AddOpenApi();
-        await using var app = builder.Build();
-
+        await using var app = await CreateAppAsync();
         var configureInvoked = false;
         ScalarSettings? capturedSettings = null;
 
-        // Act
-        app.UseScalarDocumentation(settings =>
+        app.UseScalarDocumentation(CaptureAndApplySettings);
+
+        AssertConfiguredSettings(configureInvoked, capturedSettings);
+
+        void CaptureAndApplySettings(ScalarSettings settings)
         {
             configureInvoked = true;
             capturedSettings = settings;
-            settings.Title = "Modified Title";
-            settings.Version = "v2";
-            settings.Theme = ScalarTheme.BluePlanet;
-        });
+            ApplyModifiedSettings(settings);
+        }
+    }
 
-        // Assert
+    private static void ClearAuthentication(ScalarSettings settings)
+    {
+        settings.Authentication = null;
+    }
+
+    private static async Task<WebApplication> CreateAppAsync()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddOpenApi();
+        return builder.Build();
+    }
+
+    private static void ApplyModifiedSettings(ScalarSettings settings)
+    {
+        settings.Title = "Modified Title";
+        settings.Version = "v2";
+        settings.Theme = ScalarTheme.BluePlanet;
+    }
+
+    private static void AssertConfiguredSettings(bool configureInvoked, ScalarSettings? capturedSettings)
+    {
         configureInvoked.ShouldBeTrue();
         capturedSettings.ShouldNotBeNull();
         capturedSettings.Title.ShouldBe("Modified Title");

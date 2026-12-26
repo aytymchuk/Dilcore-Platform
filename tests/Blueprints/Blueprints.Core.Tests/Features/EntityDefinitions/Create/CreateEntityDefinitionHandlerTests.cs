@@ -1,11 +1,5 @@
 using AutoMapper;
-using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Create;
-using Dilcore.Blueprints.Domain.Entities;
-using Dilcore.Results.Abstractions;
-using FluentAssertions;
-using FluentResults;
-using Moq;
 
 namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.Create;
 
@@ -64,40 +58,14 @@ public class CreateEntityDefinitionHandlerTests
     public async Task Handle_WhenGrainSucceeds_ShouldReturnMappedEntity()
     {
         var grainId = Guid.CreateVersion7();
-        var dto = new EntityDefinitionGrainDto
-        {
-            Id = grainId,
-            SchemaName = "myEntity",
-            DisplayName = "My Entity",
-            ETag = 1,
-            Fields = [],
-            References = [],
-            Tags = []
-        };
+        var dto = CreateGrainDto(grainId);
         var expectedEntity = new EntityDefinition(fields: null) { Id = grainId, SchemaName = "myEntity", DisplayName = "My Entity" };
 
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(It.IsAny<Guid>()))
-            .Returns(_grainMock.Object);
+        SetupGrainFactory();
+        SetupCreateResult(EntityDefinitionGrainResult.Success(dto));
+        SetupCreateMapping(dto, expectedEntity);
 
-        _grainMock
-            .Setup(x => x.CreateAsync(It.IsAny<CreateEntityDefinitionGrainCommand>()))
-            .ReturnsAsync(EntityDefinitionGrainResult.Success(dto));
-
-        _mapperMock
-            .Setup(x => x.Map<CreateEntityDefinitionGrainCommand>(It.IsAny<CreateEntityDefinitionCommand>()))
-            .Returns(new CreateEntityDefinitionGrainCommand { DisplayName = "My Entity", Fields = [] });
-        _mapperMock
-            .Setup(x => x.Map<EntityDefinition>(dto))
-            .Returns(expectedEntity);
-
-        var command = new CreateEntityDefinitionCommand
-        {
-            DisplayName = "My Entity",
-            Fields = []
-        };
-
-        var result = await _sut.Handle(command, CancellationToken.None);
+        var result = await _sut.Handle(CreateCommand(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(expectedEntity);
@@ -106,21 +74,10 @@ public class CreateEntityDefinitionHandlerTests
     [Test]
     public async Task Handle_WhenGrainReturnsValidationError_ShouldMapToValidationError()
     {
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(It.IsAny<Guid>()))
-            .Returns(_grainMock.Object);
+        SetupGrainFactory();
+        SetupCreateResult(EntityDefinitionGrainResult.Validation("Invalid field type."));
 
-        _grainMock
-            .Setup(x => x.CreateAsync(It.IsAny<CreateEntityDefinitionGrainCommand>()))
-            .ReturnsAsync(EntityDefinitionGrainResult.Validation("Invalid field type."));
-
-        var command = new CreateEntityDefinitionCommand
-        {
-            DisplayName = "My Entity",
-            Fields = []
-        };
-
-        var result = await _sut.Handle(command, CancellationToken.None);
+        var result = await _sut.Handle(CreateCommand(), CancellationToken.None);
 
         result.IsFailed.Should().BeTrue();
         result.Errors.Should().ContainSingle()
@@ -131,25 +88,61 @@ public class CreateEntityDefinitionHandlerTests
     [Test]
     public async Task Handle_WhenGrainReturnsAlreadyExists_ShouldMapToConflictError()
     {
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(It.IsAny<Guid>()))
-            .Returns(_grainMock.Object);
+        SetupGrainFactory();
+        SetupCreateResult(EntityDefinitionGrainResult.AlreadyExists("Entity definition already exists."));
 
-        _grainMock
-            .Setup(x => x.CreateAsync(It.IsAny<CreateEntityDefinitionGrainCommand>()))
-            .ReturnsAsync(EntityDefinitionGrainResult.AlreadyExists("Entity definition already exists."));
-
-        var command = new CreateEntityDefinitionCommand
-        {
-            DisplayName = "My Entity",
-            Fields = []
-        };
-
-        var result = await _sut.Handle(command, CancellationToken.None);
+        var result = await _sut.Handle(CreateCommand(), CancellationToken.None);
 
         result.IsFailed.Should().BeTrue();
         result.Errors.Should().ContainSingle()
             .Which.Should().BeOfType<ConflictError>()
             .Which.Message.Should().Contain("already exists");
+    }
+
+    private void SetupGrainFactory()
+    {
+        _grainFactoryMock
+            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(It.IsAny<Guid>()))
+            .Returns(_grainMock.Object);
+    }
+
+    private void SetupCreateResult(EntityDefinitionGrainResult result)
+    {
+        _grainMock
+            .Setup(x => x.CreateAsync(It.IsAny<CreateEntityDefinitionGrainCommand>()))
+            .ReturnsAsync(result);
+    }
+
+    private void SetupCreateMapping(EntityDefinitionGrainDto dto, EntityDefinition expectedEntity)
+    {
+        _mapperMock
+            .Setup(x => x.Map<CreateEntityDefinitionGrainCommand>(It.IsAny<CreateEntityDefinitionCommand>()))
+            .Returns(new CreateEntityDefinitionGrainCommand { DisplayName = "My Entity", Fields = [] });
+        _mapperMock
+            .Setup(x => x.Map<EntityDefinition>(dto))
+            .Returns(expectedEntity);
+    }
+
+    private static CreateEntityDefinitionCommand CreateCommand()
+    {
+        return new CreateEntityDefinitionCommand
+        {
+            DisplayName = "My Entity",
+            Fields = []
+        };
+    }
+
+    private static EntityDefinitionGrainDto CreateGrainDto(Guid grainId)
+    {
+        return new EntityDefinitionGrainDto
+        {
+            Id = grainId,
+            SchemaName = "myEntity",
+            DisplayName = "My Entity",
+            ETag = 1,
+            Fields = [],
+            References = [],
+            Tags = []
+        };
     }
 }

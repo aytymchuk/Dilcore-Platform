@@ -2,7 +2,6 @@ using Dilcore.Tenancy.Contracts.Tenants.Create;
 using Dilcore.Tenancy.Core;
 using Dilcore.Tenancy.Store;
 using FluentValidation;
-using Microsoft.AspNetCore.Builder;
 
 namespace Dilcore.Tenancy.WebApi;
 

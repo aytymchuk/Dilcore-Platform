@@ -3,4 +3,3 @@
     <ProjectReference Include="..\..\..\src\Identity\Identity.Actors.Abstractions\Identity.Actors.Abstractions.csproj" />
   </ItemGroup>
 </Project>
-

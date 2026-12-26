@@ -2,6 +2,7 @@ using Dilcore.WebApp.Components.Common;
 using Dilcore.WebApp.Models.Users;
 using Dilcore.WebApp.Constants;
 using Dilcore.WebApp.Features.Users.CurrentUser;
+using FluentResults;
 using MediatR;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -51,27 +52,52 @@ public partial class UserStateProvider : AsyncComponentBase
 
     private async Task LoadCurrentUserAsync()
     {
-        await ExecuteAsync(async () =>
-            {
-                var result = await Sender.Send(new GetCurrentUserQuery());
+        await ExecuteAsync(LoadCurrentUserCoreAsync, LoadingConstants.UserProfile);
+    }
 
-                if (result.IsSuccess && result.Value is not null)
-                {
-                    CurrentUser = result.Value;
-                    IsUserNotFound = false;
-                    return;
-                }
+    private async Task LoadCurrentUserCoreAsync()
+    {
+        var result = await Sender.Send(new GetCurrentUserQuery());
 
-                if ((result.IsSuccess && result.Value is null) || result.Errors.OfType<UserNotFoundError>().Any())
-                {
-                    IsUserNotFound = true;
-                    CurrentUser = null;
+        if (TrySetCurrentUser(result))
+        {
+            return;
+        }
 
-                    // Navigate to registration page and return to suppress the error from snackbar behavior
-                    NavigationManager.NavigateTo(RouteConstants.Users.Register, forceLoad: false);
-                    return;
-                }
-                // Other errors are handled by SnackbarResultBehavior
-            }, LoadingConstants.UserProfile);
+        RedirectIfUserMissing(result);
+        // Other errors are handled by SnackbarResultBehavior
+    }
+
+    private bool TrySetCurrentUser(Result<UserModel?> result)
+    {
+        if (!result.IsSuccess || result.Value is null)
+        {
+            return false;
+        }
+
+        CurrentUser = result.Value;
+        IsUserNotFound = false;
+        return true;
+    }
+
+    private void RedirectIfUserMissing(Result<UserModel?> result)
+    {
+        if (!IsUserMissing(result))
+        {
+            return;
+        }
+
+        IsUserNotFound = true;
+        CurrentUser = null;
+
+        // Navigate to registration page and return to suppress the error from snackbar behavior
+        NavigationManager.NavigateTo(UserRouteConstants.Register, forceLoad: false);
+    }
+
+    private static bool IsUserMissing(Result<UserModel?> result)
+    {
+        var missingValue = result.IsSuccess && result.Value is null;
+        var notFoundError = result.Errors.OfType<UserNotFoundError>().Any();
+        return missingValue || notFoundError;
     }
 }

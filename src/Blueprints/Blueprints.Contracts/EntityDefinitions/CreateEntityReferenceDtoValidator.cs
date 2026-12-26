@@ -19,7 +19,7 @@ public class CreateEntityReferenceDtoValidator : AbstractValidator<CreateEntityR
         RuleFor(x => x.ReferenceType)
             .NotEmpty()
             .WithMessage("ReferenceType is required.")
-            .Must(type => ValidReferenceTypes.Contains(type))
+            .Must(ValidReferenceTypes.Contains)
             .WithMessage("ReferenceType must be OneToOne, OneToMany, or ManyToOne.");
 
         RuleFor(x => x.RelatedEntityDefinitionId)

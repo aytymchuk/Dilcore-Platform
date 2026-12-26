@@ -1,0 +1,7 @@
+---
+description: Dilcore TDD, test naming, assertions, and coverage
+globs: tests/**
+alwaysApply: false
+---
+
+Read and follow `.rules/testing.md` in full when adding or changing tests. That file is the canonical HOW for TDD, naming, assertions, and coverage.

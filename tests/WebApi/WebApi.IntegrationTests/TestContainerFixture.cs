@@ -31,20 +31,11 @@ public class TestContainerFixture
     public static bool IsDockerAvailable { get; private set; }
 
     [OneTimeSetUp]
-    public async Task OneTimeSetUp()
+    public async Task OneTimeSetUpAsync()
     {
         try
         {
-            MongoDb = new MongoDbBuilder("mongo:8.0")
-                .WithReplicaSet()
-                .Build();
-
-            await MongoDb.StartAsync();
-            IsDockerAvailable = true;
-
-            // Set environment variables for configuration binding
-            // These are read by .NET configuration during Program.cs startup
-            Environment.SetEnvironmentVariable("ConnectionStrings__MongoDb", MongoDb.GetConnectionString());
+            await StartMongoDbAsync();
         }
         catch (DockerUnavailableException)
         {
@@ -53,21 +44,42 @@ public class TestContainerFixture
     }
 
     [OneTimeTearDown]
-    public async Task OneTimeTearDown()
+    public async Task OneTimeTearDownAsync()
     {
-        if (MongoDb is not null)
+        await DisposeMongoDbAsync();
+        Environment.SetEnvironmentVariable("ConnectionStrings__MongoDb", null);
+    }
+
+    private static async Task StartMongoDbAsync()
+    {
+        MongoDb = new MongoDbBuilder("mongo:8.0")
+            .WithReplicaSet()
+            .Build();
+
+        await MongoDb.StartAsync();
+        IsDockerAvailable = true;
+        Environment.SetEnvironmentVariable("ConnectionStrings__MongoDb", MongoDb.GetConnectionString());
+    }
+
+    private static async Task DisposeMongoDbAsync()
+    {
+        if (MongoDb is null)
         {
-            try
-            {
-                await MongoDb.DisposeAsync();
-            }
-            catch when (!IsDockerAvailable)
-            {
-                // Swallow disposal errors when Docker was unavailable during setup
-            }
+            return;
         }
 
-        // Clear environment variables
-        Environment.SetEnvironmentVariable("ConnectionStrings__MongoDb", null);
+        await TryDisposeMongoDbAsync();
+    }
+
+    private static async Task TryDisposeMongoDbAsync()
+    {
+        try
+        {
+            await MongoDb.DisposeAsync();
+        }
+        catch when (!IsDockerAvailable)
+        {
+            // Swallow disposal errors when Docker was unavailable during setup
+        }
     }
 }

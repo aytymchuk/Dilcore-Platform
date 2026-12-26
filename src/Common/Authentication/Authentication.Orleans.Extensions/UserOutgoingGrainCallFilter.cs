@@ -1,6 +1,3 @@
-using Dilcore.Authentication.Abstractions;
-using Microsoft.Extensions.Logging;
-
 namespace Dilcore.Authentication.Orleans.Extensions;
 
 /// <summary>
@@ -25,29 +22,43 @@ public sealed class UserOutgoingGrainCallFilter : IOutgoingGrainCallFilter
     /// </summary>
     public async Task Invoke(IOutgoingGrainCallContext context)
     {
-        // Try to resolve user context from the current execution context
-        if (_userContextResolver.TryResolve(out var userContext) && userContext is not null)
-        {
-            // Set user context in Orleans RequestContext for propagation
-            OrleansUserContextAccessor.SetUserContext(userContext);
-
-            _logger.LogUserContextPropagated(
-                context.Grain?.GetType().Name ?? "Unknown",
-                context.InterfaceMethod?.Name ?? "Unknown",
-                userContext.Id,
-                userContext.Email);
-        }
-        else
-        {
-            // Clear any stale user context to prevent leakage between calls
-            OrleansUserContextAccessor.SetUserContext(null);
-
-            _logger.LogUserContextNotPropagated(
-                context.Grain?.GetType().Name ?? "Unknown",
-                context.InterfaceMethod?.Name ?? "Unknown");
-        }
+        PropagateUserContext(context);
 
         // Continue with the grain call
         await context.Invoke();
+    }
+
+    private void PropagateUserContext(IOutgoingGrainCallContext context)
+    {
+        // Try to resolve user context from the current execution context
+        if (_userContextResolver.TryResolve(out var userContext) && userContext is not null)
+        {
+            ApplyResolvedUserContext(context, userContext);
+            return;
+        }
+
+        ClearStaleUserContext(context);
+    }
+
+    private void ApplyResolvedUserContext(IOutgoingGrainCallContext context, IUserContext userContext)
+    {
+        // Set user context in Orleans RequestContext for propagation
+        OrleansUserContextAccessor.SetUserContext(userContext);
+
+        _logger.LogUserContextPropagated(
+            context.Grain?.GetType().Name ?? "Unknown",
+            context.InterfaceMethod?.Name ?? "Unknown",
+            userContext.Id,
+            userContext.Email);
+    }
+
+    private void ClearStaleUserContext(IOutgoingGrainCallContext context)
+    {
+        // Clear any stale user context to prevent leakage between calls
+        OrleansUserContextAccessor.SetUserContext(null);
+
+        _logger.LogUserContextNotPropagated(
+            context.Grain?.GetType().Name ?? "Unknown",
+            context.InterfaceMethod?.Name ?? "Unknown");
     }
 }

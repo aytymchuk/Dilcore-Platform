@@ -1,4 +1,3 @@
-using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Blueprints.Domain.Entities;
 
 namespace Dilcore.Blueprints.Actors;

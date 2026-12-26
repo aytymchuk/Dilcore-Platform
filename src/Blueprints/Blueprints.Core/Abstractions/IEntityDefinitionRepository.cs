@@ -1,6 +1,3 @@
-using Dilcore.Blueprints.Domain.Entities;
-using FluentResults;
-
 namespace Dilcore.Blueprints.Core.Abstractions;
 
 public interface IEntityDefinitionRepository

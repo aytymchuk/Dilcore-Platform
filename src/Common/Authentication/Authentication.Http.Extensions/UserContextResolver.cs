@@ -1,6 +1,4 @@
-using Dilcore.Authentication.Abstractions;
 using Dilcore.Authentication.Abstractions.Exceptions;
-using Microsoft.Extensions.Logging;
 
 namespace Dilcore.Authentication.Http.Extensions;
 
@@ -22,7 +20,7 @@ public sealed class UserContextResolver : IUserContextResolver
         IEnumerable<IUserContextProvider> providers,
         ILogger<UserContextResolver> logger)
     {
-        _providers = providers.OrderByDescending(p => p.Priority);
+        _providers = providers.OrderByDescending(GetProviderPriority);
         _logger = logger;
     }
 
@@ -39,18 +37,23 @@ public sealed class UserContextResolver : IUserContextResolver
 
     public bool TryResolve(out IUserContext? userContext)
     {
-        foreach (var provider in _providers)
+        userContext = _providers
+            .Select(TryResolveFromProvider)
+            .FirstOrDefault(context => context is not null);
+        return userContext is not null;
+    }
+
+    private static int GetProviderPriority(IUserContextProvider provider) => provider.Priority;
+
+    private IUserContext? TryResolveFromProvider(IUserContextProvider provider)
+    {
+        var userContext = provider.GetUserContext();
+        if (userContext is null)
         {
-            var context = provider.GetUserContext();
-            if (context != null)
-            {
-                _logger.LogUserResolved(provider.GetType().Name, context.Id);
-                userContext = context;
-                return true;
-            }
+            return null;
         }
 
-        userContext = null;
-        return false;
+        _logger.LogUserResolved(provider.GetType().Name, userContext.Id);
+        return userContext;
     }
 }

@@ -24,11 +24,44 @@ public sealed partial class GlobalExceptionHandler(
         CancellationToken cancellationToken)
     {
         var (statusCode, errorCode, title) = MapException(exception);
-
         LogExceptionOccurred(exception, errorCode, exception.Message);
-
         httpContext.Response.StatusCode = (int)statusCode;
 
+        var problemDetails = CreateProblemDetails(exception, statusCode, errorCode, title);
+        return await WriteProblemDetailsAsync(httpContext, problemDetails, exception);
+    }
+
+    /// <summary>
+    /// Maps an exception to its corresponding HTTP status code, error code, and title.
+    /// </summary>
+    private static (HttpStatusCode StatusCode, string ErrorCode, string Title) MapException(Exception exception)
+    {
+        return TryMapRequestException(exception)
+            ?? TryMapLookupException(exception)
+            ?? TryMapRuntimeException(exception)
+            ?? TryMapPlatformException(exception)
+            ?? (HttpStatusCode.InternalServerError, ProblemDetailsConstants.UnexpectedError, "An unexpected error occurred");
+    }
+
+    /// <summary>
+    /// Gets the exception detail message, sanitizing sensitive information in production.
+    /// </summary>
+    private string GetExceptionDetail(Exception exception)
+    {
+        if (environment.IsDevelopment())
+        {
+            return GetDevelopmentDetail(exception);
+        }
+
+        return GetProductionDetail(exception);
+    }
+
+    private ProblemDetails CreateProblemDetails(
+        Exception exception,
+        HttpStatusCode statusCode,
+        string errorCode,
+        string title)
+    {
         var problemDetails = new ProblemDetails
         {
             Status = (int)statusCode,
@@ -37,10 +70,16 @@ public sealed partial class GlobalExceptionHandler(
             Type = ProblemDetailsHelper.BuildTypeUri(errorCode)
         };
 
-        // Add error code extension
-        problemDetails.Extensions[Constants.ProblemDetails.Fields.ErrorCode] = errorCode;
+        problemDetails.Extensions[OpenApiProblemDetailsFields.ErrorCode] = errorCode;
+        return problemDetails;
+    }
 
-        return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
+    private ValueTask<bool> WriteProblemDetailsAsync(
+        HttpContext httpContext,
+        ProblemDetails problemDetails,
+        Exception exception)
+    {
+        return problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,
             ProblemDetails = problemDetails,
@@ -48,66 +87,86 @@ public sealed partial class GlobalExceptionHandler(
         });
     }
 
-    /// <summary>
-    /// Maps an exception to its corresponding HTTP status code, error code, and title.
-    /// </summary>
-    private static (HttpStatusCode StatusCode, string ErrorCode, string Title) MapException(Exception exception)
+    private static (HttpStatusCode StatusCode, string ErrorCode, string Title)? TryMapRequestException(Exception exception)
     {
         return exception switch
         {
-            ArgumentNullException _ =>
+            ArgumentNullException =>
                 (HttpStatusCode.BadRequest, ProblemDetailsConstants.ValidationError, "Validation Error"),
-            ArgumentException _ =>
+            ArgumentException =>
                 (HttpStatusCode.BadRequest, ProblemDetailsConstants.ValidationError, "Validation Error"),
-            BadHttpRequestException _ =>
+            BadHttpRequestException =>
                 (HttpStatusCode.BadRequest, ProblemDetailsConstants.InvalidRequest, "Invalid Request"),
-            JsonException _ =>
+            JsonException =>
                 (HttpStatusCode.BadRequest, ProblemDetailsConstants.JsonParseError, "Invalid JSON Format"),
-            FormatException _ =>
+            FormatException =>
                 (HttpStatusCode.BadRequest, ProblemDetailsConstants.FormatError, "Invalid Format"),
-            KeyNotFoundException _ =>
-                (HttpStatusCode.NotFound, ProblemDetailsConstants.NotFound, "Resource Not Found"),
-            UnauthorizedAccessException _ =>
-                (HttpStatusCode.Unauthorized, ProblemDetailsConstants.Unauthorized, "Unauthorized"),
-            InvalidOperationException _ =>
-                (HttpStatusCode.InternalServerError, ProblemDetailsConstants.UnexpectedError, "Internal Server Error"),
-            NotSupportedException _ =>
-                (HttpStatusCode.NotImplemented, ProblemDetailsConstants.NotImplemented, "Not Implemented"),
-            NotImplementedException _ =>
-                (HttpStatusCode.NotImplemented, ProblemDetailsConstants.NotImplemented, "Not Implemented"),
-            OperationCanceledException _ =>
-                (HttpStatusCode.BadRequest, ProblemDetailsConstants.OperationCancelled, "Operation Cancelled"),
-            TimeoutException _ =>
-                (HttpStatusCode.RequestTimeout, ProblemDetailsConstants.Timeout, "Request Timeout"),
-            TenantNotResolvedException _ =>
-                (HttpStatusCode.BadRequest, ProblemDetailsConstants.TenantNotResolved, "Tenant Not Resolved"),
-            UserNotResolvedException _ =>
-                (HttpStatusCode.Unauthorized, ProblemDetailsConstants.UserNotResolved, "User Not Resolved"),
-            ForbiddenException _ =>
-                (HttpStatusCode.Forbidden, ProblemDetailsConstants.Forbidden, "Forbidden"),
-            _ =>
-                (HttpStatusCode.InternalServerError, ProblemDetailsConstants.UnexpectedError, "An unexpected error occurred")
+            _ => null
         };
     }
 
-    /// <summary>
-    /// Gets the exception detail message, sanitizing sensitive information in production.
-    /// </summary>
-    private string GetExceptionDetail(Exception exception)
+    private static (HttpStatusCode StatusCode, string ErrorCode, string Title)? TryMapLookupException(Exception exception)
     {
-        // In development, show full exception message
-        if (environment.IsDevelopment())
+        return exception switch
         {
-            var message = exception.Message;
-            if ((exception is BadHttpRequestException or JsonException or FormatException)
-                && exception.InnerException is not null)
-            {
-                message += $" Details: {exception.InnerException.Message}";
-            }
-            return message;
+            KeyNotFoundException =>
+                (HttpStatusCode.NotFound, ProblemDetailsConstants.NotFound, "Resource Not Found"),
+            UnauthorizedAccessException =>
+                (HttpStatusCode.Unauthorized, ProblemDetailsConstants.Unauthorized, "Unauthorized"),
+            _ => null
+        };
+    }
+
+    private static (HttpStatusCode StatusCode, string ErrorCode, string Title)? TryMapRuntimeException(Exception exception)
+    {
+        return exception switch
+        {
+            InvalidOperationException =>
+                (HttpStatusCode.InternalServerError, ProblemDetailsConstants.UnexpectedError, "Internal Server Error"),
+            NotSupportedException =>
+                (HttpStatusCode.NotImplemented, ProblemDetailsConstants.NotImplemented, "Not Implemented"),
+            NotImplementedException =>
+                (HttpStatusCode.NotImplemented, ProblemDetailsConstants.NotImplemented, "Not Implemented"),
+            OperationCanceledException =>
+                (HttpStatusCode.BadRequest, ProblemDetailsConstants.OperationCancelled, "Operation Cancelled"),
+            TimeoutException =>
+                (HttpStatusCode.RequestTimeout, ProblemDetailsConstants.Timeout, "Request Timeout"),
+            _ => null
+        };
+    }
+
+    private static (HttpStatusCode StatusCode, string ErrorCode, string Title)? TryMapPlatformException(Exception exception)
+    {
+        return exception switch
+        {
+            TenantNotResolvedException =>
+                (HttpStatusCode.BadRequest, ProblemDetailsConstants.TenantNotResolved, "Tenant Not Resolved"),
+            UserNotResolvedException =>
+                (HttpStatusCode.Unauthorized, ProblemDetailsConstants.UserNotResolved, "User Not Resolved"),
+            ForbiddenException =>
+                (HttpStatusCode.Forbidden, ProblemDetailsConstants.Forbidden, "Forbidden"),
+            _ => null
+        };
+    }
+
+    private static string GetDevelopmentDetail(Exception exception)
+    {
+        if (!ShouldAppendInnerDetail(exception))
+        {
+            return exception.Message;
         }
 
-        // In production, show generic messages for security
+        return $"{exception.Message} Details: {exception.InnerException!.Message}";
+    }
+
+    private static bool ShouldAppendInnerDetail(Exception exception)
+    {
+        var isRequestParseError = exception is BadHttpRequestException or JsonException or FormatException;
+        return isRequestParseError && exception.InnerException is not null;
+    }
+
+    private static string GetProductionDetail(Exception exception)
+    {
         return exception switch
         {
             ArgumentException or ArgumentNullException => "Invalid request parameters.",

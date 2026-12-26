@@ -2,7 +2,6 @@ using System.Reflection;
 using FluentValidation;
 using FluentValidation.Validators;
 using Humanizer;
-using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.OpenApi;
 
@@ -21,123 +20,208 @@ public sealed class OpenApiValidationSchemaTransformer(IServiceScopeFactory serv
         // Create a scope to resolve validators which are likely Scoped
         using var scope = serviceScopeFactory.CreateScope();
 
-        // Get the validator for this type
-        var validatorType = typeof(IValidator<>).MakeGenericType(type);
-        var validator = scope.ServiceProvider.GetService(validatorType) as IValidator;
-
+        var validator = ResolveValidator(scope, type);
         if (validator is null)
         {
             return Task.CompletedTask;
         }
 
-        // Create empty instance to get the descriptor
+        ApplyValidatorRules(schema, validator);
+        return Task.CompletedTask;
+    }
+
+    private static IValidator? ResolveValidator(IServiceScope scope, Type type)
+    {
+        var validatorType = typeof(IValidator<>).MakeGenericType(type);
+        return scope.ServiceProvider.GetService(validatorType) as IValidator;
+    }
+
+    private static void ApplyValidatorRules(OpenApiSchema schema, IValidator validator)
+    {
         var descriptor = validator.CreateDescriptor();
 
-        // Process each property
         if (schema.Properties is null)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         foreach (var property in schema.Properties)
         {
-            var propertyName = property.Key;
-            var propertySchema = property.Value as OpenApiSchema;
+            ApplyPropertyRules(descriptor, property.Key, property.Value, schema);
+        }
+    }
 
-            if (propertySchema is null)
-            {
-                continue;
-            }
-
-            // Find validators for this property (case-insensitive match)
-            var rules = descriptor.GetRulesForMember(propertyName.Pascalize());
-
-            foreach (var rule in rules)
-            {
-                ProcessValidationRule(rule, propertySchema, schema);
-            }
+    private static void ApplyPropertyRules(
+        IValidatorDescriptor descriptor,
+        string propertyName,
+        IOpenApiSchema propertySchemaValue,
+        OpenApiSchema parentSchema)
+    {
+        var propertySchema = propertySchemaValue as OpenApiSchema;
+        if (propertySchema is null)
+        {
+            return;
         }
 
-        return Task.CompletedTask;
+        var rules = descriptor.GetRulesForMember(propertyName.Pascalize());
+        foreach (var rule in rules)
+        {
+            ProcessValidationRule(rule, propertySchema, parentSchema);
+        }
     }
 
     private static void ProcessValidationRule(IValidationRule rule, OpenApiSchema propertySchema, OpenApiSchema parentSchema)
     {
         foreach (var component in rule.Components)
         {
-            var validator = component.Validator;
-            if (validator is null) continue;
+            ApplyValidatorComponent(rule, component.Validator, propertySchema, parentSchema);
+        }
+    }
 
-            // Mark as required
-            if (validator is INotEmptyValidator || validator is INotNullValidator)
-            {
-                parentSchema.Required ??= new HashSet<string>();
-                var boundaryPropertyName = GetPropertyNameFromRule(rule);
-                if (!string.IsNullOrEmpty(boundaryPropertyName))
-                {
-                    parentSchema.Required.Add(boundaryPropertyName.Camelize());
-                }
-            }
+    private static void ApplyValidatorComponent(
+        IValidationRule rule,
+        IPropertyValidator? validator,
+        OpenApiSchema propertySchema,
+        OpenApiSchema parentSchema)
+    {
+        if (validator is null)
+        {
+            return;
+        }
 
-            // Length constraints
-            if (validator is ILengthValidator lengthValidator)
-            {
-                if (lengthValidator.Min > 0)
-                {
-                    propertySchema.MinLength = lengthValidator.Min;
-                }
-                if (lengthValidator.Max > 0 && lengthValidator.Max < int.MaxValue)
-                {
-                    propertySchema.MaxLength = lengthValidator.Max;
-                }
-            }
+        ApplyRequiredConstraint(rule, validator, parentSchema);
+        ApplyLengthConstraints(validator, propertySchema);
+        ApplyPatternConstraint(validator, propertySchema);
+        ApplyEmailFormat(validator, propertySchema);
+        ApplyComparisonOrRangeConstraints(validator, propertySchema);
+    }
 
-            // Regex pattern
-            if (validator is IRegularExpressionValidator regexValidator)
-            {
-                propertySchema.Pattern = regexValidator.Expression;
-            }
+    private static void ApplyRequiredConstraint(IValidationRule rule, IPropertyValidator validator, OpenApiSchema parentSchema)
+    {
+        if (validator is not INotEmptyValidator && validator is not INotNullValidator)
+        {
+            return;
+        }
 
-            // Email format
-            // Check for standard email validators or name-based check for compatibility
-            if (validator.GetType().Name.Contains("EmailValidator"))
-            {
-                propertySchema.Format = "email";
-                if (validator is IRegularExpressionValidator emailRegexValidator)
-                {
-                    propertySchema.Pattern = emailRegexValidator.Expression;
-                }
-                else
-                {
-                    // Fallback reflection
-                    var expressionProp = validator.GetType().GetProperty("Expression");
-                    if (expressionProp?.GetValue(validator) is string expression)
-                    {
-                        propertySchema.Pattern = expression;
-                    }
-                }
-            }
+        parentSchema.Required ??= new HashSet<string>();
+        AddRequiredProperty(rule, parentSchema);
+    }
 
-            // Range constraints (Inclusive/Exclusive/Between)
-            if (validator is IBetweenValidator betweenValidator)
-            {
-                SetRangeConstraints(validator, propertySchema);
-            }
-            // Comparison validators (Greater/Less)
-            else if (validator is IComparisonValidator comparisonValidator)
-            {
-                // GreaterThan, GreaterThanOrEqual, LessThan, LessThanOrEqual
-                // We need to distinguish between Min and Max based on the validator type name or direction
-                var name = validator.GetType().Name;
-                if (name.Contains("GreaterThan"))
-                {
-                    SetMinimumConstraint(validator, propertySchema);
-                }
-                else if (name.Contains("LessThan"))
-                {
-                    SetMaximumConstraint(validator, propertySchema);
-                }
-            }
+    private static void AddRequiredProperty(IValidationRule rule, OpenApiSchema parentSchema)
+    {
+        var boundaryPropertyName = GetPropertyNameFromRule(rule);
+        if (string.IsNullOrEmpty(boundaryPropertyName))
+        {
+            return;
+        }
+
+        parentSchema.Required!.Add(boundaryPropertyName.Camelize());
+    }
+
+    private static void ApplyLengthConstraints(IPropertyValidator validator, OpenApiSchema propertySchema)
+    {
+        if (validator is not ILengthValidator lengthValidator)
+        {
+            return;
+        }
+
+        ApplyMinLength(lengthValidator, propertySchema);
+        ApplyMaxLength(lengthValidator, propertySchema);
+    }
+
+    private static void ApplyMinLength(ILengthValidator lengthValidator, OpenApiSchema propertySchema)
+    {
+        if (lengthValidator.Min > 0)
+        {
+            propertySchema.MinLength = lengthValidator.Min;
+        }
+    }
+
+    private static void ApplyMaxLength(ILengthValidator lengthValidator, OpenApiSchema propertySchema)
+    {
+        if (lengthValidator.Max > 0 && lengthValidator.Max < int.MaxValue)
+        {
+            propertySchema.MaxLength = lengthValidator.Max;
+        }
+    }
+
+    private static void ApplyPatternConstraint(IPropertyValidator validator, OpenApiSchema propertySchema)
+    {
+        if (validator is IRegularExpressionValidator regexValidator)
+        {
+            propertySchema.Pattern = regexValidator.Expression;
+        }
+    }
+
+    private static void ApplyEmailFormat(IPropertyValidator validator, OpenApiSchema propertySchema)
+    {
+        if (!validator.GetType().Name.Contains("EmailValidator"))
+        {
+            return;
+        }
+
+        propertySchema.Format = "email";
+        ApplyEmailPattern(validator, propertySchema);
+    }
+
+    private static void ApplyEmailPattern(IPropertyValidator validator, OpenApiSchema propertySchema)
+    {
+        if (validator is IRegularExpressionValidator emailRegexValidator)
+        {
+            propertySchema.Pattern = emailRegexValidator.Expression;
+            return;
+        }
+
+        ApplyEmailPatternFromReflection(validator, propertySchema);
+    }
+
+    private static void ApplyEmailPatternFromReflection(IPropertyValidator validator, OpenApiSchema propertySchema)
+    {
+        var expressionProp = validator.GetType().GetProperty("Expression");
+        if (expressionProp?.GetValue(validator) is string expression)
+        {
+            propertySchema.Pattern = expression;
+        }
+    }
+
+    private static void ApplyComparisonOrRangeConstraints(IPropertyValidator validator, OpenApiSchema propertySchema)
+    {
+        if (validator is IBetweenValidator)
+        {
+            SetRangeConstraints(validator, propertySchema);
+            return;
+        }
+
+        ApplyComparisonConstraints(validator, propertySchema);
+    }
+
+    private static void ApplyComparisonConstraints(IPropertyValidator validator, OpenApiSchema propertySchema)
+    {
+        if (validator is not IComparisonValidator)
+        {
+            return;
+        }
+
+        ApplyComparisonByName(validator, propertySchema);
+    }
+
+    private static void ApplyComparisonByName(IPropertyValidator validator, OpenApiSchema propertySchema)
+    {
+        var name = validator.GetType().Name;
+        if (name.Contains("GreaterThan"))
+        {
+            SetMinimumConstraint(validator, propertySchema);
+            return;
+        }
+
+        ApplyMaximumIfLessThan(name, validator, propertySchema);
+    }
+
+    private static void ApplyMaximumIfLessThan(string name, IPropertyValidator validator, OpenApiSchema propertySchema)
+    {
+        if (name.Contains("LessThan"))
+        {
+            SetMaximumConstraint(validator, propertySchema);
         }
     }
 
@@ -150,26 +234,43 @@ public sealed class OpenApiValidationSchemaTransformer(IServiceScopeFactory serv
 
     private static void SetRangeConstraints(IPropertyValidator? validator, OpenApiSchema schema)
     {
-        if (validator is null) return;
-
-        var validatorType = validator.GetType();
-        var fromProperty = validatorType.GetProperty("From");
-        var toProperty = validatorType.GetProperty("To");
-
-        if (fromProperty?.GetValue(validator) is IComparable from && TryConvertToString(from, out var min))
+        if (validator is null)
         {
-            schema.Minimum = min;
+            return;
         }
 
-        if (toProperty?.GetValue(validator) is IComparable to && TryConvertToString(to, out var max))
+        ApplyRangeBound(validator, schema, "From", isMinimum: true);
+        ApplyRangeBound(validator, schema, "To", isMinimum: false);
+    }
+
+    private static void ApplyRangeBound(IPropertyValidator validator, OpenApiSchema schema, string propertyName, bool isMinimum)
+    {
+        var boundProperty = validator.GetType().GetProperty(propertyName);
+        if (boundProperty?.GetValue(validator) is not IComparable bound || !TryConvertToString(bound, out var converted))
         {
-            schema.Maximum = max;
+            return;
         }
+
+        SetSchemaBound(schema, converted, isMinimum);
+    }
+
+    private static void SetSchemaBound(OpenApiSchema schema, string converted, bool isMinimum)
+    {
+        if (isMinimum)
+        {
+            schema.Minimum = converted;
+            return;
+        }
+
+        schema.Maximum = converted;
     }
 
     private static void SetMinimumConstraint(IPropertyValidator? validator, OpenApiSchema schema)
     {
-        if (validator is null) return;
+        if (validator is null)
+        {
+            return;
+        }
 
         var valueProperty = validator.GetType().GetProperty("ValueToCompare");
         if (valueProperty?.GetValue(validator) is IComparable value && TryConvertToString(value, out var min))
@@ -180,7 +281,10 @@ public sealed class OpenApiValidationSchemaTransformer(IServiceScopeFactory serv
 
     private static void SetMaximumConstraint(IPropertyValidator? validator, OpenApiSchema schema)
     {
-        if (validator is null) return;
+        if (validator is null)
+        {
+            return;
+        }
 
         var valueProperty = validator.GetType().GetProperty("ValueToCompare");
         if (valueProperty?.GetValue(validator) is IComparable value && TryConvertToString(value, out var max))

@@ -38,95 +38,193 @@ public sealed class Auth0ClaimsTransformation : IClaimsTransformation
     public async Task<ClaimsPrincipal> TransformAsync(ClaimsPrincipal principal)
     {
         if (principal.Identity?.IsAuthenticated != true)
+        {
             return principal;
+        }
 
-        var userId = principal.FindFirst(UserConstants.SubjectClaimType)?.Value
-                     ?? principal.FindFirst(UserConstants.UserIdClaimType)?.Value
-                     ?? principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-
+        var userId = ResolveUserId(principal);
         if (userId == null)
+        {
             return principal;
+        }
 
-        var hasEmail = principal.FindFirst(UserConstants.EmailClaimType) != null
-                       || principal.FindFirst(ClaimTypes.Email) != null;
+        return await EnrichPrincipalAsync(principal, userId);
+    }
 
-        var hasName = principal.FindFirst(UserConstants.NameClaimType) != null
-                      || principal.FindFirst(ClaimTypes.Name) != null;
+    private static string? ResolveUserId(ClaimsPrincipal principal)
+    {
+        return principal.FindFirst(UserConstants.SubjectClaimType)?.Value
+               ?? principal.FindFirst(UserConstants.UserIdClaimType)?.Value
+               ?? principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    }
 
-        // If we already have both email and name, no need to enrich
+    private async Task<ClaimsPrincipal> EnrichPrincipalAsync(ClaimsPrincipal principal, string userId)
+    {
+        var hasEmail = HasEmailClaim(principal);
+        var hasName = HasNameClaim(principal);
         if (hasEmail && hasName)
+        {
             return principal;
+        }
 
+        return await EnrichFromHttpContextAsync(principal, userId, hasEmail, hasName);
+    }
+
+    private static bool HasEmailClaim(ClaimsPrincipal principal)
+    {
+        return principal.FindFirst(UserConstants.EmailClaimType) != null
+               || principal.FindFirst(ClaimTypes.Email) != null;
+    }
+
+    private static bool HasNameClaim(ClaimsPrincipal principal)
+    {
+        return principal.FindFirst(UserConstants.NameClaimType) != null
+               || principal.FindFirst(ClaimTypes.Name) != null;
+    }
+
+    private async Task<ClaimsPrincipal> EnrichFromHttpContextAsync(
+        ClaimsPrincipal principal,
+        string userId,
+        bool hasEmail,
+        bool hasName)
+    {
         // Get access token from Authorization header (avoiding GetTokenAsync to prevent infinite recursion)
         var httpContext = _httpContextAccessor.HttpContext;
         if (httpContext == null)
+        {
             return principal;
+        }
 
+        return await EnrichWithAccessTokenAsync(principal, userId, hasEmail, hasName, httpContext);
+    }
+
+    private async Task<ClaimsPrincipal> EnrichWithAccessTokenAsync(
+        ClaimsPrincipal principal,
+        string userId,
+        bool hasEmail,
+        bool hasName,
+        HttpContext httpContext)
+    {
         var accessToken = GetAccessTokenFromHeader(httpContext);
-
         if (string.IsNullOrEmpty(accessToken))
         {
             _logger.LogNoAccessToken();
             return principal;
         }
 
-        // Get or create cached profile using HybridCache
-        var cacheKey = $"auth0_user_{userId}";
-        var token = httpContext.RequestAborted;
+        return await ApplyCachedProfileAsync(principal, userId, hasEmail, hasName, httpContext, accessToken);
+    }
 
-        var profile = await _cache.GetOrCreateAsync(
-            cacheKey,
-            async cancel =>
-            {
-                // Fetch from Auth0
-                _logger.LogAuth0ProfileCacheMiss(userId);
-                var userProfile = await _auth0UserService.GetUserProfileAsync(accessToken, cancel);
-
-                if (userProfile != null)
-                {
-                    _logger.LogAuth0ProfileFetched(userId);
-                }
-
-                return userProfile;
-            },
-            new HybridCacheEntryOptions
-            {
-                Expiration = _cacheExpiration,
-                LocalCacheExpiration = _cacheExpiration
-            },
-            tags: null,
-            cancellationToken: token);
-
+    private async Task<ClaimsPrincipal> ApplyCachedProfileAsync(
+        ClaimsPrincipal principal,
+        string userId,
+        bool hasEmail,
+        bool hasName,
+        HttpContext httpContext,
+        string accessToken)
+    {
+        var profile = await GetCachedProfileAsync(userId, accessToken, httpContext.RequestAborted);
         if (profile == null)
+        {
             return principal;
+        }
 
         _logger.LogAuth0ProfileCacheHit(userId);
+        return AddMissingClaims(principal, profile, hasEmail, hasName, GetIssuer(httpContext));
+    }
 
-        // Clone the principal to avoid modifying the original
-        var currentHost = $"{httpContext.Request.Scheme}://{httpContext.Request.Host}";
-        return AddMissingClaims(principal, profile, hasEmail, hasName, currentHost);
+    private async Task<Auth0UserProfile?> GetCachedProfileAsync(
+        string userId,
+        string accessToken,
+        CancellationToken cancellationToken)
+    {
+        // Get or create cached profile using HybridCache
+        var cacheKey = $"auth0_user_{userId}";
+        return await _cache.GetOrCreateAsync(
+            cacheKey,
+            LoadProfileAsync,
+            CreateCacheEntryOptions(),
+            tags: null,
+            cancellationToken: cancellationToken);
+
+        ValueTask<Auth0UserProfile?> LoadProfileAsync(CancellationToken cancel) =>
+            new(FetchUserProfileAsync(userId, accessToken, cancel));
+    }
+
+    private async Task<Auth0UserProfile?> FetchUserProfileAsync(
+        string userId,
+        string accessToken,
+        CancellationToken cancellationToken)
+    {
+        // Fetch from Auth0
+        _logger.LogAuth0ProfileCacheMiss(userId);
+        var userProfile = await _auth0UserService.GetUserProfileAsync(accessToken, cancellationToken);
+        LogFetchedProfile(userId, userProfile);
+        return userProfile;
+    }
+
+    private void LogFetchedProfile(string userId, Auth0UserProfile? userProfile)
+    {
+        if (userProfile == null)
+        {
+            return;
+        }
+
+        _logger.LogAuth0ProfileFetched(userId);
+    }
+
+    private HybridCacheEntryOptions CreateCacheEntryOptions()
+    {
+        return new HybridCacheEntryOptions
+        {
+            Expiration = _cacheExpiration,
+            LocalCacheExpiration = _cacheExpiration
+        };
+    }
+
+    private static string GetIssuer(HttpContext httpContext)
+    {
+        return $"{httpContext.Request.Scheme}://{httpContext.Request.Host}";
     }
 
     private static string? GetAccessTokenFromHeader(HttpContext httpContext)
     {
         // Robustly parse Authorization header
-        var authHeader = httpContext.Request.Headers.Authorization
-            .FirstOrDefault(h => h?.StartsWith(BearerScheme, StringComparison.OrdinalIgnoreCase) ?? false);
-
+        var authHeader = FindBearerAuthorizationHeader(httpContext);
         if (string.IsNullOrWhiteSpace(authHeader))
-            return null;
-
-        var parts = authHeader.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-
-        // Verify scheme is "Bearer" and token is present
-        if (parts.Length > 1 &&
-            parts[0].Equals(BearerScheme, StringComparison.OrdinalIgnoreCase) &&
-            !string.IsNullOrWhiteSpace(parts[1]))
         {
-            return parts[1].Trim();
+            return null;
         }
 
-        return null;
+        return ParseBearerToken(authHeader);
+    }
+
+    private static string? FindBearerAuthorizationHeader(HttpContext httpContext)
+    {
+        return httpContext.Request.Headers.Authorization.FirstOrDefault(IsBearerHeader);
+    }
+
+    private static bool IsBearerHeader(string? header)
+    {
+        return header?.StartsWith(BearerScheme, StringComparison.OrdinalIgnoreCase) ?? false;
+    }
+
+    private static string? ParseBearerToken(string authHeader)
+    {
+        var parts = authHeader.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (!HasBearerToken(parts))
+        {
+            return null;
+        }
+
+        return parts[1].Trim();
+    }
+
+    private static bool HasBearerToken(string[] parts)
+    {
+        var hasTokenPart = parts.Length > 1;
+        var isBearerScheme = hasTokenPart && parts[0].Equals(BearerScheme, StringComparison.OrdinalIgnoreCase);
+        return isBearerScheme && !string.IsNullOrWhiteSpace(parts[1]);
     }
 
     private ClaimsPrincipal AddMissingClaims(
@@ -140,23 +238,52 @@ public sealed class Auth0ClaimsTransformation : IClaimsTransformation
         var identity = (ClaimsIdentity)clonedPrincipal.Identity!;
         var claimsAdded = new List<string>();
 
-        if (!hasEmail && !string.IsNullOrEmpty(profile.Email))
-        {
-            identity.AddClaim(new Claim(ClaimTypes.Email, profile.Email, ClaimValueTypes.String, issuer));
-            claimsAdded.Add("email");
-        }
-
-        if (!hasName && !string.IsNullOrEmpty(profile.Name))
-        {
-            identity.AddClaim(new Claim(ClaimTypes.Name, profile.Name, ClaimValueTypes.String, issuer));
-            claimsAdded.Add("name");
-        }
-
-        if (claimsAdded.Count > 0)
-        {
-            _logger.LogClaimsAdded(string.Join(", ", claimsAdded));
-        }
+        TryAddEmailClaim(identity, profile, hasEmail, issuer, claimsAdded);
+        TryAddNameClaim(identity, profile, hasName, issuer, claimsAdded);
+        LogAddedClaims(claimsAdded);
 
         return clonedPrincipal;
+    }
+
+    private static void TryAddEmailClaim(
+        ClaimsIdentity identity,
+        Auth0UserProfile profile,
+        bool hasEmail,
+        string issuer,
+        List<string> claimsAdded)
+    {
+        if (hasEmail || string.IsNullOrEmpty(profile.Email))
+        {
+            return;
+        }
+
+        identity.AddClaim(new Claim(ClaimTypes.Email, profile.Email, ClaimValueTypes.String, issuer));
+        claimsAdded.Add("email");
+    }
+
+    private static void TryAddNameClaim(
+        ClaimsIdentity identity,
+        Auth0UserProfile profile,
+        bool hasName,
+        string issuer,
+        List<string> claimsAdded)
+    {
+        if (hasName || string.IsNullOrEmpty(profile.Name))
+        {
+            return;
+        }
+
+        identity.AddClaim(new Claim(ClaimTypes.Name, profile.Name, ClaimValueTypes.String, issuer));
+        claimsAdded.Add("name");
+    }
+
+    private void LogAddedClaims(List<string> claimsAdded)
+    {
+        if (claimsAdded.Count == 0)
+        {
+            return;
+        }
+
+        _logger.LogClaimsAdded(string.Join(", ", claimsAdded));
     }
 }

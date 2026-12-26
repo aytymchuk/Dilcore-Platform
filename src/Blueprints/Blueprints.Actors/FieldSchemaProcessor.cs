@@ -1,4 +1,3 @@
-using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Blueprints.Domain;
 
 namespace Dilcore.Blueprints.Actors;
@@ -23,9 +22,12 @@ internal static class FieldSchemaProcessor
         IReadOnlyList<FieldDefinitionGrainDto> existing)
     {
         var existingBySchema = existing
-            .GroupBy(f => f.SchemaName, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-        return incoming.Select(f => MergeField(f, existingBySchema)).ToList();
+            .GroupBy(GetSchemaName, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(GetGroupKey, GetFirstField, StringComparer.OrdinalIgnoreCase);
+        return incoming.Select(MergeIncomingField).ToList();
+
+        FieldDefinitionGrainDto MergeIncomingField(FieldDefinitionGrainDto field) =>
+            MergeField(field, existingBySchema);
     }
 
     public static string? FindDuplicate(IReadOnlyList<FieldDefinitionGrainDto> fields, HashSet<string>? seen = null) =>
@@ -33,38 +35,62 @@ internal static class FieldSchemaProcessor
 
     private static string? FindDuplicateRecursive(IReadOnlyList<FieldDefinitionGrainDto> fields, HashSet<string> seen)
     {
-        foreach (var field in fields)
-        {
-            if (!seen.Add(field.SchemaName))
-                return field.SchemaName;
+        return fields
+            .Select(FindSeenDuplicate)
+            .FirstOrDefault(duplicate => duplicate is not null);
 
-            if (field.Fields is { Length: > 0 })
-            {
-                var nested = FindDuplicateRecursive(field.Fields, seen);
-                if (nested is not null)
-                    return nested;
-            }
-        }
-
-        return null;
+        string? FindSeenDuplicate(FieldDefinitionGrainDto field) => FindDuplicateInField(field, seen);
     }
 
-    public static string? FindReserved(IReadOnlyList<FieldDefinitionGrainDto> fields)
-    {
-        foreach (var field in fields)
-        {
-            if (SchemaNameGenerator.IsReserved(field.SchemaName))
-                return field.SchemaName;
+    private static string GetSchemaName(FieldDefinitionGrainDto field) => field.SchemaName;
 
-            if (field.Fields is { Length: > 0 })
-            {
-                var nested = FindReserved(field.Fields);
-                if (nested is not null)
-                    return nested;
-            }
+    private static string GetGroupKey(IGrouping<string, FieldDefinitionGrainDto> group) => group.Key;
+
+    private static FieldDefinitionGrainDto GetFirstField(IGrouping<string, FieldDefinitionGrainDto> group) => group.First();
+
+    private static string? FindDuplicateInField(FieldDefinitionGrainDto field, HashSet<string> seen)
+    {
+        if (!seen.Add(field.SchemaName))
+        {
+            return field.SchemaName;
         }
 
-        return null;
+        return FindDuplicateInNestedFields(field, seen);
+    }
+
+    private static string? FindDuplicateInNestedFields(FieldDefinitionGrainDto field, HashSet<string> seen)
+    {
+        if (field.Fields is not { Length: > 0 })
+        {
+            return null;
+        }
+
+        return FindDuplicateRecursive(field.Fields, seen);
+    }
+
+    public static string? FindReserved(IReadOnlyList<FieldDefinitionGrainDto> fields) =>
+        fields
+            .Select(FindReservedInField)
+            .FirstOrDefault(reserved => reserved is not null);
+
+    private static string? FindReservedInField(FieldDefinitionGrainDto field)
+    {
+        if (SchemaNameGenerator.IsReserved(field.SchemaName))
+        {
+            return field.SchemaName;
+        }
+
+        return FindReservedInNestedFields(field);
+    }
+
+    private static string? FindReservedInNestedFields(FieldDefinitionGrainDto field)
+    {
+        if (field.Fields is not { Length: > 0 })
+        {
+            return null;
+        }
+
+        return FindReserved(field.Fields);
     }
 
     /// <summary>
@@ -74,25 +100,14 @@ internal static class FieldSchemaProcessor
     /// </summary>
     public static string? ValidateSchemaNames(IReadOnlyList<FieldDefinitionGrainDto> fields, string? entitySchemaName = null)
     {
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (!string.IsNullOrEmpty(entitySchemaName))
-        {
-            seen.Add(entitySchemaName);
-        }
-
+        var seen = CreateSeenSchemaNames(entitySchemaName);
         var duplicate = FindDuplicate(fields, seen);
         if (duplicate is not null)
         {
-            return duplicate.Equals(entitySchemaName, StringComparison.OrdinalIgnoreCase)
-                ? $"Field schema name '{duplicate}' collides with entity schema name."
-                : $"Duplicate field schema name '{duplicate}'.";
+            return FormatDuplicateSchemaNameError(duplicate, entitySchemaName);
         }
 
-        var reserved = FindReserved(fields);
-        if (reserved is not null)
-            return $"Field schema name '{reserved}' is reserved.";
-
-        return null;
+        return FormatReservedSchemaNameError(FindReserved(fields));
     }
 
     public static FieldChanges ComputeChanges(
@@ -119,10 +134,24 @@ internal static class FieldSchemaProcessor
     {
         foreach (var field in fields)
         {
-            result.Add(field.SchemaName);
-            if (field.Fields is { Length: > 0 })
-                CollectSchemaNamesRecursive(field.Fields, result);
+            CollectSchemaNamesFromField(field, result);
         }
+    }
+
+    private static void CollectSchemaNamesFromField(FieldDefinitionGrainDto field, HashSet<string> result)
+    {
+        result.Add(field.SchemaName);
+        CollectNestedSchemaNames(field, result);
+    }
+
+    private static void CollectNestedSchemaNames(FieldDefinitionGrainDto field, HashSet<string> result)
+    {
+        if (field.Fields is not { Length: > 0 })
+        {
+            return;
+        }
+
+        CollectSchemaNamesRecursive(field.Fields, result);
     }
 
     private static FieldDefinitionGrainDto MergeField(
@@ -146,14 +175,27 @@ internal static class FieldSchemaProcessor
         Dictionary<string, FieldDefinitionGrainDto> existingBySchema)
     {
         if (string.IsNullOrWhiteSpace(field.SchemaName))
+        {
             return SchemaNameGenerator.Generate(field.DisplayName);
+        }
 
-        if (existingBySchema.TryGetValue(field.SchemaName, out var existingField))
+        return ResolveExistingOrNormalizedSchemaName(field.SchemaName, existingBySchema);
+    }
+
+    private static string ResolveExistingOrNormalizedSchemaName(
+        string schemaName,
+        Dictionary<string, FieldDefinitionGrainDto> existingBySchema)
+    {
+        if (existingBySchema.TryGetValue(schemaName, out var existingField))
+        {
             return existingField.SchemaName;
+        }
 
-        var normalized = SchemaNameGenerator.Generate(field.SchemaName);
+        var normalized = SchemaNameGenerator.Generate(schemaName);
         if (existingBySchema.TryGetValue(normalized, out var existingByNormalized))
+        {
             return existingByNormalized.SchemaName;
+        }
 
         return normalized;
     }
@@ -164,4 +206,35 @@ internal static class FieldSchemaProcessor
         existingBySchema.TryGetValue(schemaName, out var match) && match.Fields is not null
             ? match.Fields
             : [];
+
+    private static HashSet<string> CreateSeenSchemaNames(string? entitySchemaName)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrEmpty(entitySchemaName))
+        {
+            seen.Add(entitySchemaName);
+        }
+
+        return seen;
+    }
+
+    private static string FormatDuplicateSchemaNameError(string duplicate, string? entitySchemaName)
+    {
+        if (duplicate.Equals(entitySchemaName, StringComparison.OrdinalIgnoreCase))
+        {
+            return $"Field schema name '{duplicate}' collides with entity schema name.";
+        }
+
+        return $"Duplicate field schema name '{duplicate}'.";
+    }
+
+    private static string? FormatReservedSchemaNameError(string? reserved)
+    {
+        if (reserved is not null)
+        {
+            return $"Field schema name '{reserved}' is reserved.";
+        }
+
+        return null;
+    }
 }

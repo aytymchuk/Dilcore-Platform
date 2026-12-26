@@ -1,4 +1,3 @@
-using Dilcore.MultiTenant.Abstractions;
 using Dilcore.MultiTenant.Abstractions.Exceptions;
 using Microsoft.Extensions.Logging;
 
@@ -17,7 +16,7 @@ public sealed class TenantContextResolver : ITenantContextResolver
         IEnumerable<ITenantContextProvider> providers,
         ILogger<TenantContextResolver> logger)
     {
-        _providers = providers.OrderByDescending(p => p.Priority);
+        _providers = providers.OrderByDescending(GetProviderPriority);
         _logger = logger;
     }
 
@@ -34,18 +33,28 @@ public sealed class TenantContextResolver : ITenantContextResolver
 
     public bool TryResolve(out ITenantContext? tenantContext)
     {
-        foreach (var provider in _providers)
+        tenantContext = ResolveFromProviders();
+        return tenantContext is not null;
+    }
+
+    private ITenantContext? ResolveFromProviders()
+    {
+        return _providers
+            .Select(TryResolveProvider)
+            .FirstOrDefault(context => context is not null);
+    }
+
+    private static int GetProviderPriority(ITenantContextProvider provider) => provider.Priority;
+
+    private ITenantContext? TryResolveProvider(ITenantContextProvider provider)
+    {
+        var context = provider.GetTenantContext();
+        if (context is null)
         {
-            var context = provider.GetTenantContext();
-            if (context != null)
-            {
-                _logger.LogTenantResolved(provider.GetType().Name, context.Name ?? "Unknown");
-                tenantContext = context;
-                return true;
-            }
+            return null;
         }
 
-        tenantContext = null;
-        return false;
+        _logger.LogTenantResolved(provider.GetType().Name, context.Name ?? "Unknown");
+        return context;
     }
 }

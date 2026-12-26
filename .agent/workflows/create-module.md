@@ -36,7 +36,7 @@ PROJECTS=(
 # Create src projects
 for PROJ in "${PROJECTS[@]}"; do
     mkdir -p "$SRC_DIR/$MODULE_NAME.$PROJ"
-    
+
     # Create minimal compliant csproj
     cat <<EOF > "$SRC_DIR/$MODULE_NAME.$PROJ/$MODULE_NAME.$PROJ.csproj"
 <Project Sdk="Microsoft.NET.Sdk">
@@ -58,7 +58,7 @@ dotnet sln add "$TESTS_DIR/$MODULE_NAME.Architecture.Tests/$MODULE_NAME.Architec
 
 for PROJ in "${PROJECTS[@]}"; do
     mkdir -p "$TESTS_DIR/$MODULE_NAME.$PROJ.Tests"
-    
+
     # Create minimal compliant csproj
     cat <<EOF > "$TESTS_DIR/$MODULE_NAME.$PROJ.Tests/$MODULE_NAME.$PROJ.Tests.csproj"
 <Project Sdk="Microsoft.NET.Sdk">
@@ -213,7 +213,7 @@ public static class EndpointExtensions
         var group = endpoints.MapGroup("/[module-name-lowercase]")
             .WithTags("[ModuleName]")
             .RequireAuthorization();
-            
+
         // Map endpoints here
     }
 }

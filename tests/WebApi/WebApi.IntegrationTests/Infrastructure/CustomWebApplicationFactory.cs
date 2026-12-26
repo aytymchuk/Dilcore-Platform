@@ -23,40 +23,8 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-
-        builder.ConfigureAppConfiguration((context, config) =>
-        {
-            // Add test configuration that overrides appsettings.Testing.json
-            config.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["GrainsSettings:ClusterId"] = "test-cluster",
-                ["GrainsSettings:ServiceId"] = "test-service",
-                ["GrainsSettings:StorageAccountName"] = "", // Force empty to disable Azure Clustering
-                ["AppConfigEndpoint"] = "", // Disable Azure App Configuration in tests
-                ["ConnectionStrings:MongoDb"] = TestContainerFixture.MongoDbConnectionString
-            });
-        });
-
-        builder.ConfigureServices(services =>
-        {
-            // Register FakeUser as a singleton so it can be accessed and modified during tests
-            services.AddSingleton(FakeUser);
-
-            // Remove services that cause side effects or conflicts in tests
-            RemoveOpenTelemetryServices(services);
-            RemoveAuthenticationServices(services);
-
-            // Re-register UserClaimsTransformation as specifically requested for scenarios needing full claims resolution via Grains
-            services.AddScoped<IClaimsTransformation, Dilcore.WebApi.Authentication.UserClaimsTransformation>();
-
-            // Register test authentication
-            services.AddAuthentication(options =>
-            {
-                options.DefaultAuthenticateScheme = "Test";
-                options.DefaultChallengeScheme = "Test";
-            })
-            .AddScheme<AuthenticationSchemeOptions, MockAuthenticationHandler>("Test", _ => { });
-        });
+        builder.ConfigureAppConfiguration(ConfigureTestConfiguration);
+        builder.ConfigureServices(ConfigureTestServices);
     }
 
     /// <summary>
@@ -74,10 +42,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     public IDisposableClient<TClient> CreateTypedClient<TClient>(string? tenantId = null) where TClient : class
     {
         var httpClient = CreateClient();
-        if (!string.IsNullOrEmpty(tenantId))
-        {
-            httpClient.DefaultRequestHeaders.Add(TenantConstants.HeaderName, tenantId);
-        }
+        AddTenantHeader(httpClient, tenantId);
         var typedClient = RestService.For<TClient>(httpClient);
         return new DisposableClient<TClient>(typedClient, httpClient);
     }
@@ -98,34 +63,123 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
         return CreateTypedClient<ITenancyClient>(tenantId);
     }
 
+    private static void ConfigureTestConfiguration(WebHostBuilderContext context, IConfigurationBuilder config)
+    {
+        config.AddInMemoryCollection(CreateTestConfiguration());
+    }
+
+    private static Dictionary<string, string?> CreateTestConfiguration()
+    {
+        return new Dictionary<string, string?>
+        {
+            ["GrainsSettings:ClusterId"] = "test-cluster",
+            ["GrainsSettings:ServiceId"] = "test-service",
+            ["GrainsSettings:StorageAccountName"] = "", // Force empty to disable Azure Clustering
+            ["AppConfigEndpoint"] = "", // Disable Azure App Configuration in tests
+            ["ConnectionStrings:MongoDb"] = TestContainerFixture.MongoDbConnectionString
+        };
+    }
+
+    private void ConfigureTestServices(IServiceCollection services)
+    {
+        services.AddSingleton(FakeUser);
+        RemoveOpenTelemetryServices(services);
+        RemoveAuthenticationServices(services);
+        services.AddScoped<IClaimsTransformation, Dilcore.WebApi.Authentication.UserClaimsTransformation>();
+        AddTestAuthentication(services);
+    }
+
+    private static void AddTestAuthentication(IServiceCollection services)
+    {
+        services.AddAuthentication(ConfigureTestAuthentication)
+        .AddScheme<AuthenticationSchemeOptions, MockAuthenticationHandler>("Test", _ => { });
+    }
+
+    private static void ConfigureTestAuthentication(AuthenticationOptions options)
+    {
+        options.DefaultAuthenticateScheme = "Test";
+        options.DefaultChallengeScheme = "Test";
+    }
+
+    private static void AddTenantHeader(HttpClient httpClient, string? tenantId)
+    {
+        if (string.IsNullOrEmpty(tenantId))
+        {
+            return;
+        }
+
+        httpClient.DefaultRequestHeaders.Add(TenantConstants.HeaderName, tenantId);
+    }
+
     private static void RemoveOpenTelemetryServices(IServiceCollection services)
     {
-        var otelServices = services.Where(d =>
-            (d.ServiceType.Namespace?.StartsWith("OpenTelemetry") == true) ||
-            (d.ImplementationType?.Namespace?.StartsWith("OpenTelemetry") == true) ||
-            (d.ServiceType.IsGenericType && d.ServiceType.GetGenericArguments().Any(t => t.Namespace?.StartsWith("OpenTelemetry") == true)) ||
-            (d.ImplementationFactory?.Method.DeclaringType?.Namespace?.StartsWith("OpenTelemetry") == true) ||
-            (d.ImplementationFactory?.Method.Module.Assembly.FullName?.Contains("OpenTelemetry") == true)
-        ).ToList();
+        var otelServices = services.Where(IsOpenTelemetryService).ToList();
+        RemoveDescriptors(services, otelServices);
+    }
 
-        foreach (var descriptor in otelServices)
-        {
-            services.Remove(descriptor);
-        }
+    private static bool IsOpenTelemetryService(ServiceDescriptor descriptor)
+    {
+        return HasOpenTelemetryNamespace(descriptor.ServiceType.Namespace)
+            || HasOpenTelemetryNamespace(descriptor.ImplementationType?.Namespace)
+            || HasOpenTelemetryGenericArgument(descriptor.ServiceType)
+            || HasOpenTelemetryNamespace(descriptor.ImplementationFactory?.Method.DeclaringType?.Namespace)
+            || HasOpenTelemetryAssembly(descriptor.ImplementationFactory?.Method.Module.Assembly.FullName);
+    }
+
+    private static bool HasOpenTelemetryNamespace(string? ns)
+    {
+        return ns?.StartsWith("OpenTelemetry", StringComparison.Ordinal) == true;
+    }
+
+    private static bool HasOpenTelemetryGenericArgument(Type serviceType)
+    {
+        return serviceType.IsGenericType
+            && serviceType.GetGenericArguments().Any(t => HasOpenTelemetryNamespace(t.Namespace));
+    }
+
+    private static bool HasOpenTelemetryAssembly(string? assemblyName)
+    {
+        return assemblyName?.Contains("OpenTelemetry", StringComparison.Ordinal) == true;
     }
 
     private static void RemoveAuthenticationServices(IServiceCollection services)
     {
-        var authServices = services.Where(d =>
-            ((d.ServiceType.FullName?.Contains("Authentication", StringComparison.OrdinalIgnoreCase) == true) ||
-             (d.ServiceType.FullName?.Contains("JwtBearer", StringComparison.OrdinalIgnoreCase) == true) ||
-             (d.ServiceType.FullName?.Contains("Auth0", StringComparison.OrdinalIgnoreCase) == true)) &&
-            // Keep Dilcore.Authentication services (infrastructure like context resolvers/providers)
-            (d.ServiceType.Namespace?.Contains("Dilcore.Authentication") != true) &&
-            (d.ImplementationType?.Namespace?.Contains("Dilcore.Authentication") != true)
-        ).ToList();
+        var authServices = services.Where(IsRemovableAuthenticationService).ToList();
+        RemoveDescriptors(services, authServices);
+    }
 
-        foreach (var descriptor in authServices)
+    private static bool IsRemovableAuthenticationService(ServiceDescriptor descriptor)
+    {
+        return IsAuthenticationServiceType(descriptor.ServiceType) && !IsDilcoreAuthentication(descriptor);
+    }
+
+    private static bool IsAuthenticationServiceType(Type serviceType)
+    {
+        var fullName = serviceType.FullName;
+        return ContainsIgnoreCase(fullName, "Authentication")
+            || ContainsIgnoreCase(fullName, "JwtBearer")
+            || ContainsIgnoreCase(fullName, "Auth0");
+    }
+
+    private static bool IsDilcoreAuthentication(ServiceDescriptor descriptor)
+    {
+        return ContainsDilcoreAuthentication(descriptor.ServiceType.Namespace)
+            || ContainsDilcoreAuthentication(descriptor.ImplementationType?.Namespace);
+    }
+
+    private static bool ContainsDilcoreAuthentication(string? ns)
+    {
+        return ns?.Contains("Dilcore.Authentication") == true;
+    }
+
+    private static bool ContainsIgnoreCase(string? value, string fragment)
+    {
+        return value?.Contains(fragment, StringComparison.OrdinalIgnoreCase) == true;
+    }
+
+    private static void RemoveDescriptors(IServiceCollection services, List<ServiceDescriptor> descriptors)
+    {
+        foreach (var descriptor in descriptors)
         {
             services.Remove(descriptor);
         }

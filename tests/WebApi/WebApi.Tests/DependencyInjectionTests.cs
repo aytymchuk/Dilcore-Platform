@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Dilcore.Extensions.OpenApi;
+using Dilcore.Extensions.OpenApi.Abstractions;
 using Dilcore.FluentValidation.Extensions.MinimalApi;
 using Dilcore.MultiTenant.Http.Extensions;
 using Dilcore.Telemetry.Extensions.OpenTelemetry;
@@ -9,11 +10,9 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Moq;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
-using Shouldly;
 
 namespace Dilcore.WebApi.Tests;
 
@@ -23,120 +22,133 @@ public class DependencyInjectionTests
     [Test]
     public void AddTelemetry_ShouldRegisterOpenTelemetryServices()
     {
-        // Arrange
-        var services = new ServiceCollection();
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                {"Telemetry:ServiceName", "TestService"},
-                {"Telemetry:ConnectionString", "InstrumentationKey=00000000-0000-0000-0000-000000000000;"}
-            })
-            .Build();
+        using var serviceProvider = BuildTelemetryProvider(includeConnectionString: true);
 
-        var envMock = new Mock<IWebHostEnvironment>();
-        envMock.Setup(e => e.ApplicationName).Returns("TestService");
-
-        // Register multi-tenancy (required by TenantAttributeProvider)
-        services.AddMultiTenancy();
-
-        // Act
-        services.AddTelemetry(configuration, envMock.Object);
-        using var serviceProvider = services.BuildServiceProvider();
-
-        // Assert
-        // Verify LoggerProvider is registered
-        var loggerProvider = serviceProvider.GetService<LoggerProvider>();
-        loggerProvider.ShouldNotBeNull("LoggerProvider should be registered");
-
-        // Verify TracerProvider is registered
-        var tracerProvider = serviceProvider.GetService<TracerProvider>();
-        tracerProvider.ShouldNotBeNull("TracerProvider should be registered");
-
-        // Verify MeterProvider is registered
-        var meterProvider = serviceProvider.GetService<MeterProvider>();
-        meterProvider.ShouldNotBeNull("MeterProvider should be registered");
+        serviceProvider.GetService<LoggerProvider>().ShouldNotBeNull("LoggerProvider should be registered");
+        serviceProvider.GetService<TracerProvider>().ShouldNotBeNull("TracerProvider should be registered");
+        serviceProvider.GetService<MeterProvider>().ShouldNotBeNull("MeterProvider should be registered");
     }
 
     [Test]
     public void AddTelemetry_ShouldRegisterProcessors()
     {
-        // Arrange
-        var services = new ServiceCollection();
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                {"Telemetry:ServiceName", "TestService"}
-            })
-            .Build();
+        using var serviceProvider = BuildTelemetryProvider(includeConnectionString: false);
 
-        var envMock = new Mock<IWebHostEnvironment>();
-        envMock.Setup(e => e.ApplicationName).Returns("TestService");
-
-        // Register multi-tenancy (required by TenantAttributeProvider)
-        services.AddMultiTenancy();
-
-        // Act
-        services.AddTelemetry(configuration, envMock.Object);
-        using var serviceProvider = services.BuildServiceProvider();
-
-        // Assert - Verify unified log processor and activity processors are registered
-        var unifiedLogProcessor = serviceProvider.GetService<UnifiedLogRecordProcessor>();
-        unifiedLogProcessor.ShouldNotBeNull("UnifiedLogRecordProcessor should be registered");
-
-        var unifiedActivityProcessor = serviceProvider.GetService<UnifiedActivityProcessor>();
-        unifiedActivityProcessor.ShouldNotBeNull("UnifiedActivityProcessor should be registered");
+        serviceProvider.GetService<UnifiedLogRecordProcessor>()
+            .ShouldNotBeNull("UnifiedLogRecordProcessor should be registered");
+        serviceProvider.GetService<UnifiedActivityProcessor>()
+            .ShouldNotBeNull("UnifiedActivityProcessor should be registered");
     }
 
     [Test]
     public void Verify_DI_Container_Is_Valid()
     {
-        // Arrange
         var services = new ServiceCollection();
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                {"Telemetry:ServiceName", "TestService"},
-                {"Telemetry:ConnectionString", "InstrumentationKey=00000000-0000-0000-0000-000000000000;"},
-                {"ApplicationSettings:Name", "TestService"}
-            })
-            .Build();
+        var configuration = CreateHostConfiguration();
+        var envMock = CreateHostEnvironment();
 
-        var envMock = new Mock<IWebHostEnvironment>();
-        envMock.Setup(e => e.EnvironmentName).Returns("Development");
-        envMock.Setup(e => e.ApplicationName).Returns(typeof(Program).Assembly.GetName().Name!);
+        RegisterHostPipeline(services, configuration, envMock.Object);
 
-        // Act
-        // Mimic Program.cs registration
-        services.AddSingleton<IWebHostEnvironment>(envMock.Object);
-        services.AddSingleton<IHostEnvironment>(envMock.Object);
-        services.AddControllers();
-        services.AddRouting();
-        services.AddLogging();
-        var diagnosticListener = new DiagnosticListener("Test");
-        services.AddSingleton<DiagnosticSource>(diagnosticListener);
-        services.AddSingleton(diagnosticListener);
-
-        services.AddAppSettings(configuration);
-        services.AddOpenApiDocumentation(options =>
-        {
-            options.Name = "Test API";
-        });
-        services.AddTelemetry(configuration, envMock.Object);
-        services.AddProblemDetailsServices();
-        services.AddExceptionHandler<GlobalExceptionHandler>();
-        services.AddCorsPolicy();
-
-        services.AddFluentValidation(typeof(Program).Assembly);
-        services.AddMultiTenancy();
-
-        // Build the service provider with validation enabled
         using var serviceProvider = services.BuildServiceProvider(new ServiceProviderOptions
         {
             ValidateScopes = true,
             ValidateOnBuild = true
         });
 
-        // Assert
         serviceProvider.ShouldNotBeNull();
+    }
+
+    private static ServiceProvider BuildTelemetryProvider(bool includeConnectionString)
+    {
+        var services = new ServiceCollection();
+        var configuration = CreateTelemetryConfiguration(includeConnectionString);
+        var envMock = CreateApplicationEnvironment();
+
+        services.AddMultiTenancy();
+        services.AddTelemetry(configuration, envMock.Object);
+        return services.BuildServiceProvider();
+    }
+
+    private static IConfiguration CreateTelemetryConfiguration(bool includeConnectionString)
+    {
+        var values = new Dictionary<string, string?>
+        {
+            { "Telemetry:ServiceName", "TestService" }
+        };
+
+        if (includeConnectionString)
+        {
+            values["Telemetry:ConnectionString"] = "InstrumentationKey=00000000-0000-0000-0000-000000000000;";
+        }
+
+        return new ConfigurationBuilder().AddInMemoryCollection(values).Build();
+    }
+
+    private static Mock<IWebHostEnvironment> CreateApplicationEnvironment()
+    {
+        var envMock = new Mock<IWebHostEnvironment>();
+        envMock.Setup(e => e.ApplicationName).Returns("TestService");
+        return envMock;
+    }
+
+    private static IConfiguration CreateHostConfiguration()
+    {
+        return new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                { "Telemetry:ServiceName", "TestService" },
+                { "Telemetry:ConnectionString", "InstrumentationKey=00000000-0000-0000-0000-000000000000;" },
+                { "ApplicationSettings:Name", "TestService" }
+            })
+            .Build();
+    }
+
+    private static Mock<IWebHostEnvironment> CreateHostEnvironment()
+    {
+        var envMock = new Mock<IWebHostEnvironment>();
+        envMock.Setup(e => e.EnvironmentName).Returns("Development");
+        envMock.Setup(e => e.ApplicationName).Returns(typeof(Program).Assembly.GetName().Name!);
+        return envMock;
+    }
+
+    private static void RegisterHostPipeline(
+        IServiceCollection services,
+        IConfiguration configuration,
+        IWebHostEnvironment environment)
+    {
+        RegisterAspNetCoreServices(services, environment);
+        RegisterPlatformServices(services, configuration, environment);
+    }
+
+    private static void RegisterAspNetCoreServices(IServiceCollection services, IWebHostEnvironment environment)
+    {
+        services.AddSingleton(environment);
+        services.AddSingleton<IHostEnvironment>(environment);
+        services.AddControllers();
+        services.AddRouting();
+        services.AddLogging();
+        var diagnosticListener = new DiagnosticListener("Test");
+        services.AddSingleton<DiagnosticSource>(diagnosticListener);
+        services.AddSingleton(diagnosticListener);
+    }
+
+    private static void RegisterPlatformServices(
+        IServiceCollection services,
+        IConfiguration configuration,
+        IWebHostEnvironment environment)
+    {
+        services.AddAppSettings(configuration);
+        services.AddOpenApiDocumentation(ConfigureTestOpenApi);
+        services.AddTelemetry(configuration, environment);
+        services.AddProblemDetailsServices();
+        services.AddExceptionHandler<GlobalExceptionHandler>();
+        services.AddCorsPolicy();
+        services.AddFluentValidation(typeof(Program).Assembly);
+        services.AddMultiTenancy();
+    }
+
+    private static void ConfigureTestOpenApi(OpenApiSettings options)
+    {
+        options.Name = "Test API";
     }
 }

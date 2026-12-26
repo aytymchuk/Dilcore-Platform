@@ -31,22 +31,34 @@ internal class AccessTokenDelegatingHandler : DelegatingHandler
         HttpRequestMessage request,
         CancellationToken cancellationToken)
     {
+        var user = await ResolveUserAsync();
+        AddAuthenticationHeaders(user, request);
+        return await base.SendAsync(request, cancellationToken);
+    }
+
+    private async Task<ClaimsPrincipal?> ResolveUserAsync()
+    {
         var user = _httpContextAccessor.HttpContext?.User;
 
         // Fallback to AuthenticationStateProvider for Blazor Server interactive components
-        if (user?.Identity?.IsAuthenticated != true)
-        {
-            var authState = await _authenticationStateProvider.GetAuthenticationStateAsync();
-            user = authState.User;
-        }
-
         if (user?.Identity?.IsAuthenticated == true)
         {
-            AddAccessToken(user, request);
-            AddTenantHeader(request);
+            return user;
         }
 
-        return await base.SendAsync(request, cancellationToken);
+        var authState = await _authenticationStateProvider.GetAuthenticationStateAsync();
+        return authState.User;
+    }
+
+    private void AddAuthenticationHeaders(ClaimsPrincipal? user, HttpRequestMessage request)
+    {
+        if (user?.Identity?.IsAuthenticated != true)
+        {
+            return;
+        }
+
+        AddAccessToken(user, request);
+        AddTenantHeader(request);
     }
 
     private static void AddAccessToken(ClaimsPrincipal user, HttpRequestMessage request)

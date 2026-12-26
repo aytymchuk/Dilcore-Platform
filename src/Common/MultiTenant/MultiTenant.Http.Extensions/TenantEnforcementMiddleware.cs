@@ -1,4 +1,3 @@
-using Dilcore.MultiTenant.Abstractions;
 using Microsoft.AspNetCore.Http;
 
 namespace Dilcore.MultiTenant.Http.Extensions;

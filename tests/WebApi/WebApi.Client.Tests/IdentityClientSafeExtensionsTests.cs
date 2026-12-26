@@ -1,14 +1,3 @@
-using System.Net;
-using System.Text.Json;
-using Dilcore.Identity.Contracts.Profile;
-using Dilcore.Identity.Contracts.Register;
-using Dilcore.Results.Abstractions;
-using Dilcore.WebApi.Client.Clients;
-using Dilcore.WebApi.Client.Errors;
-using Dilcore.WebApi.Client.Extensions;
-using RichardSzalay.MockHttp;
-using Shouldly;
-
 namespace Dilcore.WebApi.Client.Tests;
 
 [TestFixture]
@@ -38,22 +27,10 @@ public class IdentityClientSafeExtensionsTests
     [Test]
     public async Task SafeRegisterUserAsync_ShouldReturnSuccess_WhenApiReturnsOk()
     {
-        // Arrange
-        var registerDto = new RegisterUserDto("test@example.com", "Test", "User");
-        var expectedUser = new UserDto(
-            Guid.CreateVersion7(),
-            "test@example.com",
-            "Test",
-            "User",
-            DateTime.UtcNow);
+        RespondJson(HttpMethod.Post, "/users/register", CreateUser("test@example.com", "Test", "User"));
 
-        _mockHttp.When(HttpMethod.Post, "https://api.example.com/users/register")
-            .Respond("application/json", JsonSerializer.Serialize(expectedUser));
+        var result = await _client.SafeRegisterUserAsync(CreateRegisterDto());
 
-        // Act
-        var result = await _client.SafeRegisterUserAsync(registerDto);
-
-        // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.Email.ShouldBe("test@example.com");
         result.Value.FirstName.ShouldBe("Test");
@@ -63,35 +40,12 @@ public class IdentityClientSafeExtensionsTests
     [Test]
     public async Task SafeRegisterUserAsync_ShouldReturnFailure_WhenConflict()
     {
-        // Arrange
-        var registerDto = new RegisterUserDto("existing@example.com", "Existing", "User");
-        var problemDetails = new
-        {
-            type = "https://api.dilcore.com/errors/conflict",
-            title = "User Already Exists",
-            status = 409,
-            detail = "A user with email 'existing@example.com' already exists.",
-            instance = "/users/register",
-            traceId = "00-abc123-def456-01",
-            errorCode = "USER_ALREADY_EXISTS",
-            timestamp = DateTime.UtcNow
-        };
+        RespondProblem(HttpMethod.Post, "/users/register", HttpStatusCode.Conflict, CreateConflictProblem());
 
-        _mockHttp.When(HttpMethod.Post, "https://api.example.com/users/register")
-            .Respond(HttpStatusCode.Conflict, "application/problem+json", JsonSerializer.Serialize(problemDetails));
+        var result = await _client.SafeRegisterUserAsync(new RegisterUserDto("existing@example.com", "Existing", "User"));
 
-        // Act
-        var result = await _client.SafeRegisterUserAsync(registerDto);
-
-        // Assert
-        result.IsFailed.ShouldBeTrue();
-        result.Errors.Count.ShouldBe(1);
-
-        var error = result.Errors.First().ShouldBeOfType<ApiError>();
-        error.StatusCode.ShouldBe(409);
-        error.Code.ShouldBe("USER_ALREADY_EXISTS");
+        var error = AssertFailedApiError(result, 409, "USER_ALREADY_EXISTS", ErrorType.Conflict);
         error.Message.ShouldBe("A user with email 'existing@example.com' already exists.");
-        error.Type.ShouldBe(ErrorType.Conflict);
         error.TraceId.ShouldBe("00-abc123-def456-01");
         error.Instance.ShouldBe("/users/register");
     }
@@ -99,110 +53,34 @@ public class IdentityClientSafeExtensionsTests
     [Test]
     public async Task SafeRegisterUserAsync_ShouldReturnFailure_WhenValidationError()
     {
-        // Arrange
-        var registerDto = new RegisterUserDto("invalid-email", "Test", "User");
-        var problemDetails = new
-        {
-            type = "https://api.dilcore.com/errors/validation",
-            title = "Validation Failed",
-            status = 422,
-            detail = "One or more validation errors occurred.",
-            instance = "/users/register",
-            traceId = "00-validation-trace-01",
-            errorCode = "VALIDATION_ERROR",
-            timestamp = DateTime.UtcNow,
-            errors = new Dictionary<string, string[]>
-            {
-                ["Email"] = new[] { "Email must be a valid email address." }
-            }
-        };
+        RespondProblem(HttpMethod.Post, "/users/register", HttpStatusCode.UnprocessableEntity, CreateValidationProblem());
 
-        _mockHttp.When(HttpMethod.Post, "https://api.example.com/users/register")
-            .Respond(HttpStatusCode.UnprocessableEntity, "application/problem+json", JsonSerializer.Serialize(problemDetails));
+        var result = await _client.SafeRegisterUserAsync(new RegisterUserDto("invalid-email", "Test", "User"));
 
-        // Act
-        var result = await _client.SafeRegisterUserAsync(registerDto);
-
-        // Assert
-        result.IsFailed.ShouldBeTrue();
-
-        var error = result.Errors.First().ShouldBeOfType<ApiError>();
-        error.StatusCode.ShouldBe(422);
-        error.Code.ShouldBe("VALIDATION_ERROR");
+        var error = AssertFailedApiError(result, 422, "VALIDATION_ERROR", ErrorType.Validation);
         error.Message.ShouldBe("One or more validation errors occurred.");
-        error.Type.ShouldBe(ErrorType.Validation);
         error.TraceId.ShouldBe("00-validation-trace-01");
-
-        // Verify validation errors extraction
-        error.Extensions.ShouldNotBeNull();
-        error.Extensions.ContainsKey("errors").ShouldBeTrue();
-
-        var errorsElement = (JsonElement)error.Extensions["errors"];
-        var emailErrors = errorsElement.GetProperty("Email");
-        emailErrors[0].GetString().ShouldBe("Email must be a valid email address.");
+        AssertEmailValidationExtension(error);
     }
 
     [Test]
     public async Task SafeRegisterUserAsync_ShouldReturnFailure_WhenUnauthorized()
     {
-        // Arrange
-        var registerDto = new RegisterUserDto("test@example.com", "Test", "User");
-        var problemDetails = new
-        {
-            type = "https://api.dilcore.com/errors/unauthorized",
-            title = "Unauthorized",
-            status = 401,
-            detail = "Authentication is required to access this resource.",
-            instance = "/users/register",
-            traceId = "00-auth-trace-01",
-            errorCode = "UNAUTHORIZED"
-        };
+        RespondProblem(HttpMethod.Post, "/users/register", HttpStatusCode.Unauthorized, CreateUnauthorizedProblem());
 
-        _mockHttp.When(HttpMethod.Post, "https://api.example.com/users/register")
-            .Respond(HttpStatusCode.Unauthorized, "application/problem+json", JsonSerializer.Serialize(problemDetails));
+        var result = await _client.SafeRegisterUserAsync(CreateRegisterDto());
 
-        // Act
-        var result = await _client.SafeRegisterUserAsync(registerDto);
-
-        // Assert
-        result.IsFailed.ShouldBeTrue();
-
-        var error = result.Errors.First().ShouldBeOfType<ApiError>();
-        error.StatusCode.ShouldBe(401);
-        error.Code.ShouldBe("UNAUTHORIZED");
-        error.Type.ShouldBe(ErrorType.Unauthorized);
+        AssertFailedApiError(result, 401, "UNAUTHORIZED", ErrorType.Unauthorized);
     }
 
     [Test]
     public async Task SafeRegisterUserAsync_ShouldReturnFailure_WhenInternalServerError()
     {
-        // Arrange
-        var registerDto = new RegisterUserDto("test@example.com", "Test", "User");
-        var problemDetails = new
-        {
-            type = "https://api.dilcore.com/errors/unexpected",
-            title = "Internal Server Error",
-            status = 500,
-            detail = "An unexpected error occurred while processing your request.",
-            instance = "/users/register",
-            traceId = "00-error-trace-01",
-            errorCode = "UNEXPECTED_ERROR",
-            timestamp = DateTime.UtcNow
-        };
+        RespondProblem(HttpMethod.Post, "/users/register", HttpStatusCode.InternalServerError, CreateUnexpectedProblem());
 
-        _mockHttp.When(HttpMethod.Post, "https://api.example.com/users/register")
-            .Respond(HttpStatusCode.InternalServerError, "application/problem+json", JsonSerializer.Serialize(problemDetails));
+        var result = await _client.SafeRegisterUserAsync(CreateRegisterDto());
 
-        // Act
-        var result = await _client.SafeRegisterUserAsync(registerDto);
-
-        // Assert
-        result.IsFailed.ShouldBeTrue();
-
-        var error = result.Errors.First().ShouldBeOfType<ApiError>();
-        error.StatusCode.ShouldBe(500);
-        error.Code.ShouldBe("UNEXPECTED_ERROR");
-        error.Type.ShouldBe(ErrorType.Unexpected);
+        var error = AssertFailedApiError(result, 500, "UNEXPECTED_ERROR", ErrorType.Unexpected);
         error.TraceId.ShouldBe("00-error-trace-01");
     }
 
@@ -234,21 +112,10 @@ public class IdentityClientSafeExtensionsTests
     [Test]
     public async Task SafeGetCurrentUserAsync_ShouldReturnSuccess_WhenUserExists()
     {
-        // Arrange
-        var expectedUser = new UserDto(
-            Guid.CreateVersion7(),
-            "current@example.com",
-            "Current",
-            "User",
-            DateTime.UtcNow);
+        RespondJson(HttpMethod.Get, "/users/me", CreateUser("current@example.com", "Current", "User"));
 
-        _mockHttp.When(HttpMethod.Get, "https://api.example.com/users/me")
-            .Respond("application/json", JsonSerializer.Serialize(expectedUser));
-
-        // Act
         var result = await _client.SafeGetCurrentUserAsync();
 
-        // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.Email.ShouldBe("current@example.com");
         result.Value.FirstName.ShouldBe("Current");
@@ -258,64 +125,23 @@ public class IdentityClientSafeExtensionsTests
     [Test]
     public async Task SafeGetCurrentUserAsync_ShouldReturnFailure_WhenNotFound()
     {
-        // Arrange
-        var problemDetails = new
-        {
-            type = "https://api.dilcore.com/errors/not-found",
-            title = "User Not Found",
-            status = 404,
-            detail = "The current user could not be found.",
-            instance = "/users/me",
-            traceId = "00-notfound-trace-01",
-            errorCode = "USER_NOT_FOUND",
-            timestamp = DateTime.UtcNow
-        };
+        RespondProblem(HttpMethod.Get, "/users/me", HttpStatusCode.NotFound, CreateNotFoundProblem());
 
-        _mockHttp.When(HttpMethod.Get, "https://api.example.com/users/me")
-            .Respond(HttpStatusCode.NotFound, "application/problem+json", JsonSerializer.Serialize(problemDetails));
-
-        // Act
         var result = await _client.SafeGetCurrentUserAsync();
 
-        // Assert
-        result.IsFailed.ShouldBeTrue();
-
-        var error = result.Errors.First().ShouldBeOfType<ApiError>();
-        error.StatusCode.ShouldBe(404);
-        error.Code.ShouldBe("USER_NOT_FOUND");
+        var error = AssertFailedApiError(result, 404, "USER_NOT_FOUND", ErrorType.NotFound);
         error.Message.ShouldBe("The current user could not be found.");
-        error.Type.ShouldBe(ErrorType.NotFound);
         error.TraceId.ShouldBe("00-notfound-trace-01");
     }
 
     [Test]
     public async Task SafeGetCurrentUserAsync_ShouldReturnFailure_WhenForbidden()
     {
-        // Arrange
-        var problemDetails = new
-        {
-            type = "https://api.dilcore.com/errors/forbidden",
-            title = "Forbidden",
-            status = 403,
-            detail = "You do not have permission to access this resource.",
-            instance = "/users/me",
-            traceId = "00-forbidden-trace-01",
-            errorCode = "FORBIDDEN"
-        };
+        RespondProblem(HttpMethod.Get, "/users/me", HttpStatusCode.Forbidden, CreateForbiddenProblem());
 
-        _mockHttp.When(HttpMethod.Get, "https://api.example.com/users/me")
-            .Respond(HttpStatusCode.Forbidden, "application/problem+json", JsonSerializer.Serialize(problemDetails));
-
-        // Act
         var result = await _client.SafeGetCurrentUserAsync();
 
-        // Assert
-        result.IsFailed.ShouldBeTrue();
-
-        var error = result.Errors.First().ShouldBeOfType<ApiError>();
-        error.StatusCode.ShouldBe(403);
-        error.Code.ShouldBe("FORBIDDEN");
-        error.Type.ShouldBe(ErrorType.Forbidden);
+        AssertFailedApiError(result, 403, "FORBIDDEN", ErrorType.Forbidden);
     }
 
     #endregion
@@ -363,4 +189,115 @@ public class IdentityClientSafeExtensionsTests
     }
 
     #endregion
+
+    private void RespondJson(HttpMethod method, string path, object payload)
+    {
+        _mockHttp.When(method, $"https://api.example.com{path}")
+            .Respond("application/json", JsonSerializer.Serialize(payload));
+    }
+
+    private void RespondProblem(HttpMethod method, string path, HttpStatusCode statusCode, object problemDetails)
+    {
+        _mockHttp.When(method, $"https://api.example.com{path}")
+            .Respond(statusCode, "application/problem+json", JsonSerializer.Serialize(problemDetails));
+    }
+
+    private static RegisterUserDto CreateRegisterDto()
+    {
+        return new RegisterUserDto("test@example.com", "Test", "User");
+    }
+
+    private static UserDto CreateUser(string email, string firstName, string lastName)
+    {
+        return new UserDto(Guid.CreateVersion7(), email, firstName, lastName, DateTime.UtcNow);
+    }
+
+    private static ApiError AssertFailedApiError<T>(FluentResults.Result<T> result, int statusCode, string code, ErrorType type)
+    {
+        result.IsFailed.ShouldBeTrue();
+        var error = result.Errors.First().ShouldBeOfType<ApiError>();
+        error.StatusCode.ShouldBe(statusCode);
+        error.Code.ShouldBe(code);
+        error.Type.ShouldBe(type);
+        return error;
+    }
+
+    private static void AssertEmailValidationExtension(ApiError error)
+    {
+        error.Extensions.ShouldNotBeNull();
+        error.Extensions.ContainsKey("errors").ShouldBeTrue();
+        var errorsElement = (JsonElement)error.Extensions["errors"];
+        errorsElement.GetProperty("Email")[0].GetString().ShouldBe("Email must be a valid email address.");
+    }
+
+    private static object CreateConflictProblem() => new
+    {
+        type = "https://api.dilcore.com/errors/conflict",
+        title = "User Already Exists",
+        status = 409,
+        detail = "A user with email 'existing@example.com' already exists.",
+        instance = "/users/register",
+        traceId = "00-abc123-def456-01",
+        errorCode = "USER_ALREADY_EXISTS",
+        timestamp = DateTime.UtcNow
+    };
+
+    private static object CreateValidationProblem() => new
+    {
+        type = "https://api.dilcore.com/errors/validation",
+        title = "Validation Failed",
+        status = 422,
+        detail = "One or more validation errors occurred.",
+        instance = "/users/register",
+        traceId = "00-validation-trace-01",
+        errorCode = "VALIDATION_ERROR",
+        timestamp = DateTime.UtcNow,
+        errors = new Dictionary<string, string[]> { ["Email"] = ["Email must be a valid email address."] }
+    };
+
+    private static object CreateUnauthorizedProblem() => new
+    {
+        type = "https://api.dilcore.com/errors/unauthorized",
+        title = "Unauthorized",
+        status = 401,
+        detail = "Authentication is required to access this resource.",
+        instance = "/users/register",
+        traceId = "00-auth-trace-01",
+        errorCode = "UNAUTHORIZED"
+    };
+
+    private static object CreateUnexpectedProblem() => new
+    {
+        type = "https://api.dilcore.com/errors/unexpected",
+        title = "Internal Server Error",
+        status = 500,
+        detail = "An unexpected error occurred while processing your request.",
+        instance = "/users/register",
+        traceId = "00-error-trace-01",
+        errorCode = "UNEXPECTED_ERROR",
+        timestamp = DateTime.UtcNow
+    };
+
+    private static object CreateNotFoundProblem() => new
+    {
+        type = "https://api.dilcore.com/errors/not-found",
+        title = "User Not Found",
+        status = 404,
+        detail = "The current user could not be found.",
+        instance = "/users/me",
+        traceId = "00-notfound-trace-01",
+        errorCode = "USER_NOT_FOUND",
+        timestamp = DateTime.UtcNow
+    };
+
+    private static object CreateForbiddenProblem() => new
+    {
+        type = "https://api.dilcore.com/errors/forbidden",
+        title = "Forbidden",
+        status = 403,
+        detail = "You do not have permission to access this resource.",
+        instance = "/users/me",
+        traceId = "00-forbidden-trace-01",
+        errorCode = "FORBIDDEN"
+    };
 }

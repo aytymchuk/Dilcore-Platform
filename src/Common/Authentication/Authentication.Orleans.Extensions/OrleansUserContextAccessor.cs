@@ -1,5 +1,3 @@
-using Dilcore.Authentication.Abstractions;
-
 namespace Dilcore.Authentication.Orleans.Extensions;
 
 /// <summary>
@@ -22,58 +20,51 @@ public static class OrleansUserContextAccessor
     {
         if (userContext is null)
         {
-            RequestContext.Remove(UserIdKey);
-            RequestContext.Remove(UserEmailKey);
-            RequestContext.Remove(UserFullNameKey);
-            RequestContext.Remove(UserTenantsKey);
-            RequestContext.Remove(UserRolesKey);
+            ClearUserContext();
             return;
         }
 
-        if (userContext.Id is not null)
+        SetUserContextValues(userContext);
+    }
+
+    private static void ClearUserContext()
+    {
+        RequestContext.Remove(UserIdKey);
+        RequestContext.Remove(UserEmailKey);
+        RequestContext.Remove(UserFullNameKey);
+        RequestContext.Remove(UserTenantsKey);
+        RequestContext.Remove(UserRolesKey);
+    }
+
+    private static void SetUserContextValues(IUserContext userContext)
+    {
+        SetOrRemove(UserIdKey, userContext.Id);
+        SetOrRemove(UserEmailKey, userContext.Email);
+        SetOrRemove(UserFullNameKey, userContext.FullName);
+        SetOrRemoveValues(UserTenantsKey, userContext.Tenants);
+        SetOrRemoveValues(UserRolesKey, userContext.Roles);
+    }
+
+    private static void SetOrRemove(string key, string? value)
+    {
+        if (value is not null)
         {
-            RequestContext.Set(UserIdKey, userContext.Id);
-        }
-        else
-        {
-            RequestContext.Remove(UserIdKey);
+            RequestContext.Set(key, value);
+            return;
         }
 
-        if (userContext.Email is not null)
+        RequestContext.Remove(key);
+    }
+
+    private static void SetOrRemoveValues(string key, IEnumerable<string> values)
+    {
+        if (values.Any())
         {
-            RequestContext.Set(UserEmailKey, userContext.Email);
-        }
-        else
-        {
-            RequestContext.Remove(UserEmailKey);
+            RequestContext.Set(key, values.ToArray());
+            return;
         }
 
-        if (userContext.FullName is not null)
-        {
-            RequestContext.Set(UserFullNameKey, userContext.FullName);
-        }
-        else
-        {
-            RequestContext.Remove(UserFullNameKey);
-        }
-
-        if (userContext.Tenants.Any())
-        {
-            RequestContext.Set(UserTenantsKey, userContext.Tenants.ToArray());
-        }
-        else
-        {
-            RequestContext.Remove(UserTenantsKey);
-        }
-
-        if (userContext.Roles.Any())
-        {
-            RequestContext.Set(UserRolesKey, userContext.Roles.ToArray());
-        }
-        else
-        {
-            RequestContext.Remove(UserRolesKey);
-        }
+        RequestContext.Remove(key);
     }
 
     /// <summary>
@@ -88,11 +79,23 @@ public static class OrleansUserContextAccessor
         var tenants = RequestContext.Get(UserTenantsKey) as string[] ?? [];
         var roles = RequestContext.Get(UserRolesKey) as string[] ?? [];
 
-        if (id is null && email is null && fullName is null && tenants.Length == 0 && roles.Length == 0)
+        if (IsEmptyUserContext(id, email, fullName, tenants, roles))
         {
             return null;
         }
 
         return new UserContext(id ?? string.Empty, email, fullName, tenants, roles);
+    }
+
+    private static bool IsEmptyUserContext(
+        string? id,
+        string? email,
+        string? fullName,
+        string[] tenants,
+        string[] roles)
+    {
+        var missingIdentity = id is null && email is null && fullName is null;
+        var missingMembership = tenants.Length == 0 && roles.Length == 0;
+        return missingIdentity && missingMembership;
     }
 }

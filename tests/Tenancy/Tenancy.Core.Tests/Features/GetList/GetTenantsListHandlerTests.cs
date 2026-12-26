@@ -2,10 +2,7 @@ using Dilcore.Authentication.Abstractions;
 using Dilcore.Identity.Actors.Abstractions;
 using Dilcore.Tenancy.Core.Abstractions;
 using Dilcore.Tenancy.Core.Features.GetList;
-using Dilcore.Tenancy.Domain;
 using FluentResults;
-using Moq;
-using Shouldly;
 
 namespace Dilcore.Tenancy.Core.Tests.Features.GetList;
 
@@ -35,137 +32,61 @@ public class GetTenantsListHandlerTests
     [Test]
     public async Task Handle_ShouldReturnEmptyList_WhenUserHasNoTenants()
     {
-        // Arrange
-        const string userId = "test-user-123";
-        _userContextMock.Setup(x => x.Id).Returns(userId);
+        SetupUserTenants("test-user-123", []);
 
-        var userGrainMock = new Mock<IUserGrain>();
-        userGrainMock.Setup(x => x.GetTenantsAsync()).ReturnsAsync(Array.Empty<TenantAccess>());
+        var result = await _sut.Handle(new GetTenantsListQuery(), CancellationToken.None);
 
-        _grainFactoryMock.Setup(x => x.GetGrain<IUserGrain>(userId, null)).Returns(userGrainMock.Object);
-
-        var query = new GetTenantsListQuery();
-
-        // Act
-        var result = await _sut.Handle(query, CancellationToken.None);
-
-        // Assert
-        var tenants = result.ShouldBeSuccessWithValue();
-        tenants.ShouldBeEmpty();
-        _tenantRepositoryMock.Verify(x => x.GetBySystemNamesAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()), Times.Never);
+        result.ShouldBeSuccessWithValue().ShouldBeEmpty();
+        _tenantRepositoryMock.Verify(
+            x => x.GetBySystemNamesAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Test]
     public async Task Handle_ShouldReturnSingleTenant_WhenUserHasOneTenant()
     {
-        // Arrange
-        const string userId = "test-user-123";
-        const string tenantSystemName = "test-tenant";
-        _userContextMock.Setup(x => x.Id).Returns(userId);
+        var tenant = CreateTenant("test-tenant", "Test Tenant", "Description", "storage-identifier", "test-user-123");
+        SetupUserTenants("test-user-123", ["test-tenant"]);
+        SetupRepositoryTenants([tenant]);
 
-        var tenantAccess = new TenantAccess { TenantId = tenantSystemName };
-        var userGrainMock = new Mock<IUserGrain>();
-        userGrainMock.Setup(x => x.GetTenantsAsync()).ReturnsAsync(new[] { tenantAccess });
+        var result = await _sut.Handle(new GetTenantsListQuery(), CancellationToken.None);
 
-        _grainFactoryMock.Setup(x => x.GetGrain<IUserGrain>(userId, null)).Returns(userGrainMock.Object);
-
-        var tenant = new Tenant
-        {
-            Id = Guid.CreateVersion7(),
-            Name = "Test Tenant",
-            SystemName = tenantSystemName,
-            Description = "Description",
-            StorageIdentifier = "storage-identifier",
-            CreatedAt = DateTime.UtcNow,
-            CreatedById = userId
-        };
-
-        _tenantRepositoryMock
-            .Setup(x => x.GetBySystemNamesAsync(It.Is<IEnumerable<string>>(names => names.Contains(tenantSystemName)), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Ok<IReadOnlyList<Tenant>>(new[] { tenant }));
-
-        var query = new GetTenantsListQuery();
-
-        // Act
-        var result = await _sut.Handle(query, CancellationToken.None);
-
-        // Assert
         var tenants = result.ShouldBeSuccessWithValue();
         tenants.ShouldHaveSingleItem();
-        tenants[0].SystemName.ShouldBe(tenantSystemName);
+        tenants[0].SystemName.ShouldBe("test-tenant");
         tenants[0].Name.ShouldBe("Test Tenant");
     }
 
     [Test]
     public async Task Handle_ShouldReturnMultipleTenants_WhenUserHasMultipleTenants()
     {
-        // Arrange
-        const string userId = "test-user-123";
-        const string tenant1SystemName = "tenant-one";
-        const string tenant2SystemName = "tenant-two";
-        const string tenant3SystemName = "tenant-three";
+        SetupUserTenants("test-user-123", ["tenant-one", "tenant-two", "tenant-three"]);
+        SetupRepositoryTenants(
+        [
+            CreateTenant("tenant-one", "Tenant One", "First", "prefix1", "test-user-123"),
+            CreateTenant("tenant-two", "Tenant Two", "Second", "prefix2", "test-user-123"),
+            CreateTenant("tenant-three", "Tenant Three", "Third", "prefix3", "test-user-123")
+        ]);
 
-        _userContextMock.Setup(x => x.Id).Returns(userId);
+        var result = await _sut.Handle(new GetTenantsListQuery(), CancellationToken.None);
 
-        var tenantAccesses = new[]
-        {
-            new TenantAccess { TenantId = tenant1SystemName },
-            new TenantAccess { TenantId = tenant2SystemName },
-            new TenantAccess { TenantId = tenant3SystemName }
-        };
-
-        var userGrainMock = new Mock<IUserGrain>();
-        userGrainMock.Setup(x => x.GetTenantsAsync()).ReturnsAsync(tenantAccesses);
-
-        _grainFactoryMock.Setup(x => x.GetGrain<IUserGrain>(userId, null)).Returns(userGrainMock.Object);
-
-        var tenants = new[]
-        {
-            new Tenant { Id = Guid.CreateVersion7(), Name = "Tenant One", SystemName = tenant1SystemName, Description = "First", StorageIdentifier = "prefix1", CreatedAt = DateTime.UtcNow, CreatedById = userId },
-            new Tenant { Id = Guid.CreateVersion7(), Name = "Tenant Two", SystemName = tenant2SystemName, Description = "Second", StorageIdentifier = "prefix2", CreatedAt = DateTime.UtcNow, CreatedById = userId },
-            new Tenant { Id = Guid.CreateVersion7(), Name = "Tenant Three", SystemName = tenant3SystemName, Description = "Third", StorageIdentifier = "prefix3", CreatedAt = DateTime.UtcNow, CreatedById = userId }
-        };
-
-        _tenantRepositoryMock
-            .Setup(x => x.GetBySystemNamesAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Ok<IReadOnlyList<Tenant>>(tenants));
-
-        var query = new GetTenantsListQuery();
-
-        // Act
-        var result = await _sut.Handle(query, CancellationToken.None);
-
-        // Assert
         var retrievedTenants = result.ShouldBeSuccessWithValue();
         retrievedTenants.Count.ShouldBe(3);
-        retrievedTenants.Select(t => t.SystemName).ShouldBe(new[] { tenant1SystemName, tenant2SystemName, tenant3SystemName }, ignoreOrder: true);
+        retrievedTenants.Select(GetSystemName)
+            .ShouldBe(["tenant-one", "tenant-two", "tenant-three"], ignoreOrder: true);
     }
 
     [Test]
     public async Task Handle_ShouldReturnFailure_WhenRepositoryFails()
     {
-        // Arrange
-        const string userId = "test-user-123";
-        const string tenantSystemName = "test-tenant";
-        _userContextMock.Setup(x => x.Id).Returns(userId);
-
-        var tenantAccess = new TenantAccess { TenantId = tenantSystemName };
-        var userGrainMock = new Mock<IUserGrain>();
-        userGrainMock.Setup(x => x.GetTenantsAsync()).ReturnsAsync(new[] { tenantAccess });
-
-        _grainFactoryMock.Setup(x => x.GetGrain<IUserGrain>(userId, null)).Returns(userGrainMock.Object);
-
+        SetupUserTenants("test-user-123", ["test-tenant"]);
         var repositoryError = new Error("Repository error");
         _tenantRepositoryMock
             .Setup(x => x.GetBySystemNamesAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Fail<IReadOnlyList<Tenant>>(repositoryError));
 
-        var query = new GetTenantsListQuery();
+        var result = await _sut.Handle(new GetTenantsListQuery(), CancellationToken.None);
 
-        // Act
-        var result = await _sut.Handle(query, CancellationToken.None);
-
-        // Assert
         result.ShouldBeFailed();
         result.Errors.ShouldContain(repositoryError);
     }
@@ -173,74 +94,73 @@ public class GetTenantsListHandlerTests
     [Test]
     public async Task Handle_ShouldMapPropertiesCorrectly_ToTenant()
     {
-        // Arrange
-        const string userId = "test-user-123";
-        const string tenantSystemName = "test-tenant";
-        var tenantId = Guid.CreateVersion7();
-        const string tenantName = "Test Tenant";
-        const string description = "Test Description";
-        const string storageIdentifier = "test-storage";
-        var createdAt = DateTime.UtcNow;
-        const string createdById = "creator-123";
+        var tenant = CreateTenant("test-tenant", "Test Tenant", "Test Description", "test-storage", "creator-123");
+        SetupUserTenants("test-user-123", ["test-tenant"]);
+        SetupRepositoryTenants([tenant]);
 
-        _userContextMock.Setup(x => x.Id).Returns(userId);
+        var result = await _sut.Handle(new GetTenantsListQuery(), CancellationToken.None);
 
-        var tenantAccess = new TenantAccess { TenantId = tenantSystemName };
-        var userGrainMock = new Mock<IUserGrain>();
-        userGrainMock.Setup(x => x.GetTenantsAsync()).ReturnsAsync(new[] { tenantAccess });
-
-        _grainFactoryMock.Setup(x => x.GetGrain<IUserGrain>(userId, null)).Returns(userGrainMock.Object);
-
-        var tenant = new Tenant
-        {
-            Id = tenantId,
-            Name = tenantName,
-            SystemName = tenantSystemName,
-            Description = description,
-            StorageIdentifier = storageIdentifier,
-            CreatedAt = createdAt,
-            CreatedById = createdById
-        };
-
-        _tenantRepositoryMock
-            .Setup(x => x.GetBySystemNamesAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Ok<IReadOnlyList<Tenant>>(new[] { tenant }));
-
-        var query = new GetTenantsListQuery();
-
-        // Act
-        var result = await _sut.Handle(query, CancellationToken.None);
-
-        // Assert
-        var tenants = result.ShouldBeSuccessWithValue();
-        var resultTenant = tenants.ShouldHaveSingleItem();
-        resultTenant.Id.ShouldBe(tenantId);
-        resultTenant.Name.ShouldBe(tenantName);
-        resultTenant.SystemName.ShouldBe(tenantSystemName);
-        resultTenant.Description.ShouldBe(description);
-        resultTenant.StorageIdentifier.ShouldBe(storageIdentifier);
-        resultTenant.CreatedAt.ShouldBe(createdAt);
-        resultTenant.CreatedById.ShouldBe(createdById);
+        AssertMappedTenant(result.ShouldBeSuccessWithValue().ShouldHaveSingleItem(), tenant);
     }
 
     [Test]
     public async Task Handle_ShouldUseUserContextId_ToGetUserGrain()
     {
-        // Arrange
-        const string userId = "specific-user-id";
+        SetupUserTenants("specific-user-id", []);
+
+        await _sut.Handle(new GetTenantsListQuery(), CancellationToken.None);
+
+        _grainFactoryMock.Verify(x => x.GetGrain<IUserGrain>("specific-user-id", null), Times.Once);
+    }
+
+    private void SetupUserTenants(string userId, string[] tenantIds)
+    {
         _userContextMock.Setup(x => x.Id).Returns(userId);
-
         var userGrainMock = new Mock<IUserGrain>();
-        userGrainMock.Setup(x => x.GetTenantsAsync()).ReturnsAsync(Array.Empty<TenantAccess>());
-
+        userGrainMock.Setup(x => x.GetTenantsAsync())
+            .ReturnsAsync(tenantIds.Select(id => new TenantAccess { TenantId = id }).ToArray());
         _grainFactoryMock.Setup(x => x.GetGrain<IUserGrain>(userId, null)).Returns(userGrainMock.Object);
+    }
 
-        var query = new GetTenantsListQuery();
+    private void SetupRepositoryTenants(Tenant[] tenants)
+    {
+        _tenantRepositoryMock
+            .Setup(x => x.GetBySystemNamesAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Ok<IReadOnlyList<Tenant>>(tenants));
+    }
 
-        // Act
-        await _sut.Handle(query, CancellationToken.None);
+    private static Tenant CreateTenant(
+        string systemName,
+        string name,
+        string description,
+        string storageIdentifier,
+        string createdById)
+    {
+        return new Tenant
+        {
+            Id = Guid.CreateVersion7(),
+            Name = name,
+            SystemName = systemName,
+            Description = description,
+            StorageIdentifier = storageIdentifier,
+            CreatedAt = DateTime.UtcNow,
+            CreatedById = createdById
+        };
+    }
 
-        // Assert
-        _grainFactoryMock.Verify(x => x.GetGrain<IUserGrain>(userId, null), Times.Once);
+    private static void AssertMappedTenant(Tenant actual, Tenant expected)
+    {
+        actual.Id.ShouldBe(expected.Id);
+        actual.Name.ShouldBe(expected.Name);
+        actual.SystemName.ShouldBe(expected.SystemName);
+        actual.Description.ShouldBe(expected.Description);
+        actual.StorageIdentifier.ShouldBe(expected.StorageIdentifier);
+        actual.CreatedAt.ShouldBe(expected.CreatedAt);
+        actual.CreatedById.ShouldBe(expected.CreatedById);
+    }
+
+    private static string GetSystemName(Tenant tenant)
+    {
+        return tenant.SystemName;
     }
 }

@@ -29,46 +29,46 @@ Shared libraries and infrastructure components used across all domains.
 graph TD
     %% Telemetry Core
     TelAbs["Telemetry.Abstractions"]
-    
+
     %% Authentication
     AuthAbs["Authentication.Abstractions"]
     Auth0["Authentication.Auth0"]
     AuthHttp["Authentication.Http.Extensions"]
-    
+
     Auth0 --> AuthAbs
     AuthHttp --> AuthAbs
     AuthHttp --> Auth0
     AuthHttp --> TelAbs
-    
+
     %% MultiTenant
     MTAbs["MultiTenant.Abstractions"]
     MTHttp["MultiTenant.Http.Extensions"]
-    
+
     MTHttp --> MTAbs
     MTHttp --> TelAbs
-    
+
     %% MediatR
     MedAbs["MediatR.Abstractions"]
     MedExt["MediatR.Extensions"]
-    
+
     MedExt --> MedAbs
     MedExt --> TelAbs
-    
+
     %% FluentResults
     ResAbs["Results.Abstractions"]
     ResExt["Results.Extensions.Api"]
-    
+
     ResExt --> ResAbs
-    
+
     %% Configuration
     ConfigExt["Configuration.Extensions"]
     ConfigAsp["Configuration.AspNetCore"]
-    
+
     ConfigAsp --> ConfigExt
-    
+
     %% OpenTelemetry Aggregation
     TelOT["Telemetry.Extensions.OpenTelemetry"]
-    
+
     TelOT --> TelAbs
     TelOT --> AuthAbs
     TelOT --> AuthHttp
@@ -77,7 +77,7 @@ graph TD
 
 ### WebApi
 The main entry point for the platform. It is a Minimal API project that hosts the modular monolith. It aggregates APIs from all domains and provides a unified interface.
-- **Documentation**: Uses [Scalar](https://github.com/scalar/scalar) (available at `/api-doc`) for verifying the OpenAPI V3 specification. 
+- **Documentation**: Uses [Scalar](https://github.com/scalar/scalar) (available at `/api-doc`) for verifying the OpenAPI V3 specification.
     - Provides an interactive API reference.
     - Includes authentication support for testing secure endpoints.
 - **Error Handling**: Implements standardized **Problem Details** (RFC 7807) for all API errors.
@@ -124,16 +124,16 @@ graph TD
     DomainWebApi --> Store
     DomainWebApi --> Infrastructure
     DomainWebApi --> Actors
-    
+
     Infrastructure --> Core
     Store --> Core
-    
+
     Actors --> Actors.Abstractions
     Actors --> Store
-    
+
     Core --> Actors.Abstractions
     Core --> Domain
-    
+
     Actors.Abstractions --> Domain
 ```
 
@@ -144,7 +144,7 @@ This diagram shows how the `WebApi` host aggregates multiple independent domain 
 ```mermaid
 graph TD
     Host["WebApi (Entry Point)"]
-    
+
     subgraph "Modular Monolith"
         Host --> Module1["Domain 1 Module"]
         Host --> Module2["Domain 2 Module"]

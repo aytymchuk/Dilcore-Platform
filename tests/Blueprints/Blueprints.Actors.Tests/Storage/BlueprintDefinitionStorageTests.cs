@@ -1,6 +1,5 @@
 using AutoMapper;
 using Dilcore.Blueprints.Actors;
-using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Blueprints.Actors.Storage;
 using Dilcore.Blueprints.Core.Abstractions;
 using Dilcore.Blueprints.Domain.Entities;
@@ -65,101 +64,57 @@ public class BlueprintDefinitionStorageTests
     [Test]
     public async Task ReadStateAsync_ShouldLoadState_WhenEntityExists()
     {
-        var entity = new EntityDefinition(fields: null)
-        {
-            Id = _entityId,
-            ETag = 1,
-            SchemaName = "myEntity",
-            DisplayName = "My Entity"
-        };
-        var result = Result.Ok<EntityDefinition?>(entity);
-
-        _repositoryMock
-            .Setup(x => x.GetByIdAsync(_entityId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(result);
-
-        var state = new EntityDefinitionState
-        {
-            Id = _entityId,
-            ETag = 1,
-            SchemaName = "myEntity",
-            DisplayName = "My Entity"
-        };
+        var entity = BlueprintDefinitionStorageTestData.CreateEntity(_entityId);
+        SetupRepositoryGet(Result.Ok<EntityDefinition?>(entity));
+        var state = BlueprintDefinitionStorageTestData.CreateState(_entityId);
         _mapperMock.Setup(x => x.Map<EntityDefinitionState>(entity)).Returns(state);
 
         await _storage.ReadStateAsync("entityDefinition", _grainId, _grainStateMock.Object);
 
-        _grainStateMock.VerifySet(x => x.State = state);
-        _grainStateMock.VerifySet(x => x.RecordExists = true);
-        _grainStateMock.VerifySet(x => x.ETag = "1");
+        AssertLoadedState(state);
     }
 
     [Test]
     public async Task ReadStateAsync_ShouldSetDefaultState_WhenEntityNotFound()
     {
-        var result = Result.Ok<EntityDefinition?>(null);
-
-        _repositoryMock
-            .Setup(x => x.GetByIdAsync(_entityId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(result);
+        SetupRepositoryGet(Result.Ok<EntityDefinition?>(null));
 
         await _storage.ReadStateAsync("entityDefinition", _grainId, _grainStateMock.Object);
 
-        _grainStateMock.VerifySet(x => x.State = It.IsAny<EntityDefinitionState>());
-        _grainStateMock.VerifySet(x => x.RecordExists = false);
-        _grainStateMock.VerifySet(x => x.ETag = null);
+        _grainStateMock.VerifySet(AssignAnyState);
+        _grainStateMock.VerifySet(SetRecordExistsFalse);
+        _grainStateMock.VerifySet(SetETagNull);
     }
 
     [Test]
     public async Task ReadStateAsync_ShouldThrow_WhenRepositoryFails()
     {
-        _repositoryMock
-            .Setup(x => x.GetByIdAsync(_entityId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Fail<EntityDefinition?>("DB error"));
+        SetupRepositoryGet(Result.Fail<EntityDefinition?>("DB error"));
 
-        var ex = await Should.ThrowAsync<InvalidOperationException>(async () =>
-            await _storage.ReadStateAsync("entityDefinition", _grainId, _grainStateMock.Object));
+        var ex = await Should.ThrowAsync<InvalidOperationException>(ReadMissingStateAsync);
 
         ex.Message.ShouldContain("Failed to read");
         ex.Message.ShouldContain("DB error");
+
+        Task ReadMissingStateAsync()
+        {
+            return _storage.ReadStateAsync("entityDefinition", _grainId, _grainStateMock.Object);
+        }
     }
 
     [Test]
     public async Task WriteStateAsync_ShouldStoreEntity_WhenStateIsValid()
     {
-        var state = new EntityDefinitionState
-        {
-            Id = _entityId,
-            ETag = 1,
-            SchemaName = "myEntity",
-            DisplayName = "My Entity"
-        };
+        var state = BlueprintDefinitionStorageTestData.CreateState(_entityId);
         _grainStateMock.SetupGet(x => x.State).Returns(state);
-
-        var entity = new EntityDefinition(fields: null)
-        {
-            Id = _entityId,
-            ETag = 1,
-            SchemaName = "myEntity",
-            DisplayName = "My Entity"
-        };
-        _mapperMock.Setup(x => x.Map<EntityDefinition>(state)).Returns(entity);
-
-        var storedEntity = entity with { ETag = 2 };
-        var result = Result.Ok(storedEntity);
-
-        _repositoryMock
-            .Setup(x => x.StoreAsync(entity, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(result);
-
-        var updatedState = new EntityDefinitionState { Id = _entityId, ETag = 2, SchemaName = "myEntity", DisplayName = "My Entity" };
-        _mapperMock.Setup(x => x.Map<EntityDefinitionState>(storedEntity)).Returns(updatedState);
+        var entity = BlueprintDefinitionStorageTestData.CreateEntity(_entityId);
+        SetupSuccessfulStore(state, entity);
 
         await _storage.WriteStateAsync("entityDefinition", _grainId, _grainStateMock.Object);
 
         _repositoryMock.Verify(x => x.StoreAsync(entity, It.IsAny<CancellationToken>()), Times.Once);
-        _grainStateMock.VerifySet(x => x.RecordExists = true);
-        _grainStateMock.VerifySet(x => x.ETag = "2");
+        _grainStateMock.VerifySet(SetRecordExistsTrue);
+        _grainStateMock.VerifySet(SetETagTwo);
     }
 
     [Test]
@@ -170,16 +125,18 @@ public class BlueprintDefinitionStorageTests
 
         var entity = new EntityDefinition(fields: null) { Id = _entityId, SchemaName = "myEntity", DisplayName = "My Entity" };
         _mapperMock.Setup(x => x.Map<EntityDefinition>(state)).Returns(entity);
-
         _repositoryMock
             .Setup(x => x.StoreAsync(It.IsAny<EntityDefinition>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Fail<EntityDefinition>("DB error"));
-
-        var ex = await Should.ThrowAsync<InvalidOperationException>(async () =>
-            await _storage.WriteStateAsync("entityDefinition", _grainId, _grainStateMock.Object));
+        var ex = await Should.ThrowAsync<InvalidOperationException>(WriteInvalidStateAsync);
 
         ex.Message.ShouldContain("Failed to write");
         ex.Message.ShouldContain("DB error");
+
+        Task WriteInvalidStateAsync()
+        {
+            return _storage.WriteStateAsync("entityDefinition", _grainId, _grainStateMock.Object);
+        }
     }
 
     [Test]
@@ -192,8 +149,8 @@ public class BlueprintDefinitionStorageTests
         await _storage.ClearStateAsync("entityDefinition", _grainId, _grainStateMock.Object);
 
         _repositoryMock.Verify(x => x.DeleteAsync(_entityId, It.IsAny<CancellationToken>()), Times.Once);
-        _grainStateMock.VerifySet(x => x.RecordExists = false);
-        _grainStateMock.VerifySet(x => x.ETag = null);
+        _grainStateMock.VerifySet(SetRecordExistsFalse);
+        _grainStateMock.VerifySet(SetETagNull);
     }
 
     [Test]
@@ -203,11 +160,74 @@ public class BlueprintDefinitionStorageTests
             .Setup(x => x.DeleteAsync(_entityId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Fail("DB error"));
 
-        var ex = await Should.ThrowAsync<InvalidOperationException>(async () =>
-            await _storage.ClearStateAsync("entityDefinition", _grainId, _grainStateMock.Object));
+        var ex = await Should.ThrowAsync<InvalidOperationException>(ClearStateAsync);
 
         ex.Message.ShouldContain("Failed to clear");
         ex.Message.ShouldContain("DB error");
+
+        Task ClearStateAsync()
+        {
+            return _storage.ClearStateAsync("entityDefinition", _grainId, _grainStateMock.Object);
+        }
     }
 
+    private void SetupRepositoryGet(Result<EntityDefinition?> result)
+    {
+        _repositoryMock
+            .Setup(x => x.GetByIdAsync(_entityId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(result);
+    }
+
+    private void SetupSuccessfulStore(EntityDefinitionState state, EntityDefinition entity)
+    {
+        _mapperMock.Setup(x => x.Map<EntityDefinition>(state)).Returns(entity);
+        var storedEntity = entity with { ETag = 2 };
+        _repositoryMock
+            .Setup(x => x.StoreAsync(entity, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Ok(storedEntity));
+        var updatedState = BlueprintDefinitionStorageTestData.CreateState(_entityId, 2);
+        _mapperMock.Setup(x => x.Map<EntityDefinitionState>(storedEntity)).Returns(updatedState);
+    }
+
+    private void AssertLoadedState(EntityDefinitionState state)
+    {
+        _grainStateMock.VerifySet(AssignLoadedState);
+        _grainStateMock.VerifySet(SetRecordExistsTrue);
+        _grainStateMock.VerifySet(SetETagOne);
+
+        void AssignLoadedState(IGrainState<EntityDefinitionState> grainState)
+        {
+            grainState.State = state;
+        }
+    }
+
+    private static void AssignAnyState(IGrainState<EntityDefinitionState> grainState)
+    {
+        grainState.State = It.IsAny<EntityDefinitionState>();
+    }
+
+    private static void SetRecordExistsFalse(IGrainState<EntityDefinitionState> grainState)
+    {
+        grainState.RecordExists = false;
+    }
+
+    private static void SetRecordExistsTrue(IGrainState<EntityDefinitionState> grainState)
+    {
+        grainState.RecordExists = true;
+    }
+
+    private static void SetETagNull(IGrainState<EntityDefinitionState> grainState)
+    {
+        grainState.ETag = null;
+    }
+
+    private static void SetETagOne(IGrainState<EntityDefinitionState> grainState)
+    {
+        grainState.ETag = "1";
+    }
+
+    private static void SetETagTwo(IGrainState<EntityDefinitionState> grainState)
+    {
+        grainState.ETag = "2";
+    }
 }

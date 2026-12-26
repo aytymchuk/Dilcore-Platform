@@ -6,4 +6,3 @@
     <PackageReference Include="FluentAssertions" />
   </ItemGroup>
 </Project>
-

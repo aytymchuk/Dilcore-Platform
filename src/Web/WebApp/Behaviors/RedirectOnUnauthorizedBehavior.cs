@@ -28,20 +28,44 @@ internal sealed class RedirectOnUnauthorizedBehavior<TRequest, TResponse> : IPip
         CancellationToken cancellationToken)
     {
         var response = await next();
+        RedirectIfUnauthorized(response);
+        return response;
+    }
 
-        if (response.IsFailed)
+    private void RedirectIfUnauthorized(TResponse response)
+    {
+        if (!response.IsFailed)
         {
-            foreach (var error in response.Errors)
-            {
-                if (error is ApiError apiError && apiError.StatusCode == 401)
-                {
-                    // Force a hard reload to ensure a fresh authentication flow
-                    _navigationManager.NavigateTo(RouteConstants.Identity.Login, forceLoad: true);
-                    break;
-                }
-            }
+            return;
         }
 
-        return response;
+        RedirectOnUnauthorizedError(response);
+    }
+
+    private void RedirectOnUnauthorizedError(TResponse response)
+    {
+        var unauthorizedError = response.Errors.FirstOrDefault(IsUnauthorizedError);
+        RedirectForUnauthorized(unauthorizedError);
+    }
+
+    private static bool IsUnauthorizedError(IError error)
+    {
+        if (error is not ApiError apiError)
+        {
+            return false;
+        }
+
+        return apiError.StatusCode == 401;
+    }
+
+    private void RedirectForUnauthorized(IError? error)
+    {
+        if (error is null)
+        {
+            return;
+        }
+
+        // Force a hard reload to ensure a fresh authentication flow
+        _navigationManager.NavigateTo(IdentityRouteConstants.Login, forceLoad: true);
     }
 }

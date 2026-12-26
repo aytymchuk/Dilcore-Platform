@@ -2,10 +2,10 @@ using Azure.Monitor.OpenTelemetry.AspNetCore;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
+
 namespace Dilcore.Telemetry.Extensions.OpenTelemetry;
 
 public static class TelemetryExtensions
@@ -18,45 +18,75 @@ public static class TelemetryExtensions
         var serviceVersion = configuration[Configuration.AspNetCore.Constants.BuildVersionKey] ?? Configuration.AspNetCore.Constants.DefaultBuildVersion;
 
         services.AddHttpContextAccessor();
-        // Register unified processors
-        services.AddSingleton<UnifiedLogRecordProcessor>();
-        services.AddSingleton<UnifiedActivityProcessor>();
-        services.ConfigureOpenTelemetryTracerProvider((sp, tpBuilder) =>
-        {
-            tpBuilder.AddProcessor(sp.GetRequiredService<UnifiedActivityProcessor>());
-        });
-        services.ConfigureOpenTelemetryLoggerProvider((sp, lpBuilder) =>
-        {
-            lpBuilder.AddProcessor(sp.GetRequiredService<UnifiedLogRecordProcessor>());
-        });
+        RegisterUnifiedProcessors(services);
         var otel = services.AddOpenTelemetry()
-            .ConfigureResource(resource => resource.AddService(env.ApplicationName, serviceVersion: serviceVersion));
-        if (!string.IsNullOrEmpty(settings.ApplicationInsightsConnectionString))
-        {
-            // UseAzureMonitor includes AspNetCore AND HttpClient instrumentation
-            otel.UseAzureMonitor(options => options.ConnectionString = settings.ApplicationInsightsConnectionString);
+            .ConfigureResource(ConfigureResource);
 
-            // Register custom activity sources
-            otel.WithTracing(tracing => tracing.AddSource("Application.Operations"));
-        }
-        else
-        {
-            // Local development: add instrumentation + console exporters
-            otel.WithTracing(tracing =>
-                {
-                    tracing.AddSource("Application.Operations");
-                    tracing.AddAspNetCoreInstrumentation();
-                    tracing.AddHttpClientInstrumentation();
-                    tracing.AddConsoleExporter();
-                })
-                .WithMetrics(metrics =>
-                {
-                    metrics.AddAspNetCoreInstrumentation();
-                    metrics.AddHttpClientInstrumentation();
-                    metrics.AddConsoleExporter();
-                })
-                .WithLogging(logging => logging.AddConsoleExporter());
-        }
+        void ConfigureResource(ResourceBuilder resource) =>
+            resource.AddService(env.ApplicationName, serviceVersion: serviceVersion);
+        ConfigureExporters(otel, settings);
         return services;
     }
+
+    private static void RegisterUnifiedProcessors(IServiceCollection services)
+    {
+        services.AddSingleton<UnifiedLogRecordProcessor>();
+        services.AddSingleton<UnifiedActivityProcessor>();
+        services.ConfigureOpenTelemetryTracerProvider(AddActivityProcessor);
+        services.ConfigureOpenTelemetryLoggerProvider(AddLogRecordProcessor);
+    }
+
+    private static void ConfigureExporters(global::OpenTelemetry.OpenTelemetryBuilder otel, TelemetrySettings settings)
+    {
+        if (!string.IsNullOrEmpty(settings.ApplicationInsightsConnectionString))
+        {
+            ConfigureAzureMonitor(otel, settings);
+            return;
+        }
+
+        ConfigureLocalExporters(otel);
+    }
+
+    private static void ConfigureAzureMonitor(global::OpenTelemetry.OpenTelemetryBuilder otel, TelemetrySettings settings)
+    {
+        otel.UseAzureMonitor(ConfigureAzureMonitorOptions);
+        otel.WithTracing(AddApplicationSource);
+
+        void ConfigureAzureMonitorOptions(Azure.Monitor.OpenTelemetry.AspNetCore.AzureMonitorOptions options) =>
+            options.ConnectionString = settings.ApplicationInsightsConnectionString;
+    }
+
+    private static void ConfigureLocalExporters(global::OpenTelemetry.OpenTelemetryBuilder otel)
+    {
+        otel.WithTracing(ConfigureLocalTracing)
+            .WithMetrics(ConfigureLocalMetrics)
+            .WithLogging(ConfigureLocalLogging);
+    }
+
+    private static void AddActivityProcessor(IServiceProvider serviceProvider, TracerProviderBuilder builder) =>
+        builder.AddProcessor(serviceProvider.GetRequiredService<UnifiedActivityProcessor>());
+
+    private static void AddLogRecordProcessor(IServiceProvider serviceProvider, LoggerProviderBuilder builder) =>
+        builder.AddProcessor(serviceProvider.GetRequiredService<UnifiedLogRecordProcessor>());
+
+    private static void AddApplicationSource(TracerProviderBuilder tracing) =>
+        tracing.AddSource("Application.Operations");
+
+    private static void ConfigureLocalTracing(TracerProviderBuilder tracing)
+    {
+        tracing.AddSource("Application.Operations");
+        tracing.AddAspNetCoreInstrumentation();
+        tracing.AddHttpClientInstrumentation();
+        tracing.AddConsoleExporter();
+    }
+
+    private static void ConfigureLocalMetrics(MeterProviderBuilder metrics)
+    {
+        metrics.AddAspNetCoreInstrumentation();
+        metrics.AddHttpClientInstrumentation();
+        metrics.AddConsoleExporter();
+    }
+
+    private static void ConfigureLocalLogging(LoggerProviderBuilder logging) =>
+        logging.AddConsoleExporter();
 }

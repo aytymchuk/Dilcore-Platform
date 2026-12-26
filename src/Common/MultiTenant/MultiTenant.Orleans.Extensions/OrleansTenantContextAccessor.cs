@@ -1,5 +1,3 @@
-using Dilcore.MultiTenant.Abstractions;
-
 namespace Dilcore.MultiTenant.Orleans.Extensions;
 
 /// <summary>
@@ -20,38 +18,13 @@ public static class OrleansTenantContextAccessor
     {
         if (tenantContext is null)
         {
-            RequestContext.Remove(TenantIdKey);
-            RequestContext.Remove(TenantNameKey);
-            RequestContext.Remove(TenantStorageIdentifierKey);
+            ClearTenantContext();
             return;
         }
 
-        if (!tenantContext.Id.Equals(Guid.Empty))
-        {
-            RequestContext.Set(TenantIdKey, tenantContext.Id);
-        }
-        else
-        {
-            RequestContext.Remove(TenantIdKey);
-        }
-
-        if (tenantContext.Name is not null)
-        {
-            RequestContext.Set(TenantNameKey, tenantContext.Name);
-        }
-        else
-        {
-            RequestContext.Remove(TenantNameKey);
-        }
-
-        if (tenantContext.StorageIdentifier is not null)
-        {
-            RequestContext.Set(TenantStorageIdentifierKey, tenantContext.StorageIdentifier);
-        }
-        else
-        {
-            RequestContext.Remove(TenantStorageIdentifierKey);
-        }
+        SetTenantId(tenantContext.Id);
+        SetTenantName(tenantContext.Name);
+        SetTenantStorageIdentifier(tenantContext.StorageIdentifier);
     }
 
     /// <summary>
@@ -70,5 +43,45 @@ public static class OrleansTenantContextAccessor
         var storageIdentifier = RequestContext.Get(TenantStorageIdentifierKey) as string;
 
         return new TenantContext(id, name, storageIdentifier);
+    }
+
+    private static void ClearTenantContext()
+    {
+        RequestContext.Remove(TenantIdKey);
+        RequestContext.Remove(TenantNameKey);
+        RequestContext.Remove(TenantStorageIdentifierKey);
+    }
+
+    private static void SetTenantId(Guid id)
+    {
+        if (!id.Equals(Guid.Empty))
+        {
+            RequestContext.Set(TenantIdKey, id);
+            return;
+        }
+
+        RequestContext.Remove(TenantIdKey);
+    }
+
+    private static void SetTenantName(string? name)
+    {
+        if (name is not null)
+        {
+            RequestContext.Set(TenantNameKey, name);
+            return;
+        }
+
+        RequestContext.Remove(TenantNameKey);
+    }
+
+    private static void SetTenantStorageIdentifier(string? storageIdentifier)
+    {
+        if (storageIdentifier is not null)
+        {
+            RequestContext.Set(TenantStorageIdentifierKey, storageIdentifier);
+            return;
+        }
+
+        RequestContext.Remove(TenantStorageIdentifierKey);
     }
 }

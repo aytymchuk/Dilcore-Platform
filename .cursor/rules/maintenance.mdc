@@ -1,0 +1,6 @@
+---
+description: Keep Dilcore AGENTS.md, glossary, and rules consistent with code changes
+alwaysApply: true
+---
+
+Read and follow `.rules/maintenance.md` in full on every change. That file is the canonical HOW for updating AGENTS.md, GLOSSARY.md, and `.rules/`.

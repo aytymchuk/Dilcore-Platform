@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Logging;
-
 namespace Dilcore.Configuration.AspNetCore;
 
 internal static partial class LoggerExtensions

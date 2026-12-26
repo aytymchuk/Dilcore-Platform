@@ -22,7 +22,9 @@ public static class IdentityClientExtensions
         RegisterUserDto dto,
         CancellationToken cancellationToken = default)
     {
-        return SafeApiInvoker.InvokeAsync(() => client.RegisterUserAsync(dto, cancellationToken));
+        return SafeApiInvoker.InvokeAsync(RegisterAsync);
+
+        Task<UserDto> RegisterAsync() => client.RegisterUserAsync(dto, cancellationToken);
     }
 
     /// <summary>
@@ -35,6 +37,8 @@ public static class IdentityClientExtensions
         this IIdentityClient client,
         CancellationToken cancellationToken = default)
     {
-        return SafeApiInvoker.InvokeAsync(() => client.GetCurrentUserAsync(cancellationToken));
+        return SafeApiInvoker.InvokeAsync(GetAsync);
+
+        Task<UserDto> GetAsync() => client.GetCurrentUserAsync(cancellationToken);
     }
 }

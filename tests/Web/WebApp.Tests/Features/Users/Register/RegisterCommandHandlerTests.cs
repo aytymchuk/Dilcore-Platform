@@ -3,8 +3,7 @@ using Dilcore.Identity.Contracts.Register;
 using Dilcore.WebApi.Client.Clients;
 using Dilcore.WebApp.Features.Users.Register;
 using Dilcore.WebApp.Models.Users;
-using Moq;
-using Shouldly;
+using FluentResults;
 
 namespace Dilcore.WebApp.Tests.Features.Users.Register;
 
@@ -24,64 +23,91 @@ public class RegisterCommandHandlerTests
     [Test]
     public async Task Handle_Should_Call_SafeRegisterUserAsync_With_Correct_UserDto()
     {
-        // Arrange
-        var parameters = new RegisterUserParameters
-        {
-            Email = "test@example.com",
-            FirstName = "John",
-            LastName = "Doe"
-        };
-        var command = new RegisterCommand(parameters);
+        var parameters = CreateParameters("test@example.com", "John", "Doe");
+        var expectedUserDto = CreateUserDto(parameters);
+        SetupSuccessfulRegister(expectedUserDto);
 
-        var expectedUserDto = new UserDto(
+        var result = await _handler.Handle(new RegisterCommand(parameters), CancellationToken.None);
+
+        AssertSuccessfulRegistration(result, expectedUserDto, parameters);
+        VerifyRegisterCalled(parameters);
+    }
+
+    [Test]
+    public async Task Handle_Should_Return_Fail_When_Client_Fails()
+    {
+        var parameters = CreateParameters("fail@example.com", "Fail", "User");
+        const string expectedError = "API Error";
+        SetupFailedRegister(expectedError);
+
+        var result = await _handler.Handle(new RegisterCommand(parameters), CancellationToken.None);
+
+        AssertFailedRegistration(result, expectedError);
+    }
+
+    private static RegisterUserParameters CreateParameters(string email, string firstName, string lastName)
+    {
+        return new RegisterUserParameters
+        {
+            Email = email,
+            FirstName = firstName,
+            LastName = lastName
+        };
+    }
+
+    private static UserDto CreateUserDto(RegisterUserParameters parameters)
+    {
+        return new UserDto(
             Guid.CreateVersion7(),
             parameters.Email,
             parameters.FirstName,
             parameters.LastName,
             DateTime.UtcNow);
+    }
 
-        _identityClientMock.Setup(x => x.RegisterUserAsync(It.IsAny<RegisterUserDto>(), It.IsAny<CancellationToken>()))
+    private void SetupSuccessfulRegister(UserDto expectedUserDto)
+    {
+        _identityClientMock
+            .Setup(x => x.RegisterUserAsync(It.IsAny<RegisterUserDto>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(expectedUserDto);
+    }
 
-        // Act
-        var result = await _handler.Handle(command, CancellationToken.None);
+    private void SetupFailedRegister(string expectedError)
+    {
+        _identityClientMock
+            .Setup(x => x.RegisterUserAsync(It.IsAny<RegisterUserDto>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new Exception(expectedError));
+    }
 
-        // Assert
+    private static void AssertSuccessfulRegistration(
+        Result<UserModel> result,
+        UserDto expectedUserDto,
+        RegisterUserParameters parameters)
+    {
         result.IsSuccess.ShouldBeTrue();
         result.Value.ShouldNotBeNull();
         result.Value.Id.ShouldBe(expectedUserDto.Id);
         result.Value.Email.ShouldBe(parameters.Email);
         result.Value.FirstName.ShouldBe(parameters.FirstName);
         result.Value.LastName.ShouldBe(parameters.LastName);
+    }
 
+    private void VerifyRegisterCalled(RegisterUserParameters parameters)
+    {
         _identityClientMock.Verify(x => x.RegisterUserAsync(
-            It.Is<RegisterUserDto>(dto =>
-                dto.Email == parameters.Email &&
-                dto.FirstName == parameters.FirstName &&
-                dto.LastName == parameters.LastName),
+            It.Is<RegisterUserDto>(dto => MatchesParameters(dto, parameters)),
             It.IsAny<CancellationToken>()), Times.Once);
     }
 
-    [Test]
-    public async Task Handle_Should_Return_Fail_When_Client_Fails()
+    private static bool MatchesParameters(RegisterUserDto dto, RegisterUserParameters parameters)
     {
-        // Arrange
-        var parameters = new RegisterUserParameters
-        {
-            Email = "fail@example.com",
-            FirstName = "Fail",
-            LastName = "User"
-        };
-        var command = new RegisterCommand(parameters);
-        var expectedError = "API Error";
+        return dto.Email == parameters.Email
+            && dto.FirstName == parameters.FirstName
+            && dto.LastName == parameters.LastName;
+    }
 
-        _identityClientMock.Setup(x => x.RegisterUserAsync(It.IsAny<RegisterUserDto>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new Exception(expectedError));
-
-        // Act
-        var result = await _handler.Handle(command, CancellationToken.None);
-
-        // Assert
+    private static void AssertFailedRegistration(Result<UserModel> result, string expectedError)
+    {
         result.IsFailed.ShouldBeTrue();
         result.Errors.ShouldNotBeEmpty();
         result.Errors.ShouldContain(e => e.Message == expectedError);

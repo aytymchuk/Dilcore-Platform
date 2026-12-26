@@ -1,4 +1,3 @@
-using Dilcore.MultiTenant.Abstractions;
 using Dilcore.MultiTenant.Http.Extensions.Telemetry;
 using Dilcore.Telemetry.Abstractions;
 using Finbuckle.MultiTenant;
@@ -33,25 +32,8 @@ public static class MultiTenantExtensions
     public static IServiceCollection AddMultiTenancy<TTenantInfo>(this IServiceCollection services, Action<MultiTenantBuilder<TTenantInfo>> builder)
         where TTenantInfo : ITenantInfo
     {
-        // 1. Configure Finbuckle
-        var multiTenant = services.AddMultiTenant<TTenantInfo>()
-            .WithHeaderStrategy(TenantConstants.HeaderName);
-
-        builder.Invoke(multiTenant);
-
-        // 2. Register providers
-        services.AddTenantContextProvider<HttpTenantContextProvider>();
-        services.AddTelemetryAttributeProvider<TenantAttributeProvider>();
-
-        // 3. Register resolver
-        services.AddSingleton<ITenantContextResolver, TenantContextResolver>();
-
-
-        // 4. Register ITenantContext factory (resolves lazily via resolver)
-        services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<ITenantContextResolver>().Resolve());
-
-        // 5. Register middleware
-        services.AddScoped<TenantEnforcementMiddleware>();
+        ConfigureFinbuckle(services, builder);
+        RegisterTenantServices(services);
 
         return services;
     }
@@ -60,4 +42,35 @@ public static class MultiTenantExtensions
     {
         return app.UseMiddleware<TenantEnforcementMiddleware>();
     }
+
+    private static void ConfigureFinbuckle<TTenantInfo>(
+        IServiceCollection services,
+        Action<MultiTenantBuilder<TTenantInfo>> builder)
+        where TTenantInfo : ITenantInfo
+    {
+        // 1. Configure Finbuckle
+        var multiTenant = services.AddMultiTenant<TTenantInfo>()
+            .WithHeaderStrategy(TenantConstants.HeaderName);
+
+        builder.Invoke(multiTenant);
+    }
+
+    private static void RegisterTenantServices(IServiceCollection services)
+    {
+        // 2. Register providers
+        services.AddTenantContextProvider<HttpTenantContextProvider>();
+        services.AddTelemetryAttributeProvider<TenantAttributeProvider>();
+
+        // 3. Register resolver
+        services.AddSingleton<ITenantContextResolver, TenantContextResolver>();
+
+        // 4. Register ITenantContext factory (resolves lazily via resolver)
+        services.AddScoped<ITenantContext>(ResolveTenantContext);
+
+        // 5. Register middleware
+        services.AddScoped<TenantEnforcementMiddleware>();
+    }
+
+    private static ITenantContext ResolveTenantContext(IServiceProvider serviceProvider) =>
+        serviceProvider.GetRequiredService<ITenantContextResolver>().Resolve();
 }

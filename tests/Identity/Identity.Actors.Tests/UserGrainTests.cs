@@ -1,7 +1,6 @@
 using Dilcore.Authentication.Abstractions;
 using Dilcore.Identity.Actors.Abstractions;
 using Orleans.TestingHost;
-using Shouldly;
 
 namespace Dilcore.Identity.Actors.Tests;
 
@@ -29,50 +28,27 @@ public class UserGrainTests
     [Test]
     public async Task RegisterAsync_ShouldCreateUser_WhenNotRegistered()
     {
-        // Arrange
-        var userId = Guid.CreateVersion7().ToString();
-        var grain = Cluster.GrainFactory.GetGrain<IUserGrain>(userId);
+        var grain = CreateGrain();
         const string email = "test@example.com";
         const string firstName = "Test";
         const string lastName = "User";
 
-        // Act
         var beforeRegister = DateTime.UtcNow;
         var result = await grain.RegisterAsync(email, firstName, lastName);
         var afterRegister = DateTime.UtcNow;
 
-        // Assert
-        result.ShouldNotBeNull();
-        result.IsSuccess.ShouldBeTrue();
-        result.User.ShouldNotBeNull();
-
-        result.User.Id.ShouldNotBe(Guid.Empty);
-        result.User.Email.ShouldBe(email);
-        result.User.FirstName.ShouldBe(firstName);
-        result.User.LastName.ShouldBe(lastName);
-        result.User.RegisteredAt.ShouldBeGreaterThanOrEqualTo(beforeRegister);
-        result.User.RegisteredAt.ShouldBeLessThanOrEqualTo(afterRegister);
+        AssertRegisteredUser(result, email, firstName, lastName, beforeRegister, afterRegister);
     }
 
     [Test]
     public async Task RegisterAsync_ShouldReturnFailure_WhenAlreadyRegistered()
     {
-        // Arrange
-        var userId = Guid.CreateVersion7().ToString();
-        var grain = Cluster.GrainFactory.GetGrain<IUserGrain>(userId);
-        const string email = "existing@example.com";
-        const string firstName = "Existing";
-        const string lastName = "User";
-
-        // First registration
-        var firstResult = await grain.RegisterAsync(email, firstName, lastName);
+        var grain = CreateGrain();
+        var firstResult = await grain.RegisterAsync("existing@example.com", "Existing", "User");
         firstResult.IsSuccess.ShouldBeTrue();
 
-        // Act - Try to register again with different data
         var secondResult = await grain.RegisterAsync("different@example.com", "Different", "Person");
 
-        // Assert - Should return failure
-        secondResult.ShouldNotBeNull();
         secondResult.IsSuccess.ShouldBeFalse();
         secondResult.ErrorMessage.ShouldNotBeNullOrWhiteSpace();
         secondResult.ErrorMessage.ShouldContain("User is already registered");
@@ -95,49 +71,59 @@ public class UserGrainTests
     [Test]
     public async Task GetProfileAsync_ShouldReturnUser_WhenRegistered()
     {
-        // Arrange
-        var userId = Guid.CreateVersion7().ToString();
-        var grain = Cluster.GrainFactory.GetGrain<IUserGrain>(userId);
+        var grain = CreateGrain();
         const string email = "profile@example.com";
         const string firstName = "Profile";
         const string lastName = "User";
+        (await grain.RegisterAsync(email, firstName, lastName)).IsSuccess.ShouldBeTrue();
 
-        // Register first
-        var registerResult = await grain.RegisterAsync(email, firstName, lastName);
-        registerResult.IsSuccess.ShouldBeTrue();
-
-        // Act
         var result = await grain.GetProfileAsync();
 
-        // Assert
-        result.ShouldNotBeNull();
-        result.Id.ShouldNotBe(Guid.Empty);
-        result.Email.ShouldBe(email);
-        result.FirstName.ShouldBe(firstName);
-        result.LastName.ShouldBe(lastName);
+        AssertProfile(result, email, firstName, lastName);
     }
 
     [Test]
     public async Task UserState_ShouldBeAccessible_FromMultipleReferences()
     {
-        // Arrange
         var userId = Guid.CreateVersion7().ToString();
         var grain = Cluster.GrainFactory.GetGrain<IUserGrain>(userId);
         const string email = "persist@example.com";
-        const string firstName = "Persist";
-        const string lastName = "User";
+        (await grain.RegisterAsync(email, "Persist", "User")).IsSuccess.ShouldBeTrue();
 
-        // Register
-        var registerResult = await grain.RegisterAsync(email, firstName, lastName);
-        registerResult.IsSuccess.ShouldBeTrue();
+        var result = await Cluster.GrainFactory.GetGrain<IUserGrain>(userId).GetProfileAsync();
 
-        // Act - Get a new reference and fetch profile
-        var newGrainRef = Cluster.GrainFactory.GetGrain<IUserGrain>(userId);
-        var result = await newGrainRef.GetProfileAsync();
-
-        // Assert - Data should persist
         result.ShouldNotBeNull();
         result.Email.ShouldBe(email);
+    }
+
+    private IUserGrain CreateGrain()
+    {
+        return Cluster.GrainFactory.GetGrain<IUserGrain>(Guid.CreateVersion7().ToString());
+    }
+
+    private static void AssertRegisteredUser(
+        UserCreationResult result,
+        string email,
+        string firstName,
+        string lastName,
+        DateTime beforeRegister,
+        DateTime afterRegister)
+    {
+        result.IsSuccess.ShouldBeTrue();
+        result.User.ShouldNotBeNull();
+        result.User.Id.ShouldNotBe(Guid.Empty);
+        AssertProfile(result.User, email, firstName, lastName);
+        result.User.RegisteredAt.ShouldBeGreaterThanOrEqualTo(beforeRegister);
+        result.User.RegisteredAt.ShouldBeLessThanOrEqualTo(afterRegister);
+    }
+
+    private static void AssertProfile(UserResponse? result, string email, string firstName, string lastName)
+    {
+        result.ShouldNotBeNull();
+        result.Id.ShouldNotBe(Guid.Empty);
+        result.Email.ShouldBe(email);
+        result.FirstName.ShouldBe(firstName);
+        result.LastName.ShouldBe(lastName);
     }
 
     [Test]
@@ -209,8 +195,18 @@ public class UserGrainTests
         var grain = Cluster.GrainFactory.GetGrain<IUserGrain>(userId);
 
         // Act & Assert
-        await Should.ThrowAsync<ArgumentException>(() => grain.AssignTenantOwnerAsync(""));
-        await Should.ThrowAsync<ArgumentException>(() => grain.AssignTenantOwnerAsync("   "));
+        Task AssignEmptyTenantIdAsync()
+        {
+            return grain.AssignTenantOwnerAsync("");
+        }
+
+        Task AssignWhitespaceTenantIdAsync()
+        {
+            return grain.AssignTenantOwnerAsync("   ");
+        }
+
+        await Should.ThrowAsync<ArgumentException>(AssignEmptyTenantIdAsync);
+        await Should.ThrowAsync<ArgumentException>(AssignWhitespaceTenantIdAsync);
     }
 
     [Test]

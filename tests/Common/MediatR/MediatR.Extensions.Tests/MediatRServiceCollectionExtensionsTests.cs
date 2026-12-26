@@ -1,7 +1,5 @@
 using System.Diagnostics;
-using Dilcore.MediatR.Abstractions;
 using FluentResults;
-using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -13,38 +11,15 @@ namespace Dilcore.MediatR.Extensions.Tests;
 public class MediatRServiceCollectionExtensionsTests
 {
     private ServiceProvider _serviceProvider;
-
-    public class TestCommand : ICommand<string>
-    {
-        public string Input { get; set; } = string.Empty;
-    }
-
-    public class TestCommandHandler : ICommandHandler<TestCommand, string>
-    {
-        public Task<Result<string>> Handle(TestCommand request, CancellationToken cancellationToken)
-        {
-            if (request.Input == "Throw")
-            {
-                throw new InvalidOperationException("Test Exception");
-            }
-            if (request.Input == "FailRequest")
-            {
-                return Task.FromResult(Result.Fail<string>("Simulated Error"));
-            }
-            return Task.FromResult(Result.Ok($"Processed: {request.Input}"));
-        }
-    }
+    private ListLogger _listLogger = null!;
 
     [SetUp]
     public void Setup()
     {
         var services = new ServiceCollection();
-        var listLogger = new ListLogger();
-        services.AddSingleton(listLogger);
-        services.AddLogging(builder =>
-        {
-            builder.AddProvider(new ListLoggerProvider(listLogger));
-        });
+        _listLogger = new ListLogger();
+        services.AddSingleton(_listLogger);
+        services.AddLogging(ConfigureLogging);
 
         var hostEnvironment = new Mock<IHostEnvironment>();
         hostEnvironment.Setup(x => x.EnvironmentName).Returns(Environments.Development);
@@ -67,7 +42,7 @@ public class MediatRServiceCollectionExtensionsTests
         var mediator = _serviceProvider.GetRequiredService<IMediator>();
 
         // Act
-        var response = await mediator.Send(new TestCommand { Input = "Test" });
+        var response = await mediator.Send(new ServiceCollectionTestCommand { Input = "Test" });
 
         // Assert
         response.IsSuccess.ShouldBeTrue();
@@ -83,11 +58,11 @@ public class MediatRServiceCollectionExtensionsTests
         listLogger.Clear();
 
         // Act
-        await mediator.Send(new TestCommand { Input = "Test" });
+        await mediator.Send(new ServiceCollectionTestCommand { Input = "Test" });
 
         // Assert
-        listLogger.Logs.ShouldContain(l => l.Contains("Handling TestCommand"));
-        listLogger.Logs.ShouldContain(l => l.Contains("Handled TestCommand"));
+        listLogger.Logs.ShouldContain(l => l.Contains("Handling ServiceCollectionTestCommand"));
+        listLogger.Logs.ShouldContain(l => l.Contains("Handled ServiceCollectionTestCommand"));
     }
 
     [Test]
@@ -99,34 +74,45 @@ public class MediatRServiceCollectionExtensionsTests
         listLogger.Clear();
 
         // Act
-        await mediator.Send(new TestCommand { Input = "FailRequest" });
+        await mediator.Send(new ServiceCollectionTestCommand { Input = "FailRequest" });
 
         // Assert
-        listLogger.Logs.ShouldContain(l => l.Contains("Handled TestCommand with errors: Simulated Error"));
+        listLogger.Logs.ShouldContain(l => l.Contains("Handled ServiceCollectionTestCommand with errors: Simulated Error"));
     }
 
     [Test]
     public async Task TracingBehavior_ShouldCreateActivity()
     {
-        // Arrange
         var activities = new List<Activity>();
-        using var listener = new ActivityListener
-        {
-            ShouldListenTo = s => s.Name == "Application.Operations",
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
-            ActivityStarted = activities.Add
-        };
+        using var listener = CreateActivityListener(activities);
         ActivitySource.AddActivityListener(listener);
-
         var mediator = _serviceProvider.GetRequiredService<IMediator>();
 
-        // Act
-        await mediator.Send(new TestCommand { Input = "Test" });
+        await mediator.Send(new ServiceCollectionTestCommand { Input = "Test" });
 
-        // Assert
         activities.ShouldNotBeEmpty();
         var activity = activities.Single();
-        activity.OperationName.ShouldBe("Command: TestCommand");
-        activity.GetTagItem("mediatr.request_name").ShouldBe("TestCommand");
+        activity.OperationName.ShouldBe("Command: ServiceCollectionTestCommand");
+        activity.GetTagItem("mediatr.request_name").ShouldBe("ServiceCollectionTestCommand");
+    }
+
+    private void ConfigureLogging(ILoggingBuilder builder)
+    {
+        builder.AddProvider(new ListLoggerProvider(_listLogger));
+    }
+
+    private static ActivityListener CreateActivityListener(List<Activity> activities)
+    {
+        return new ActivityListener
+        {
+            ShouldListenTo = s => s.Name == "Application.Operations",
+            Sample = SampleAllData,
+            ActivityStarted = activities.Add
+        };
+    }
+
+    private static ActivitySamplingResult SampleAllData(ref ActivityCreationOptions<ActivityContext> options)
+    {
+        return ActivitySamplingResult.AllData;
     }
 }

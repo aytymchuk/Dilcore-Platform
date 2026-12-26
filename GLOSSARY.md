@@ -1,0 +1,109 @@
+# Dilcore glossary
+
+Business terms for Dilcore: users, roles, actions, and entities. Technical names, layers, hosts, and test fixtures live in the matching `AGENTS.md` or `.rules/` file. Proposed language from design docs is marked **proposed** and is not current product behavior unless noted.
+
+## People
+
+**User**
+
+A person with a Dilcore account. A user has an email, a name, and an external identity from the sign-in provider. Synonyms: platform user, profile.
+
+**Identity**
+
+The part of Dilcore that owns user accounts, registration, and each user's tenant memberships.
+
+**Identity id**
+
+The sign-in provider's identifier for a user, such as an Auth0 subject. Distinct from Dilcore's own user id.
+
+**Registered user**
+
+A user who has completed registration. Only a registered user can create a tenant.
+
+## Organizations
+
+**Tenant**
+
+A customer organization or workspace. Users create tenants and work inside a current tenant. Synonyms: organization, workspace.
+
+**System name**
+
+The stable tenant identifier, written in lower-kebab-case. Callers use it to name the current tenant.
+
+**Storage identifier**
+
+The immutable tenant key that keeps that tenant's data separate.
+
+**Current tenant**
+
+The tenant a user is acting in for a given request or screen.
+
+## Membership and roles
+
+**Tenant access**
+
+A user's membership in one tenant, including the roles they hold there. Synonym: membership.
+
+**Owner**
+
+The tenant role given to the user who creates a tenant. Owner is the only role assigned today.
+
+**Access Control**
+
+**Proposed** home for membership, roles, invitations, and permissions. Today membership still lives on the user.
+
+**Invitation**
+
+**Proposed** offer for a user to join a tenant. Invitations are not implemented.
+
+**Permission**
+
+**Proposed** named right granted through a role. Permissions are not modeled separately today.
+
+## Schema
+
+**Blueprints**
+
+The tenant's schema: the business object types, fields, and relationships that tenant defines. Synonym: schema.
+
+**Blueprint**
+
+Informal name for a tenant's Blueprints schema. Not a separate stored thing.
+
+**Entity definition**
+
+The schema for one business object type: display name, schema name, fields, tags, whether it is abstract, an optional parent type, and relationships. Synonyms: entity, entity type.
+
+**Field**
+
+A typed member of an entity definition. Object and array fields can contain nested fields.
+
+**Relationship**
+
+A link from one entity definition to another. Cardinality is one-to-one, one-to-many, or many-to-one. Synonyms: reference, entity reference.
+
+**Schema name**
+
+The stable camelCase name of an entity definition or field, generated from the display name. Display names can change; schema names stay the same.
+
+## Actions
+
+**Register**
+
+Create the Dilcore user account for a signed-in person.
+
+**Create tenant**
+
+Create an organization. The creator becomes its owner.
+
+**Select tenant**
+
+Choose the current tenant for later work.
+
+**Define entity**
+
+Create, change, or remove an entity definition in the current tenant.
+
+**Relate entities**
+
+Add or remove a relationship between entity definitions.

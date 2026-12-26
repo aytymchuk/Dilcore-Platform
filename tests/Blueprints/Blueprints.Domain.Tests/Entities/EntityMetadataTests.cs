@@ -1,6 +1,3 @@
-using Dilcore.Blueprints.Domain.Entities;
-using Shouldly;
-
 namespace Dilcore.Blueprints.Domain.Tests.Entities;
 
 public class EntityMetadataTests

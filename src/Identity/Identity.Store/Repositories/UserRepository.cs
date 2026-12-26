@@ -1,7 +1,6 @@
 using AutoMapper;
 using Dilcore.Identity.Core.Abstractions;
 using Dilcore.Identity.Domain;
-using Dilcore.Identity.Store.Entities;
 using Dilcore.MongoDB.Abstractions.Repositories;
 using Dilcore.MongoDB.Abstractions.Results;
 using Dilcore.Results.Abstractions;

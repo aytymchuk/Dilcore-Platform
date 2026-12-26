@@ -1,8 +1,5 @@
 using Dilcore.Authentication.Abstractions;
-using Dilcore.Identity.Actors.Abstractions;
-using Dilcore.MediatR.Abstractions;
 using Dilcore.Results.Abstractions;
-using FluentResults;
 
 namespace Dilcore.Identity.Core.Features.Register;
 
@@ -31,7 +28,11 @@ public sealed class RegisterUserHandler : ICommandHandler<RegisterUserCommand, U
 
         var grain = _grainFactory.GetGrain<IUserGrain>(userContext.Id);
         var result = await grain.RegisterAsync(request.Email, request.FirstName, request.LastName);
+        return MapRegisterResult(result);
+    }
 
+    private static Result<UserResponse> MapRegisterResult(UserCreationResult result)
+    {
         if (!result.IsSuccess)
         {
             return Result.Fail(new ConflictError(result.ErrorMessage ?? "Failed to register user."));

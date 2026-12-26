@@ -1,10 +1,7 @@
 using AutoMapper;
 using Dilcore.Blueprints.Actors.Abstractions;
-using Dilcore.Blueprints.Domain.Entities;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions;
-using Dilcore.MediatR.Abstractions;
 using Dilcore.Results.Abstractions;
-using FluentResults;
 
 namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.AddReference;
 
@@ -23,26 +20,39 @@ public class AddEntityReferenceHandler
     public async Task<Result<EntityDefinition>> Handle(
         AddEntityReferenceCommand request, CancellationToken cancellationToken)
     {
-        var sourceGrain = _grainFactory.GetGrain<IEntityDefinitionGrain>(request.EntityDefinitionId);
-        var targetGrain = _grainFactory.GetGrain<IEntityDefinitionGrain>(request.RelatedEntityDefinitionId);
-
-        // Existence is validated by ValidateReferencedEntityBehavior.
-        var targetDto = await targetGrain.GetAsync();
+        var targetDto = await LoadTargetAsync(request.RelatedEntityDefinitionId);
         if (targetDto is null)
         {
             return Result.Fail<EntityDefinition>(
                 new NotFoundError("Referenced entity definition not found."));
         }
 
-        var grainCommand = new AddEntityReferenceGrainCommand
+        var grainCommand = CreateGrainCommand(request, targetDto.SchemaName);
+        var sourceGrain = _grainFactory.GetGrain<IEntityDefinitionGrain>(request.EntityDefinitionId);
+        var result = await sourceGrain.AddReferenceAsync(grainCommand);
+        return MapAddReferenceResult(result);
+    }
+
+    private Task<EntityDefinitionGrainDto?> LoadTargetAsync(Guid relatedEntityDefinitionId)
+    {
+        return _grainFactory.GetGrain<IEntityDefinitionGrain>(relatedEntityDefinitionId).GetAsync();
+    }
+
+    private static AddEntityReferenceGrainCommand CreateGrainCommand(
+        AddEntityReferenceCommand request,
+        string relatedEntitySchemaName)
+    {
+        return new AddEntityReferenceGrainCommand
         {
             SchemaName = request.SchemaName,
             ReferenceType = request.ReferenceType.ToString(),
             RelatedEntityDefinitionId = request.RelatedEntityDefinitionId,
-            RelatedEntitySchemaName = targetDto.SchemaName
+            RelatedEntitySchemaName = relatedEntitySchemaName
         };
+    }
 
-        var result = await sourceGrain.AddReferenceAsync(grainCommand);
+    private Result<EntityDefinition> MapAddReferenceResult(EntityDefinitionGrainResult result)
+    {
         if (!result.IsSuccess)
         {
             var error = result.ToFluentError(

@@ -17,13 +17,11 @@
                 <MudMenuItem Icon="@Icons.Material.Filled.Person" Disabled="true">Profile</MudMenuItem>
                 <MudMenuItem Icon="@Icons.Material.Filled.Settings" Disabled="true">System Preferences</MudMenuItem>
                 <MudDivider />
-                <MudMenuItem Icon="@Icons.Material.Filled.Logout" Href="@RouteConstants.Identity.Logout">Sign Out</MudMenuItem>
+                <MudMenuItem Icon="@Icons.Material.Filled.Logout" Href="@IdentityRouteConstants.Logout">Sign Out</MudMenuItem>
             </ChildContent>
         </MudMenu>
     </Authorized>
     <NotAuthorized>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="@RouteConstants.Identity.Login">Sign In</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="@IdentityRouteConstants.Login">Sign In</MudButton>
     </NotAuthorized>
 </AuthorizeView>
-
-

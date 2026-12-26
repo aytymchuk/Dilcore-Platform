@@ -1,6 +1,5 @@
 using Dilcore.Identity.Contracts.Profile;
 using Dilcore.Identity.Contracts.Register;
-using Refit;
 
 namespace Dilcore.WebApi.Client.Clients;
 

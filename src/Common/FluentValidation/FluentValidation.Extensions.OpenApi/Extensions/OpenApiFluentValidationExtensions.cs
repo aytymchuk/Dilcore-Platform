@@ -1,5 +1,3 @@
-using Microsoft.AspNetCore.OpenApi;
-
 namespace Dilcore.FluentValidation.Extensions.OpenApi.Extensions;
 
 /// <summary>

@@ -12,9 +12,13 @@ var app = builder.Build();
 var logger = app.Services.GetRequiredService<ILogger<Program>>();
 var lifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
 
-lifetime.ApplicationStarted.Register(() => logger.LogApplicationStarted());
-lifetime.ApplicationStopping.Register(() => logger.LogApplicationStopping());
-lifetime.ApplicationStopped.Register(() => logger.LogApplicationStopped());
+lifetime.ApplicationStarted.Register(LogStarted);
+lifetime.ApplicationStopping.Register(LogStopping);
+lifetime.ApplicationStopped.Register(LogStopped);
+
+void LogStarted() => logger.LogApplicationStarted();
+void LogStopping() => logger.LogApplicationStopping();
+void LogStopped() => logger.LogApplicationStopped();
 
 logger.LogStartingApplication();
 

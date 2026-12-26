@@ -21,68 +21,71 @@ public class UserClaimsTransformation(
 
     public async Task<ClaimsPrincipal> TransformAsync(ClaimsPrincipal principal)
     {
-        // Skip if not authenticated or no subject/user ID
-        if (principal.Identity?.IsAuthenticated != true)
-        {
-            return principal;
-        }
-
-        var userId = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value
-                     ?? principal.FindFirst(UserConstants.SubjectClaimType)?.Value
-                     ?? principal.FindFirst(UserConstants.UserIdClaimType)?.Value;
-
-        if (string.IsNullOrEmpty(userId))
-        {
-            return principal;
-        }
-
-        // Avoid infinite recursion by checking a dedicated marker claim
-        if (principal.HasClaim(c => c.Type == TransformationMarkerClaim))
+        if (!ShouldTransform(principal, out var userId))
         {
             return principal;
         }
 
         try
         {
-            // Clone the principal to avoid modifying the original one which might be cached
-            var clonedPrincipal = principal.Clone();
-            var clonedIdentity = clonedPrincipal.Identity as ClaimsIdentity;
-
-            if (clonedIdentity == null)
-            {
-                return principal;
-            }
-
-            // Mark that we have processed this principal
-            clonedIdentity.AddClaim(new Claim(TransformationMarkerClaim, "true"));
-
-            var userGrain = clusterClient.GetGrain<IUserGrain>(userId);
-
-            // Get user profile and tenants
-            var userProfile = await userGrain.GetProfileAsync();
-            var tenantAccessList = await userGrain.GetTenantsAsync();
-            var tenantIds = tenantAccessList.Select(t => t.TenantId).ToHashSet();
-
-            // Add user profile claims if available
-            AddProfileClaims(clonedIdentity, userProfile);
-
-            // Add tenants claim
-            AddTenantClaims(clonedIdentity, tenantIds);
-
-            // If we have a current tenant context, add roles for THAT tenant
-            AddTenantRoleClaims(clonedIdentity, userId, tenantAccessList, tenantContextResolver);
-
-            logger.LogTenantsAdded(userId, tenantIds.Count);
-
-            return clonedPrincipal;
+            return await EnrichPrincipalAsync(principal, userId);
         }
         catch (Exception ex)
         {
             logger.LogTransformationError(ex, userId);
-            // Return original principal on error to allow request to proceed (potentially unauthorized)
-            // rather than crushing the request pipeline
             return principal;
         }
+    }
+
+    private static bool ShouldTransform(ClaimsPrincipal principal, out string userId)
+    {
+        userId = string.Empty;
+        if (principal.Identity?.IsAuthenticated != true)
+        {
+            return false;
+        }
+
+        userId = ResolveUserId(principal) ?? string.Empty;
+        if (string.IsNullOrEmpty(userId))
+        {
+            return false;
+        }
+
+        return !principal.HasClaim(claim => claim.Type == TransformationMarkerClaim);
+    }
+
+    private static string? ResolveUserId(ClaimsPrincipal principal)
+    {
+        return principal.FindFirst(ClaimTypes.NameIdentifier)?.Value
+            ?? principal.FindFirst(UserConstants.SubjectClaimType)?.Value
+            ?? principal.FindFirst(UserConstants.UserIdClaimType)?.Value;
+    }
+
+    private async Task<ClaimsPrincipal> EnrichPrincipalAsync(ClaimsPrincipal principal, string userId)
+    {
+        var clonedPrincipal = principal.Clone();
+        var clonedIdentity = clonedPrincipal.Identity as ClaimsIdentity;
+        if (clonedIdentity == null)
+        {
+            return principal;
+        }
+
+        clonedIdentity.AddClaim(new Claim(TransformationMarkerClaim, "true"));
+        await AddGrainClaimsAsync(clonedIdentity, userId);
+        return clonedPrincipal;
+    }
+
+    private async Task AddGrainClaimsAsync(ClaimsIdentity clonedIdentity, string userId)
+    {
+        var userGrain = clusterClient.GetGrain<IUserGrain>(userId);
+        var userProfile = await userGrain.GetProfileAsync();
+        var tenantAccessList = await userGrain.GetTenantsAsync();
+        var tenantIds = tenantAccessList.Select(GetTenantId).ToHashSet();
+
+        AddProfileClaims(clonedIdentity, userProfile);
+        AddTenantClaims(clonedIdentity, tenantIds);
+        AddTenantRoleClaims(clonedIdentity, userId, tenantAccessList);
+        logger.LogTenantsAdded(userId, tenantIds.Count);
     }
 
     private static void AddProfileClaims(ClaimsIdentity identity, UserResponse? userProfile)
@@ -92,20 +95,42 @@ public class UserClaimsTransformation(
             return;
         }
 
-        if (!string.IsNullOrEmpty(userProfile.Email) && !identity.HasClaim(c => c.Type == ClaimTypes.Email))
+        AddEmailClaim(identity, userProfile);
+        AddNameClaim(identity, userProfile);
+    }
+
+    private static void AddEmailClaim(ClaimsIdentity identity, UserResponse userProfile)
+    {
+        var hasEmail = !string.IsNullOrEmpty(userProfile.Email);
+        var missingEmailClaim = !identity.HasClaim(claim => claim.Type == ClaimTypes.Email);
+        if (hasEmail && missingEmailClaim)
         {
-            // Add standard email claim
             identity.AddClaim(new Claim(ClaimTypes.Email, userProfile.Email));
         }
+    }
 
-        if (!string.IsNullOrEmpty(userProfile.FirstName) || !string.IsNullOrEmpty(userProfile.LastName))
+    private static void AddNameClaim(ClaimsIdentity identity, UserResponse userProfile)
+    {
+        if (!HasNameParts(userProfile))
         {
-            var name = $"{userProfile.FirstName} {userProfile.LastName}".Trim();
-            if (!string.IsNullOrEmpty(name) && !identity.HasClaim(c => c.Type == ClaimTypes.Name))
-            {
-                // Add standard name claim
-                identity.AddClaim(new Claim(ClaimTypes.Name, name));
-            }
+            return;
+        }
+
+        TryAddNameClaim(identity, userProfile);
+    }
+
+    private static bool HasNameParts(UserResponse userProfile)
+    {
+        return !string.IsNullOrEmpty(userProfile.FirstName) || !string.IsNullOrEmpty(userProfile.LastName);
+    }
+
+    private static void TryAddNameClaim(ClaimsIdentity identity, UserResponse userProfile)
+    {
+        var name = $"{userProfile.FirstName} {userProfile.LastName}".Trim();
+        var canAddName = !string.IsNullOrEmpty(name) && !identity.HasClaim(claim => claim.Type == ClaimTypes.Name);
+        if (canAddName)
+        {
+            identity.AddClaim(new Claim(ClaimTypes.Name, name));
         }
     }
 
@@ -113,37 +138,96 @@ public class UserClaimsTransformation(
     {
         foreach (var tenantId in tenantIds)
         {
-            if (!identity.HasClaim(c => c.Type == UserConstants.TenantsClaimType && c.Value == tenantId))
-            {
-                identity.AddClaim(new Claim(UserConstants.TenantsClaimType, tenantId));
-            }
+            AddTenantClaim(identity, tenantId);
         }
+    }
+
+    private static void AddTenantClaim(ClaimsIdentity identity, string tenantId)
+    {
+        if (identity.HasClaim(claim => claim.Type == UserConstants.TenantsClaimType && claim.Value == tenantId))
+        {
+            return;
+        }
+
+        identity.AddClaim(new Claim(UserConstants.TenantsClaimType, tenantId));
     }
 
     private void AddTenantRoleClaims(
         ClaimsIdentity identity,
         string userId,
-        IReadOnlyList<TenantAccess> tenantAccessList,
-        ITenantContextResolver tenantContextResolver)
+        IReadOnlyList<TenantAccess> tenantAccessList)
     {
-        if (tenantContextResolver.TryResolve(out var tenantContext) &&
-            tenantContext != null &&
-            tenantContext.Id != Guid.Empty &&
-            !string.IsNullOrEmpty(tenantContext.Name))
+        if (!TryGetActiveTenantName(out var tenantName))
         {
-            // Find access record for current tenant
-            var currentTenantAccess = tenantAccessList
-                .FirstOrDefault(t => t.TenantId.Equals(tenantContext.Name, StringComparison.OrdinalIgnoreCase));
+            return;
+        }
 
-            if (currentTenantAccess != null)
-            {
-                foreach (var role in currentTenantAccess.Roles)
-                {
-                    identity.AddClaim(new Claim(ClaimTypes.Role, role));
-                }
+        AddRolesForTenant(identity, userId, tenantAccessList, tenantName);
+    }
 
-                logger.LogRolesAdded(userId, tenantContext.Name ?? "unknown", currentTenantAccess.Roles.Count);
-            }
+    private bool TryGetActiveTenantName(out string tenantName)
+    {
+        tenantName = string.Empty;
+        if (!tenantContextResolver.TryResolve(out var tenantContext))
+        {
+            return false;
+        }
+
+        return HasUsableTenantContext(tenantContext, out tenantName);
+    }
+
+    private static bool HasUsableTenantContext(ITenantContext? tenantContext, out string tenantName)
+    {
+        tenantName = string.Empty;
+        if (tenantContext == null)
+        {
+            return false;
+        }
+
+        return TryReadTenantName(tenantContext, out tenantName);
+    }
+
+    private static bool TryReadTenantName(ITenantContext tenantContext, out string tenantName)
+    {
+        tenantName = string.Empty;
+        if (tenantContext.Id == Guid.Empty)
+        {
+            return false;
+        }
+
+        if (string.IsNullOrEmpty(tenantContext.Name))
+        {
+            return false;
+        }
+
+        tenantName = tenantContext.Name;
+        return true;
+    }
+
+    private void AddRolesForTenant(
+        ClaimsIdentity identity,
+        string userId,
+        IReadOnlyList<TenantAccess> tenantAccessList,
+        string tenantName)
+    {
+        var currentTenantAccess = tenantAccessList
+            .FirstOrDefault(access => access.TenantId.Equals(tenantName, StringComparison.OrdinalIgnoreCase));
+        if (currentTenantAccess == null)
+        {
+            return;
+        }
+
+        AddRoleClaims(identity, currentTenantAccess.Roles);
+        logger.LogRolesAdded(userId, tenantName, currentTenantAccess.Roles.Count);
+    }
+
+    private static string GetTenantId(TenantAccess tenant) => tenant.TenantId;
+
+    private static void AddRoleClaims(ClaimsIdentity identity, IEnumerable<string> roles)
+    {
+        foreach (var role in roles)
+        {
+            identity.AddClaim(new Claim(ClaimTypes.Role, role));
         }
     }
 }

@@ -1,4 +1,3 @@
-using Dilcore.MultiTenant.Abstractions;
 using Finbuckle.MultiTenant.AspNetCore.Extensions;
 using Microsoft.AspNetCore.Http;
 

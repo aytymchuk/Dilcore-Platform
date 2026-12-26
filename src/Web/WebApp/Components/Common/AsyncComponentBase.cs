@@ -31,23 +31,32 @@ public abstract class AsyncComponentBase : ComponentBase
     {
         try
         {
-            var incrementResult = Interlocked.Increment(ref _busyCount);
-            // Trigger UI update when ensuring busy state starts
-            if (incrementResult == 1)
-            {
-                await InvokeAsync(StateHasChanged);
-            }
-
+            await BeginBusyAsync();
             await action();
         }
         finally
         {
-            var decrementResult = Interlocked.Decrement(ref _busyCount);
-            // Trigger UI update when busy state ends
-            if (decrementResult == 0)
-            {
-                await InvokeAsync(StateHasChanged);
-            }
+            await EndBusyAsync();
+        }
+    }
+
+    private async Task BeginBusyAsync()
+    {
+        var incrementResult = Interlocked.Increment(ref _busyCount);
+        // Trigger UI update when ensuring busy state starts
+        if (incrementResult == 1)
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task EndBusyAsync()
+    {
+        var decrementResult = Interlocked.Decrement(ref _busyCount);
+        // Trigger UI update when busy state ends
+        if (decrementResult == 0)
+        {
+            await InvokeAsync(StateHasChanged);
         }
     }
 
@@ -56,26 +65,53 @@ public abstract class AsyncComponentBase : ComponentBase
     /// </summary>
     protected async Task ExecuteAsync(Func<Task> action, string? loadingText = null)
     {
-        if (IsBusy) return;
+        if (IsBusy)
+        {
+            return;
+        }
 
         var message = loadingText ?? "Loading...";
 
         try
         {
-            IsBusy = true;
-            if (LoadingService != null)
-            {
-                LoadingService.Show(message);
-            }
+            BeginLoading(message);
             await action();
         }
         finally
         {
-            if (LoadingService != null)
-            {
-                LoadingService.Hide(message);
-            }
-            IsBusy = false;
+            EndLoading(message);
         }
+    }
+
+    private void BeginLoading(string message)
+    {
+        IsBusy = true;
+        ShowLoading(message);
+    }
+
+    private void ShowLoading(string message)
+    {
+        if (LoadingService is null)
+        {
+            return;
+        }
+
+        LoadingService.Show(message);
+    }
+
+    private void EndLoading(string message)
+    {
+        HideLoading(message);
+        IsBusy = false;
+    }
+
+    private void HideLoading(string message)
+    {
+        if (LoadingService is null)
+        {
+            return;
+        }
+
+        LoadingService.Hide(message);
     }
 }

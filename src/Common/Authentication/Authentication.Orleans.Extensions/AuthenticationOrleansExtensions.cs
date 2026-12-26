@@ -1,4 +1,3 @@
-using Dilcore.Authentication.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -18,18 +17,7 @@ public static class AuthenticationOrleansExtensions
     public static ISiloBuilder AddOrleansUserContext(this ISiloBuilder builder)
     {
         // Register the Orleans user context provider
-        builder.ConfigureServices(services =>
-        {
-            // Register user context provider (singleton, higher priority than HTTP provider)
-            services.AddUserContextProvider<OrleansUserContextProvider>();
-
-            // Register IUserContext to resolve from the accessor from within Grains
-            services.AddScoped<IUserContext>(sp =>
-            {
-                var resolver = sp.GetRequiredService<IUserContextResolver>();
-                return resolver.TryResolve(out var userContext) ? userContext! : UserContext.Empty;
-            });
-        });
+        builder.ConfigureServices(RegisterUserContextServices);
 
         // Register incoming grain call filter to extract user context
         builder.AddIncomingGrainCallFilter<UserIncomingGrainCallFilter>();
@@ -51,5 +39,20 @@ public static class AuthenticationOrleansExtensions
     {
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IUserContextProvider, TProvider>());
         return services;
+    }
+
+    private static void RegisterUserContextServices(IServiceCollection services)
+    {
+        // Register user context provider (singleton, higher priority than HTTP provider)
+        services.AddUserContextProvider<OrleansUserContextProvider>();
+
+        // Register IUserContext to resolve from the accessor from within Grains
+        services.AddScoped<IUserContext>(ResolveUserContext);
+    }
+
+    private static IUserContext ResolveUserContext(IServiceProvider serviceProvider)
+    {
+        var resolver = serviceProvider.GetRequiredService<IUserContextResolver>();
+        return resolver.TryResolve(out var userContext) ? userContext! : UserContext.Empty;
     }
 }

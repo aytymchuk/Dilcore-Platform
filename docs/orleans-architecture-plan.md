@@ -336,20 +336,20 @@ public class UserGrain : TenantGrainBase, IUserGrain
     protected override string ExtractTenantIdFromKey()
     {
         var key = this.GetPrimaryKeyString();
-        
+
         if (string.IsNullOrEmpty(key))
         {
              throw new InvalidOperationException("Grain primary key cannot be null or empty.");
         }
 
         var parts = key.Split('_', 2);
-        
+
         if (parts.Length != 2)
         {
             throw new InvalidOperationException(
                 $"Invalid grain key format: '{key}'. Expected 'tenantId_entityId'.");
         }
-        
+
         return parts[0];
     }
 

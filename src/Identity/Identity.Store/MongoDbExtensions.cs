@@ -1,4 +1,3 @@
-using Dilcore.Identity.Store.Entities;
 using Dilcore.MongoDB.Abstractions;
 using Dilcore.MongoDB.DependencyInjection;
 using MongoDB.Driver;
@@ -28,43 +27,53 @@ public static class MongoDbExtensions
     /// <returns>The builder for chaining.</returns>
     public static IMongoDbBuilder AddIdentityDatabase(this IMongoDbBuilder builder, string clusterName)
     {
-        builder.AddDatabase(DatabaseName, database =>
+        builder.AddDatabase(DatabaseName, ConfigureDatabase);
+
+        void ConfigureDatabase(IMongoDatabaseBuilder database)
         {
             database.OnCluster(clusterName);
-            database.AddDocumentBinding<UserDocument>(UsersCollectionName, binding =>
-            {
-                binding.WithCollectionName(UsersCollectionName);
-                binding.WithGuidIdGeneration(GuidIdGenerationStrategy.SequentialVersion7);
-                binding.WithSoftDelete();
-                binding.WithIndexes(CreateIndexes());
-            });
-        });
+            database.AddDocumentBinding<UserDocument>(UsersCollectionName, ConfigureBinding);
+        }
+
+        static void ConfigureBinding(IMongoDocumentBindingBuilder<UserDocument> binding)
+        {
+            binding.WithCollectionName(UsersCollectionName);
+            binding.WithGuidIdGeneration(GuidIdGenerationStrategy.SequentialVersion7);
+            binding.WithSoftDelete();
+            binding.WithIndexes(CreateIndexes());
+        }
 
         return builder;
     }
 
     internal static CreateIndexModel<UserDocument>[] CreateIndexes()
     {
-        return
-        [
-            new CreateIndexModel<UserDocument>(
-                Builders<UserDocument>.IndexKeys.Ascending(x => x.IdentityId),
-                new CreateIndexOptions<UserDocument>
-                {
-                    Name = "users_identity_id",
-                    Unique = true,
-                    PartialFilterExpression = Builders<UserDocument>.Filter.Eq(x => x.IsDeleted, false)
-                }),
-            new CreateIndexModel<UserDocument>(
-                Builders<UserDocument>.IndexKeys.Ascending(x => x.Email),
-                new CreateIndexOptions<UserDocument>
-                {
-                    Name = "users_email",
-                    Unique = true,
-                    Collation = new Collation("en", strength: CollationStrength.Secondary),
-                    PartialFilterExpression = Builders<UserDocument>.Filter.Eq(x => x.IsDeleted, false)
-                })
-        ];
+        return [CreateIdentityIdIndex(), CreateEmailIndex()];
+    }
+
+    private static CreateIndexModel<UserDocument> CreateIdentityIdIndex()
+    {
+        return new CreateIndexModel<UserDocument>(
+            Builders<UserDocument>.IndexKeys.Ascending(x => x.IdentityId),
+            new CreateIndexOptions<UserDocument>
+            {
+                Name = "users_identity_id",
+                Unique = true,
+                PartialFilterExpression = Builders<UserDocument>.Filter.Eq(x => x.IsDeleted, false)
+            });
+    }
+
+    private static CreateIndexModel<UserDocument> CreateEmailIndex()
+    {
+        return new CreateIndexModel<UserDocument>(
+            Builders<UserDocument>.IndexKeys.Ascending(x => x.Email),
+            new CreateIndexOptions<UserDocument>
+            {
+                Name = "users_email",
+                Unique = true,
+                Collation = new Collation("en", strength: CollationStrength.Secondary),
+                PartialFilterExpression = Builders<UserDocument>.Filter.Eq(x => x.IsDeleted, false)
+            });
     }
 
     /// <summary>

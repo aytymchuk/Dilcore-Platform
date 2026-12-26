@@ -11,8 +11,3 @@ public sealed class OpenApiSettings
 
     public Action<OpenApiOptions>? ConfigureOptions { get; set; }
 }
-
-public sealed class OpenApiAuthenticationSettings
-{
-    public string? Domain { get; set; }
-}

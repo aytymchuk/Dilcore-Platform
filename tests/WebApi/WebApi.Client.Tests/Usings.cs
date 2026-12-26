@@ -1,0 +1,10 @@
+global using System.Net;
+global using System.Text.Json;
+global using Dilcore.Identity.Contracts.Profile;
+global using Dilcore.Identity.Contracts.Register;
+global using Dilcore.Results.Abstractions;
+global using Dilcore.WebApi.Client.Clients;
+global using Dilcore.WebApi.Client.Errors;
+global using Dilcore.WebApi.Client.Extensions;
+global using RichardSzalay.MockHttp;
+global using Shouldly;

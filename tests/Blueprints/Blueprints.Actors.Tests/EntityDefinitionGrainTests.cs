@@ -1,4 +1,3 @@
-using Dilcore.Blueprints.Actors.Abstractions;
 using Orleans.TestingHost;
 using Shouldly;
 
@@ -24,27 +23,7 @@ public class EntityDefinitionGrainTests
     }
 
     private IEntityDefinitionGrain GetGrain() =>
-        Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(Guid.CreateVersion7());
-
-    private static CreateEntityDefinitionGrainCommand CreateCommand(
-        string displayName = "Customer Profile",
-        string? description = "Stores customer data",
-        bool isAbstract = false,
-        Guid? extendsEntityId = null,
-        FieldDefinitionGrainDto[]? fields = null,
-        string[]? tags = null,
-        EntityReferenceGrainParameter[]? references = null,
-        string? schemaName = null) => new()
-    {
-        DisplayName = displayName,
-        Description = description,
-        IsAbstract = isAbstract,
-        ExtendsEntityId = extendsEntityId,
-        Fields = fields ?? [],
-        Tags = tags ?? [],
-        References = references ?? [],
-        SchemaName = schemaName
-    };
+        EntityDefinitionGrainSetup.GetGrain(Cluster);
 
     #region CreateAsync
 
@@ -52,31 +31,20 @@ public class EntityDefinitionGrainTests
     public async Task CreateAsync_ShouldSucceed_WhenGrainIsNew()
     {
         var grain = GetGrain();
-        var command = CreateCommand();
+        var command = EntityDefinitionGrainCommands.Create();
 
         var result = await grain.CreateAsync(command);
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Entity.ShouldNotBeNull();
-        result.Entity.DisplayName.ShouldBe("Customer Profile");
-        result.Entity.SchemaName.ShouldBe("customerProfile");
-        result.Entity.Description.ShouldBe("Stores customer data");
-        result.Entity.IsAbstract.ShouldBeFalse();
-        result.Entity.ExtendsEntityId.ShouldBeNull();
-        result.Entity.Fields.ShouldBeEmpty();
-        result.Entity.Tags.ShouldBeEmpty();
-        result.Entity.Id.ShouldNotBe(Guid.Empty);
-        result.Entity.CreatedAt.ShouldBeGreaterThan(DateTime.MinValue);
-        result.Entity.UpdatedAt.ShouldBe(result.Entity.CreatedAt);
+        EntityDefinitionGrainAssertions.AssertCreatedCustomerProfile(result);
     }
 
     [Test]
     public async Task CreateAsync_ShouldFail_WhenAlreadyExists()
     {
         var grain = GetGrain();
-        await grain.CreateAsync(CreateCommand());
+        await grain.CreateAsync(EntityDefinitionGrainCommands.Create());
 
-        var result = await grain.CreateAsync(CreateCommand(displayName: "Another Name"));
+        var result = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "Another Name"));
 
         result.IsSuccess.ShouldBeFalse();
         result.ErrorMessage.ShouldNotBeNullOrEmpty();
@@ -89,13 +57,9 @@ public class EntityDefinitionGrainTests
     {
         var grain = GetGrain();
 
-        var result = await grain.CreateAsync(CreateCommand(displayName: "!!!"));
+        var result = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "!!!"));
 
-        result.IsSuccess.ShouldBeFalse();
-        result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.ValidationErrorCode);
-        result.ErrorMessage.ShouldNotBeNullOrEmpty();
-        result.ErrorMessage!.ShouldContain("alphanumeric");
-        result.Entity.ShouldBeNull();
+        EntityDefinitionGrainAssertions.AssertValidationFailure(result, "alphanumeric");
     }
 
     [Test]
@@ -103,7 +67,7 @@ public class EntityDefinitionGrainTests
     {
         var grain = GetGrain();
 
-        var result = await grain.CreateAsync(CreateCommand(displayName: "Valid Name") with { SchemaName = "---" });
+        var result = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "Valid Name") with { SchemaName = "---" });
 
         result.IsSuccess.ShouldBeFalse();
         result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.ValidationErrorCode);
@@ -116,14 +80,11 @@ public class EntityDefinitionGrainTests
     {
         var grain = GetGrain();
 
-        var result = await grain.CreateAsync(CreateCommand(
+        var result = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(
             displayName: "Valid Entity",
-            fields: [new() { SchemaName = "---", DisplayName = "Some Field", Type = "String" }]));
+            fields: [Field("---", "Some Field")]));
 
-        result.IsSuccess.ShouldBeFalse();
-        result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.ValidationErrorCode);
-        result.ErrorMessage!.ShouldContain("alphanumeric");
-        result.Entity.ShouldBeNull();
+        EntityDefinitionGrainAssertions.AssertValidationFailure(result, "alphanumeric");
     }
 
     [Test]
@@ -131,7 +92,7 @@ public class EntityDefinitionGrainTests
     {
         var grain = GetGrain();
 
-        var result = await grain.CreateAsync(CreateCommand(displayName: "Type"));
+        var result = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "Type"));
 
         result.IsSuccess.ShouldBeFalse();
         result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.ValidationErrorCode);
@@ -144,7 +105,7 @@ public class EntityDefinitionGrainTests
     {
         var grain = GetGrain();
 
-        var result = await grain.CreateAsync(CreateCommand(displayName: "123 Entity"));
+        var result = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "123 Entity"));
 
         result.IsSuccess.ShouldBeFalse();
         result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.ValidationErrorCode);
@@ -157,7 +118,7 @@ public class EntityDefinitionGrainTests
     {
         var grain = GetGrain();
 
-        var result = await grain.CreateAsync(CreateCommand(displayName: "  Order  Line Item! "));
+        var result = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "  Order  Line Item! "));
 
         result.IsSuccess.ShouldBeTrue();
         result.Entity!.SchemaName.ShouldBe("orderLineItem");
@@ -168,53 +129,11 @@ public class EntityDefinitionGrainTests
     {
         var grain = GetGrain();
         var extendsId = Guid.CreateVersion7();
-        var fields = new FieldDefinitionGrainDto[]
-        {
-            new()
-            {
-                SchemaName = "",
-                DisplayName = "First Name",
-                Type = "String"
-            },
-            new()
-            {
-                SchemaName = "",
-                DisplayName = "Address",
-                Type = "Object",
-                Fields =
-                [
-                    new FieldDefinitionGrainDto
-                    {
-                        SchemaName = "",
-                        DisplayName = "Street",
-                        Type = "String"
-                    }
-                ]
-            }
-        };
-        string[] tags = ["crm", "core"];
 
-        var result = await grain.CreateAsync(CreateCommand(
-            displayName: "Contact",
-            description: "A contact entity",
-            isAbstract: true,
-            extendsEntityId: extendsId,
-            fields: fields,
-            tags: tags));
+        var result = await grain.CreateAsync(CreateContactCommand(extendsId));
 
         result.IsSuccess.ShouldBeTrue();
-        var entity = result.Entity!;
-        entity.IsAbstract.ShouldBeTrue();
-        entity.ExtendsEntityId.ShouldBe(extendsId);
-        entity.Fields.Length.ShouldBe(2);
-        entity.Fields[0].SchemaName.ShouldBe("firstName");
-        entity.Fields[1].SchemaName.ShouldBe("address");
-        entity.Fields[1].Fields.ShouldNotBeNull();
-        entity.Fields[1].Fields!.Length.ShouldBe(1);
-        entity.Fields[1].Fields![0].SchemaName.ShouldBe("street");
-        entity.Tags.Length.ShouldBe(2);
-        entity.Tags.ShouldContain("crm");
-        entity.Tags.ShouldContain("core");
+        EntityDefinitionGrainAssertions.AssertPreservedContact(result.Entity!, extendsId);
     }
 
     [Test]
@@ -222,13 +141,9 @@ public class EntityDefinitionGrainTests
     {
         var grain = GetGrain();
 
-        var result = await grain.CreateAsync(CreateCommand(
+        var result = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(
             displayName: "DupCreateTest",
-            fields:
-            [
-                new() { SchemaName = "", DisplayName = "Same Name", Type = "String" },
-                new() { SchemaName = "", DisplayName = "Same Name", Type = "Number" }
-            ]));
+            fields: [Field("", "Same Name"), Field("", "Same Name", "Number")]));
 
         result.IsSuccess.ShouldBeFalse();
         result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.ValidationErrorCode);
@@ -240,13 +155,9 @@ public class EntityDefinitionGrainTests
     {
         var grain = GetGrain();
 
-        var result = await grain.CreateAsync(CreateCommand(
+        var result = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(
             displayName: "CaseInsensitiveDupTest",
-            fields:
-            [
-                new() { SchemaName = "fieldA", DisplayName = "Field A", Type = "String" },
-                new() { SchemaName = "FIELDA", DisplayName = "Field A Again", Type = "Number" }
-            ]));
+            fields: [Field("fieldA", "Field A"), Field("FIELDA", "Field A Again", "Number")]));
 
         result.IsSuccess.ShouldBeFalse();
         result.ErrorMessage!.ShouldContain("Duplicate field schema name 'FIELDA'");
@@ -256,7 +167,7 @@ public class EntityDefinitionGrainTests
     public async Task CreateAsync_ShouldPreserveExplicitSchemaName()
     {
         var grain = GetGrain();
-        var command = CreateCommand(displayName: "Ignore Me") with { SchemaName = "explicitName" };
+        var command = EntityDefinitionGrainCommands.Create(displayName: "Ignore Me") with { SchemaName = "explicitName" };
 
         var result = await grain.CreateAsync(command);
 
@@ -268,12 +179,9 @@ public class EntityDefinitionGrainTests
     public async Task CreateAsync_ShouldPreserveExplicitFieldSchemaNames()
     {
         var grain = GetGrain();
-        var result = await grain.CreateAsync(CreateCommand(
+        var result = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(
             displayName: "FieldPreserveTest",
-            fields:
-            [
-                new() { SchemaName = "customField", DisplayName = "Some Display", Type = "String" }
-            ]));
+            fields: [Field("customField", "Some Display")]));
 
         result.IsSuccess.ShouldBeTrue();
         result.Entity!.Fields[0].SchemaName.ShouldBe("customField");
@@ -284,9 +192,9 @@ public class EntityDefinitionGrainTests
     {
         var grain = GetGrain();
 
-        var result = await grain.CreateAsync(CreateCommand(
+        var result = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(
             displayName: "ReservedTest",
-            fields: [new() { SchemaName = "createdAt", DisplayName = "Created At", Type = "DateTime" }]));
+            fields: [Field("createdAt", "Created At", "DateTime")]));
 
         result.IsSuccess.ShouldBeFalse();
         result.ErrorMessage!.ShouldContain("Field schema name 'createdAt' is reserved.");
@@ -295,38 +203,15 @@ public class EntityDefinitionGrainTests
     [Test]
     public async Task CreateAsync_WithReferences_ShouldStoreReverseReferences_WithCorrectTypeAndSchemaName()
     {
-        var targetId = Guid.CreateVersion7();
-        var targetGrain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(targetId);
-        await targetGrain.CreateAsync(CreateCommand(displayName: "Customer"));
+        var (sourceGrain, targetGrain, sourceId, targetId) =
+            await CreateOrderCustomerPairAsync();
 
-        var sourceId = Guid.CreateVersion7();
-        var sourceGrain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(sourceId);
-        var result = await sourceGrain.CreateAsync(CreateCommand(
-            displayName: "Order",
-            schemaName: "order",
-            references:
-            [
-                new EntityReferenceGrainParameter
-                {
-                    SchemaName = "customer",
-                    ReferenceType = "OneToMany",
-                    RelatedEntityDefinitionId = targetId
-                }
-            ]));
+        var result = await sourceGrain.CreateAsync(CreateOrderWithCustomerReference(targetId));
 
         result.IsSuccess.ShouldBeTrue();
-        result.Entity!.References.Length.ShouldBe(1);
-        result.Entity.References[0].SchemaName.ShouldBe("customer");
-        result.Entity.References[0].ReferenceType.ShouldBe("OneToMany");
-        result.Entity.References[0].RelatedEntityDefinitionId.ShouldBe(targetId);
-
-        var targetDto = await targetGrain.GetAsync();
-        targetDto.ShouldNotBeNull();
-        targetDto.References.Length.ShouldBe(1);
-        targetDto.References[0].SchemaName.ShouldBe("order");
-        targetDto.References[0].ReferenceType.ShouldBe("ManyToOne");
-        targetDto.References[0].RelatedEntityDefinitionId.ShouldBe(sourceId);
-        targetDto.References[0].RelatedEntitySchemaName.ShouldBe("order");
+        EntityDefinitionGrainAssertions.AssertForwardCustomerReference(result.Entity!, targetId);
+        EntityDefinitionGrainAssertions.AssertReverseReference(
+            await targetGrain.GetAsync(), "order", "ManyToOne", sourceId, "order");
     }
 
     #endregion
@@ -347,7 +232,7 @@ public class EntityDefinitionGrainTests
     public async Task GetAsync_ShouldReturnDto_WhenExists()
     {
         var grain = GetGrain();
-        var createResult = await grain.CreateAsync(CreateCommand(displayName: "Invoice"));
+        var createResult = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "Invoice"));
 
         var result = await grain.GetAsync();
 
@@ -361,10 +246,10 @@ public class EntityDefinitionGrainTests
     public async Task GetAsync_ShouldPersistState_AcrossGrainReferences()
     {
         var grainId = Guid.CreateVersion7();
-        var grain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(grainId);
-        await grain.CreateAsync(CreateCommand(displayName: "Product"));
+        var grain = EntityDefinitionGrainSetup.GetGrain(Cluster, grainId);
+        await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "Product"));
 
-        var newRef = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(grainId);
+        var newRef = EntityDefinitionGrainSetup.GetGrain(Cluster, grainId);
         var result = await newRef.GetAsync();
 
         result.ShouldNotBeNull();
@@ -394,7 +279,7 @@ public class EntityDefinitionGrainTests
     public async Task UpdateAsync_ShouldFail_WhenETagMismatch()
     {
         var grain = GetGrain();
-        var createResult = await grain.CreateAsync(CreateCommand());
+        var createResult = await grain.CreateAsync(EntityDefinitionGrainCommands.Create());
 
         var result = await grain.UpdateAsync(new UpdateEntityDefinitionGrainCommand
         {
@@ -411,44 +296,19 @@ public class EntityDefinitionGrainTests
     public async Task UpdateAsync_ShouldUpdateAllProperties()
     {
         var grain = GetGrain();
-        var createResult = await grain.CreateAsync(CreateCommand(displayName: "Old Name"));
-        var newFields = new FieldDefinitionGrainDto[]
-        {
-            new()
-            {
-                SchemaName = "",
-                DisplayName = "Email",
-                Type = "String"
-            }
-        };
+        var createResult = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "Old Name"));
 
-        var result = await grain.UpdateAsync(new UpdateEntityDefinitionGrainCommand
-        {
-            ETag = createResult.Entity!.ETag,
-            DisplayName = "New Name",
-            Description = "Updated description",
-            IsAbstract = true,
-            Fields = newFields,
-            Tags = ["updated"]
-        });
+        var result = await grain.UpdateAsync(CreateFullUpdateCommand(createResult.Entity!.ETag));
 
         result.IsSuccess.ShouldBeTrue();
-        var entity = result.Entity!;
-        entity.Id.ShouldBe(createResult.Entity!.Id);
-        entity.DisplayName.ShouldBe("New Name");
-        entity.SchemaName.ShouldBe("oldName");
-        entity.Description.ShouldBe("Updated description");
-        entity.IsAbstract.ShouldBeTrue();
-        entity.Fields.Length.ShouldBe(1);
-        entity.Fields[0].SchemaName.ShouldBe("email");
-        entity.Tags.ShouldContain("updated");
+        EntityDefinitionGrainAssertions.AssertUpdatedAllProperties(result.Entity!, createResult.Entity!.Id);
     }
 
     [Test]
     public async Task UpdateAsync_ShouldNotChangeSchemaName_EvenWhenDisplayNameChanges()
     {
         var grain = GetGrain();
-        var createResult = await grain.CreateAsync(CreateCommand(displayName: "Original"));
+        var createResult = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "Original"));
 
         var result = await grain.UpdateAsync(new UpdateEntityDefinitionGrainCommand
         {
@@ -466,7 +326,7 @@ public class EntityDefinitionGrainTests
     public async Task UpdateAsync_ShouldPreserveDisplayName_WhenNotProvided()
     {
         var grain = GetGrain();
-        var createResult = await grain.CreateAsync(CreateCommand(displayName: "Keep This"));
+        var createResult = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "Keep This"));
 
         var result = await grain.UpdateAsync(new UpdateEntityDefinitionGrainCommand
         {
@@ -484,7 +344,7 @@ public class EntityDefinitionGrainTests
     {
         var grain = GetGrain();
         var extendsId = Guid.CreateVersion7();
-        var createResult = await grain.CreateAsync(CreateCommand(
+        var createResult = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(
             displayName: "Child Entity",
             extendsEntityId: extendsId));
 
@@ -502,42 +362,19 @@ public class EntityDefinitionGrainTests
     public async Task UpdateAsync_ShouldPreserveExistingFieldSchemaNames()
     {
         var grain = GetGrain();
-        var createResult = await grain.CreateAsync(CreateCommand(
-            displayName: "TestEntity",
-            fields:
-            [
-                new() { SchemaName = "", DisplayName = "First Name", Type = "String" },
-                new() { SchemaName = "", DisplayName = "Last Name", Type = "String" }
-            ]));
+        var created = await CreateNamedFieldsAsync(grain);
 
-        var created = createResult.Entity!;
-        created.Fields[0].SchemaName.ShouldBe("firstName");
-        created.Fields[1].SchemaName.ShouldBe("lastName");
-
-        var result = await grain.UpdateAsync(new UpdateEntityDefinitionGrainCommand
-        {
-            ETag = created.ETag,
-            Fields =
-            [
-                new() { SchemaName = "firstName", DisplayName = "Updated Display", Type = "String" },
-                new() { SchemaName = "lastName", DisplayName = "Also Updated", Type = "String" },
-                new() { SchemaName = "", DisplayName = "Email Address", Type = "String" }
-            ]
-        });
+        var result = await grain.UpdateAsync(CreatePreservedFieldUpdate(created.ETag));
 
         result.IsSuccess.ShouldBeTrue();
-        result.Entity!.Fields.Length.ShouldBe(3);
-        result.Entity!.Fields[0].SchemaName.ShouldBe("firstName");
-        result.Entity!.Fields[0].DisplayName.ShouldBe("Updated Display");
-        result.Entity!.Fields[1].SchemaName.ShouldBe("lastName");
-        result.Entity!.Fields[2].SchemaName.ShouldBe("emailAddress");
+        EntityDefinitionGrainAssertions.AssertPreservedFieldSchemaNames(result.Entity!);
     }
 
     [Test]
     public async Task UpdateAsync_ShouldAdvanceUpdatedAt()
     {
         var grain = GetGrain();
-        var createResult = await grain.CreateAsync(CreateCommand());
+        var createResult = await grain.CreateAsync(EntityDefinitionGrainCommands.Create());
 
         await Task.Delay(50);
 
@@ -555,77 +392,39 @@ public class EntityDefinitionGrainTests
     public async Task UpdateAsync_ShouldTrackAddedFields()
     {
         var grain = GetGrain();
-        var createResult = await grain.CreateAsync(CreateCommand(
-            displayName: "Tracked",
-            fields:
-            [
-                new() { SchemaName = "", DisplayName = "Name", Type = "String" }
-            ]));
+        var createResult = await CreateTrackedNameFieldAsync(grain);
 
-        var result = await grain.UpdateAsync(new UpdateEntityDefinitionGrainCommand
-        {
-            ETag = createResult.Entity!.ETag,
-            Fields =
-            [
-                new() { SchemaName = "name", DisplayName = "Name", Type = "String" },
-                new() { SchemaName = "", DisplayName = "Email", Type = "String" }
-            ]
-        });
+        var result = await grain.UpdateAsync(CreateFieldsUpdate(
+            createResult.Entity!.ETag,
+            [Field("name", "Name"), Field("", "Email")]));
 
-        result.IsSuccess.ShouldBeTrue();
-        result.AddedFields.ShouldNotBeNull();
-        result.AddedFields.ShouldContain("email");
-        result.RemovedFields.ShouldNotBeNull();
-        result.RemovedFields.ShouldBeEmpty();
+        AssertAddedEmail(result);
     }
 
     [Test]
     public async Task UpdateAsync_ShouldTrackRemovedFields()
     {
         var grain = GetGrain();
-        var createResult = await grain.CreateAsync(CreateCommand(
+        var createResult = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(
             displayName: "Tracked",
-            fields:
-            [
-                new() { SchemaName = "", DisplayName = "Name", Type = "String" },
-                new() { SchemaName = "", DisplayName = "Phone", Type = "String" }
-            ]));
+            fields: [Field("", "Name"), Field("", "Phone")]));
 
-        var result = await grain.UpdateAsync(new UpdateEntityDefinitionGrainCommand
-        {
-            ETag = createResult.Entity!.ETag,
-            Fields =
-            [
-                new() { SchemaName = "name", DisplayName = "Name", Type = "String" }
-            ]
-        });
+        var result = await grain.UpdateAsync(CreateFieldsUpdate(
+            createResult.Entity!.ETag,
+            [Field("name", "Name")]));
 
-        result.IsSuccess.ShouldBeTrue();
-        result.RemovedFields.ShouldNotBeNull();
-        result.RemovedFields.ShouldContain("phone");
-        result.AddedFields.ShouldNotBeNull();
-        result.AddedFields.ShouldBeEmpty();
+        AssertRemovedPhone(result);
     }
 
     [Test]
     public async Task UpdateAsync_ShouldTrackNoChanges_WhenFieldsAreSame()
     {
         var grain = GetGrain();
-        var createResult = await grain.CreateAsync(CreateCommand(
-            displayName: "Tracked",
-            fields:
-            [
-                new() { SchemaName = "", DisplayName = "Name", Type = "String" }
-            ]));
+        var createResult = await CreateTrackedNameFieldAsync(grain);
 
-        var result = await grain.UpdateAsync(new UpdateEntityDefinitionGrainCommand
-        {
-            ETag = createResult.Entity!.ETag,
-            Fields =
-            [
-                new() { SchemaName = "name", DisplayName = "Name", Type = "String" }
-            ]
-        });
+        var result = await grain.UpdateAsync(CreateFieldsUpdate(
+            createResult.Entity!.ETag,
+            [Field("name", "Name")]));
 
         result.IsSuccess.ShouldBeTrue();
         result.AddedFields.ShouldBeEmpty();
@@ -636,23 +435,13 @@ public class EntityDefinitionGrainTests
     public async Task UpdateAsync_ShouldTrackMixedChanges()
     {
         var grain = GetGrain();
-        var createResult = await grain.CreateAsync(CreateCommand(
+        var createResult = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(
             displayName: "Tracked",
-            fields:
-            [
-                new() { SchemaName = "", DisplayName = "First Name", Type = "String" },
-                new() { SchemaName = "", DisplayName = "Last Name", Type = "String" }
-            ]));
+            fields: [Field("", "First Name"), Field("", "Last Name")]));
 
-        var result = await grain.UpdateAsync(new UpdateEntityDefinitionGrainCommand
-        {
-            ETag = createResult.Entity!.ETag,
-            Fields =
-            [
-                new() { SchemaName = "firstName", DisplayName = "First Name", Type = "String" },
-                new() { SchemaName = "", DisplayName = "Email Address", Type = "String" }
-            ]
-        });
+        var result = await grain.UpdateAsync(CreateFieldsUpdate(
+            createResult.Entity!.ETag,
+            [Field("firstName", "First Name"), Field("", "Email Address")]));
 
         result.IsSuccess.ShouldBeTrue();
         result.AddedFields!.ShouldContain("emailAddress");
@@ -663,63 +452,26 @@ public class EntityDefinitionGrainTests
     public async Task UpdateAsync_ShouldRunMergeValidateAndCompute_ForNestedFields()
     {
         var grain = GetGrain();
-        var createResult = await grain.CreateAsync(CreateCommand(
+        var createResult = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(
             displayName: "Tracked",
-            fields:
-            [
-                new()
-                {
-                    SchemaName = "",
-                    DisplayName = "Address",
-                    Type = "Object",
-                    Fields =
-                    [
-                        new() { SchemaName = "", DisplayName = "Street", Type = "String" },
-                        new() { SchemaName = "", DisplayName = "ZIP Code", Type = "String" }
-                    ]
-                }
-            ]));
+            fields: [CreateAddressWithStreetAndZip()]));
 
-        var result = await grain.UpdateAsync(new UpdateEntityDefinitionGrainCommand
-        {
-            ETag = createResult.Entity!.ETag,
-            Fields =
-            [
-                new()
-                {
-                    SchemaName = "address",
-                    DisplayName = "Address",
-                    Type = "Object",
-                    Fields =
-                    [
-                        new() { SchemaName = "street", DisplayName = "Street", Type = "String" },
-                        new() { SchemaName = "", DisplayName = "City", Type = "String" }
-                    ]
-                }
-            ]
-        });
+        var result = await grain.UpdateAsync(CreateFieldsUpdate(
+            createResult.Entity!.ETag,
+            [CreateAddressWithStreetAndCity()]));
 
-        result.IsSuccess.ShouldBeTrue();
-        result.ErrorMessage.ShouldBeNull();
-        result.AddedFields!.ShouldContain("city");
-        result.RemovedFields!.ShouldContain("zipCode");
+        AssertNestedFieldChanges(result);
     }
 
     [Test]
     public async Task UpdateAsync_ShouldRejectDuplicateFieldSchemaNames()
     {
         var grain = GetGrain();
-        var createResult = await grain.CreateAsync(CreateCommand(displayName: "DupTest"));
+        var createResult = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "DupTest"));
 
-        var result = await grain.UpdateAsync(new UpdateEntityDefinitionGrainCommand
-        {
-            ETag = createResult.Entity!.ETag,
-            Fields =
-            [
-                new() { SchemaName = "", DisplayName = "Same Name", Type = "String" },
-                new() { SchemaName = "", DisplayName = "Same Name", Type = "Number" }
-            ]
-        });
+        var result = await grain.UpdateAsync(CreateFieldsUpdate(
+            createResult.Entity!.ETag,
+            [Field("", "Same Name"), Field("", "Same Name", "Number")]));
 
         result.IsSuccess.ShouldBeFalse();
         result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.ValidationErrorCode);
@@ -730,17 +482,11 @@ public class EntityDefinitionGrainTests
     public async Task UpdateAsync_ShouldRejectDuplicateFieldSchemaNames_CaseInsensitive()
     {
         var grain = GetGrain();
-        var createResult = await grain.CreateAsync(CreateCommand(displayName: "CaseDupUpdate"));
+        var createResult = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "CaseDupUpdate"));
 
-        var result = await grain.UpdateAsync(new UpdateEntityDefinitionGrainCommand
-        {
-            ETag = createResult.Entity!.ETag,
-            Fields =
-            [
-                new() { SchemaName = "fieldX", DisplayName = "Field X", Type = "String" },
-                new() { SchemaName = "FIELDX", DisplayName = "Field X Again", Type = "Number" }
-            ]
-        });
+        var result = await grain.UpdateAsync(CreateFieldsUpdate(
+            createResult.Entity!.ETag,
+            [Field("fieldX", "Field X"), Field("FIELDX", "Field X Again", "Number")]));
 
         result.IsSuccess.ShouldBeFalse();
         result.ErrorMessage!.ShouldContain("Duplicate field schema name 'FIELDX'");
@@ -750,22 +496,11 @@ public class EntityDefinitionGrainTests
     public async Task UpdateAsync_ShouldRejectNestedDuplicateFieldSchemaNames()
     {
         var grain = GetGrain();
-        var createResult = await grain.CreateAsync(CreateCommand(displayName: "NestedDupUpdate"));
+        var createResult = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "NestedDupUpdate"));
 
-        var result = await grain.UpdateAsync(new UpdateEntityDefinitionGrainCommand
-        {
-            ETag = createResult.Entity!.ETag,
-            Fields =
-            [
-                new()
-                {
-                    SchemaName = "root",
-                    DisplayName = "Root",
-                    Type = "Object",
-                    Fields = [new() { SchemaName = "root", DisplayName = "Sub Root", Type = "String" }]
-                }
-            ]
-        });
+        var result = await grain.UpdateAsync(CreateFieldsUpdate(
+            createResult.Entity!.ETag,
+            [Field("root", "Root", "Object", [Field("root", "Sub Root")])]));
 
         result.IsSuccess.ShouldBeFalse();
         result.ErrorMessage!.ShouldContain("Duplicate field schema name 'root'");
@@ -775,13 +510,11 @@ public class EntityDefinitionGrainTests
     public async Task UpdateAsync_ShouldReturnValidation_WhenFieldSchemaNameHasNoAlphanumeric()
     {
         var grain = GetGrain();
-        var createResult = await grain.CreateAsync(CreateCommand(displayName: "UpdateSchemaTest"));
+        var createResult = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "UpdateSchemaTest"));
 
-        var result = await grain.UpdateAsync(new UpdateEntityDefinitionGrainCommand
-        {
-            ETag = createResult.Entity!.ETag,
-            Fields = [new() { SchemaName = "---", DisplayName = "Invalid Schema", Type = "String" }]
-        });
+        var result = await grain.UpdateAsync(CreateFieldsUpdate(
+            createResult.Entity!.ETag,
+            [Field("---", "Invalid Schema")]));
 
         result.IsSuccess.ShouldBeFalse();
         result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.ValidationErrorCode);
@@ -807,7 +540,7 @@ public class EntityDefinitionGrainTests
     public async Task DeleteAsync_ShouldSucceed_WhenExists()
     {
         var grain = GetGrain();
-        var createResult = await grain.CreateAsync(CreateCommand(displayName: "ToDelete"));
+        var createResult = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "ToDelete"));
 
         var result = await grain.DeleteAsync();
 
@@ -820,20 +553,10 @@ public class EntityDefinitionGrainTests
     [Test]
     public async Task DeleteAsync_ShouldFail_WhenReferencesExist()
     {
-        var sourceId = Guid.CreateVersion7();
-        var targetId = Guid.CreateVersion7();
-        var sourceGrain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(sourceId);
-        var targetGrain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(targetId);
-        await sourceGrain.CreateAsync(CreateCommand(displayName: "Order"));
-        await targetGrain.CreateAsync(CreateCommand(displayName: "Customer"));
-
-        var addReferenceResult = await sourceGrain.AddReferenceAsync(new AddEntityReferenceGrainCommand
-        {
-            SchemaName = "customer",
-            ReferenceType = "OneToMany",
-            RelatedEntityDefinitionId = targetId,
-            RelatedEntitySchemaName = "customer"
-        });
+        var (sourceGrain, _, _, targetId) = await EntityDefinitionGrainSetup.CreateNamedPairAsync(
+            Cluster, "Order", "Customer");
+        var addReferenceResult = await EntityDefinitionGrainSetup.AddReferenceAsync(
+            sourceGrain, targetId, "customer", "OneToMany", "customer");
         addReferenceResult.IsSuccess.ShouldBeTrue();
 
         var deleteResult = await sourceGrain.DeleteAsync();
@@ -847,12 +570,12 @@ public class EntityDefinitionGrainTests
     public async Task DeleteAsync_ShouldClearState_SoGetReturnsNull()
     {
         var grainId = Guid.CreateVersion7();
-        var grain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(grainId);
-        await grain.CreateAsync(CreateCommand(displayName: "Ephemeral"));
+        var grain = EntityDefinitionGrainSetup.GetGrain(Cluster, grainId);
+        await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "Ephemeral"));
 
         await grain.DeleteAsync();
 
-        var freshRef = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(grainId);
+        var freshRef = EntityDefinitionGrainSetup.GetGrain(Cluster, grainId);
         var result = await freshRef.GetAsync();
         result.ShouldBeNull();
     }
@@ -861,12 +584,12 @@ public class EntityDefinitionGrainTests
     public async Task DeleteAsync_ShouldAllowRecreation_AfterDeletion()
     {
         var grainId = Guid.CreateVersion7();
-        var grain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(grainId);
-        await grain.CreateAsync(CreateCommand(displayName: "First"));
+        var grain = EntityDefinitionGrainSetup.GetGrain(Cluster, grainId);
+        await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "First"));
         await grain.DeleteAsync();
 
-        var freshGrain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(grainId);
-        var result = await freshGrain.CreateAsync(CreateCommand(displayName: "Second"));
+        var freshGrain = EntityDefinitionGrainSetup.GetGrain(Cluster, grainId);
+        var result = await freshGrain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "Second"));
 
         result.IsSuccess.ShouldBeTrue();
         result.Entity!.DisplayName.ShouldBe("Second");
@@ -896,125 +619,65 @@ public class EntityDefinitionGrainTests
     [Test]
     public async Task AddReferenceAsync_ShouldSucceed_WhenEntityExists()
     {
-        var sourceId = Guid.CreateVersion7();
-        var targetId = Guid.CreateVersion7();
-        var sourceGrain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(sourceId);
-        var targetGrain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(targetId);
-        await sourceGrain.CreateAsync(CreateCommand(displayName: "Order"));
-        await targetGrain.CreateAsync(CreateCommand(displayName: "Customer"));
+        var (sourceGrain, _, _, targetId) = await EntityDefinitionGrainSetup.CreateNamedPairAsync(
+            Cluster, "Order", "Customer");
 
-        var result = await sourceGrain.AddReferenceAsync(new AddEntityReferenceGrainCommand
-        {
-            SchemaName = "customer",
-            ReferenceType = "OneToMany",
-            RelatedEntityDefinitionId = targetId,
-            RelatedEntitySchemaName = "customer"
-        });
+        var result = await EntityDefinitionGrainSetup.AddReferenceAsync(
+            sourceGrain, targetId, "customer", "OneToMany", "customer");
 
         result.IsSuccess.ShouldBeTrue();
-        result.Entity!.References.Length.ShouldBe(1);
-        result.Entity.References[0].SchemaName.ShouldBe("customer");
-        result.Entity.References[0].ReferenceType.ShouldBe("OneToMany");
-        result.Entity.References[0].RelatedEntityDefinitionId.ShouldBe(targetId);
+        EntityDefinitionGrainAssertions.AssertForwardCustomerReference(result.Entity!, targetId);
     }
 
     [Test]
     public async Task AddReferenceAsync_ShouldStoreReverseReference_WithCorrectTypeAndSchemaName_WhenCrossEntity()
     {
-        var sourceId = Guid.CreateVersion7();
-        var targetId = Guid.CreateVersion7();
-        var sourceGrain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(sourceId);
-        var targetGrain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(targetId);
-        await sourceGrain.CreateAsync(CreateCommand(displayName: "Order"));
-        await targetGrain.CreateAsync(CreateCommand(displayName: "Customer"));
+        var (sourceGrain, targetGrain, sourceId, targetId) =
+            await EntityDefinitionGrainSetup.CreateNamedPairAsync(Cluster, "Order", "Customer");
 
-        var result = await sourceGrain.AddReferenceAsync(new AddEntityReferenceGrainCommand
-        {
-            SchemaName = "customer",
-            ReferenceType = "OneToMany",
-            RelatedEntityDefinitionId = targetId,
-            RelatedEntitySchemaName = "customer"
-        });
+        var result = await EntityDefinitionGrainSetup.AddReferenceAsync(
+            sourceGrain, targetId, "customer", "OneToMany", "customer");
 
         result.IsSuccess.ShouldBeTrue();
-
-        var targetDto = await targetGrain.GetAsync();
-        targetDto.ShouldNotBeNull();
-        targetDto.References.Length.ShouldBe(1);
-        targetDto.References[0].SchemaName.ShouldBe("order");
-        targetDto.References[0].ReferenceType.ShouldBe("ManyToOne");
-        targetDto.References[0].RelatedEntityDefinitionId.ShouldBe(sourceId);
-        targetDto.References[0].RelatedEntitySchemaName.ShouldBe("order");
+        EntityDefinitionGrainAssertions.AssertReverseReference(
+            await targetGrain.GetAsync(), "order", "ManyToOne", sourceId, "order");
     }
 
     [Test]
     public async Task AddReferenceAsync_ShouldStoreReverseReference_WithCorrectType_OneToOne()
     {
-        var sourceId = Guid.CreateVersion7();
-        var targetId = Guid.CreateVersion7();
-        var sourceGrain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(sourceId);
-        var targetGrain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(targetId);
-        await sourceGrain.CreateAsync(CreateCommand(displayName: "User"));
-        await targetGrain.CreateAsync(CreateCommand(displayName: "Profile"));
+        var (sourceGrain, targetGrain, sourceId, targetId) =
+            await EntityDefinitionGrainSetup.CreateNamedPairAsync(Cluster, "User", "Profile");
 
-        await sourceGrain.AddReferenceAsync(new AddEntityReferenceGrainCommand
-        {
-            SchemaName = "profile",
-            ReferenceType = "OneToOne",
-            RelatedEntityDefinitionId = targetId,
-            RelatedEntitySchemaName = "profile"
-        });
+        await EntityDefinitionGrainSetup.AddReferenceAsync(
+            sourceGrain, targetId, "profile", "OneToOne", "profile");
 
-        var targetDto = await targetGrain.GetAsync();
-        targetDto.ShouldNotBeNull();
-        targetDto.References.Length.ShouldBe(1);
-        targetDto.References[0].SchemaName.ShouldBe("user");
-        targetDto.References[0].ReferenceType.ShouldBe("OneToOne");
-        targetDto.References[0].RelatedEntityDefinitionId.ShouldBe(sourceId);
-        targetDto.References[0].RelatedEntitySchemaName.ShouldBe("user");
+        EntityDefinitionGrainAssertions.AssertReverseReference(
+            await targetGrain.GetAsync(), "user", "OneToOne", sourceId, "user");
     }
 
     [Test]
     public async Task AddReferenceAsync_ShouldStoreReverseReference_WithCorrectType_ManyToOne()
     {
-        var sourceId = Guid.CreateVersion7();
-        var targetId = Guid.CreateVersion7();
-        var sourceGrain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(sourceId);
-        var targetGrain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(targetId);
-        await sourceGrain.CreateAsync(CreateCommand(displayName: "Order"));
-        await targetGrain.CreateAsync(CreateCommand(displayName: "Customer"));
+        var (sourceGrain, targetGrain, sourceId, targetId) =
+            await EntityDefinitionGrainSetup.CreateNamedPairAsync(Cluster, "Order", "Customer");
 
-        await sourceGrain.AddReferenceAsync(new AddEntityReferenceGrainCommand
-        {
-            SchemaName = "customer",
-            ReferenceType = "ManyToOne",
-            RelatedEntityDefinitionId = targetId,
-            RelatedEntitySchemaName = "customer"
-        });
+        await EntityDefinitionGrainSetup.AddReferenceAsync(
+            sourceGrain, targetId, "customer", "ManyToOne", "customer");
 
-        var targetDto = await targetGrain.GetAsync();
-        targetDto.ShouldNotBeNull();
-        targetDto.References.Length.ShouldBe(1);
-        targetDto.References[0].SchemaName.ShouldBe("order");
-        targetDto.References[0].ReferenceType.ShouldBe("OneToMany");
-        targetDto.References[0].RelatedEntityDefinitionId.ShouldBe(sourceId);
-        targetDto.References[0].RelatedEntitySchemaName.ShouldBe("order");
+        EntityDefinitionGrainAssertions.AssertReverseReference(
+            await targetGrain.GetAsync(), "order", "OneToMany", sourceId, "order");
     }
 
     [Test]
     public async Task AddReferenceAsync_ShouldSucceed_WhenSelfReference()
     {
         var grainId = Guid.CreateVersion7();
-        var grain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(grainId);
-        await grain.CreateAsync(CreateCommand(displayName: "Employee"));
+        var grain = EntityDefinitionGrainSetup.GetGrain(Cluster, grainId);
+        await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "Employee"));
 
-        var result = await grain.AddReferenceAsync(new AddEntityReferenceGrainCommand
-        {
-            SchemaName = "manager",
-            ReferenceType = "ManyToOne",
-            RelatedEntityDefinitionId = grainId,
-            RelatedEntitySchemaName = "employee"
-        });
+        var result = await EntityDefinitionGrainSetup.AddReferenceAsync(
+            grain, grainId, "manager", "ManyToOne", "employee");
 
         result.IsSuccess.ShouldBeTrue();
         result.Entity!.References.Length.ShouldBe(2);
@@ -1025,31 +688,10 @@ public class EntityDefinitionGrainTests
     [Test]
     public async Task AddReferenceAsync_ShouldGenerateUniqueSchemaName_WhenDuplicateSchemaNameProvided()
     {
-        var sourceId = Guid.CreateVersion7();
-        var targetId = Guid.CreateVersion7();
-        var secondTargetId = Guid.CreateVersion7();
-        var sourceGrain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(sourceId);
-        var targetGrain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(targetId);
-        var secondTargetGrain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(secondTargetId);
-        await sourceGrain.CreateAsync(CreateCommand(displayName: "Order"));
-        await targetGrain.CreateAsync(CreateCommand(displayName: "Customer"));
-        await secondTargetGrain.CreateAsync(CreateCommand(displayName: "Customer Group"));
+        var (sourceGrain, _, secondTargetId) = await CreateOrderWithTwoCustomersAsync();
 
-        await sourceGrain.AddReferenceAsync(new AddEntityReferenceGrainCommand
-        {
-            SchemaName = "customer",
-            ReferenceType = "OneToMany",
-            RelatedEntityDefinitionId = targetId,
-            RelatedEntitySchemaName = "customer"
-        });
-
-        var result = await sourceGrain.AddReferenceAsync(new AddEntityReferenceGrainCommand
-        {
-            SchemaName = "customer",
-            ReferenceType = "OneToOne",
-            RelatedEntityDefinitionId = secondTargetId,
-            RelatedEntitySchemaName = "customerGroup"
-        });
+        var result = await EntityDefinitionGrainSetup.AddReferenceAsync(
+            sourceGrain, secondTargetId, "customer", "OneToOne", "customerGroup");
 
         result.IsSuccess.ShouldBeTrue();
         result.Entity!.References.Length.ShouldBe(2);
@@ -1060,34 +702,15 @@ public class EntityDefinitionGrainTests
     [Test]
     public async Task AddReferenceAsync_ShouldGenerateUniqueSchemaName_WhenSchemaNameIsEmpty()
     {
-        var sourceId = Guid.CreateVersion7();
-        var targetId = Guid.CreateVersion7();
-        var sourceGrain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(sourceId);
-        var targetGrain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(targetId);
-        await sourceGrain.CreateAsync(CreateCommand(displayName: "Order"));
-        await targetGrain.CreateAsync(CreateCommand(displayName: "Customer"));
+        var (sourceGrain, _, _, targetId) = await EntityDefinitionGrainSetup.CreateNamedPairAsync(
+            Cluster, "Order", "Customer");
 
-        var firstResult = await sourceGrain.AddReferenceAsync(new AddEntityReferenceGrainCommand
-        {
-            SchemaName = "",
-            ReferenceType = "OneToMany",
-            RelatedEntityDefinitionId = targetId,
-            RelatedEntitySchemaName = "customer"
-        });
+        var firstResult = await EntityDefinitionGrainSetup.AddReferenceAsync(
+            sourceGrain, targetId, "", "OneToMany", "customer");
+        var secondResult = await EntityDefinitionGrainSetup.AddReferenceAsync(
+            sourceGrain, targetId, "", "OneToOne", "customer");
 
-        var secondResult = await sourceGrain.AddReferenceAsync(new AddEntityReferenceGrainCommand
-        {
-            SchemaName = "",
-            ReferenceType = "OneToOne",
-            RelatedEntityDefinitionId = targetId,
-            RelatedEntitySchemaName = "customer"
-        });
-
-        firstResult.IsSuccess.ShouldBeTrue();
-        secondResult.IsSuccess.ShouldBeTrue();
-        secondResult.Entity!.References.Length.ShouldBe(2);
-        secondResult.Entity.References[0].SchemaName.ShouldBe("orderCustomer");
-        secondResult.Entity.References[1].SchemaName.ShouldBe("orderCustomer2");
+        AssertGeneratedOrderCustomerNames(firstResult, secondResult);
     }
 
     #endregion
@@ -1109,7 +732,7 @@ public class EntityDefinitionGrainTests
     public async Task RemoveReferenceAsync_ShouldFail_WhenEntityExistsButReferenceNotFound()
     {
         var grain = GetGrain();
-        await grain.CreateAsync(CreateCommand(displayName: "Order"));
+        await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "Order"));
 
         var result = await grain.RemoveReferenceAsync(new RemoveEntityReferenceGrainCommand { SchemaName = "nonexistent" });
 
@@ -1120,20 +743,10 @@ public class EntityDefinitionGrainTests
     [Test]
     public async Task RemoveReferenceAsync_ShouldSucceed_WhenReferenceExists()
     {
-        var sourceId = Guid.CreateVersion7();
-        var targetId = Guid.CreateVersion7();
-        var sourceGrain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(sourceId);
-        var targetGrain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(targetId);
-        await sourceGrain.CreateAsync(CreateCommand(displayName: "Order"));
-        await targetGrain.CreateAsync(CreateCommand(displayName: "Customer"));
-
-        await sourceGrain.AddReferenceAsync(new AddEntityReferenceGrainCommand
-        {
-            SchemaName = "customer",
-            ReferenceType = "OneToMany",
-            RelatedEntityDefinitionId = targetId,
-            RelatedEntitySchemaName = "customer"
-        });
+        var (sourceGrain, _, _, targetId) = await EntityDefinitionGrainSetup.CreateNamedPairAsync(
+            Cluster, "Order", "Customer");
+        await EntityDefinitionGrainSetup.AddReferenceAsync(
+            sourceGrain, targetId, "customer", "OneToMany", "customer");
 
         var result = await sourceGrain.RemoveReferenceAsync(new RemoveEntityReferenceGrainCommand { SchemaName = "customer" });
 
@@ -1145,16 +758,9 @@ public class EntityDefinitionGrainTests
     public async Task RemoveReferenceAsync_ShouldSucceed_WhenSelfReference()
     {
         var grainId = Guid.CreateVersion7();
-        var grain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(grainId);
-        await grain.CreateAsync(CreateCommand(displayName: "Employee"));
-
-        await grain.AddReferenceAsync(new AddEntityReferenceGrainCommand
-        {
-            SchemaName = "manager",
-            ReferenceType = "ManyToOne",
-            RelatedEntityDefinitionId = grainId,
-            RelatedEntitySchemaName = "employee"
-        });
+        var grain = EntityDefinitionGrainSetup.GetGrain(Cluster, grainId);
+        await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "Employee"));
+        await EntityDefinitionGrainSetup.AddReferenceAsync(grain, grainId, "manager", "ManyToOne", "employee");
 
         var result = await grain.RemoveReferenceAsync(new RemoveEntityReferenceGrainCommand { SchemaName = "manager" });
 
@@ -1165,22 +771,13 @@ public class EntityDefinitionGrainTests
     [Test]
     public async Task RemoveReferenceAsync_ShouldRemoveReverseReference_WhenCrossEntity()
     {
-        var sourceId = Guid.CreateVersion7();
-        var targetId = Guid.CreateVersion7();
-        var sourceGrain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(sourceId);
-        var targetGrain = Cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(targetId);
-        await sourceGrain.CreateAsync(CreateCommand(displayName: "Order"));
-        await targetGrain.CreateAsync(CreateCommand(displayName: "Customer"));
+        var (sourceGrain, targetGrain, _, targetId) = await EntityDefinitionGrainSetup.CreateNamedPairAsync(
+            Cluster, "Order", "Customer");
+        await EntityDefinitionGrainSetup.AddReferenceAsync(
+            sourceGrain, targetId, "customer", "OneToMany", "customer");
 
-        await sourceGrain.AddReferenceAsync(new AddEntityReferenceGrainCommand
-        {
-            SchemaName = "customer",
-            ReferenceType = "OneToMany",
-            RelatedEntityDefinitionId = targetId,
-            RelatedEntitySchemaName = "customer"
-        });
-
-        var removeResult = await sourceGrain.RemoveReferenceAsync(new RemoveEntityReferenceGrainCommand { SchemaName = "customer" });
+        var removeResult = await sourceGrain.RemoveReferenceAsync(
+            new RemoveEntityReferenceGrainCommand { SchemaName = "customer" });
 
         removeResult.IsSuccess.ShouldBeTrue();
         var targetGet = await targetGrain.GetAsync();
@@ -1188,4 +785,145 @@ public class EntityDefinitionGrainTests
     }
 
     #endregion
+
+    private static FieldDefinitionGrainDto Field(
+        string schemaName,
+        string displayName,
+        string type = "String",
+        FieldDefinitionGrainDto[]? fields = null) =>
+        FieldDefinitionGrainDtoFactory.Create(schemaName, displayName, type, fields);
+
+    private static CreateEntityDefinitionGrainCommand CreateContactCommand(Guid extendsId) =>
+        EntityDefinitionGrainCommands.Create(
+            displayName: "Contact",
+            description: "A contact entity",
+            isAbstract: true,
+            extendsEntityId: extendsId,
+            fields: [Field("", "First Name"), Field("", "Address", "Object", [Field("", "Street")])],
+            tags: ["crm", "core"]);
+
+    private async Task<(IEntityDefinitionGrain Source, IEntityDefinitionGrain Target, Guid SourceId, Guid TargetId)>
+        CreateOrderCustomerPairAsync()
+    {
+        var targetId = Guid.CreateVersion7();
+        var targetGrain = EntityDefinitionGrainSetup.GetGrain(Cluster, targetId);
+        await targetGrain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "Customer"));
+
+        var sourceId = Guid.CreateVersion7();
+        var sourceGrain = EntityDefinitionGrainSetup.GetGrain(Cluster, sourceId);
+        return (sourceGrain, targetGrain, sourceId, targetId);
+    }
+
+    private static CreateEntityDefinitionGrainCommand CreateOrderWithCustomerReference(Guid targetId) =>
+        EntityDefinitionGrainCommands.Create(
+            displayName: "Order",
+            schemaName: "order",
+            references:
+            [
+                new EntityReferenceGrainParameter
+                {
+                    SchemaName = "customer",
+                    ReferenceType = "OneToMany",
+                    RelatedEntityDefinitionId = targetId
+                }
+            ]);
+
+    private static UpdateEntityDefinitionGrainCommand CreateFullUpdateCommand(long eTag) => new()
+    {
+        ETag = eTag,
+        DisplayName = "New Name",
+        Description = "Updated description",
+        IsAbstract = true,
+        Fields = [Field("", "Email")],
+        Tags = ["updated"]
+    };
+
+    private static async Task<EntityDefinitionGrainDto> CreateNamedFieldsAsync(IEntityDefinitionGrain grain)
+    {
+        var createResult = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(
+            displayName: "TestEntity",
+            fields: [Field("", "First Name"), Field("", "Last Name")]));
+        var created = createResult.Entity!;
+        created.Fields[0].SchemaName.ShouldBe("firstName");
+        created.Fields[1].SchemaName.ShouldBe("lastName");
+        return created;
+    }
+
+    private static UpdateEntityDefinitionGrainCommand CreatePreservedFieldUpdate(long eTag) => new()
+    {
+        ETag = eTag,
+        Fields =
+        [
+            Field("firstName", "Updated Display"),
+            Field("lastName", "Also Updated"),
+            Field("", "Email Address")
+        ]
+    };
+
+    private static Task<EntityDefinitionGrainResult> CreateTrackedNameFieldAsync(IEntityDefinitionGrain grain) =>
+        grain.CreateAsync(EntityDefinitionGrainCommands.Create(
+            displayName: "Tracked",
+            fields: [Field("", "Name")]));
+
+    private static UpdateEntityDefinitionGrainCommand CreateFieldsUpdate(long eTag, FieldDefinitionGrainDto[] fields) => new()
+    {
+        ETag = eTag,
+        Fields = fields
+    };
+
+    private static void AssertAddedEmail(EntityDefinitionGrainResult result)
+    {
+        result.IsSuccess.ShouldBeTrue();
+        result.AddedFields.ShouldNotBeNull();
+        result.AddedFields.ShouldContain("email");
+        result.RemovedFields.ShouldNotBeNull();
+        result.RemovedFields.ShouldBeEmpty();
+    }
+
+    private static void AssertRemovedPhone(EntityDefinitionGrainResult result)
+    {
+        result.IsSuccess.ShouldBeTrue();
+        result.RemovedFields.ShouldNotBeNull();
+        result.RemovedFields.ShouldContain("phone");
+        result.AddedFields.ShouldNotBeNull();
+        result.AddedFields.ShouldBeEmpty();
+    }
+
+    private static FieldDefinitionGrainDto CreateAddressWithStreetAndZip() =>
+        Field("", "Address", "Object", [Field("", "Street"), Field("", "ZIP Code")]);
+
+    private static FieldDefinitionGrainDto CreateAddressWithStreetAndCity() =>
+        Field("address", "Address", "Object", [Field("street", "Street"), Field("", "City")]);
+
+    private static void AssertNestedFieldChanges(EntityDefinitionGrainResult result)
+    {
+        result.IsSuccess.ShouldBeTrue();
+        result.ErrorMessage.ShouldBeNull();
+        result.AddedFields!.ShouldContain("city");
+        result.RemovedFields!.ShouldContain("zipCode");
+    }
+
+    private async Task<(IEntityDefinitionGrain Source, IEntityDefinitionGrain Target, Guid SecondTargetId)>
+        CreateOrderWithTwoCustomersAsync()
+    {
+        var (sourceGrain, targetGrain, _, targetId) =
+            await EntityDefinitionGrainSetup.CreateNamedPairAsync(Cluster, "Order", "Customer");
+        var secondTargetId = Guid.CreateVersion7();
+        var secondTargetGrain = EntityDefinitionGrainSetup.GetGrain(Cluster, secondTargetId);
+        await secondTargetGrain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "Customer Group"));
+        await EntityDefinitionGrainSetup.AddReferenceAsync(
+            sourceGrain, targetId, "customer", "OneToMany", "customer");
+        return (sourceGrain, targetGrain, secondTargetId);
+    }
+
+    private static void AssertGeneratedOrderCustomerNames(
+        EntityDefinitionGrainResult firstResult,
+        EntityDefinitionGrainResult secondResult)
+    {
+        firstResult.IsSuccess.ShouldBeTrue();
+        secondResult.IsSuccess.ShouldBeTrue();
+        secondResult.Entity!.References.Length.ShouldBe(2);
+        secondResult.Entity.References[0].SchemaName.ShouldBe("orderCustomer");
+        secondResult.Entity.References[1].SchemaName.ShouldBe("orderCustomer2");
+    }
 }

@@ -1,5 +1,6 @@
 using Dilcore.Identity.Core.Features.Register.Behaviors;
 using Dilcore.MediatR.Extensions;
+using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dilcore.Identity.Core;
@@ -15,12 +16,13 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddIdentityApplication(this IServiceCollection services)
     {
         // Register MediatR handlers from this assembly with behaviors (Logging, Tracing) and validators
-        services.AddMediatRInfrastructure(typeof(ServiceCollectionExtensions).Assembly, cfg =>
-        {
-            // Register email validation behavior for RegisterUserCommand
-            cfg.AddBehavior<ValidateUserEmailBehavior>();
-        });
+        services.AddMediatRInfrastructure(typeof(ServiceCollectionExtensions).Assembly, RegisterIdentityBehaviors);
 
         return services;
+    }
+
+    private static void RegisterIdentityBehaviors(MediatRServiceConfiguration cfg)
+    {
+        cfg.AddBehavior<ValidateUserEmailBehavior>();
     }
 }

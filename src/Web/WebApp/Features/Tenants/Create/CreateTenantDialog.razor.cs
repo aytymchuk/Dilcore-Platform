@@ -1,3 +1,4 @@
+using Dilcore.Tenancy.Contracts.Tenants;
 using Dilcore.Tenancy.Contracts.Tenants.Create;
 using Dilcore.WebApp.Components.Common;
 using Dilcore.WebApp.Models.Tenants;
@@ -21,33 +22,51 @@ public partial class CreateTenantDialog : AsyncComponentBase
     private readonly FluentValidationAdapter<CreateTenantParameters> _validationAdapter = new(new CreateTenantParametersValidator());
     private bool _isFormValid;
 
-    private Func<object, string, Task<IEnumerable<string>>> ValidateValue => _validationAdapter.ValidateValue;
+    private Func<object, string, Task<IEnumerable<string>>> ValidateValue => _validationAdapter.ValidateValueAsync;
 
     private async Task SubmitAsync()
     {
         await _form.Validate();
-        if (!_form.IsValid) return;
-
-        await ExecuteBusyAsync(async () =>
+        if (!_form.IsValid)
         {
-            try 
-            {
-                var dto = new CreateTenantDto
-                {
-                    Name = _model.Name,
-                    Description = _model.Description
-                };
+            return;
+        }
 
-                var result = await TenancyClient.CreateTenantAsync(dto);
-                
-                Snackbar.Add("Tenant created successfully", Severity.Success);
-                MudDialog.Close(DialogResult.Ok(result));
-            }
-            catch (Exception ex)
-            {
-                Logger.LogTenantCreationError(ex);
-                Snackbar.Add("Failed to create tenant. Please try again or contact support.", Severity.Error);
-            }
-        });
+        await ExecuteBusyAsync(CreateTenantAsync);
+    }
+
+    private async Task CreateTenantAsync()
+    {
+        try
+        {
+            var dto = CreateTenantDto();
+            var result = await TenancyClient.CreateTenantAsync(dto);
+            CompleteTenantCreation(result);
+        }
+        catch (Exception ex)
+        {
+            HandleTenantCreationFailure(ex);
+        }
+    }
+
+    private CreateTenantDto CreateTenantDto()
+    {
+        return new CreateTenantDto
+        {
+            Name = _model.Name,
+            Description = _model.Description
+        };
+    }
+
+    private void CompleteTenantCreation(TenantDto result)
+    {
+        Snackbar.Add("Tenant created successfully", Severity.Success);
+        MudDialog.Close(DialogResult.Ok(result));
+    }
+
+    private void HandleTenantCreationFailure(Exception ex)
+    {
+        Logger.LogTenantCreationError(ex);
+        Snackbar.Add("Failed to create tenant. Please try again or contact support.", Severity.Error);
     }
 }
