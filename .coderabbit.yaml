@@ -52,8 +52,8 @@ reviews:
 
     - path: "**/*"
       instructions: |
-        Flag trailing spaces or tabs, and flag text files that do not end with a newline.
-        `.editorconfig` trims trailing whitespace and inserts a final newline for every file, including Markdown.
+        Flag trailing spaces or tabs, and flag text files that end with a newline or extra blank lines.
+        `.editorconfig` trims trailing whitespace and does not insert a final newline.
 
     - path: "**/*.{yaml,yml}"
       instructions: |

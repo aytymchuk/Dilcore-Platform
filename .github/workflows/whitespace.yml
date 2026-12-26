@@ -17,5 +17,5 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Check trailing whitespace and final newlines
+      - name: Check trailing whitespace and end-of-file newlines
         run: python3 tools/check-whitespace.py

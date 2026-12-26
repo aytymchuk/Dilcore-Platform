@@ -37,13 +37,13 @@ dotnet test <test-project-or-filter> --no-build
 
 The build must be analyzer-clean. Dilcore analyzers `DILCORE001` through `DILCORE005` and `IDE0055` fail the build. Include `tests/Analyzers/Dilcore.Analyzers.Tests` when the change touches analyzers or shared build rules.
 
-`.editorconfig` trims trailing whitespace and inserts a final newline on save. `dotnet build` does not fail on those settings. After every change, run:
+`.editorconfig` trims trailing whitespace on save and does not insert a final newline. `dotnet build` does not fail on those settings. After every change, run:
 
 ```bash
 python3 tools/check-whitespace.py
 ```
 
-The check must report no trailing whitespace and a final newline on every tracked or unignored text file.
+The check must report no trailing whitespace and no newline at the end of every tracked or unignored text file.
 
 `WebApi.IntegrationTests` needs Docker for MongoDB Testcontainers. If Docker is unavailable, the suite is blocked, not passed.
 

@@ -32,7 +32,7 @@ Separate validation, command or DTO construction, mapping, and persistence with 
 
 ## Whitespace
 
-Do not leave trailing spaces or tabs. End each text file with a single newline. `.editorconfig` sets `trim_trailing_whitespace` and `insert_final_newline` for every file, including Markdown.
+Do not leave trailing spaces or tabs. Do not end a text file with a newline or extra blank lines. `.editorconfig` sets `trim_trailing_whitespace = true` and `insert_final_newline = false` for every file, including Markdown.
 
 ## Usings
 

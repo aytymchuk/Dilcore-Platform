@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail when tracked or unignored text files have trailing whitespace or no final newline."""
+"""Fail when tracked or unignored text files have trailing whitespace or a final newline."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ def is_text(data: bytes) -> bool:
 
 def main() -> int:
     trailing: list[str] = []
-    missing_newline: list[str] = []
+    final_newline: list[str] = []
 
     for path in listed_files():
         if not path.is_file():
@@ -45,8 +45,8 @@ def main() -> int:
             continue
 
         rel = path.relative_to(ROOT).as_posix()
-        if data and not data.endswith(b"\n"):
-            missing_newline.append(rel)
+        if data.endswith(b"\n") or data.endswith(b"\r"):
+            final_newline.append(rel)
 
         for number, line in enumerate(text.splitlines(), 1):
             if line.endswith(" ") or line.endswith("\t"):
@@ -55,11 +55,11 @@ def main() -> int:
     if trailing:
         print("Trailing whitespace:")
         print("\n".join(trailing))
-    if missing_newline:
-        print("Missing final newline:")
-        print("\n".join(missing_newline))
+    if final_newline:
+        print("Newline at end of file:")
+        print("\n".join(final_newline))
 
-    if trailing or missing_newline:
+    if trailing or final_newline:
         return 1
 
     print("Whitespace check passed.")
