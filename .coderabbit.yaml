@@ -54,6 +54,7 @@ reviews:
       instructions: |
         Flag trailing spaces or tabs, and flag text files that end with a newline or extra blank lines.
         `.editorconfig` trims trailing whitespace and does not insert a final newline.
+        Exception: CSS, HTML, JavaScript, JSON and TypeScript files in `src/Web/WebApp.Spa` end with one newline.
 
     - path: "**/*.{yaml,yml}"
       instructions: |

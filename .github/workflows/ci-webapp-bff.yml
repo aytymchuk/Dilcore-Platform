@@ -1,0 +1,41 @@
+name: 🚀 CI WebApp BFF
+
+# No path filter: every pull request is checked.
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@v7
+
+      - name: 🔧 Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: 🔧 Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: src/Web/WebApp.Spa/.nvmrc
+          cache: npm
+          cache-dependency-path: src/Web/WebApp.Spa/package-lock.json
+
+      - name: 📦 Set up
+        run: make setup
+
+      - name: 🌐 Install Chromium system libraries
+        working-directory: src/Web/WebApp.Spa
+        run: npx playwright install-deps chromium
+
+      - name: ✅ Check
+        run: make check

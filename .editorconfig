@@ -36,6 +36,11 @@ dotnet_diagnostic.IDE0055.severity = error
 # Production fields use _camelCase and tests use Method_Scenario_ExpectedResult.
 dotnet_diagnostic.CA1707.severity = none
 
+# Prettier formats the React app and ends every file with a newline.
+[src/Web/WebApp.Spa/**.{css,html,js,json,ts,tsx}]
+indent_size = 2
+insert_final_newline = true
+
 # Trailing whitespace and end-of-file newlines are checked by
 # `python3 tools/check-whitespace.py`. `dotnet build` does not fail on them.
 # Dilcore custom analyzers

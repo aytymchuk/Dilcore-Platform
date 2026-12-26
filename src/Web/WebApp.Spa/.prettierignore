@@ -1,0 +1,6 @@
+.vitest
+coverage
+dist
+package-lock.json
+# Markdown follows the repository whitespace rules.
+*.md

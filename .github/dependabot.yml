@@ -62,3 +62,34 @@ updates:
     # ignore:
     #   - dependency-name: "example-package"
     #     update-types: ["version-update:semver-major"]
+
+  # npm dependencies of the React app - weekly
+  - package-ecosystem: "npm"
+    directory: "/src/Web/WebApp.Spa"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Europe/Kyiv"
+    commit-message:
+      prefix: "deps"
+      include: "scope"
+    groups:
+      # Vitest and its plugins require matching versions
+      vitest:
+        patterns:
+          - "vitest"
+          - "@vitest/*"
+      npm-dependencies:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "vitest"
+          - "@vitest/*"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      # typescript-eslint supports TypeScript below 6.1
+      - dependency-name: "typescript"
+        versions: [">=6.1.0"]

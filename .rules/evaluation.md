@@ -22,7 +22,8 @@ Align local checks with CI in `.github/workflows/dotnet-build-test.yml` and the 
    - Dependency or project-reference changes: run the module `*.Architecture.Tests` and `WebApi.Client.Architecture.Tests` when the client is involved.
    - HTTP endpoint, auth, tenancy, or host pipeline changes: run `tests/WebApi/WebApi.IntegrationTests`.
    - Shared `src/Common` or host changes: run the matching solution filter, or `Dilcore.Platform.sln` when the impact crosses filters.
-4. Use these targets:
+4. For the React app or its BFF, run `make check`.
+5. Use these targets:
    - API and modules: `Dilcore.Platform.Api.slnf`
    - Client: `Dilcore.Platform.Client.slnf`
    - WebApp: `Dilcore.Platform.WebApp.slnf`
@@ -43,7 +44,7 @@ The build must be analyzer-clean. Dilcore analyzers `DILCORE001` through `DILCOR
 python3 tools/check-whitespace.py
 ```
 
-The check must report no trailing whitespace and no newline at the end of every tracked or unignored text file, apart from the npm files listed in [production.md](production.md).
+The check must report no trailing whitespace and no newline at the end of every tracked or unignored text file, apart from the React app files listed in [production.md](production.md).
 
 `WebApi.IntegrationTests` needs Docker for MongoDB Testcontainers. If Docker is unavailable, the suite is blocked, not passed.
 

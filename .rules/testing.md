@@ -19,6 +19,10 @@ Do not write production behavior first and add tests afterward. Refactors start 
 - Layer and client boundaries are covered by `*.Architecture.Tests` and `WebApi.Client.Architecture.Tests`.
 - Every feature change needs tests in the matching test project. If the matching test project is an empty scaffold, add the tests there rather than inventing a new project, unless asked otherwise.
 
+## React app
+
+`src/Web/WebApp.Spa` keeps Vitest tests next to the code: `*.test.ts` runs in Node, `*.test.tsx` in Chromium. Name tests `Subject_Scenario_ExpectedResult`. Run `make test`.
+
 ## Naming and structure
 
 Name tests `MethodName_Scenario_ExpectedResult`. Follow the existing folder layout of the test project. Use NUnit and Moq as provided by `tests/Directory.Build.props`. Reuse `Tests.Common` fixtures instead of copying cluster or logger helpers. Keep frequent test usings in the test project's `Usings.cs`, as described in [production.md](production.md).

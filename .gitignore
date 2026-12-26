@@ -93,3 +93,5 @@ temp/
 # React app
 src/Web/WebApp.Spa/node_modules/
 src/Web/WebApp.Spa/dist/
+src/Web/WebApp.Spa/coverage/
+src/Web/WebApp.Spa/.vitest/
