@@ -3,6 +3,7 @@
     <PackageReference Include="AutoMapper" />
     <PackageReference Include="Dilcore.MongoDB" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="OpenTelemetry.Api" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Common\MongoDb\MongoDb.Migrations\MongoDb.Migrations.csproj" />
