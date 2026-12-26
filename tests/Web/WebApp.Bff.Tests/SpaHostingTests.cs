@@ -3,8 +3,6 @@ namespace Dilcore.WebApp.Bff.Tests;
 [TestFixture]
 public class SpaHostingTests
 {
-    private const string UnusedDevServerUrl = "http://127.0.0.1:1";
-
     private TestWebRoot _webRoot = null!;
     private BffFactory _factory = null!;
     private HttpClient _client = null!;
@@ -13,7 +11,7 @@ public class SpaHostingTests
     public void SetUp()
     {
         _webRoot = new TestWebRoot();
-        _factory = new BffFactory(TestEnvironments.Testing, UnusedDevServerUrl, _webRoot.Path);
+        _factory = new BffFactory(TestEnvironments.Testing, TestDevServerUrls.Unused, _webRoot.Path);
         _client = _factory.CreateClient();
     }
 

@@ -5,7 +5,6 @@ namespace Dilcore.WebApp.Bff.Tests;
 [TestFixture]
 public class SecurityHeadersTests
 {
-    private const string UnusedDevServerUrl = "http://127.0.0.1:1";
     private const string ContentSecurityPolicy =
         "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; " +
         "base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
@@ -20,7 +19,7 @@ public class SecurityHeadersTests
     {
         // Arrange
         using var webRoot = new TestWebRoot();
-        await using var factory = new BffFactory(TestEnvironments.Testing, UnusedDevServerUrl, webRoot.Path);
+        await using var factory = new BffFactory(TestEnvironments.Testing, TestDevServerUrls.Unused, webRoot.Path);
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = PublicAddress });
 
         // Act
