@@ -20,7 +20,7 @@ h1{font-size:var(--text-page)} h2{font-size:var(--text-section)} h3{font-size:va
 .btn.out{background:var(--background);border-color:var(--border);color:var(--foreground)}
 .btn.out:hover{border-color:var(--muted-foreground)}
 .btn.text{background:none;border-color:transparent;color:var(--primary-text);padding:0 var(--space-2)}
-.btn.danger{background:var(--destructive-fill);border-color:var(--destructive-text);color:#fff}
+.btn.danger{background:var(--destructive-fill);border-color:var(--destructive-text);color:var(--primary-foreground)}
 .btn:disabled{background:var(--accent);color:var(--muted-foreground);border-color:transparent;cursor:not-allowed}
 .btn[aria-pressed=true]{background:var(--primary-soft);border-color:var(--primary);color:var(--foreground)}
 :focus-visible{outline:3px solid var(--primary);outline-offset:1px}
@@ -38,7 +38,9 @@ label{display:grid;gap:var(--space-1);font-weight:500}
 .side{border-left:1px solid var(--border);background:var(--card);display:flex;flex-direction:column;min-height:0}
 .side header{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
 .chat{flex:1;overflow:auto;padding:var(--space-4);display:grid;gap:var(--space-3);align-content:start}
-.ask{display:flex;gap:var(--space-2);padding:var(--space-3);border-top:1px solid var(--border)}
+.ask label{flex:1}
+.tag{display:inline-block;padding:var(--space-1) var(--space-2);border:1px solid var(--primary);border-radius:var(--radius-sm);background:var(--background);color:var(--primary-text);font-size:12px;font-weight:500;line-height:1;letter-spacing:.025em}
+.ask{display:flex;align-items:end;gap:var(--space-2);padding:var(--space-3);border-top:1px solid var(--border)}
 .me{justify-self:end;background:var(--accent);border-radius:var(--radius-lg);padding:var(--space-2) var(--space-3);max-width:85%}
 .card{box-shadow:var(--edge-highlight);border:1px solid var(--border);border-radius:var(--radius-md);background:var(--background);padding:var(--space-3);display:grid;gap:var(--space-3)}
 .card.waiting{border-color:var(--primary)}
@@ -128,14 +130,14 @@ tr[aria-selected=true] td:first-child{box-shadow:inset 2px 0 0 var(--primary)}
             <p>I can add a field to Customer. I need two answers first.</p>
             <div class="card waiting" id="p1">
               <div class="status" id="s1">Nothing has changed yet</div>
-              <fieldset><legend>Which ways can customers pay?</legend><div class="row" id="ways"><button class="btn out" aria-pressed="false">Card</button><button class="btn out" aria-pressed="false">Bank transfer</button><button class="btn out" aria-pressed="false">Cash</button></div><input type="text" id="other" placeholder="Another way (optional)" aria-label="Another way to pay"></fieldset>
+              <fieldset><legend>Which ways can customers pay?</legend><div class="row" id="ways"><button class="btn out" aria-pressed="false">Card</button><button class="btn out" aria-pressed="false">Bank transfer</button><button class="btn out" aria-pressed="false">Cash</button></div><label>Another way to pay (optional)<input type="text" id="other"></label></fieldset>
               <fieldset><legend>Must every customer have one?</legend><div class="row" id="req"><button class="btn out" aria-pressed="false">Yes, required</button><button class="btn out" aria-pressed="false">No, optional</button></div></fieldset>
               <div class="change" id="c1">Answer the questions to see the change.</div>
-              <label id="rename" hidden>Field name<input type="text" id="fname" value="Payment method"></label>
+              <label id="rename" hidden><span>Field name <span class="tag" id="sug">Suggested</span></span><input type="text" id="fname" value="Payment method"></label>
 </div>
           </div>
           <div class="dock"><span class="small" id="sum1">Answer the two questions to continue.</span><button class="btn main" id="ok1" disabled>Add 1 field</button><div class="row"><button class="btn out" id="edit1">Edit name</button><button class="btn text" id="no1">Discard</button></div></div>
-          <div class="ask"><input type="text" placeholder="Ask or describe a change" aria-label="Message the assistant"><button class="btn out">Send</button></div>
+          <div class="ask"><label>Ask the assistant<input type="text" placeholder="Ask or describe a change"></label><button class="btn out">Send</button></div>
         </aside>
       </div>
       <div class="bar"><button class="btn open">Ask assistant · 1 change waiting</button></div>
@@ -149,7 +151,7 @@ tr[aria-selected=true] td:first-child{box-shadow:inset 2px 0 0 var(--primary)}
       <div class="cols">
         <main class="work">
           <div class="row between"><h2>Customers</h2><button class="btn out">New customer</button></div>
-          <input type="text" placeholder="Search customers" aria-label="Search customers">
+          <label>Search customers<input type="text"></label>
           <div class="segmented" id="filter" role="group" aria-label="Show"><button aria-pressed="true">All</button><button aria-pressed="false">Active</button><button aria-pressed="false">Inactive</button></div>
           <table><thead><tr><th>Name</th><th>Last order</th><th>Status</th></tr></thead><tbody>
             <tr><td><button class="btn text pick">Northwind Bakery</button></td><td>12 Nov</td><td>Active</td></tr>
@@ -170,7 +172,7 @@ tr[aria-selected=true] td:first-child{box-shadow:inset 2px 0 0 var(--primary)}
 </div>
           </div>
           <div class="dock"><span class="small">Change 2 customers to Inactive.</span><button class="btn main" id="ok2">Update 2 customers</button><div class="row"><button class="btn text" id="no2">Discard</button></div></div>
-          <div class="ask"><input type="text" placeholder="Ask or describe a change" aria-label="Message the assistant"><button class="btn out">Send</button></div>
+          <div class="ask"><label>Ask the assistant<input type="text" placeholder="Ask or describe a change"></label><button class="btn out">Send</button></div>
         </aside>
       </div>
       <div class="bar"><button class="btn open">Ask assistant · 1 change waiting</button></div>
@@ -203,31 +205,34 @@ $('dark').onclick=()=>press($('dark'),document.documentElement.classList.toggle(
 $('phone').onclick=()=>{let on;all('.frame').forEach(f=>on=f.classList.toggle('phone'));press($('phone'),on)};
 all('.open').forEach(b=>b.onclick=()=>b.closest('.app').querySelector('.side').classList.add('open'));
 all('.close').forEach(b=>b.onclick=()=>b.closest('.side').classList.remove('open'));
-const done=(card,text,undo)=>{
+const done=(card,text,undo,back=undo)=>{
   const app=card.closest('.app'), old=[...card.children];
   const msg=document.createElement('p'), btn=document.createElement('button'), st=document.createElement('div');
   st.className='status ok'; st.textContent=undo?'Saved':'Discarded'; msg.textContent=text; btn.className='btn out'; btn.textContent=undo?'Undo':'Bring back';
   const dock=app.querySelector('.dock'); dock.hidden=true; old.forEach(e=>e.style.display='none'); card.classList.remove('waiting'); card.append(st,msg,btn);
   app.querySelector('.bar .open').textContent='Ask assistant';
-  btn.onclick=()=>{dock.hidden=false;st.remove();msg.remove();btn.remove();old.forEach(e=>e.style.display='');card.classList.add('waiting');app.querySelector('.bar .open').textContent='Ask assistant · 1 change waiting';undo&&undo()};
+  btn.onclick=()=>{dock.hidden=false;st.remove();msg.remove();btn.remove();old.forEach(e=>e.style.display='');card.classList.add('waiting');app.querySelector('.bar .open').textContent='Ask assistant · 1 change waiting';back&&back()};
 };
+let edited=false;
 const refresh=()=>{
   const ways=[...pressed('ways'),$('other').value.trim()].filter(Boolean), req=pressed('req')[0], name=$('fname').value.trim();
   const ready=ways.length&&req&&name;
   $('ok1').disabled=!ready;
-  $('sum1').textContent=ready?`Add ${name} to Customer.`:'Answer the two questions to continue.';
-  $('c1').innerHTML=ready?`Add to Customer: <b>${esc(name)}</b><br>Choice of ${esc(ways.join(', '))}<br>${req.startsWith('Yes')?'Required':'Optional'}`:'Answer the questions to see the change.';
+  $('sum1').textContent=ready?`Add ${name}${edited?'':' (suggested name)'} to Customer.`:'Answer the two questions to continue.';
+  $('c1').innerHTML=ready?`Add to Customer: <b>${esc(name)}</b>${edited?'':' <span class="tag">Suggested</span>'}<br>Choice of ${esc(ways.join(', '))}<br>${req.startsWith('Yes')?'Required':'Optional'}`:'Answer the questions to see the change.';
 };
 all('#ways button').forEach(b=>b.onclick=()=>{press(b,b.getAttribute('aria-pressed')!=='true');refresh()});
 all('#req button').forEach(b=>b.onclick=()=>{all('#req button').forEach(o=>press(o,o===b));refresh()});
-$('other').oninput=$('fname').oninput=refresh;
+$('other').oninput=refresh;
+$('fname').oninput=()=>{edited=true;$('sug').hidden=true;refresh()};
 $('edit1').onclick=()=>{$('rename').hidden=false;$('fname').focus();$('fname').scrollIntoView({block:'nearest'})};
 const addField=(name,detail)=>{const d=document.createElement('div');d.className='new';d.innerHTML=`<span><b>${esc(name)}</b><br><span class="small">${esc(detail)}</span></span><button class="btn text">Edit</button>`;$('fields').append(d);return d};
 $('ok1').onclick=()=>{const name=$('fname').value.trim(), row=addField(name,'Choice, '+(pressed('req')[0].startsWith('Yes')?'required':'optional'));done($('p1'),`Added ${name} to Customer.`,()=>row.remove())};
 $('no1').onclick=()=>done($('p1'),'Nothing changed.');
 const setStatus=(v)=>{all('.st').forEach(c=>{c.textContent=v;c.parentElement.classList.toggle('hit',v==='Active')});applyFilter()};
 $('ok2').onclick=()=>{setStatus('Inactive');done($('p2'),'2 customers are now inactive.',()=>setStatus('Active'))};
-$('no2').onclick=()=>done($('p2'),'Nothing changed.');
+const markTargets=on=>all('#data .st').forEach(c=>c.parentElement.classList.toggle('hit',on));
+$('no2').onclick=()=>{markTargets(false);done($('p2'),'Nothing changed.',null,()=>markTargets(true))};
 const applyFilter=()=>{const f=pressed('filter')[0];document.querySelectorAll('#data tbody tr').forEach(r=>r.hidden=f!=='All'&&r.cells[2].textContent!==f)};
 all('#filter button').forEach(b=>b.onclick=()=>{all('#filter button').forEach(o=>press(o,o===b));applyFilter()});
 all('.pick').forEach(b=>b.onclick=()=>{all('#data tbody tr').forEach(r=>r.setAttribute('aria-selected',r.contains(b)));$('about').hidden=false;$('about').textContent='About '+b.textContent});

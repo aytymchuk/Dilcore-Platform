@@ -180,7 +180,7 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 - Name the action and its size: "Add 2 fields", "Delete 12 customers". Never "OK", "Yes" or "Apply".
 - Say relationships as sentences: "Each order belongs to one customer."
 - Field types: Text, Number, Money, Date, Yes or no, Choice, Link.
-- Proposed screen words, not yet in the glossary: Workspace (tenant), Record type (entity definition), Link (relationship), Data setup (Blueprints). Never show schema names.
+- Screen words: Workspace (tenant) is a glossary synonym. Record type (entity definition), Link (relationship) and Data setup (Blueprints) are **proposed** in [GLOSSARY.md](../../GLOSSARY.md). Never show schema names.
 
 ## Assets
 

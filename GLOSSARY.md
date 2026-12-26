@@ -82,6 +82,18 @@ A typed member of an entity definition. Object and array fields can contain nest
 
 A link from one entity definition to another. Cardinality is one-to-one, one-to-many, or many-to-one. Synonyms: reference, entity reference.
 
+**Record type**
+
+**Proposed** screen word for an entity definition. Screens still say entity definition today.
+
+**Link**
+
+**Proposed** screen word for a relationship.
+
+**Data setup**
+
+**Proposed** screen name for the place where a tenant works on its Blueprints.
+
 **Schema name**
 
 The stable camelCase name of an entity definition or field, generated from the display name. Display names can change; schema names stay the same.
