@@ -8,12 +8,14 @@ export function WorkspaceLayout() {
   return (
     <AppShell
       title={
-        <nav className="flex items-center gap-2">
+        <nav className="flex min-w-0 items-center gap-2">
           <Link to="/" className="font-semibold">
             Dilcore
           </Link>
           <span className="text-muted-foreground">/</span>
-          <span>{tenant}</span>
+          <span className="truncate" title={tenant}>
+            {tenant}
+          </span>
         </nav>
       }
     />
