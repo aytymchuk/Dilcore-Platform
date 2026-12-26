@@ -34,6 +34,12 @@ def is_text(data: bytes) -> bool:
     return b"\0" not in data
 
 
+def has_extra_final_newline(data: bytes, rel: str) -> bool:
+    if rel in NPM_MANAGED_FILES:
+        return data.endswith((b"\n\n", b"\r\n\r\n"))
+    return data.endswith((b"\n", b"\r"))
+
+
 def main() -> int:
     trailing: list[str] = []
     final_newline: list[str] = []
@@ -50,8 +56,7 @@ def main() -> int:
             continue
 
         rel = path.relative_to(ROOT).as_posix()
-        ends_with_newline = data.endswith(b"\n") or data.endswith(b"\r")
-        if ends_with_newline and rel not in NPM_MANAGED_FILES:
+        if has_extra_final_newline(data, rel):
             final_newline.append(rel)
 
         for number, line in enumerate(text.splitlines(), 1):

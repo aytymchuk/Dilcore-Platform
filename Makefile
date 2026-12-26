@@ -14,6 +14,9 @@ setup:
 # Background jobs of a non-interactive shell ignore Ctrl+C, so the trap stops the process group.
 dev:
 	@trap 'trap "" INT TERM; kill 0; wait' INT TERM; \
-	npm run dev --prefix $(SPA_DIR) & \
-	dotnet run --project $(BFF_PROJECT) --launch-profile https & \
-	wait
+	npm run dev --prefix $(SPA_DIR) & spa=$$!; \
+	dotnet run --project $(BFF_PROJECT) --launch-profile https & bff=$$!; \
+	status=0; \
+	wait $$spa || status=1; \
+	wait $$bff || status=1; \
+	exit $$status
