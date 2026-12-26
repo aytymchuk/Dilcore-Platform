@@ -27,7 +27,7 @@ A module may reference another module only through that module's `Actors.Abstrac
 
 - `src/WebApi` is the API and Orleans host. It composes module WebApi, Actors, and Common packages.
 - `src/Web/WebApp` is the Blazor host. It talks to the API through `WebApi.Client`.
-- `src/Web/WebApp.Bff` is the host of the React app in `src/Web/WebApp.Spa`. In the SPA, `app` may import `features` and `shared`, `features` may import `shared`, and nothing imports upward.
+- `src/Web/WebApp.Bff` is the host of the React app in `src/Web/WebApp.Spa`. In the SPA, `app` may import `features` and `shared`, `features` may import `shared`, and nothing imports upward. A slice does not import another slice, and `app` imports a slice only through its `index.ts`.
 - `src/WebApi.Client` may depend only on Contracts projects and `Results.Abstractions`. It must not depend on WebApi, Core, Domain, Actors, or Infrastructure. Client types in the clients namespace are public interfaces.
 
 ## Common

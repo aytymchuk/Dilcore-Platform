@@ -32,7 +32,7 @@ Separate validation, command or DTO construction, mapping, and persistence with 
 
 ## Whitespace
 
-Do not leave trailing spaces or tabs. Do not end a text file with a newline or extra blank lines. `.editorconfig` sets `trim_trailing_whitespace = true` and `insert_final_newline = false` for every file, including Markdown. The exception is `package.json` and `package-lock.json` in `src/Web/WebApp.Spa`, which npm rewrites with a final newline; `tools/check-whitespace.py` allows it.
+Do not leave trailing spaces or tabs. Do not end a text file with a newline or extra blank lines. `.editorconfig` sets `trim_trailing_whitespace = true` and `insert_final_newline = false` for every file, including Markdown. The exception is the CSS, HTML, JavaScript, JSON and TypeScript files in `src/Web/WebApp.Spa`: Prettier and npm end them with one newline, and `tools/check-whitespace.py` allows it.
 
 ## Usings
 

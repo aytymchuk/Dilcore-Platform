@@ -8,11 +8,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-# npm rewrites these files with a final newline on every install.
-NPM_MANAGED_FILES = {
-    "src/Web/WebApp.Spa/package.json",
-    "src/Web/WebApp.Spa/package-lock.json",
-}
+# Prettier and npm end these files with one newline, so one is allowed.
+SPA_DIR = "src/Web/WebApp.Spa/"
+SPA_FORMATTED_SUFFIXES = (".css", ".html", ".js", ".json", ".ts", ".tsx")
 
 
 def listed_files() -> list[Path]:
@@ -35,8 +33,8 @@ def is_text(data: bytes) -> bool:
 
 
 def has_extra_final_newline(data: bytes, rel: str) -> bool:
-    if rel in NPM_MANAGED_FILES:
-        return data.endswith((b"\n\n", b"\r\n\r\n"))
+    if rel.startswith(SPA_DIR) and rel.endswith(SPA_FORMATTED_SUFFIXES):
+        data = data.removesuffix(b"\n").removesuffix(b"\r")
     return data.endswith((b"\n", b"\r"))
 
 
