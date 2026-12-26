@@ -1,8 +1,6 @@
-import type { ComponentProps } from 'react'
+import { cn } from 'cn'
 
-import { cn } from '@/shared/lib/utils'
-
-export function Skeleton({ className, ...props }: ComponentProps<'div'>) {
+function Skeleton({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="skeleton"
@@ -11,3 +9,5 @@ export function Skeleton({ className, ...props }: ComponentProps<'div'>) {
     />
   )
 }
+
+export { Skeleton }

@@ -106,6 +106,8 @@ Every service can be replaced. `renderWithServices` and `testServices` in `share
 
 ## UI components
 
-Components come from [shadcn/ui](https://ui.shadcn.com) and are copied into `shared/ui`, so you can change them. `npx shadcn@latest add <name>` adds one. Add only what you use, because unused code counts against the coverage limits.
+Components come from [shadcn/ui](https://ui.shadcn.com). Its CLI copies their source into `shared/ui`, so you can change them. Run `npx shadcn@latest add <name>` in `WebApp.Spa` to add one, then `npm run format`. Add only what you use, because unused code counts against the coverage limits.
+
+The one local change is in `shared/ui/sonner.tsx`: it takes the theme from the app, not from `next-themes`. If you overwrite that file, make the change again and remove `next-themes`.
 
 Colors are CSS variables in `shared/styles/global.css`. The app follows the system's light or dark setting until the user picks one.

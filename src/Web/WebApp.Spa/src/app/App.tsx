@@ -4,8 +4,8 @@ import { RouterProvider } from 'react-router/dom'
 
 import type { Services } from '@/shared/di/services'
 import { ServicesProvider } from '@/shared/di/ServicesProvider'
-import { Toaster } from '@/shared/notifications/Toaster'
 import { ThemeProvider } from '@/shared/theme/ThemeProvider'
+import { Toaster } from '@/shared/ui/sonner'
 
 export function App({
   services,
@@ -19,7 +19,7 @@ export function App({
       <QueryClientProvider client={services.queryClient}>
         <ThemeProvider>
           <RouterProvider router={router} />
-          <Toaster />
+          <Toaster richColors closeButton />
         </ThemeProvider>
       </QueryClientProvider>
     </ServicesProvider>
