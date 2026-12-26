@@ -2,7 +2,8 @@
 
   <ItemGroup>
     <PackageReference Include="AngleSharp" />
-    <PackageReference Include="bunit.web" />
+    <PackageReference Include="bunit" />
+    <PackageReference Include="Microsoft.Extensions.Validation" />
     <PackageReference Include="MudBlazor" />
     <PackageReference Include="Refit" />
   </ItemGroup>
