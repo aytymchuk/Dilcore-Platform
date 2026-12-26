@@ -25,10 +25,13 @@ public class IdentityClientTests
     [Test]
     public async Task RegisterUserAsync_ShouldReturnUserDto_WhenSuccessful()
     {
+        // Arrange
         RespondJson(HttpMethod.Post, "/users/register", CreateUser("test@example.com", "Test", "User"));
 
+        // Act
         var result = await _client.RegisterUserAsync(new RegisterUserDto("test@example.com", "Test", "User"));
 
+        // Assert
         AssertUser(result, "test@example.com", "Test", "User");
     }
 
@@ -53,10 +56,13 @@ public class IdentityClientTests
     [Test]
     public async Task GetCurrentUserAsync_ShouldReturnUserDto_WhenExists()
     {
+        // Arrange
         RespondJson(HttpMethod.Get, "/users/me", CreateUser("current@example.com", "Current", "User"));
 
+        // Act
         var result = await _client.GetCurrentUserAsync();
 
+        // Assert
         AssertUser(result, "current@example.com", "Current", "User");
     }
 

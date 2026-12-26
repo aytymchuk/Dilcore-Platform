@@ -37,15 +37,18 @@ public class TenantContextIntegrationTests
     [Test]
     public async Task Grain_ShouldReceiveTenantContext_WhenSetInRequestContext()
     {
+        // Arrange
         var grain = CreateGrain();
         var tenantId = Guid.CreateVersion7();
         OrleansTenantContextAccessor.SetTenantContext(
             new TenantContext(tenantId, "test-tenant", "storage-123"));
-
         var tenantName = await grain.GetCurrentTenantNameAsync();
         var storageId = await grain.GetCurrentTenantStorageIdentifierAsync();
+
+        // Act
         var resolvedTenantId = await grain.GetCurrentTenantIdAsync();
 
+        // Assert
         tenantName.ShouldBe("test-tenant");
         storageId.ShouldBe("storage-123");
         resolvedTenantId.ShouldBe(tenantId);
@@ -95,12 +98,15 @@ public class TenantContextIntegrationTests
     [Test]
     public async Task TenantContext_ShouldIsolateAcrossDifferentCalls()
     {
+        // Arrange
         var grain = CreateGrain();
-
         var tenantNameA = await ReadTenantNameAsync(grain, "tenant-a", "storage-a");
         RequestContext.Clear();
+
+        // Act
         var tenantNameB = await ReadTenantNameAsync(grain, "tenant-b", "storage-b");
 
+        // Assert
         tenantNameA.ShouldBe("tenant-a");
         tenantNameB.ShouldBe("tenant-b");
         tenantNameB.ShouldNotBe(tenantNameA);

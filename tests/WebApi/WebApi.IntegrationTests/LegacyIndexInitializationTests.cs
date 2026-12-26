@@ -5,7 +5,7 @@ using Dilcore.MongoDB.DependencyInjection;
 using Dilcore.MongoDB.Extensions;
 using Dilcore.MultiTenant.Abstractions;
 using Dilcore.Tenancy.Store;
-using FluentAssertions;
+using Shouldly;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using MongoDB.Bson;
@@ -20,11 +20,15 @@ public class LegacyIndexInitializationTests
     [Test]
     public async Task Initialization_WhenLegacyIndexesExist_DropsThemAndAllowsSoftDeletedReuse()
     {
+        // Arrange
         var client = new MongoClient(TestContainerFixture.MongoDbConnectionString);
         var data = LegacyIndexSeedData.Create();
-
         await SeedLegacyIndexesAsync(client, data);
+
+        // Act
         await RunInitializersAsync(data.StorageIdentifier);
+
+        // Assert
         await AssertIndexesAndReuseAsync(client, data);
     }
 
@@ -77,7 +81,7 @@ public class LegacyIndexInitializationTests
         var collectionFactory = scope.ServiceProvider.GetRequiredService<IMongoDbCollectionFactory>();
         var initializer = host.Services.GetRequiredService<BlueprintsIndexInitializer>();
         var result = await initializer.EnsureAsync(storageIdentifier, collectionFactory, CancellationToken.None);
-        result.IsSuccess.Should().BeTrue();
+        result.IsSuccess.ShouldBeTrue();
     }
 
     private static async Task AssertIndexesAndReuseAsync(MongoClient client, LegacyIndexSeedData data)
@@ -170,16 +174,16 @@ public class LegacyIndexInitializationTests
 
     private static void AssertUserIndexNames(List<string> names)
     {
-        names.Should().NotContain("identityId_1");
-        names.Should().NotContain("email_1");
-        names.Should().Contain("users_identity_id");
-        names.Should().Contain("users_email");
+        names.ShouldNotContain("identityId_1");
+        names.ShouldNotContain("email_1");
+        names.ShouldContain("users_identity_id");
+        names.ShouldContain("users_email");
     }
 
     private static async Task InsertActiveUserAsync(IMongoCollection<BsonDocument> users, string email)
     {
         Func<Task> insert = InsertActiveUserDocumentAsync;
-        await insert.Should().NotThrowAsync();
+        await Should.NotThrowAsync(insert);
 
         Task InsertActiveUserDocumentAsync() => users.InsertOneAsync(LegacyIndexDocuments.ActiveUser(email));
     }
@@ -193,14 +197,14 @@ public class LegacyIndexInitializationTests
 
     private static void AssertTenantIndexNames(List<string> names)
     {
-        names.Should().NotContain("systemName_1");
-        names.Should().Contain("tenants_system_name");
+        names.ShouldNotContain("systemName_1");
+        names.ShouldContain("tenants_system_name");
     }
 
     private static async Task InsertActiveTenantAsync(IMongoCollection<BsonDocument> tenants, string systemName)
     {
         Func<Task> insert = InsertActiveTenantDocumentAsync;
-        await insert.Should().NotThrowAsync();
+        await Should.NotThrowAsync(insert);
 
         Task InsertActiveTenantDocumentAsync() => tenants.InsertOneAsync(LegacyIndexDocuments.ActiveTenant(systemName));
     }
@@ -217,12 +221,12 @@ public class LegacyIndexInitializationTests
 
     private static void AssertBlueprintIndexNames(List<string> names)
     {
-        names.Should().NotContain("schemaName_1");
-        names.Should().Contain("entity_definitions_schema_name");
-        names.Should().Contain("displayName_1");
-        names.Should().Contain("metadata.tags_1");
-        names.Should().NotContain("entity_definitions_display_name");
-        names.Should().NotContain("entity_definitions_metadata_tags");
+        names.ShouldNotContain("schemaName_1");
+        names.ShouldContain("entity_definitions_schema_name");
+        names.ShouldContain("displayName_1");
+        names.ShouldContain("metadata.tags_1");
+        names.ShouldNotContain("entity_definitions_display_name");
+        names.ShouldNotContain("entity_definitions_metadata_tags");
     }
 
     private static async Task InsertActiveDefinitionAsync(
@@ -230,7 +234,7 @@ public class LegacyIndexInitializationTests
         string schemaName)
     {
         Func<Task> insert = InsertActiveDefinitionDocumentAsync;
-        await insert.Should().NotThrowAsync();
+        await Should.NotThrowAsync(insert);
 
         Task InsertActiveDefinitionDocumentAsync() =>
             definitions.InsertOneAsync(LegacyIndexDocuments.ActiveDefinition(schemaName));

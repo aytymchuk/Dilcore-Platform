@@ -52,11 +52,14 @@ public class TenantEndpointTests
     [Test]
     public async Task CreateTenant_ShouldReturnOk_WhenValidRequest()
     {
+        // Arrange
         var uniqueName = $"My New Tenant {Guid.CreateVersion7():N}";
         var request = new CreateTenantDto { Name = uniqueName, Description = "A test tenant" };
 
+        // Act
         var result = await _tenancyClient.Client.CreateTenantAsync(request);
 
+        // Assert
         result.ShouldNotBeNull();
         result.Name.ShouldBe(uniqueName);
         result.Description.ShouldBe("A test tenant");
@@ -66,11 +69,14 @@ public class TenantEndpointTests
     [Test]
     public async Task CreateTenant_ShouldReturnKebabCaseName()
     {
+        // Arrange
         var uniqueId = Guid.CreateVersion7().ToString("N");
         var request = new CreateTenantDto { Name = $"Test Tenant With Spaces {uniqueId}", Description = "Testing kebab-case" };
 
+        // Act
         var result = await _tenancyClient.Client.CreateTenantAsync(request);
 
+        // Assert
         result.ShouldNotBeNull();
         result.SystemName.ShouldBe($"test-tenant-with-spaces-{uniqueId}");
     }
@@ -78,10 +84,14 @@ public class TenantEndpointTests
     [Test]
     public async Task CreateTenant_ShouldReturnConflict_WhenTenantAlreadyExists()
     {
+        // Arrange
         var request = new CreateTenantDto { Name = $"Duplicate Tenant {Guid.CreateVersion7():N}", Description = "First creation" };
-        await _tenancyClient.Client.CreateTenantAsync(request);
 
+        // Act
+        await _tenancyClient.Client.CreateTenantAsync(request);
         var exception = await Should.ThrowAsync<ApiException>(CreateDuplicateTenantAsync);
+
+        // Assert
         exception.StatusCode.ShouldBe(HttpStatusCode.Conflict);
 
         Task<TenantDto> CreateDuplicateTenantAsync() => _tenancyClient.Client.CreateTenantAsync(request);
@@ -90,10 +100,14 @@ public class TenantEndpointTests
     [Test]
     public async Task CreateTenant_ShouldReturnUnauthorized_WhenNotAuthenticated()
     {
+        // Arrange
         _factory.FakeUser.IsAuthenticated = false;
         var request = new CreateTenantDto { Name = "Unauthorized Tenant", Description = "Should fail" };
 
+        // Act
         var exception = await Should.ThrowAsync<ApiException>(CreateUnauthorizedTenantAsync);
+
+        // Assert
         exception.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
 
         Task<TenantDto> CreateUnauthorizedTenantAsync() => _tenancyClient.Client.CreateTenantAsync(request);
@@ -102,9 +116,13 @@ public class TenantEndpointTests
     [Test]
     public async Task CreateTenant_ShouldReturnBadRequest_WhenNameIsEmpty()
     {
+        // Arrange
         var request = new CreateTenantDto { Name = string.Empty, Description = "Valid Description" };
 
+        // Act
         var exception = await Should.ThrowAsync<ApiException>(CreateEmptyNameTenantAsync);
+
+        // Assert
         exception.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 
         Task<TenantDto> CreateEmptyNameTenantAsync() => _tenancyClient.Client.CreateTenantAsync(request);
@@ -113,9 +131,13 @@ public class TenantEndpointTests
     [Test]
     public async Task CreateTenant_ShouldReturnBadRequest_WhenNameIsTooLong()
     {
+        // Arrange
         var request = new CreateTenantDto { Name = new string('a', 101), Description = "Valid Description" };
 
+        // Act
         var exception = await Should.ThrowAsync<ApiException>(CreateLongNameTenantAsync);
+
+        // Assert
         exception.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 
         Task<TenantDto> CreateLongNameTenantAsync() => _tenancyClient.Client.CreateTenantAsync(request);
@@ -124,10 +146,14 @@ public class TenantEndpointTests
     [Test]
     public async Task CreateTenant_ShouldReturnBadRequest_WhenUserNotRegistered()
     {
+        // Arrange
         _factory.FakeUser.UserId = $"unregistered-user-{Guid.CreateVersion7():N}";
         var request = new CreateTenantDto { Name = "Unregistered User Tenant", Description = "Should fail" };
 
+        // Act
         var exception = await Should.ThrowAsync<ApiException>(CreateUnregisteredUserTenantAsync);
+
+        // Assert
         exception.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 
         Task<TenantDto> CreateUnregisteredUserTenantAsync() => _tenancyClient.Client.CreateTenantAsync(request);
@@ -140,11 +166,14 @@ public class TenantEndpointTests
     [Test]
     public async Task GetTenant_ShouldReturnOk_WhenTenantExists()
     {
+        // Arrange
         var createdTenant = await CreateTenantAsync($"existing-tenant-{Guid.CreateVersion7():N}", "Existing tenant");
         using var tenantClientWrapper = _factory.CreateTypedClient<ITenancyClient>(createdTenant.SystemName);
 
+        // Act
         var result = await tenantClientWrapper.Client.GetTenantAsync();
 
+        // Assert
         result.ShouldNotBeNull();
         result.SystemName.ShouldBe(createdTenant.SystemName);
         result.Name.ShouldBe(createdTenant.Name);
@@ -153,9 +182,13 @@ public class TenantEndpointTests
     [Test]
     public async Task GetTenant_ShouldReturnBadRequest_WhenTenantCannotBeResolved()
     {
+        // Arrange
         using var tenantClientWrapper = _factory.CreateTypedClient<ITenancyClient>("nonexistent-tenant");
 
+        // Act
         var exception = await Should.ThrowAsync<ApiException>(GetUnresolvedTenantAsync);
+
+        // Assert
         exception.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 
         Task<TenantDto> GetUnresolvedTenantAsync() => tenantClientWrapper.Client.GetTenantAsync();
@@ -164,7 +197,10 @@ public class TenantEndpointTests
     [Test]
     public async Task GetTenant_ShouldReturnBadRequest_WhenNoTenantHeader()
     {
+        // Act
         var exception = await Should.ThrowAsync<ApiException>(GetTenantWithoutHeaderAsync);
+
+        // Assert
         exception.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 
         Task<TenantDto> GetTenantWithoutHeaderAsync() => _tenancyClient.Client.GetTenantAsync();
@@ -173,14 +209,17 @@ public class TenantEndpointTests
     [Test]
     public async Task GetTenant_ShouldReturnUnauthorized_WhenNotAuthenticated()
     {
+        // Arrange
         var uniqueSuffix = Guid.CreateVersion7().ToString("N");
         var tenantId = $"auth-test-tenant-{uniqueSuffix}";
         await SeedTenantGrainAsync(tenantId, $"auth-test-tenant-{uniqueSuffix}");
-
         _factory.FakeUser.IsAuthenticated = false;
         using var tenantClientWrapper = _factory.CreateTypedClient<ITenancyClient>(tenantId);
 
+        // Act
         var exception = await Should.ThrowAsync<ApiException>(GetUnauthorizedTenantAsync);
+
+        // Assert
         exception.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
 
         Task<TenantDto> GetUnauthorizedTenantAsync() => tenantClientWrapper.Client.GetTenantAsync();
@@ -193,17 +232,23 @@ public class TenantEndpointTests
     [Test]
     public async Task GetTenantsList_ShouldReturnUnauthorized_WhenNotAuthenticated()
     {
+        // Arrange
         _factory.FakeUser.IsAuthenticated = false;
 
+        // Act
         var exception = await Should.ThrowAsync<ApiException>(GetTenantsListCallAsync);
+
+        // Assert
         exception.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     [Test]
     public async Task GetTenantsList_ShouldReturnEmptyList_WhenUserHasNoTenants()
     {
+        // Act
         var result = await _tenancyClient.Client.GetTenantsListAsync();
 
+        // Assert
         result.ShouldNotBeNull();
         result.ShouldBeEmpty();
     }
@@ -211,11 +256,14 @@ public class TenantEndpointTests
     [Test]
     public async Task GetTenantsList_ShouldReturnSingleTenant_WhenUserHasOneTenant()
     {
+        // Arrange
         var uniqueName = $"Single Tenant {Guid.CreateVersion7():N}";
         var createdTenant = await CreateTenantAsync(uniqueName, "Single tenant test");
 
+        // Act
         var result = await _tenancyClient.Client.GetTenantsListAsync();
 
+        // Assert
         result.ShouldNotBeNull();
         result.ShouldHaveSingleItem();
         result[0].SystemName.ShouldBe(createdTenant.SystemName);
@@ -225,26 +273,32 @@ public class TenantEndpointTests
     [Test]
     public async Task GetTenantsList_ShouldReturnMultipleTenants_WhenUserHasMultipleTenants()
     {
+        // Arrange
         var uniqueSuffix = Guid.CreateVersion7().ToString("N");
         var tenant1 = await CreateTenantAsync($"Tenant One {uniqueSuffix}", "First tenant");
         var tenant2 = await CreateTenantAsync($"Tenant Two {uniqueSuffix}", "Second tenant");
         var tenant3 = await CreateTenantAsync($"Tenant Three {uniqueSuffix}", "Third tenant");
 
+        // Act
         var result = await _tenancyClient.Client.GetTenantsListAsync();
 
+        // Assert
         AssertTenantListContains(result, tenant1.SystemName, tenant2.SystemName, tenant3.SystemName);
     }
 
     [Test]
     public async Task GetTenantsList_ShouldReturnDifferentLists_ForDifferentUsers()
     {
+        // Arrange
         var userAId = _factory.FakeUser.UserId;
+
+        // Act
         var userATenant = await CreateTenantAsync($"User A Tenant {Guid.CreateVersion7():N}", "Belongs to user A");
         var userBTenant = await CreateTenantForNewUserAsync($"test-user-b-{Guid.CreateVersion7():N}");
-
         var userBResult = await ListTenantsAsCurrentUserAsync();
         var userAResult = await ListTenantsAsUserAsync(userAId);
 
+        // Assert
         AssertSingleTenant(userAResult, userATenant.SystemName);
         AssertSingleTenant(userBResult, userBTenant.SystemName);
     }

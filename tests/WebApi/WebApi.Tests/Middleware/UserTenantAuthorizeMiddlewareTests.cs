@@ -24,49 +24,60 @@ public class UserTenantAuthorizeMiddlewareTests
     [Test]
     public async Task InvokeAsync_ShouldCallNext_WhenNoTenantContext()
     {
+        // Arrange
         var context = CreateContext();
         ResolveMissingTenant();
 
+        // Act
         await _sut.InvokeAsync(context, _nextMock.Object);
 
+        // Assert
         _nextMock.Verify(x => x(context), Times.Once);
     }
 
     [Test]
     public async Task InvokeAsync_ShouldCallNext_WhenUserNotAuthenticated()
     {
+        // Arrange
         var context = CreateContext();
         ResolveTenant("tenant1");
 
+        // Act
         await _sut.InvokeAsync(context, _nextMock.Object);
 
+        // Assert
         _nextMock.Verify(x => x(context), Times.Once);
     }
 
     [Test]
     public async Task InvokeAsync_ShouldCallNext_WhenUserAuthorizedForTenant()
     {
+        // Arrange
         var tenantId = "tenant1";
         var context = CreateContext(CreateUser(tenantId, "tenants"));
         ResolveTenant(tenantId);
 
+        // Act
         await _sut.InvokeAsync(context, _nextMock.Object);
 
+        // Assert
         _nextMock.Verify(x => x(context), Times.Once);
     }
 
     [Test]
     public async Task InvokeAsync_ShouldReturnForbidden_WhenUserNotAuthorizedForTenant()
     {
+        // Arrange
         var tenantId = "tenant1";
         var context = CreateContext(CreateUser("other-tenant", UserConstants.TenantsClaimType));
         ResolveTenant(tenantId);
 
+        // Act
         var ex = await Should.ThrowAsync<ForbiddenException>(InvokeUnauthorizedAsync);
-
         Task InvokeUnauthorizedAsync() => _sut.InvokeAsync(context, _nextMock.Object);
-        ex.Message.ShouldBe("Access to tenant is forbidden.");
 
+        // Assert
+        ex.Message.ShouldBe("Access to tenant is forbidden.");
         _nextMock.Verify(x => x(context), Times.Never);
     }
 

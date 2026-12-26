@@ -1,5 +1,5 @@
 using Dilcore.MongoDB.Abstractions.Results;
-using FluentAssertions;
+using Shouldly;
 
 namespace Dilcore.Tenancy.Store.Tests;
 
@@ -19,19 +19,22 @@ public class TenantRepositoryErrorMappingTests
     [Test]
     public async Task GetBySystemNameAsync_WhenDocumentIsMissing_ReturnsNull()
     {
+        // Act
         _genericRepository
             .Setup(x => x.GetAsync(It.IsAny<FilterDefinition<TenantDocument>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Fail<TenantDocument>(new DocumentNotFoundError()));
 
         var result = await _sut.GetBySystemNameAsync("missing");
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeNull();
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.ShouldBeNull();
     }
 
     [Test]
     public async Task StoreAsync_WhenRepositoryFails_ReturnsFailure()
     {
+        // Arrange
         var tenant = new Tenant
         {
             Name = "Fail",
@@ -43,8 +46,10 @@ public class TenantRepositoryErrorMappingTests
             .Setup(x => x.StoreAsync(It.IsAny<TenantDocument>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Fail<TenantDocument>(new Error("DB Error")));
 
+        // Act
         var result = await _sut.StoreAsync(tenant);
 
-        result.IsFailed.Should().BeTrue();
+        // Assert
+        result.IsFailed.ShouldBeTrue();
     }
 }

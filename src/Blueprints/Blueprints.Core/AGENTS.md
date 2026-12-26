@@ -1,6 +1,6 @@
 # Blueprints.Core
 
-Blueprints use cases for entity-definition CRUD, listing, and references. Pipeline behaviors enforce unique schema names, valid inheritance, valid references, and field schema names. `IEntityDefinitionRepository` is the persistence abstraction. Core also uses Identity Actors.Abstractions for caller checks.
+Blueprints use cases for entity-definition CRUD, listing, and references. Pipeline behaviors enforce unique schema names, valid inheritance, valid references, and field schema names. `EntityDefinitionGrainAccessor` resolves tenant-scoped grain references and fails when tenant context is missing. `IEntityDefinitionRepository` is the persistence abstraction. Core also uses Identity Actors.Abstractions for caller checks.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

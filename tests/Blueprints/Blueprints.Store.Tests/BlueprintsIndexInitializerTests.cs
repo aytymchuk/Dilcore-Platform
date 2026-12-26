@@ -18,95 +18,104 @@ public class BlueprintsIndexInitializerTests
     [Test]
     public async Task EnsureAsync_SameStorageIdentifier_CreatesIndexesOnce()
     {
+        // Arrange
         var (factory, indexes) = CreateFactory();
         var sut = CreateInitializer();
 
+        // Act
         var first = await sut.EnsureAsync("tenant-a", factory.Object, CancellationToken.None);
         var second = await sut.EnsureAsync("tenant-a", factory.Object, CancellationToken.None);
 
-        first.IsSuccess.Should().BeTrue();
-        second.IsSuccess.Should().BeTrue();
+        // Assert
+        first.IsSuccess.ShouldBeTrue();
+        second.IsSuccess.ShouldBeTrue();
         VerifyIndexWork(factory, indexes, Times.Once());
     }
 
     [Test]
     public async Task EnsureAsync_DifferentStorageIdentifiers_CreatesIndexesPerTenant()
     {
+        // Arrange
         var (factory, indexes) = CreateFactory();
         var sut = CreateInitializer();
 
+        // Act
         var first = await sut.EnsureAsync("tenant-a", factory.Object, CancellationToken.None);
         var second = await sut.EnsureAsync("tenant-b", factory.Object, CancellationToken.None);
 
-        first.IsSuccess.Should().BeTrue();
-        second.IsSuccess.Should().BeTrue();
+        // Assert
+        first.IsSuccess.ShouldBeTrue();
+        second.IsSuccess.ShouldBeTrue();
         VerifyIndexWork(factory, indexes, Times.Exactly(2));
     }
 
     [Test]
     public async Task EnsureAsync_ConcurrentFirstRequests_CreatesIndexesOnce()
     {
-        var (factory, indexes) = CreateFactory();
-        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _createManyCalls = 0;
-        SetupDelayedCreateMany(indexes, started, release, CountCreateManyCall);
+        // Arrange
+        var (started, release, first, second) = StartConcurrentEnsure();
 
-        var sut = CreateInitializer();
-        var first = sut.EnsureAsync("tenant-a", factory.Object, CancellationToken.None);
-        var second = sut.EnsureAsync("tenant-a", factory.Object, CancellationToken.None);
+        // Act
+        var results = await CompleteConcurrentEnsureAsync(started, release, first, second);
 
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        release.TrySetResult();
-        var results = await Task.WhenAll(first, second);
-
-        results.Should().OnlyContain(result => result.IsSuccess);
-        _createManyCalls.Should().Be(1);
+        // Assert
+        results.ShouldAllBe(result => result.IsSuccess);
+        _createManyCalls.ShouldBe(1);
     }
 
     [Test]
     public async Task EnsureAsync_WhenCreationFails_RetriesOnNextCall()
     {
+        // Arrange
         var (factory, indexes) = CreateFactory();
         SetupFailThenSucceed(indexes);
         var sut = CreateInitializer();
 
+        // Act
         var failed = await sut.EnsureAsync("tenant-a", factory.Object, CancellationToken.None);
         var retried = await sut.EnsureAsync("tenant-a", factory.Object, CancellationToken.None);
 
+        // Assert
         AssertCreationFailed(failed);
-        retried.IsSuccess.Should().BeTrue();
+        retried.IsSuccess.ShouldBeTrue();
         VerifyIndexWrites(indexes, Times.Exactly(2));
     }
 
     [Test]
     public async Task EnsureAsync_WhenCreationFails_LogsExceptionAndHidesDetails()
     {
+        // Arrange
         var (factory, indexes) = CreateFactory();
+
         var exception = new InvalidOperationException("secret mongo failure");
         SetupCreateManyFailure(indexes, exception);
         var logger = CreateErrorLogger();
         var sut = new BlueprintsIndexInitializer(logger.Object);
 
+        // Act
         var result = await sut.EnsureAsync("tenant-a", factory.Object, CancellationToken.None);
 
+        // Assert
         AssertCreationFailed(result);
-        result.Errors.Should().NotContain(error => error.Message.Contains("secret mongo failure"));
+        result.Errors.ShouldNotContain(error => error.Message.Contains("secret mongo failure"));
         VerifyErrorLogged(logger, exception);
     }
 
     [Test]
     public async Task EnsureAsync_WhenLegacyIndexIsMissing_StillCreatesIndexes()
     {
+        // Arrange
         var (factory, indexes) = CreateFactory();
         indexes
             .Setup(x => x.DropOneAsync("schemaName_1", It.IsAny<CancellationToken>()))
             .ThrowsAsync(CreateIndexNotFoundException());
-
         var sut = CreateInitializer();
+
+        // Act
         var result = await sut.EnsureAsync("tenant-a", factory.Object, CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
         indexes.Verify(
             x => x.CreateManyAsync(
                 It.IsAny<IEnumerable<CreateIndexModel<EntityDefinitionDocument>>>(),
@@ -117,15 +126,19 @@ public class BlueprintsIndexInitializerTests
     [Test]
     public async Task EnsureAsync_DropsLegacySchemaNameIndexBeforeCreatingIndexes()
     {
+        // Arrange
         var (factory, indexes) = CreateFactory();
         _indexOrder = [];
         SetupIndexOrder(indexes);
 
         var sut = CreateInitializer();
+
+        // Act
         var result = await sut.EnsureAsync("tenant-a", factory.Object, CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        _indexOrder.Should().Equal("drop", "create");
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        _indexOrder.ShouldBe(["drop", "create"]);
     }
 
     private void SetupIndexOrder(Mock<IMongoIndexManager<EntityDefinitionDocument>> indexes)
@@ -155,6 +168,30 @@ public class BlueprintsIndexInitializerTests
     private void CountCreateManyCall()
     {
         Interlocked.Increment(ref _createManyCalls);
+    }
+
+    private (TaskCompletionSource Started, TaskCompletionSource Release, Task<Result> First, Task<Result> Second) StartConcurrentEnsure()
+    {
+        var (factory, indexes) = CreateFactory();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _createManyCalls = 0;
+        SetupDelayedCreateMany(indexes, started, release, CountCreateManyCall);
+        var sut = CreateInitializer();
+        var first = sut.EnsureAsync("tenant-a", factory.Object, CancellationToken.None);
+        var second = sut.EnsureAsync("tenant-a", factory.Object, CancellationToken.None);
+        return (started, release, first, second);
+    }
+
+    private static async Task<Result[]> CompleteConcurrentEnsureAsync(
+        TaskCompletionSource started,
+        TaskCompletionSource release,
+        Task<Result> first,
+        Task<Result> second)
+    {
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        release.TrySetResult();
+        return await Task.WhenAll(first, second);
     }
 
     private static BlueprintsIndexInitializer CreateInitializer()
@@ -285,9 +322,8 @@ public class BlueprintsIndexInitializerTests
 
     private static void AssertCreationFailed(Result result)
     {
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Message.Should().Be("Failed to create Blueprints indexes.");
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().Message.ShouldBe("Failed to create Blueprints indexes.");
     }
 
     private static void VerifyErrorLogged(Mock<ILogger<BlueprintsIndexInitializer>> logger, Exception exception)

@@ -32,10 +32,13 @@ public class TenancyClientSafeExtensionsTests
     [Test]
     public async Task SafeCreateTenantAsync_ShouldReturnSuccess_WhenApiReturnsOk()
     {
+        // Arrange
         RespondJson(HttpMethod.Post, "/tenants", CreateTenant("Test Tenant", "test-tenant", "Test Tenant Description"));
 
+        // Act
         var result = await _client.SafeCreateTenantAsync(CreateRequest("Test Tenant", "Test Tenant Description"));
 
+        // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.SystemName.ShouldBe("test-tenant");
         result.Value.Name.ShouldBe("Test Tenant");
@@ -44,10 +47,13 @@ public class TenancyClientSafeExtensionsTests
     [Test]
     public async Task SafeCreateTenantAsync_ShouldReturnFailure_WhenConflict()
     {
+        // Arrange
         RespondProblem(HttpMethod.Post, "/tenants", HttpStatusCode.Conflict, CreateConflictProblem());
 
+        // Act
         var result = await _client.SafeCreateTenantAsync(CreateRequest("Test Tenant", "Test Tenant Description"));
 
+        // Assert
         var error = AssertFailedApiError(result, 409, "TENANT_ALREADY_EXISTS", ErrorType.Conflict);
         error.Message.ShouldBe("A tenant with slug 'existing-tenant' already exists.");
         error.TraceId.ShouldBe("00-tenant-conflict-01");
@@ -56,10 +62,13 @@ public class TenancyClientSafeExtensionsTests
     [Test]
     public async Task SafeCreateTenantAsync_ShouldReturnFailure_WhenValidationError()
     {
+        // Arrange
         RespondProblem(HttpMethod.Post, "/tenants", HttpStatusCode.UnprocessableEntity, CreateValidationProblem());
 
+        // Act
         var result = await _client.SafeCreateTenantAsync(CreateRequest("", ""));
 
+        // Assert
         AssertFailedApiError(result, 422, "VALIDATION_ERROR", ErrorType.Validation);
     }
 
@@ -70,10 +79,13 @@ public class TenancyClientSafeExtensionsTests
     [Test]
     public async Task SafeGetTenantAsync_ShouldReturnSuccess_WhenTenantExists()
     {
+        // Arrange
         RespondJson(HttpMethod.Get, "/tenants/current", CreateTenant("Current Tenant Display", "current-tenant", "Current tenant description"));
 
+        // Act
         var result = await _client.SafeGetTenantAsync();
 
+        // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.SystemName.ShouldBe("current-tenant");
         result.Value.Name.ShouldBe("Current Tenant Display");
@@ -82,10 +94,13 @@ public class TenancyClientSafeExtensionsTests
     [Test]
     public async Task SafeGetTenantAsync_ShouldReturnFailure_WhenNotFound()
     {
+        // Arrange
         RespondProblem(HttpMethod.Get, "/tenants/current", HttpStatusCode.NotFound, CreateNotFoundProblem());
 
+        // Act
         var result = await _client.SafeGetTenantAsync();
 
+        // Assert
         var error = AssertFailedApiError(result, 404, "TENANT_NOT_FOUND", ErrorType.NotFound);
         error.Message.ShouldBe("The requested tenant could not be found.");
         error.TraceId.ShouldBe("00-tenant-notfound-01");
@@ -94,20 +109,26 @@ public class TenancyClientSafeExtensionsTests
     [Test]
     public async Task SafeGetTenantAsync_ShouldReturnFailure_WhenUnauthorized()
     {
+        // Arrange
         RespondProblem(HttpMethod.Get, "/tenants/current", HttpStatusCode.Unauthorized, CreateUnauthorizedProblem());
 
+        // Act
         var result = await _client.SafeGetTenantAsync();
 
+        // Assert
         AssertFailedApiError(result, 401, "UNAUTHORIZED", ErrorType.Unauthorized);
     }
 
     [Test]
     public async Task SafeGetTenantAsync_ShouldReturnFailure_WhenServiceUnavailable()
     {
+        // Arrange
         RespondProblem(HttpMethod.Get, "/tenants/current", HttpStatusCode.ServiceUnavailable, CreateUnavailableProblem());
 
+        // Act
         var result = await _client.SafeGetTenantAsync();
 
+        // Assert
         AssertFailedApiError(result, 503, "TIMEOUT", ErrorType.Unexpected);
     }
 
@@ -118,36 +139,44 @@ public class TenancyClientSafeExtensionsTests
     [Test]
     public async Task SafeCreateTenantAsync_ShouldReturnFailure_OnNetworkError()
     {
+        // Arrange
         _mockHttp.When(HttpMethod.Post, "https://api.example.com/tenants")
             .Throw(new HttpRequestException("Connection refused"));
 
+        // Act
         var result = await _client.SafeCreateTenantAsync(CreateRequest("Test Tenant", "Test tenant for unit tests"));
 
+        // Assert
         AssertFailedApiError(result, 503, "NETWORK_ERROR", ErrorType.Unexpected);
     }
 
     [Test]
     public async Task SafeGetTenantAsync_ShouldReturnFailure_OnTimeout()
     {
+        // Arrange
         _mockHttp.When(HttpMethod.Get, "https://api.example.com/tenants/current")
             .Throw(new TaskCanceledException("Operation timed out"));
 
+        // Act
         var result = await _client.SafeGetTenantAsync();
 
+        // Assert
         AssertFailedApiError(result, 408, "TIMEOUT", ErrorType.Unexpected);
     }
 
     [Test]
     public async Task SafeGetTenantAsync_ShouldReturnFailure_OnCancellation()
     {
+        // Arrange
         var cts = new CancellationTokenSource();
         cts.Cancel();
-
         _mockHttp.When(HttpMethod.Get, "https://api.example.com/tenants/current")
             .Throw(new TaskCanceledException("The API request was cancelled.", null, cts.Token));
 
+        // Act
         var result = await _client.SafeGetTenantAsync();
 
+        // Assert
         AssertFailedApiError(result, 400, "CANCELLED", ErrorType.Unexpected);
     }
 

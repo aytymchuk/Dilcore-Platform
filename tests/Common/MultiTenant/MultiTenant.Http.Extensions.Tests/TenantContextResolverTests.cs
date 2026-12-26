@@ -48,13 +48,14 @@ public class TenantContextResolverTests
     [Test]
     public void Resolve_MultipleProviders_UsesHighestPriority()
     {
+        // Act
         var lowProviderMock = CreateProvider(50, new TenantContext(Guid.CreateVersion7(), "Low", "low-storage"));
         var highContext = new TenantContext(Guid.CreateVersion7(), "High", "high-storage");
         var highProviderMock = CreateProvider(200, highContext);
         var resolver = CreateResolver(lowProviderMock.Object, highProviderMock.Object);
-
         var result = resolver.Resolve();
 
+        // Assert
         result.ShouldBe(highContext);
         highProviderMock.Verify(x => x.GetTenantContext(), Times.Once);
         lowProviderMock.Verify(x => x.GetTenantContext(), Times.Never);
@@ -63,13 +64,14 @@ public class TenantContextResolverTests
     [Test]
     public void Resolve_HighPriorityReturnsNull_FallsBackToLowerPriority()
     {
+        // Act
         var lowContext = new TenantContext(Guid.CreateVersion7(), "Low", "low-storage");
         var lowProviderMock = CreateProvider(50, lowContext);
         var highProviderMock = CreateProvider(200, null);
         var resolver = CreateResolver(lowProviderMock.Object, highProviderMock.Object);
-
         var result = resolver.Resolve();
 
+        // Assert
         result.ShouldBe(lowContext);
         highProviderMock.Verify(x => x.GetTenantContext(), Times.Once);
         lowProviderMock.Verify(x => x.GetTenantContext(), Times.Once);
@@ -91,10 +93,12 @@ public class TenantContextResolverTests
     [Test]
     public void Resolve_AllProvidersFail_ThrowsTenantNotResolvedException()
     {
+        // Arrange
         var resolver = CreateResolver(
             CreateProvider(100, null).Object,
             CreateProvider(50, null).Object);
 
+        // Act & Assert
         Should.Throw<TenantNotResolvedException>(ResolveMissingTenant);
 
         void ResolveMissingTenant()

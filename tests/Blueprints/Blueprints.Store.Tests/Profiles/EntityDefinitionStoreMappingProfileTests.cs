@@ -24,40 +24,52 @@ public class EntityDefinitionStoreMappingProfileTests
     [Test]
     public void DomainToDocument_ShouldMapScalarProperties()
     {
+        // Arrange
         var domain = CreateScalarCustomer();
 
+        // Act
         var doc = _mapper.Map<EntityDefinitionDocument>(domain);
 
+        // Assert
         AssertScalarDocument(doc, domain);
     }
 
     [Test]
     public void DomainToDocument_ShouldMapSimpleFieldsAsBaseType()
     {
+        // Arrange
         var domain = CreateContactWithEmail();
 
+        // Act
         var doc = _mapper.Map<EntityDefinitionDocument>(domain);
 
+        // Assert
         AssertSimpleEmailDocument(doc);
     }
 
     [Test]
     public void DomainToDocument_ShouldMapComplexFieldsAsDerivedType()
     {
+        // Arrange
         var domain = CreateCustomerWithAddress();
 
+        // Act
         var doc = _mapper.Map<EntityDefinitionDocument>(domain);
 
+        // Assert
         AssertAddressDocument(doc);
     }
 
     [Test]
     public void DomainToDocument_ShouldMapNestedComplexFields()
     {
+        // Arrange
         var domain = CreateOrderWithNestedItems();
 
+        // Act
         var doc = _mapper.Map<EntityDefinitionDocument>(domain);
 
+        // Assert
         AssertNestedItemsDocument(doc);
     }
 
@@ -68,40 +80,52 @@ public class EntityDefinitionStoreMappingProfileTests
     [Test]
     public void DocumentToDomain_ShouldMapScalarProperties()
     {
+        // Arrange
         var doc = CreateScalarProductDocument();
 
+        // Act
         var domain = _mapper.Map<EntityDefinition>(doc);
 
+        // Assert
         AssertScalarDomain(domain, doc);
     }
 
     [Test]
     public void DocumentToDomain_ShouldMapSimpleFieldsAsBaseType()
     {
+        // Arrange
         var doc = CreateContactWithPhoneDocument();
 
+        // Act
         var domain = _mapper.Map<EntityDefinition>(doc);
 
+        // Assert
         AssertSimplePhoneDomain(domain);
     }
 
     [Test]
     public void DocumentToDomain_ShouldMapComplexFieldsAsDerivedType()
     {
+        // Arrange
         var doc = CreateCustomerWithAddressDocument();
 
+        // Act
         var domain = _mapper.Map<EntityDefinition>(doc);
 
+        // Assert
         AssertAddressDomain(domain);
     }
 
     [Test]
     public void DocumentToDomain_ShouldMapNestedComplexFields()
     {
+        // Arrange
         var doc = CreateOrderWithNestedItemsDocument();
 
+        // Act
         var domain = _mapper.Map<EntityDefinition>(doc);
 
+        // Assert
         AssertNestedItemsDomain(domain);
     }
 
@@ -112,33 +136,42 @@ public class EntityDefinitionStoreMappingProfileTests
     [Test]
     public void RoundTrip_DomainToDocumentAndBack_ShouldPreserveData()
     {
+        // Arrange
         var original = CreateRoundTripUser();
 
+        // Act
         var doc = _mapper.Map<EntityDefinitionDocument>(original);
         var roundTripped = _mapper.Map<EntityDefinition>(doc);
 
+        // Assert
         AssertRoundTripUser(roundTripped, original);
     }
 
     [Test]
     public void DomainToDocument_ShouldMapReferences()
     {
+        // Arrange
         var relatedId = Guid.CreateVersion7();
         var domain = CreateOrderWithCustomerReference(relatedId);
 
+        // Act
         var doc = _mapper.Map<EntityDefinitionDocument>(domain);
 
+        // Assert
         AssertCustomerReferenceDocument(doc, relatedId);
     }
 
     [Test]
     public void DocumentToDomain_ShouldMapReferences()
     {
+        // Arrange
         var relatedId = Guid.CreateVersion7();
         var doc = CreateLineItemWithOrderReference(relatedId);
 
+        // Act
         var domain = _mapper.Map<EntityDefinition>(doc);
 
+        // Assert
         AssertOrderReferenceDomain(domain, relatedId);
     }
 
@@ -169,17 +202,17 @@ public class EntityDefinitionStoreMappingProfileTests
 
     private static void AssertScalarDocument(EntityDefinitionDocument doc, EntityDefinition domain)
     {
-        doc.Id.Should().Be(domain.Id);
-        doc.ETag.Should().Be(3);
-        doc.SchemaName.Should().Be("customer");
-        doc.DisplayName.Should().Be("Customer");
-        doc.Description.Should().Be("A customer");
-        doc.IsAbstract.Should().BeTrue();
-        doc.ExtendsEntityId.Should().Be(domain.ExtendsEntityId);
-        doc.CreatedAt.Should().Be(domain.CreatedAt);
-        doc.UpdatedAt.Should().Be(domain.UpdatedAt);
-        doc.Metadata.Tags.Should().Contain("crm");
-        doc.Metadata.Tags.Should().Contain("core");
+        doc.Id.ShouldBe(domain.Id);
+        doc.ETag.ShouldBe(3);
+        doc.SchemaName.ShouldBe("customer");
+        doc.DisplayName.ShouldBe("Customer");
+        doc.Description.ShouldBe("A customer");
+        doc.IsAbstract.ShouldBeTrue();
+        doc.ExtendsEntityId.ShouldBe(domain.ExtendsEntityId);
+        doc.CreatedAt.ShouldBe(domain.CreatedAt);
+        doc.UpdatedAt.ShouldBe(domain.UpdatedAt);
+        doc.Metadata.Tags.ShouldContain("crm");
+        doc.Metadata.Tags.ShouldContain("core");
     }
 
     private static EntityDefinition CreateContactWithEmail()
@@ -201,13 +234,13 @@ public class EntityDefinitionStoreMappingProfileTests
 
     private static void AssertSimpleEmailDocument(EntityDefinitionDocument doc)
     {
-        doc.Fields.Count.Should().Be(1);
+        doc.Fields.Count.ShouldBe(1);
         var field = doc.Fields[0];
-        field.Should().BeOfType<FieldDefinitionDocument>();
-        field.Should().NotBeOfType<ComplexFieldDefinitionDocument>();
-        field.SchemaName.Should().Be("email");
-        field.DisplayName.Should().Be("Email");
-        field.Type.Should().Be("String");
+        field.ShouldBeOfType<FieldDefinitionDocument>();
+        field.ShouldNotBeOfType<ComplexFieldDefinitionDocument>();
+        field.SchemaName.ShouldBe("email");
+        field.DisplayName.ShouldBe("Email");
+        field.Type.ShouldBe("String");
     }
 
     private static EntityDefinition CreateCustomerWithAddress()
@@ -240,15 +273,15 @@ public class EntityDefinitionStoreMappingProfileTests
 
     private static void AssertAddressDocument(EntityDefinitionDocument doc)
     {
-        doc.Fields.Count.Should().Be(1);
-        var complexDoc = doc.Fields[0].Should().BeOfType<ComplexFieldDefinitionDocument>().Which;
-        complexDoc.SchemaName.Should().Be("address");
-        complexDoc.DisplayName.Should().Be("Address");
-        complexDoc.Type.Should().Be("Object");
-        complexDoc.Fields.Count.Should().Be(1);
-        complexDoc.Fields[0].Should().BeOfType<FieldDefinitionDocument>();
-        complexDoc.Fields[0].SchemaName.Should().Be("city");
-        complexDoc.Fields[0].Type.Should().Be("String");
+        doc.Fields.Count.ShouldBe(1);
+        var complexDoc = doc.Fields[0].ShouldBeOfType<ComplexFieldDefinitionDocument>();
+        complexDoc.SchemaName.ShouldBe("address");
+        complexDoc.DisplayName.ShouldBe("Address");
+        complexDoc.Type.ShouldBe("Object");
+        complexDoc.Fields.Count.ShouldBe(1);
+        complexDoc.Fields[0].ShouldBeOfType<FieldDefinitionDocument>();
+        complexDoc.Fields[0].SchemaName.ShouldBe("city");
+        complexDoc.Fields[0].Type.ShouldBe("String");
     }
 
     private static EntityDefinition CreateOrderWithNestedItems()
@@ -292,13 +325,13 @@ public class EntityDefinitionStoreMappingProfileTests
 
     private static void AssertNestedItemsDocument(EntityDefinitionDocument doc)
     {
-        var outerComplex = doc.Fields[0].Should().BeOfType<ComplexFieldDefinitionDocument>().Which;
-        outerComplex.Type.Should().Be("Array");
-        var innerComplex = outerComplex.Fields[0].Should().BeOfType<ComplexFieldDefinitionDocument>().Which;
-        innerComplex.SchemaName.Should().Be("details");
-        innerComplex.Type.Should().Be("Object");
-        innerComplex.Fields[0].Should().BeOfType<FieldDefinitionDocument>();
-        innerComplex.Fields[0].SchemaName.Should().Be("sku");
+        var outerComplex = doc.Fields[0].ShouldBeOfType<ComplexFieldDefinitionDocument>();
+        outerComplex.Type.ShouldBe("Array");
+        var innerComplex = outerComplex.Fields[0].ShouldBeOfType<ComplexFieldDefinitionDocument>();
+        innerComplex.SchemaName.ShouldBe("details");
+        innerComplex.Type.ShouldBe("Object");
+        innerComplex.Fields[0].ShouldBeOfType<FieldDefinitionDocument>();
+        innerComplex.Fields[0].SchemaName.ShouldBe("sku");
     }
 
     private static EntityDefinitionDocument CreateScalarProductDocument()
@@ -322,16 +355,16 @@ public class EntityDefinitionStoreMappingProfileTests
 
     private static void AssertScalarDomain(EntityDefinition domain, EntityDefinitionDocument doc)
     {
-        domain.Id.Should().Be(doc.Id);
-        domain.ETag.Should().Be(5);
-        domain.SchemaName.Should().Be("product");
-        domain.DisplayName.Should().Be("Product");
-        domain.Description.Should().Be("A product");
-        domain.IsAbstract.Should().BeFalse();
-        domain.ExtendsEntityId.Should().Be(doc.ExtendsEntityId);
-        domain.CreatedAt.Should().Be(doc.CreatedAt);
-        domain.UpdatedAt.Should().Be(doc.UpdatedAt);
-        domain.Metadata.Tags.Should().Contain("catalog");
+        domain.Id.ShouldBe(doc.Id);
+        domain.ETag.ShouldBe(5);
+        domain.SchemaName.ShouldBe("product");
+        domain.DisplayName.ShouldBe("Product");
+        domain.Description.ShouldBe("A product");
+        domain.IsAbstract.ShouldBeFalse();
+        domain.ExtendsEntityId.ShouldBe(doc.ExtendsEntityId);
+        domain.CreatedAt.ShouldBe(doc.CreatedAt);
+        domain.UpdatedAt.ShouldBe(doc.UpdatedAt);
+        domain.Metadata.Tags.ShouldContain("catalog");
     }
 
     private static EntityDefinitionDocument CreateContactWithPhoneDocument()
@@ -355,13 +388,13 @@ public class EntityDefinitionStoreMappingProfileTests
 
     private static void AssertSimplePhoneDomain(EntityDefinition domain)
     {
-        domain.Fields.Count.Should().Be(1);
+        domain.Fields.Count.ShouldBe(1);
         var field = domain.Fields[0];
-        field.Should().BeOfType<FieldDefinition>();
-        field.Should().NotBeOfType<ComplexFieldDefinition>();
-        field.SchemaName.Should().Be("phone");
-        field.DisplayName.Should().Be("Phone");
-        field.Type.Should().Be(FieldType.String);
+        field.ShouldBeOfType<FieldDefinition>();
+        field.ShouldNotBeOfType<ComplexFieldDefinition>();
+        field.SchemaName.ShouldBe("phone");
+        field.DisplayName.ShouldBe("Phone");
+        field.Type.ShouldBe(FieldType.String);
     }
 
     private static EntityDefinitionDocument CreateCustomerWithAddressDocument()
@@ -396,14 +429,14 @@ public class EntityDefinitionStoreMappingProfileTests
 
     private static void AssertAddressDomain(EntityDefinition domain)
     {
-        domain.Fields.Count.Should().Be(1);
-        var complex = domain.Fields[0].Should().BeOfType<ComplexFieldDefinition>().Which;
-        complex.SchemaName.Should().Be("address");
-        complex.Type.Should().Be(FieldType.Object);
-        complex.Fields.Count.Should().Be(1);
-        complex.Fields[0].Should().BeOfType<FieldDefinition>();
-        complex.Fields[0].SchemaName.Should().Be("street");
-        complex.Fields[0].Type.Should().Be(FieldType.String);
+        domain.Fields.Count.ShouldBe(1);
+        var complex = domain.Fields[0].ShouldBeOfType<ComplexFieldDefinition>();
+        complex.SchemaName.ShouldBe("address");
+        complex.Type.ShouldBe(FieldType.Object);
+        complex.Fields.Count.ShouldBe(1);
+        complex.Fields[0].ShouldBeOfType<FieldDefinition>();
+        complex.Fields[0].SchemaName.ShouldBe("street");
+        complex.Fields[0].Type.ShouldBe(FieldType.String);
     }
 
     private static EntityDefinitionDocument CreateOrderWithNestedItemsDocument()
@@ -449,13 +482,13 @@ public class EntityDefinitionStoreMappingProfileTests
 
     private static void AssertNestedItemsDomain(EntityDefinition domain)
     {
-        var outer = domain.Fields[0].Should().BeOfType<ComplexFieldDefinition>().Which;
-        outer.Type.Should().Be(FieldType.Array);
-        var inner = outer.Fields[0].Should().BeOfType<ComplexFieldDefinition>().Which;
-        inner.SchemaName.Should().Be("meta");
-        inner.Type.Should().Be(FieldType.Object);
-        inner.Fields[0].Should().BeOfType<FieldDefinition>();
-        inner.Fields[0].SchemaName.Should().Be("label");
+        var outer = domain.Fields[0].ShouldBeOfType<ComplexFieldDefinition>();
+        outer.Type.ShouldBe(FieldType.Array);
+        var inner = outer.Fields[0].ShouldBeOfType<ComplexFieldDefinition>();
+        inner.SchemaName.ShouldBe("meta");
+        inner.Type.ShouldBe(FieldType.Object);
+        inner.Fields[0].ShouldBeOfType<FieldDefinition>();
+        inner.Fields[0].SchemaName.ShouldBe("label");
     }
 
     private static EntityDefinition CreateRoundTripUser()
@@ -506,30 +539,30 @@ public class EntityDefinitionStoreMappingProfileTests
     {
         AssertRoundTripIdentity(roundTripped, original);
         AssertRoundTripFields(roundTripped);
-        roundTripped.Metadata.Tags.Should().Contain("identity");
+        roundTripped.Metadata.Tags.ShouldContain("identity");
     }
 
     private static void AssertRoundTripIdentity(EntityDefinition roundTripped, EntityDefinition original)
     {
-        roundTripped.Id.Should().Be(original.Id);
-        roundTripped.ETag.Should().Be(original.ETag);
-        roundTripped.SchemaName.Should().Be("user");
-        roundTripped.DisplayName.Should().Be("User");
-        roundTripped.Description.Should().Be("A user");
-        roundTripped.Fields.Count.Should().Be(2);
+        roundTripped.Id.ShouldBe(original.Id);
+        roundTripped.ETag.ShouldBe(original.ETag);
+        roundTripped.SchemaName.ShouldBe("user");
+        roundTripped.DisplayName.ShouldBe("User");
+        roundTripped.Description.ShouldBe("A user");
+        roundTripped.Fields.Count.ShouldBe(2);
     }
 
     private static void AssertRoundTripFields(EntityDefinition roundTripped)
     {
         var simple = roundTripped.Fields[0];
-        simple.Should().BeOfType<FieldDefinition>();
-        simple.SchemaName.Should().Be("name");
+        simple.ShouldBeOfType<FieldDefinition>();
+        simple.SchemaName.ShouldBe("name");
 
-        var complex = roundTripped.Fields[1].Should().BeOfType<ComplexFieldDefinition>().Which;
-        complex.SchemaName.Should().Be("profile");
-        complex.Type.Should().Be(FieldType.Object);
-        complex.Fields.Count.Should().Be(1);
-        complex.Fields[0].SchemaName.Should().Be("bio");
+        var complex = roundTripped.Fields[1].ShouldBeOfType<ComplexFieldDefinition>();
+        complex.SchemaName.ShouldBe("profile");
+        complex.Type.ShouldBe(FieldType.Object);
+        complex.Fields.Count.ShouldBe(1);
+        complex.Fields[0].SchemaName.ShouldBe("bio");
     }
 
     private static EntityDefinition CreateOrderWithCustomerReference(Guid relatedId)
@@ -552,11 +585,11 @@ public class EntityDefinitionStoreMappingProfileTests
 
     private static void AssertCustomerReferenceDocument(EntityDefinitionDocument doc, Guid relatedId)
     {
-        doc.References.Count.Should().Be(1);
-        doc.References[0].SchemaName.Should().Be("customer");
-        doc.References[0].ReferenceType.Should().Be("OneToMany");
-        doc.References[0].RelatedEntityDefinitionId.Should().Be(relatedId);
-        doc.References[0].RelatedEntitySchemaName.Should().Be("customer");
+        doc.References.Count.ShouldBe(1);
+        doc.References[0].SchemaName.ShouldBe("customer");
+        doc.References[0].ReferenceType.ShouldBe("OneToMany");
+        doc.References[0].RelatedEntityDefinitionId.ShouldBe(relatedId);
+        doc.References[0].RelatedEntitySchemaName.ShouldBe("customer");
     }
 
     private static EntityDefinitionDocument CreateLineItemWithOrderReference(Guid relatedId)
@@ -581,10 +614,10 @@ public class EntityDefinitionStoreMappingProfileTests
 
     private static void AssertOrderReferenceDomain(EntityDefinition domain, Guid relatedId)
     {
-        domain.References.Count.Should().Be(1);
-        domain.References[0].SchemaName.Should().Be("order");
-        domain.References[0].ReferenceType.Should().Be(EntityReferenceType.ManyToOne);
-        domain.References[0].RelatedEntityDefinitionId.Should().Be(relatedId);
-        domain.References[0].RelatedEntitySchemaName.Should().Be("order");
+        domain.References.Count.ShouldBe(1);
+        domain.References[0].SchemaName.ShouldBe("order");
+        domain.References[0].ReferenceType.ShouldBe(EntityReferenceType.ManyToOne);
+        domain.References[0].RelatedEntityDefinitionId.ShouldBe(relatedId);
+        domain.References[0].RelatedEntitySchemaName.ShouldBe("order");
     }
 }

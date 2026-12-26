@@ -1,0 +1,53 @@
+using Dilcore.Blueprints.Core.Features.EntityDefinitions;
+using Dilcore.MultiTenant.Abstractions;
+
+namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions;
+
+internal sealed class EntityDefinitionGrainAccessorFixture
+{
+    public EntityDefinitionGrainAccessorFixture()
+    {
+        TenantId = Guid.CreateVersion7();
+        GrainFactory = new Mock<IGrainFactory>();
+        TenantContextResolver = new Mock<ITenantContextResolver>();
+        SetupTenant(TenantId);
+        Accessor = new EntityDefinitionGrainAccessor(GrainFactory.Object, TenantContextResolver.Object);
+    }
+
+    public Guid TenantId { get; }
+
+    public Mock<IGrainFactory> GrainFactory { get; }
+
+    public Mock<ITenantContextResolver> TenantContextResolver { get; }
+
+    public EntityDefinitionGrainAccessor Accessor { get; }
+
+    public void SetupGrain(Guid entityId, IEntityDefinitionGrain grain)
+    {
+        GrainFactory
+            .Setup(factory => factory.GetGrain<IEntityDefinitionGrain>(entityId, TenantGrainKey.Format(TenantId), null))
+            .Returns(grain);
+    }
+
+    public void SetupAnyGrain(IEntityDefinitionGrain grain)
+    {
+        GrainFactory
+            .Setup(factory => factory.GetGrain<IEntityDefinitionGrain>(It.IsAny<Guid>(), TenantGrainKey.Format(TenantId), null))
+            .Returns(grain);
+    }
+
+    public void VerifyNeverCalled()
+    {
+        GrainFactory.Verify(
+            factory => factory.GetGrain<IEntityDefinitionGrain>(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>()),
+            Times.Never);
+    }
+
+    private void SetupTenant(Guid tenantId)
+    {
+        var tenantContext = new TenantContext(tenantId, "tenant", "storage");
+        TenantContextResolver
+            .Setup(resolver => resolver.Resolve())
+            .Returns(tenantContext);
+    }
+}

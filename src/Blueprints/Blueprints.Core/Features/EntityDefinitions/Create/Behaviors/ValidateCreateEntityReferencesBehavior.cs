@@ -1,17 +1,18 @@
 using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Results.Abstractions;
 using MediatR;
+using Dilcore.Blueprints.Core.Features.EntityDefinitions;
 
 namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.Create.Behaviors;
 
 public sealed class ValidateCreateEntityReferencesBehavior
     : IPipelineBehavior<CreateEntityDefinitionCommand, Result<EntityDefinition>>
 {
-    private readonly IGrainFactory _grainFactory;
+    private readonly EntityDefinitionGrainAccessor _grains;
 
-    public ValidateCreateEntityReferencesBehavior(IGrainFactory grainFactory)
+    public ValidateCreateEntityReferencesBehavior(EntityDefinitionGrainAccessor grains)
     {
-        _grainFactory = grainFactory;
+        _grains = grains;
     }
 
     public async Task<Result<EntityDefinition>> Handle(
@@ -45,7 +46,7 @@ public sealed class ValidateCreateEntityReferencesBehavior
     }
 
     private Task<EntityDefinitionGrainDto?> GetReferencedEntityAsync(EntityReferenceParameters reference) =>
-        _grainFactory.GetGrain<IEntityDefinitionGrain>(reference.RelatedEntityDefinitionId).GetAsync();
+        _grains.Get(reference.RelatedEntityDefinitionId).GetAsync();
 
     private static Result<EntityDefinition>? CreateMissingFromPair(
         EntityDefinitionGrainDto? entity,

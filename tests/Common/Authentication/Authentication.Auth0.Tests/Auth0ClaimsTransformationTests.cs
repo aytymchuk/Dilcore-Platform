@@ -50,12 +50,15 @@ public class Auth0ClaimsTransformationTests
     [Test]
     public async Task TransformAsync_WithAuthorizationHeader_AddsEmailAndNameClaims()
     {
+        // Arrange
         var principal = CreatePrincipal(UserConstants.SubjectClaimType, "user-123");
         SetupAuthorizedHttpContext();
         SetupUserProfile("test@example.com", "Test User");
 
+        // Act
         var result = await _transformation.TransformAsync(principal);
 
+        // Assert
         result.ShouldNotBeNull();
         result.ShouldNotBe(principal);
         AssertClaim(result, ClaimTypes.Email, "test@example.com");

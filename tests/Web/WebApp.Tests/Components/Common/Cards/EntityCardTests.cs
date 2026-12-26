@@ -19,39 +19,50 @@ public class EntityCardTests : BunitContext
     [TestCase("   ", "")]
     public void EntityCard_ShouldRenderInitials(string title, string expectedInitials)
     {
+        // Act
         var cut = RenderWithTitle(title);
 
+        // Assert
         AssertInitials(cut, expectedInitials);
     }
 
     [Test]
     public void EntityCard_ShouldRenderRole()
     {
+        // Arrange
         var role = "Admin";
 
+        // Act
         var cut = RenderWithRole(role);
 
+        // Assert
         cut.Markup.ShouldContain(role);
     }
 
     [Test]
     public void EntityCard_ShouldRenderStatusLabel()
     {
+        // Arrange
         var statusLabel = "Active";
 
+        // Act
         var cut = RenderWithStatusLabel(statusLabel);
 
+        // Assert
         cut.Markup.ShouldContain(statusLabel);
     }
 
     [Test]
     public void EntityCard_ShouldRenderTitleAndSubtitle_WhenProvided()
     {
+        // Arrange
         var title = "Test Title";
         var subtitle = "Test Subtitle";
 
+        // Act
         var cut = RenderWithTitleAndSubtitle(title, subtitle);
 
+        // Assert
         cut.Find("h6").TextContent.ShouldBe(title);
         cut.Find(".mud-typography-body2").TextContent.ShouldBe(subtitle);
     }
@@ -59,21 +70,25 @@ public class EntityCardTests : BunitContext
     [Test]
     public void EntityCard_ShouldRenderButton_WithCorrectText()
     {
+        // Arrange
         var buttonText = "Click Me";
 
+        // Act
         var cut = RenderWithButtonText(buttonText);
 
+        // Assert
         cut.Find("button").TextContent.ShouldContain(buttonText);
     }
 
     [Test]
     public void EntityCard_ShouldTriggerOnClick_WhenButtonClicked()
     {
+        // Act
         var clicked = false;
         var cut = RenderWithOnClick(MarkClicked);
-
         cut.Find("button").Click();
 
+        // Assert
         clicked.ShouldBeTrue();
 
         void MarkClicked()

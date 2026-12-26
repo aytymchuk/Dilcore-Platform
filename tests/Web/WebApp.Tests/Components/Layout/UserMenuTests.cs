@@ -41,33 +41,42 @@ public class UserMenuTests
     [Test]
     public void DisplaysAvatar_WhenAuthenticated_WithUserState()
     {
+        // Arrange
         _authContext.SetAuthorized("Test User");
         var userState = CreateUserStateProvider(
             new UserModel(Guid.NewGuid(), "test@example.com", "Test", "User"));
 
+        // Act
         var cut = RenderWithCascadingUserState(userState);
 
+        // Assert
         AssertAuthenticatedAvatar(cut);
     }
 
     [Test]
     public void DisplaysAvatarWithFallbackInitial_WhenAuthenticated_WithoutCurrentUser()
     {
+        // Arrange
         _authContext.SetAuthorized("Test User");
-        var userState = CreateUserStateProvider(currentUser: null);
 
+        // Act
+        var userState = CreateUserStateProvider(currentUser: null);
         var cut = RenderWithCascadingUserState(userState);
 
+        // Assert
         AssertAuthenticatedAvatar(cut);
     }
 
     [Test]
     public void DisplaysSignInButton_WhenNotAuthenticated()
     {
+        // Arrange
         _authContext.SetNotAuthorized();
 
+        // Act
         var cut = RenderWithCascadingUserState(CreateUserStateProvider(currentUser: null));
 
+        // Assert
         cut.Markup.ShouldContain("Sign In");
         cut.FindAll(".mud-avatar").Count.ShouldBe(0);
     }
@@ -75,24 +84,28 @@ public class UserMenuTests
     [Test]
     public void RendersMenuComponent_WhenAuthenticated()
     {
+        // Arrange
         _authContext.SetAuthorized("Test User");
         var userState = CreateUserStateProvider(
             new UserModel(Guid.NewGuid(), "test@example.com", "Test", "User"));
 
+        // Act
         var cut = RenderWithCascadingUserState(userState);
 
+        // Assert
         cut.FindAll(".mud-menu").Count.ShouldBe(1);
     }
 
     [Test]
     public void DisplaysUserDetails_WhenMenuIsOpened()
     {
+        // Act
         var testUser = new UserModel(Guid.NewGuid(), "test@example.com", "Test", "User");
         _authContext.SetAuthorized("Test User");
         var cut = RenderWithCascadingUserState(CreateUserStateProvider(testUser));
-
         OpenUserMenu(cut);
 
+        // Assert
         AssertUserDetailsInPopover(testUser);
     }
 

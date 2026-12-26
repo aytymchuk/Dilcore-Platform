@@ -9,11 +9,12 @@ public class HttpTenantContextProviderTests
     [Test]
     public void GetTenantContext_WhenTenantExists_ReturnsContext()
     {
+        // Act
         var tenantId = Guid.CreateVersion7().ToString();
         var provider = CreateProviderWithTenant(tenantId);
-
         var result = provider.GetTenantContext();
 
+        // Assert
         result.ShouldNotBeNull();
         result.Id.ShouldBe(Guid.Parse(tenantId));
         result.Name.ShouldBe("t1");

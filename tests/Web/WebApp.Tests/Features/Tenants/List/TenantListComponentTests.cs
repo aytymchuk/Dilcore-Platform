@@ -50,10 +50,13 @@ public class TenantListComponentTests
     [Test]
     public void RendersTenantCards_WhenQuerySucceeds()
     {
+        // Arrange
         SetupSuccessfulQuery(CreateTestTenants());
 
+        // Act
         var cut = _ctx.Render<TenantList>();
 
+        // Assert
         AssertTenantCardsRendered(cut);
         cut.FindAll("div[data-testid='loading-tenants']").ShouldBeEmpty();
     }
@@ -61,51 +64,66 @@ public class TenantListComponentTests
     [Test]
     public void RendersTenantDetails_ForEachCard()
     {
+        // Arrange
         SetupSuccessfulQuery(CreateTestTenants());
 
+        // Act
         var cut = _ctx.Render<TenantList>();
 
+        // Assert
         AssertTenantCardDetails(cut);
     }
 
     [Test]
     public void RendersCreateEntityCard_WhenQuerySucceeds()
     {
+        // Arrange
         SetupSuccessfulQuery(CreateTestTenants());
 
+        // Act
         var cut = _ctx.Render<TenantList>();
 
+        // Assert
         cut.Find("div[data-testid='create-tenant-card']").TextContent.ShouldContain("Deploy New Tenant");
     }
 
     [Test]
     public void NavigatesToWorkspace_WhenTenantCardClicked()
     {
+        // Arrange
         SetupSuccessfulQuery([CreateTenant("Solo Tenant", "solo-tenant", "Only tenant")]);
-        var cut = _ctx.Render<TenantList>();
 
+        // Act
+        var cut = _ctx.Render<TenantList>();
         ClickTenantSelectButton(cut);
 
+        // Assert
         _mockNavigator.Verify(n => n.ToTenantWorkspace("solo-tenant"), Times.Once);
     }
 
     [Test]
     public void RendersOnlyCreateCard_WhenQueryReturnsEmptyList()
     {
+        // Arrange
         SetupSuccessfulQuery(new List<Tenant>());
 
+        // Act
         var cut = _ctx.Render<TenantList>();
 
+        // Assert
         AssertEmptyTenantList(cut);
     }
 
     [Test]
     public void RendersEmptyState_WhenQueryFails()
     {
+        // Arrange
         SetupFailedQuery();
 
+        // Act
         var cut = _ctx.Render<TenantList>();
 
+        // Assert
         AssertEmptyTenantList(cut);
     }
 

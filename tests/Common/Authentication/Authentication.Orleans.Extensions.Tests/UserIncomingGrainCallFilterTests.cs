@@ -34,12 +34,15 @@ public class UserIncomingGrainCallFilterTests
     [Test]
     public async Task Invoke_Should_Extract_UserContext_And_Log_When_Present()
     {
+        // Arrange
         var userId = "user-123";
         var email = "test@example.com";
         OrleansUserContextAccessor.SetUserContext(new UserContext(userId, email, "Test User", [], []));
 
+        // Act
         await _filter.Invoke(_contextMock.Object);
 
+        // Assert
         _contextMock.Verify(c => c.Invoke(), Times.Once);
         VerifyDebugLogContains(userId, email);
     }
@@ -47,10 +50,13 @@ public class UserIncomingGrainCallFilterTests
     [Test]
     public async Task Invoke_Should_Log_NotFound_When_UserContext_Is_Null()
     {
+        // Arrange
         OrleansUserContextAccessor.SetUserContext(null);
 
+        // Act
         await _filter.Invoke(_contextMock.Object);
 
+        // Assert
         _contextMock.Verify(c => c.Invoke(), Times.Once);
         VerifyDebugLogContains("No user context found");
     }

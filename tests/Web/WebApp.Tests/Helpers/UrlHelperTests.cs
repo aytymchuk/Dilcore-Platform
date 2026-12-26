@@ -24,6 +24,7 @@ public class UrlHelperTests
     [TestCase("file:///etc/passwd", ExpectedResult = false)]
     public bool IsLocalUrl_ReturnsExpectedResult(string? url)
     {
+        // Act & Assert
         return UrlHelper.IsLocalUrl(url);
     }
 }

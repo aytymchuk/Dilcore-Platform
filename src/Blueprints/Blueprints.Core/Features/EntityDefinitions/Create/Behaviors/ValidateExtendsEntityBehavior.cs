@@ -1,17 +1,17 @@
-using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Results.Abstractions;
 using MediatR;
+using Dilcore.Blueprints.Core.Features.EntityDefinitions;
 
 namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.Create.Behaviors;
 
 public sealed class ValidateExtendsEntityBehavior
     : IPipelineBehavior<CreateEntityDefinitionCommand, Result<EntityDefinition>>
 {
-    private readonly IGrainFactory _grainFactory;
+    private readonly EntityDefinitionGrainAccessor _grains;
 
-    public ValidateExtendsEntityBehavior(IGrainFactory grainFactory)
+    public ValidateExtendsEntityBehavior(EntityDefinitionGrainAccessor grains)
     {
-        _grainFactory = grainFactory;
+        _grains = grains;
     }
 
     public async Task<Result<EntityDefinition>> Handle(
@@ -22,7 +22,7 @@ public sealed class ValidateExtendsEntityBehavior
         if (request.ExtendsEntityId is null)
             return await next(cancellationToken);
 
-        var grain = _grainFactory.GetGrain<IEntityDefinitionGrain>(request.ExtendsEntityId.Value);
+        var grain = _grains.Get(request.ExtendsEntityId.Value);
         var dto = await grain.GetAsync();
 
         if (dto is null)

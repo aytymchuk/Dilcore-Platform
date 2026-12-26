@@ -23,29 +23,34 @@ public class UserRepositoryTests
     [Test]
     public async Task GetByIdentityIdAsync_WhenDocumentIsMissing_ReturnsNull()
     {
+        // Act
         _collection
             .Setup(x => x.GetAsync(It.IsAny<FilterDefinition<UserDocument>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Fail<UserDocument>(new DocumentNotFoundError()));
 
         var result = await _sut.GetByIdentityIdAsync("missing");
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeNull();
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.ShouldBeNull();
     }
 
     [Test]
     public async Task StoreAsync_WhenDuplicateKey_ReturnsConflictError()
     {
+        // Arrange
         var user = CreateUser();
         SetupMappedDocument(user);
         _collection
             .Setup(x => x.StoreAsync(It.IsAny<UserDocument>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Fail<UserDocument>(new DuplicateKeyError()));
 
+        // Act
         var result = await _sut.StoreAsync(user);
 
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle().Which.Should().BeOfType<ConflictError>();
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ConflictError>();
     }
 
     private static User CreateUser()
@@ -73,13 +78,16 @@ public class UserRepositoryTests
     [Test]
     public async Task DeleteByIdentityIdAsync_WhenDocumentIsMissing_ReturnsFalse()
     {
+        // Arrange
         _collection
             .Setup(x => x.DeleteAsync(It.IsAny<FilterDefinition<UserDocument>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Fail<bool>(new DocumentNotFoundError()));
 
+        // Act
         var result = await _sut.DeleteByIdentityIdAsync("identity", 1);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeFalse();
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.ShouldBeFalse();
     }
 }

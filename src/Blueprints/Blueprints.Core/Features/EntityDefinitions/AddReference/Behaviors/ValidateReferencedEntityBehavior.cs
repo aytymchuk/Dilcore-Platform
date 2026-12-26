@@ -1,17 +1,17 @@
-using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Results.Abstractions;
 using MediatR;
+using Dilcore.Blueprints.Core.Features.EntityDefinitions;
 
 namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.AddReference.Behaviors;
 
 public sealed class ValidateReferencedEntityBehavior
     : IPipelineBehavior<AddEntityReferenceCommand, Result<EntityDefinition>>
 {
-    private readonly IGrainFactory _grainFactory;
+    private readonly EntityDefinitionGrainAccessor _grains;
 
-    public ValidateReferencedEntityBehavior(IGrainFactory grainFactory)
+    public ValidateReferencedEntityBehavior(EntityDefinitionGrainAccessor grains)
     {
-        _grainFactory = grainFactory;
+        _grains = grains;
     }
 
     public async Task<Result<EntityDefinition>> Handle(
@@ -19,12 +19,14 @@ public sealed class ValidateReferencedEntityBehavior
         RequestHandlerDelegate<Result<EntityDefinition>> next,
         CancellationToken cancellationToken)
     {
-        var grain = _grainFactory.GetGrain<IEntityDefinitionGrain>(request.RelatedEntityDefinitionId);
+        var grain = _grains.Get(request.RelatedEntityDefinitionId);
         var dto = await grain.GetAsync();
 
         if (dto is null)
+        {
             return Result.Fail<EntityDefinition>(
-                new ValidationError($"Referenced entity definition '{request.RelatedEntityDefinitionId}' does not exist."));
+                new NotFoundError("Referenced entity definition not found."));
+        }
 
         return await next(cancellationToken);
     }

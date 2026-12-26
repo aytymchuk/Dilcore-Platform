@@ -18,53 +18,63 @@ public class GetEntityDefinitionsHandlerTests
     [Test]
     public async Task Handle_WhenRepositorySucceeds_ShouldReturnPagedResult()
     {
-        var items = new List<EntityDefinition>
-        {
-            new EntityDefinition(fields: null) { Id = Guid.CreateVersion7(), DisplayName = "Entity 1", SchemaName = "entity1" }
-        };
-        var totalCount = 1L;
-
-        _repositoryMock
-            .Setup(x => x.GetPagedAsync(0, 20, null, null, null, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Ok<(IReadOnlyList<EntityDefinition>, long)>((items, totalCount)));
-
+        // Arrange
+        SetupDefaultPagedResult();
         var query = new GetEntityDefinitionsQuery { Skip = 0, Take = 20 };
 
+        // Act
         var result = await _sut.Handle(query, CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Items.Should().HaveCount(1);
-        result.Value.TotalCount.Should().Be(1);
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Items.Count.ShouldBe(1);
+        result.Value.TotalCount.ShouldBe(1);
     }
 
     [Test]
     public async Task Handle_WhenRepositorySucceeds_ShouldPassThroughAllParameters()
     {
+        // Arrange
         var tags = new List<string> { "crm" };
         var ct = CancellationToken.None;
 
         SetupPagedResult([], tags, ct);
 
+        // Act
         var result = await _sut.Handle(CreatePassThroughQuery(tags), ct);
 
-        result.IsSuccess.Should().BeTrue();
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
         VerifyPagedQuery(tags, ct);
     }
 
     [Test]
     public async Task Handle_WhenRepositoryFails_ShouldPropagateFailure()
     {
+        // Arrange
         _repositoryMock
             .Setup(x => x.GetPagedAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<IReadOnlyList<string>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Fail<(IReadOnlyList<EntityDefinition>, long)>("Database error."));
 
         var query = new GetEntityDefinitionsQuery { Skip = 0, Take = 20 };
 
+        // Act
         var result = await _sut.Handle(query, CancellationToken.None);
 
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Message.Should().Be("Database error.");
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().Message.ShouldBe("Database error.");
+    }
+
+    private void SetupDefaultPagedResult()
+    {
+        var items = new List<EntityDefinition>
+        {
+            new EntityDefinition(fields: null) { Id = Guid.CreateVersion7(), DisplayName = "Entity 1", SchemaName = "entity1" }
+        };
+        _repositoryMock
+            .Setup(x => x.GetPagedAsync(0, 20, null, null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Ok<(IReadOnlyList<EntityDefinition>, long)>((items, 1L)));
     }
 
     private static GetEntityDefinitionsQuery CreatePassThroughQuery(List<string> tags)

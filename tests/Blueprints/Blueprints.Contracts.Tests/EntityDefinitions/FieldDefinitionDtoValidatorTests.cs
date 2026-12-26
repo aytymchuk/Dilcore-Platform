@@ -25,10 +25,11 @@ public class FieldDefinitionDtoValidatorTests
     [Test]
     public void GivenValidation_WhenFieldDtoIsValid_ThenShouldPass()
     {
+        // Act
         var dto = CreateValidFieldDto();
-
         var result = _validator.Validate(dto);
 
+        // Assert
         result.IsValid.ShouldBeTrue();
     }
 
@@ -37,11 +38,14 @@ public class FieldDefinitionDtoValidatorTests
     [TestCase("   ")]
     public void GivenValidation_WhenDisplayNameIsNullOrEmpty_ThenShouldHaveValidationError(string? displayName)
     {
+        // Arrange
         var dto = CreateValidFieldDto();
         dto.DisplayName = displayName!;
 
+        // Act
         var result = _validator.Validate(dto);
 
+        // Assert
         result.IsValid.ShouldBeFalse();
         result.Errors.ShouldContain(e => e.PropertyName == "DisplayName");
     }
@@ -49,11 +53,14 @@ public class FieldDefinitionDtoValidatorTests
     [Test]
     public void GivenValidation_WhenDisplayNameIsTooShort_ThenShouldHaveValidationError()
     {
+        // Arrange
         var dto = CreateValidFieldDto();
         dto.DisplayName = "A";
 
+        // Act
         var result = _validator.Validate(dto);
 
+        // Assert
         result.IsValid.ShouldBeFalse();
         result.Errors.ShouldContain(e => e.PropertyName == "DisplayName");
     }
@@ -61,11 +68,12 @@ public class FieldDefinitionDtoValidatorTests
     [Test]
     public void GivenValidation_WhenDisplayNameExceedsMaxLength_ThenShouldHaveValidationError()
     {
+        // Act
         var dto = CreateValidFieldDto();
         dto.DisplayName = new string('a', ValidationConstants.DisplayNameMaxLength + 1);
-
         var result = _validator.Validate(dto);
 
+        // Assert
         result.IsValid.ShouldBeFalse();
         result.Errors.ShouldContain(e => e.PropertyName == "DisplayName");
     }
@@ -73,11 +81,14 @@ public class FieldDefinitionDtoValidatorTests
     [Test]
     public void GivenValidation_WhenDisplayNameHasNoAlphanumeric_ThenShouldHaveValidationError()
     {
+        // Arrange
         var dto = CreateValidFieldDto();
         dto.DisplayName = "!!!@@@";
 
+        // Act
         var result = _validator.Validate(dto);
 
+        // Assert
         result.IsValid.ShouldBeFalse();
         result.Errors.ShouldContain(e => e.PropertyName == "DisplayName");
     }
@@ -87,11 +98,14 @@ public class FieldDefinitionDtoValidatorTests
     [TestCase("unknown")]
     public void GivenValidation_WhenTypeIsInvalid_ThenShouldHaveValidationError(string type)
     {
+        // Arrange
         var dto = CreateValidFieldDto();
         dto.Type = type;
 
+        // Act
         var result = _validator.Validate(dto);
 
+        // Assert
         result.IsValid.ShouldBeFalse();
         result.Errors.ShouldContain(e => e.PropertyName == "Type");
     }
@@ -99,12 +113,15 @@ public class FieldDefinitionDtoValidatorTests
     [Test]
     public void GivenValidation_WhenObjectFieldHasNoNestedFields_ThenShouldHaveValidationError()
     {
+        // Arrange
         var dto = CreateValidFieldDto();
         dto.Type = FieldDefinitionDto.TypeObject;
         dto.Fields = [];
 
+        // Act
         var result = _validator.Validate(dto);
 
+        // Assert
         result.IsValid.ShouldBeFalse();
         result.Errors.ShouldContain(e => e.PropertyName == "Fields");
     }
@@ -112,12 +129,15 @@ public class FieldDefinitionDtoValidatorTests
     [Test]
     public void GivenValidation_WhenPrimitiveFieldHasNestedFields_ThenShouldHaveValidationError()
     {
+        // Arrange
         var dto = CreateValidFieldDto();
         dto.Type = FieldDefinitionDto.TypeString;
-        dto.Fields = [CreateValidFieldDto("nested")];
 
+        // Act
+        dto.Fields = [CreateValidFieldDto("nested")];
         var result = _validator.Validate(dto);
 
+        // Assert
         result.IsValid.ShouldBeFalse();
         result.Errors.ShouldContain(e => e.PropertyName == "Fields");
     }
@@ -125,12 +145,15 @@ public class FieldDefinitionDtoValidatorTests
     [Test]
     public void GivenValidation_WhenNestingDepthExceedsLimit_ThenShouldHaveValidationError()
     {
+        // Arrange
         var dto = CreateValidFieldDto();
         dto.Type = FieldDefinitionDto.TypeObject;
-        dto.Fields = [CreateNestedField(ValidationConstants.MaxNestingDepth + 1)];
 
+        // Act
+        dto.Fields = [CreateNestedField(ValidationConstants.MaxNestingDepth + 1)];
         var result = _validator.Validate(dto);
 
+        // Assert
         result.IsValid.ShouldBeFalse();
     }
 

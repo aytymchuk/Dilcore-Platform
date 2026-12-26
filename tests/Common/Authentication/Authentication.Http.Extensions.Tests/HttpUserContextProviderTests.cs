@@ -22,7 +22,7 @@ public class HttpUserContextProviderTests
     [Test]
     public void Priority_ShouldBe100()
     {
-        // Assert
+        // Act & Assert
         _provider.Priority.ShouldBe(100);
     }
 
@@ -77,34 +77,49 @@ public class HttpUserContextProviderTests
     [Test]
     public void GetUserContext_WithSubClaim_ReturnsUserContext()
     {
+        // Arrange
         SetupAuthenticatedContext(
             new Claim(UserConstants.SubjectClaimType, "user-123"),
             new Claim(UserConstants.EmailClaimType, "test@example.com"),
             new Claim(UserConstants.NameClaimType, "Test User"));
 
-        AssertUserContext(_provider.GetUserContext(), "user-123", "test@example.com", "Test User");
+        // Act
+        var result = _provider.GetUserContext();
+
+        // Assert
+        AssertUserContext(result, "user-123", "test@example.com", "Test User");
     }
 
     [Test]
     public void GetUserContext_WithUidClaim_ReturnsUserContext()
     {
+        // Arrange
         SetupAuthenticatedContext(
             new Claim(UserConstants.UserIdClaimType, "user-456"),
             new Claim(ClaimTypes.Email, "test2@example.com"),
             new Claim(ClaimTypes.Name, "Test User 2"));
 
-        AssertUserContext(_provider.GetUserContext(), "user-456", "test2@example.com", "Test User 2");
+        // Act
+        var result = _provider.GetUserContext();
+
+        // Assert
+        AssertUserContext(result, "user-456", "test2@example.com", "Test User 2");
     }
 
     [Test]
     public void GetUserContext_WithNameIdentifierClaim_ReturnsUserContext()
     {
+        // Arrange
         SetupAuthenticatedContext(
             new Claim(ClaimTypes.NameIdentifier, "user-789"),
             new Claim(ClaimTypes.Email, "test3@example.com"),
             new Claim(ClaimTypes.Name, "Test User 3"));
 
-        AssertUserContext(_provider.GetUserContext(), "user-789", "test3@example.com", "Test User 3");
+        // Act
+        var result = _provider.GetUserContext();
+
+        // Assert
+        AssertUserContext(result, "user-789", "test3@example.com", "Test User 3");
     }
 
     [Test]
@@ -198,6 +213,7 @@ public class HttpUserContextProviderTests
     [Test]
     public void GetUserContext_CollectsRolesFromBothSources()
     {
+        // Arrange
         SetupAuthenticatedContext(
             new Claim(ClaimTypes.NameIdentifier, "user-123"),
             new Claim(ClaimTypes.Role, "Admin"),
@@ -205,8 +221,10 @@ public class HttpUserContextProviderTests
             new Claim(UserConstants.RolesClaimType, "Manager"),
             new Claim(UserConstants.RolesClaimType, "User"));
 
+        // Act
         var result = _provider.GetUserContext();
 
+        // Assert
         result.ShouldNotBeNull();
         result.Roles.Count().ShouldBe(3);
         result.Roles.ShouldContain("Admin");

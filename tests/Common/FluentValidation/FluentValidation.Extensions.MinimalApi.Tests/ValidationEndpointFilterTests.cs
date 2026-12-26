@@ -71,11 +71,12 @@ public class ValidationEndpointFilterTests
         _validatorMock.Setup(v => v.ValidateAsync(validDto, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ValidationResult()); // Valid result
 
+        // Act
         var filter = new ValidationEndpointFilter<TestDto>();
         _context = CreateContext(validDto);
-
         var nextInvoked = await InvokeAndTrackNextAsync(filter);
 
+        // Assert
         nextInvoked.ShouldBeTrue();
     }
 
@@ -86,15 +87,15 @@ public class ValidationEndpointFilterTests
         _serviceProviderMock.Setup(x => x.GetService(typeof(IValidator<TestDto>))).Returns(_validatorMock.Object);
         var invalidDto = new TestDto { Name = "" };
         var validationResult = new ValidationResult(new[] { new ValidationFailure("Name", "Name is required") });
-
         _validatorMock.Setup(v => v.ValidateAsync(It.IsAny<TestDto>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(validationResult);
-
         var filter = new ValidationEndpointFilter<TestDto>();
         _context = CreateContext(invalidDto);
 
+        // Act
         var result = await filter.InvokeAsync(_context, InvokeNextAsync);
 
+        // Assert
         _nextInvoked.ShouldBeFalse();
         AssertValidationProblem(result);
     }
