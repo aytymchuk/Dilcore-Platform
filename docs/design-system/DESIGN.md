@@ -19,25 +19,26 @@ Follow these before anything else in this file. If a request conflicts with a MU
 5. One approval covers one proposal as shown. If it or its data changes, ask again.
 6. A suggested value MUST stay marked "Suggested" until the person chooses it.
 7. After an action, MUST show a receipt with Undo, or say what did and did not change.
-8. Removal MUST use the danger button naming what is lost. If it cannot be undone, also require a tick box.
+8. Only one proposal waits at a time. The action bar MUST say what will change, so nothing is confirmed unseen.
+9. Removal MUST use the danger button naming what is lost. If it cannot be undone, also require a tick box.
 
 ### Simplicity
 
-9. Design for a person who does not know what a database is.
-10. MUST NOT show diagrams, graphs of relationships, code, identifiers or schema names.
-11. At most two panels side by side. Avoid two columns inside a panel.
-12. One level of boxes. A card never holds a card.
-13. One filled button per view: the next thing the person should do.
-14. Design the phone layout for every screen, not only the desktop one.
+10. Design for a person who does not know what a database is.
+11. MUST NOT show diagrams, graphs of relationships, code, identifiers or schema names.
+12. At most two panels side by side. Avoid two columns inside a panel.
+13. One level of boxes. A card never holds a card.
+14. One filled button per view: the next thing the person should do.
+15. Design the phone layout for every screen, not only the desktop one.
 
 ### Working method
 
-15. Use only the tokens below. MUST NOT add or change a color without asking.
-16. Reuse a listed component before making a new one. Ask before adding one.
-17. Ask when a requirement or a business meaning is unclear.
-18. Use sample data that is clearly made up.
-19. Show every state a screen needs: empty, loading, error, waiting for approval and done.
-20. When writing code, follow the repository's `.rules/` files.
+16. Use only the tokens below. MUST NOT add or change a color without asking.
+17. Reuse a listed component before making a new one. Ask before adding one.
+18. Ask when a requirement or a business meaning is unclear.
+19. Use sample data that is clearly made up.
+20. Show every state a screen needs: empty, loading, error, waiting for approval and done.
+21. When writing code, follow the repository's `.rules/` files.
 
 ## Colors
 
@@ -150,11 +151,14 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 | Status header | A strip on `card` at the top of a card: an 8px dot and words. |
 | List row | Name, one line of detail, one action, divided by `border` lines. |
 | Data table | At most five columns, header on `card`. Highlight rows a proposal would change. |
+| Selected row | The row the side panel is about: `card` fill and a 2px `primary` left edge, marked `aria-selected`. One at a time. Never the only sign: the panel names the record. |
+| Segmented control | Switches a view or filter between two to four short choices. A `card` track with `radius-md`; the current choice has `background` fill, `border` and `primary-text`. One is always selected, so never use it to answer an assistant question. |
+| Action bar | Fixed at the bottom of the assistant panel, above the input, while a proposal waits: a one-line summary of the change, then confirm, Edit and Discard. Gone when nothing waits. |
 | Tag | 12px, weight 500, `radius-sm`, 4px by 8px padding, 1px border. One word or two. Never a button. |
 | Navigation | Items with `radius-sm`; the current one has `background` fill, `border` and `primary-text`. |
 | Assistant panel | On `card`: header, conversation, one input. Sending a message never changes data. |
 | Question card | A card with `primary` border: status, question, choice buttons, "Something else" input, Cancel. |
-| Proposal card | A card with `primary` border: status, summary, preview on `primary-soft`, confirm, Edit, Discard. |
+| Proposal card | A card with `primary` border: status, summary and preview on `primary-soft`. Its actions sit in the action bar. |
 | Receipt | A card: outcome status, one sentence, Undo or Try again. |
 | Empty state | One illustration, one sentence, one button. |
 
@@ -326,4 +330,4 @@ Before delivering, check:
 
 ## Source
 
-Structure and component shapes take their inspiration from the [Depot style reference](https://styles.refero.design/style/f4636c5b-1342-48b2-b9b1-a82e2182440e). Its colors, fonts, dark-only theme and wide spacing are not used.
+Structure and component shapes take their inspiration from the [Depot style reference](https://styles.refero.design/style/f4636c5b-1342-48b2-b9b1-a82e2182440e). Its colors, fonts, dark-only theme and wide spacing are not used. The action bar, selected row and segmented control follow patterns from the Romer SaaS Dashboard project in Stitch.
