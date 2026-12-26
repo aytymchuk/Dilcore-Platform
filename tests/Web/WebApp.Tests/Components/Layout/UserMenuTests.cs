@@ -13,26 +13,29 @@ namespace Dilcore.WebApp.Tests.Components.Layout;
 [TestFixture]
 public class UserMenuTests
 {
-    private Bunit.TestContext _ctx = default!;
-    private TestAuthorizationContext _authContext = default!;
+    private BunitContext _ctx = default!;
+    private BunitAuthorizationContext _authContext = default!;
     private IRenderedComponent<MudPopoverProvider> _popoverProvider = default!;
 
     [SetUp]
     public void Setup()
     {
-        _ctx = new Bunit.TestContext();
+        _ctx = new BunitContext();
         _ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         _ctx.Services.AddMudServices();
         RegisterDevelopmentEnvironment();
-        _authContext = _ctx.AddTestAuthorization();
-        _popoverProvider = _ctx.RenderComponent<MudPopoverProvider>();
+        _authContext = _ctx.AddAuthorization();
+        _popoverProvider = _ctx.Render<MudPopoverProvider>();
     }
 
     [TearDown]
-    public void TearDown()
+    public async Task TearDownAsync()
     {
         _popoverProvider?.Dispose();
-        _ctx?.Dispose();
+        if (_ctx is not null)
+        {
+            await _ctx.DisposeAsync();
+        }
     }
 
     [Test]
@@ -102,7 +105,7 @@ public class UserMenuTests
 
     private IRenderedComponent<UserMenu> RenderWithCascadingUserState(UserStateProvider userState)
     {
-        return _ctx.RenderComponent<UserMenu>(AddUserState);
+        return _ctx.Render<UserMenu>(AddUserState);
 
         void AddUserState(ComponentParameterCollectionBuilder<UserMenu> parameters)
         {

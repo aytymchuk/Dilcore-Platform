@@ -14,7 +14,7 @@ namespace Dilcore.WebApp.Tests.Features.Tenants.List;
 [TestFixture]
 public class TenantListComponentTests
 {
-    private Bunit.TestContext _ctx = default!;
+    private BunitContext _ctx = default!;
     private Mock<ISender> _mockMediator = default!;
     private Mock<IAppNavigator> _mockNavigator = default!;
     private Mock<IDialogService> _mockDialogService = default!;
@@ -25,7 +25,7 @@ public class TenantListComponentTests
     [SetUp]
     public void Setup()
     {
-        _ctx = new Bunit.TestContext();
+        _ctx = new BunitContext();
         _ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         _ctx.Services.AddMudServices();
 
@@ -35,13 +35,16 @@ public class TenantListComponentTests
         _mockLoadingService = new Mock<ILoadingService>();
 
         RegisterServices();
-        _ctx.RenderComponent<MudPopoverProvider>();
+        _ctx.Render<MudPopoverProvider>();
     }
 
     [TearDown]
-    public void TearDown()
+    public async Task TearDownAsync()
     {
-        _ctx?.Dispose();
+        if (_ctx is not null)
+        {
+            await _ctx.DisposeAsync();
+        }
     }
 
     [Test]
@@ -49,7 +52,7 @@ public class TenantListComponentTests
     {
         SetupSuccessfulQuery(CreateTestTenants());
 
-        var cut = _ctx.RenderComponent<TenantList>();
+        var cut = _ctx.Render<TenantList>();
 
         AssertTenantCardsRendered(cut);
         cut.FindAll("div[data-testid='loading-tenants']").ShouldBeEmpty();
@@ -60,7 +63,7 @@ public class TenantListComponentTests
     {
         SetupSuccessfulQuery(CreateTestTenants());
 
-        var cut = _ctx.RenderComponent<TenantList>();
+        var cut = _ctx.Render<TenantList>();
 
         AssertTenantCardDetails(cut);
     }
@@ -70,7 +73,7 @@ public class TenantListComponentTests
     {
         SetupSuccessfulQuery(CreateTestTenants());
 
-        var cut = _ctx.RenderComponent<TenantList>();
+        var cut = _ctx.Render<TenantList>();
 
         cut.Find("div[data-testid='create-tenant-card']").TextContent.ShouldContain("Deploy New Tenant");
     }
@@ -79,7 +82,7 @@ public class TenantListComponentTests
     public void NavigatesToWorkspace_WhenTenantCardClicked()
     {
         SetupSuccessfulQuery([CreateTenant("Solo Tenant", "solo-tenant", "Only tenant")]);
-        var cut = _ctx.RenderComponent<TenantList>();
+        var cut = _ctx.Render<TenantList>();
 
         ClickTenantSelectButton(cut);
 
@@ -91,7 +94,7 @@ public class TenantListComponentTests
     {
         SetupSuccessfulQuery(new List<Tenant>());
 
-        var cut = _ctx.RenderComponent<TenantList>();
+        var cut = _ctx.Render<TenantList>();
 
         AssertEmptyTenantList(cut);
     }
@@ -101,7 +104,7 @@ public class TenantListComponentTests
     {
         SetupFailedQuery();
 
-        var cut = _ctx.RenderComponent<TenantList>();
+        var cut = _ctx.Render<TenantList>();
 
         AssertEmptyTenantList(cut);
     }

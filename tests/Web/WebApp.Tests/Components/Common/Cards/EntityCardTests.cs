@@ -5,7 +5,7 @@ using MudBlazor.Services;
 namespace Dilcore.WebApp.Tests.Components.Common.Cards;
 
 [TestFixture]
-public class EntityCardTests : Bunit.TestContext
+public class EntityCardTests : BunitContext
 {
     public EntityCardTests()
     {
@@ -84,7 +84,7 @@ public class EntityCardTests : Bunit.TestContext
 
     private IRenderedComponent<EntityCard> RenderWithTitle(string title)
     {
-        return RenderComponent<EntityCard>(AddTitle);
+        return Render<EntityCard>(AddTitle);
 
         void AddTitle(ComponentParameterCollectionBuilder<EntityCard> parameters)
         {
@@ -94,7 +94,7 @@ public class EntityCardTests : Bunit.TestContext
 
     private IRenderedComponent<EntityCard> RenderWithRole(string role)
     {
-        return RenderComponent<EntityCard>(AddRole);
+        return Render<EntityCard>(AddRole);
 
         void AddRole(ComponentParameterCollectionBuilder<EntityCard> parameters)
         {
@@ -104,7 +104,7 @@ public class EntityCardTests : Bunit.TestContext
 
     private IRenderedComponent<EntityCard> RenderWithStatusLabel(string statusLabel)
     {
-        return RenderComponent<EntityCard>(AddStatusLabel);
+        return Render<EntityCard>(AddStatusLabel);
 
         void AddStatusLabel(ComponentParameterCollectionBuilder<EntityCard> parameters)
         {
@@ -114,7 +114,7 @@ public class EntityCardTests : Bunit.TestContext
 
     private IRenderedComponent<EntityCard> RenderWithTitleAndSubtitle(string title, string subtitle)
     {
-        return RenderComponent<EntityCard>(AddTitleAndSubtitle);
+        return Render<EntityCard>(AddTitleAndSubtitle);
 
         void AddTitleAndSubtitle(ComponentParameterCollectionBuilder<EntityCard> parameters)
         {
@@ -125,7 +125,7 @@ public class EntityCardTests : Bunit.TestContext
 
     private IRenderedComponent<EntityCard> RenderWithButtonText(string buttonText)
     {
-        return RenderComponent<EntityCard>(AddButtonText);
+        return Render<EntityCard>(AddButtonText);
 
         void AddButtonText(ComponentParameterCollectionBuilder<EntityCard> parameters)
         {
@@ -135,7 +135,7 @@ public class EntityCardTests : Bunit.TestContext
 
     private IRenderedComponent<EntityCard> RenderWithOnClick(Action onClick)
     {
-        return RenderComponent<EntityCard>(AddOnClick);
+        return Render<EntityCard>(AddOnClick);
 
         void AddOnClick(ComponentParameterCollectionBuilder<EntityCard> parameters)
         {
