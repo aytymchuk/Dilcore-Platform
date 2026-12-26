@@ -8,6 +8,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# npm rewrites these files with a final newline on every install.
+NPM_MANAGED_FILES = {
+    "src/Web/WebApp.Spa/package.json",
+    "src/Web/WebApp.Spa/package-lock.json",
+}
 
 
 def listed_files() -> list[Path]:
@@ -29,6 +34,12 @@ def is_text(data: bytes) -> bool:
     return b"\0" not in data
 
 
+def has_extra_final_newline(data: bytes, rel: str) -> bool:
+    if rel in NPM_MANAGED_FILES:
+        return data.endswith((b"\n\n", b"\r\n\r\n"))
+    return data.endswith((b"\n", b"\r"))
+
+
 def main() -> int:
     trailing: list[str] = []
     final_newline: list[str] = []
@@ -45,7 +56,7 @@ def main() -> int:
             continue
 
         rel = path.relative_to(ROOT).as_posix()
-        if data.endswith(b"\n") or data.endswith(b"\r"):
+        if has_extra_final_newline(data, rel):
             final_newline.append(rel)
 
         for number, line in enumerate(text.splitlines(), 1):

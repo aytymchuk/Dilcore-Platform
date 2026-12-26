@@ -18,6 +18,8 @@ A module WebApi library maps routes and DI. It is not the process host.
 
 `WebApi.Client` is the consumer SDK. It exposes typed clients over Contracts DTOs.
 
+`Web/WebApp.Bff` is the backend for frontend of the React app in `Web/WebApp.Spa`. Together they will replace the Blazor app.
+
 `Web/WebApp` is the Blazor UI host. `Web/WebApp.Components` is a Razor class-library shell; most UI currently lives in WebApp under component namespaces.
 
 ## Common
