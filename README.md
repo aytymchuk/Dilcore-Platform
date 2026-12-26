@@ -98,7 +98,7 @@ The global frontend application built with **Blazor Server**. It provides a rich
 - **Rendering**: Configured with `InteractiveServer` render mode for real-time user interaction.
 
 ### React app (in progress)
-A React app (`WebApp.Spa`) behind an ASP.NET Core backend for frontend (`WebApp.Bff`) will replace the Blazor app. It needs the .NET 10 SDK, Node.js 22 (22.13 or later), 24, or 26 and later, Python 3 and `make`.
+A React app (`WebApp.Spa`) behind an ASP.NET Core backend for frontend (`WebApp.Bff`) will replace the Blazor app. It needs the .NET 10 SDK, Node.js 22 (22.22 or later), 24, or 26 and later, Python 3 and `make`.
 
 ```bash
 make setup   # once per clone
@@ -110,7 +110,7 @@ make check   # everything CI runs
 
 On Linux, the component tests may also need `npx playwright install-deps chromium`, run in `src/Web/WebApp.Spa`. `npm run format` there applies Prettier.
 
-The Blazor app uses the same port, so run only one of them at a time.
+The Blazor app uses the same port, so run only one of them at a time. [src/Web/README.md](src/Web/README.md) explains how the React app is built.
 
 ## Project Structure
 
