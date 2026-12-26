@@ -20,25 +20,26 @@ Follow these before anything else in this file. If a request conflicts with a MU
 6. A suggested value MUST stay marked "Suggested" until the person chooses it.
 7. After an action, MUST show a receipt with Undo, or say what did and did not change.
 8. Only one proposal waits at a time. The action bar MUST say what will change, so nothing is confirmed unseen.
-9. Removal MUST use the danger button naming what is lost. If it cannot be undone, also require a tick box.
+9. While a proposal waits, the action bar MUST be the only place to confirm it. Hide any form button or other control that would save the same thing until the proposal is confirmed or discarded.
+10. Removal MUST use the danger button naming what is lost. If it cannot be undone, also require a tick box.
 
 ### Simplicity
 
-10. Design for a person who does not know what a database is.
-11. MUST NOT show diagrams, graphs of relationships, code, identifiers or schema names.
-12. At most two panels side by side. Avoid two columns inside a panel.
-13. One level of boxes. A card never holds a card.
-14. One filled button per view: the next thing the person should do.
-15. Design the phone layout for every screen, not only the desktop one.
+11. Design for a person who does not know what a database is.
+12. MUST NOT show diagrams, graphs of relationships, code, identifiers or schema names.
+13. At most two panels side by side. Avoid two columns inside a panel.
+14. One level of boxes. A card never holds a card.
+15. One filled button per view: the next thing the person should do.
+16. Design the phone layout for every screen, not only the desktop one.
 
 ### Working method
 
-16. Use only the tokens below. MUST NOT add or change a color without asking.
-17. Reuse a listed component before making a new one. Ask before adding one.
-18. Ask when a requirement or a business meaning is unclear.
-19. Use sample data that is clearly made up.
-20. Show every state a screen needs: empty, loading, error, waiting for approval and done.
-21. When writing code, follow the repository's `.rules/` files.
+17. Use only the tokens below. MUST NOT add or change a color without asking.
+18. Reuse a listed component before making a new one. Ask before adding one.
+19. Ask when a requirement or a business meaning is unclear.
+20. Use sample data that is clearly made up.
+21. Show every state a screen needs: empty, loading, error, waiting for approval and done.
+22. When writing code, follow the repository's `.rules/` files.
 
 ## Colors
 
