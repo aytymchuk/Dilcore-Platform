@@ -9,6 +9,12 @@ The new web app has two parts:
 
 Sign-in and the Platform API proxy are not built yet. Until the proxy exists, a request to `/api` returns an error in the app.
 
+## Development and container
+
+In Development, the BFF forwards pages to the Vite dev server. In every other environment it serves the built files from `wwwroot` and sends security headers. The [Dockerfile](WebApp.Bff/Dockerfile) puts both parts into one image; the [root README](../../README.md#react-app-in-progress) lists the commands.
+
+The content security policy allows scripts, styles, fonts and requests from the app's own address only, plus inline styles for the toast library. A new library or external service can break it, and only the container shows that, so run `make docker-smoke` after adding one.
+
 ## The React app for a .NET developer
 
 | In .NET | In `WebApp.Spa` |

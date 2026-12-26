@@ -110,7 +110,21 @@ make check   # everything CI runs
 
 On Linux, the component tests may also need `npx playwright install-deps chromium`, run in `src/Web/WebApp.Spa`. `npm run format` there applies Prettier.
 
-The Blazor app uses the same port, so run only one of them at a time. [src/Web/README.md](src/Web/README.md) explains how the React app is built.
+To run the app as it is deployed, as one container with the built React files:
+
+```bash
+make setup               # once per clone, trusts the development certificate
+cp .env.example .env     # once, git ignores .env
+make docker-build
+make docker-run          # https://localhost:7200
+make docker-smoke        # checks the running container
+make docker-logs
+make docker-stop
+```
+
+The container needs Docker. `make docker-run` exports the development certificate to `.certs/`, which git ignores, and mounts it read-only. The key there has no password. Delete the folder to export a new one.
+
+The Blazor app, `make dev` and the container use the same port, so run only one of them at a time. [src/Web/README.md](src/Web/README.md) explains how the React app is built.
 
 ## Project Structure
 
