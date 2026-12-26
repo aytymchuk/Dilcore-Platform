@@ -97,6 +97,16 @@ The global frontend application built with **Blazor Server**. It provides a rich
 - **Styling**: Uses **MudBlazor** for a modern Material Design look and feel.
 - **Rendering**: Configured with `InteractiveServer` render mode for real-time user interaction.
 
+### React app (in progress)
+A React app (`WebApp.Spa`) behind an ASP.NET Core backend for frontend (`WebApp.Bff`) will replace the Blazor app. It needs the .NET 10 SDK, Node.js 22 and `make`.
+
+```bash
+make setup   # once per clone
+make dev     # Vite and the BFF at https://localhost:7200, Ctrl+C stops both
+```
+
+The Blazor app uses the same port, so run only one of them at a time.
+
 ## Project Structure
 
 The solution is organized into modular domains (e.g., **Tenancy**, **Identity**). Each domain follows a strict Clean Architecture layering strategy with the following projects:

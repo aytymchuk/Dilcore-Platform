@@ -85,5 +85,7 @@
     <!-- Blazor UI -->
     <PackageVersion Include="MudBlazor" Version="8.15.0" />
     <PackageVersion Include="bunit" Version="2.15.2" />
+    <!-- BFF -->
+    <PackageVersion Include="Yarp.ReverseProxy" Version="2.3.0" />
   </ItemGroup>
 </Project>

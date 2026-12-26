@@ -19,7 +19,7 @@ The API process hosts independent domain modules and a co-located Orleans silo. 
 | `src/Common/` | Shared libraries used by modules and hosts. |
 | `src/WebApi/` | API and Orleans host. |
 | `src/WebApi.Client/` | Packable Refit client over module Contracts. |
-| `src/Web/` | Blazor WebApp host and component library shell. |
+| `src/Web/` | Blazor WebApp host and component library shell, plus the React app and its BFF that will replace them. |
 | `docs/` | Design notes, including proposed Identity and Tenancy language that is not all implemented. |
 | `GLOSSARY.md` | Canonical Dilcore business terms: users, roles, actions, and entities. |
 | `.rules/` | Canonical engineering HOW for Cursor, Claude Code, and other agents. |

@@ -43,7 +43,7 @@ The build must be analyzer-clean. Dilcore analyzers `DILCORE001` through `DILCOR
 python3 tools/check-whitespace.py
 ```
 
-The check must report no trailing whitespace and no newline at the end of every tracked or unignored text file.
+The check must report no trailing whitespace and no newline at the end of every tracked or unignored text file, apart from the npm files listed in [production.md](production.md).
 
 `WebApi.IntegrationTests` needs Docker for MongoDB Testcontainers. If Docker is unavailable, the suite is blocked, not passed.
 
