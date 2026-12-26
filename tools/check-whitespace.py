@@ -34,7 +34,7 @@ def is_text(data: bytes) -> bool:
 
 def has_extra_final_newline(data: bytes, rel: str) -> bool:
     if rel.startswith(SPA_DIR) and rel.endswith(SPA_FORMATTED_SUFFIXES):
-        return data.endswith((b"\n\n", b"\r\n\r\n"))
+        data = data.removesuffix(b"\n").removesuffix(b"\r")
     return data.endswith((b"\n", b"\r"))
 
 

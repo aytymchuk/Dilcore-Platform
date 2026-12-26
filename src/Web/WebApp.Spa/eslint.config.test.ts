@@ -22,6 +22,7 @@ describe('import boundaries', () => {
     ['SliceImportsOwnFile', 'src/features/system/home/probe.ts', './HomePage'],
     ['AppImportsPackage', 'src/app/probe.ts', 'react'],
   ])('Boundaries_%s_Allows', async (_, filePath, target) => {
+    // Act & Assert
     expect(await boundaryRules(filePath, `import '${target}'`)).toEqual([])
   })
 
@@ -33,6 +34,7 @@ describe('import boundaries', () => {
     ['SharedImportsApp', 'src/shared/probe.ts', '../app/App'],
     ['LayerImportsUnknownFile', 'src/app/probe.ts', '../../vite.config'],
   ])('Boundaries_%s_Rejects', async (_, filePath, target) => {
+    // Act & Assert
     expect(await boundaryRules(filePath, `import '${target}'`)).not.toEqual([])
   })
 
@@ -41,10 +43,12 @@ describe('import boundaries', () => {
     ['DynamicImport', "void import('../features/system/home/HomePage')"],
     ['TypeImport', "export type { HomePage } from '../features/system/home/HomePage'"],
   ])('Boundaries_%sSkipsSliceIndex_Rejects', async (_, code) => {
+    // Act & Assert
     expect(await boundaryRules('src/app/probe.ts', code)).toContain('boundaries/dependencies')
   })
 
   test('Boundaries_SourceFileOutsideLayers_Rejects', async () => {
+    // Act & Assert
     expect(await boundaryRules('src/probe.ts', 'export {}')).toContain(
       'boundaries/no-unknown-files',
     )

@@ -98,7 +98,7 @@ The global frontend application built with **Blazor Server**. It provides a rich
 - **Rendering**: Configured with `InteractiveServer` render mode for real-time user interaction.
 
 ### React app (in progress)
-A React app (`WebApp.Spa`) behind an ASP.NET Core backend for frontend (`WebApp.Bff`) will replace the Blazor app. It needs the .NET 10 SDK, Node.js 22.13 or later, Python 3 and `make`.
+A React app (`WebApp.Spa`) behind an ASP.NET Core backend for frontend (`WebApp.Bff`) will replace the Blazor app. It needs the .NET 10 SDK, Node.js 22 (22.13 or later), 24, or 26 and later, Python 3 and `make`.
 
 ```bash
 make setup   # once per clone
