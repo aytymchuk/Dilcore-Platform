@@ -1,0 +1,62 @@
+/* Dilcore design tokens. Base colors match FutureSlateTheme.cs and WebApp.Spa global.css. */
+:root {
+  --background: #ffffff;
+  --foreground: #0f172a;
+  --card: #f9fafb;
+  --muted-foreground: #64748b;
+  --border: #e4e4e7;
+  --accent: #e4e4e7;
+  --primary: #5e6ad2;
+  --primary-foreground: #ffffff;
+  --primary-text: #4f5ac4;
+  --primary-soft: #eef0fc;
+  --success: #10b981;
+  --success-text: #047857;
+  --warning: #f59e0b;
+  --warning-text: #b45309;
+  --destructive: #ef4444;
+  --destructive-fill: #dc2626;
+  --destructive-text: #b91c1c;
+  --info: #3b82f6;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+
+  --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
+  --text-caption: 12px;
+  --text-small: 13px;
+  --text-body: 14px;
+  --text-input-mobile: 16px;
+  --text-title: 16px;
+  --text-section: 18px;
+  --text-page: 24px;
+
+  --control-height: 36px;
+  --control-height-touch: 44px;
+  --assistant-width: 360px;
+  --page-max-width: 1280px;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #09090b;
+  --foreground: #fafafa;
+  --card: #18181b;
+  --muted-foreground: #a1a1aa;
+  --border: #27272a;
+  --accent: #27272a;
+  --primary-text: #9aa2ec;
+  --primary-soft: #1c1e3a;
+  --success-text: #34d399;
+  --warning-text: #fbbf24;
+  --destructive-text: #f87171;
+  color-scheme: dark;
+}

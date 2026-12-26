@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dilcore design system preview</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="tokens.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:var(--background);color:var(--foreground);font:var(--text-body)/1.45 var(--font-sans);padding:var(--space-4)}
+h1,h2,h3,p{margin:0}
+h1{font-size:var(--text-page)} h2{font-size:var(--text-section)} h3{font-size:var(--text-title)}
+[hidden]{display:none!important}
+.wrap{max-width:var(--page-max-width);margin:0 auto;display:grid;gap:var(--space-3)}
+.row{display:flex;gap:var(--space-2);align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+.muted{color:var(--muted-foreground)} .small{font-size:var(--text-small)}
+.btn{height:var(--control-height);padding:0 var(--space-4);border-radius:var(--radius-sm);border:1px solid transparent;font:500 var(--text-body) var(--font-sans);cursor:pointer;background:var(--primary);color:var(--primary-foreground)}
+.btn.out{background:var(--background);border-color:var(--border);color:var(--foreground)}
+.btn.text{background:none;color:var(--primary-text);padding:0 var(--space-2)}
+.btn.danger{background:var(--destructive-fill);color:#fff}
+.btn:disabled{background:var(--accent);color:var(--muted-foreground);border-color:transparent;cursor:not-allowed}
+.btn[aria-pressed=true]{background:var(--primary-soft);border-color:var(--primary);color:var(--foreground)}
+:focus-visible{outline:3px solid var(--primary);outline-offset:1px}
+input[type=text],select{width:100%;height:var(--control-height);border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--background);color:var(--foreground);font:var(--text-body) var(--font-sans);padding:0 var(--space-3)}
+label{display:grid;gap:var(--space-1);font-weight:500}
+.frame{container-type:inline-size;border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;width:100%;margin:0 auto}
+.frame.phone{max-width:390px}
+.app{height:680px;display:flex;flex-direction:column;position:relative;background:var(--background)}
+.top{display:flex;gap:var(--space-4);align-items:center;padding:var(--space-2) var(--space-4);border-bottom:1px solid var(--border);background:var(--card)}
+.top span{color:var(--muted-foreground);white-space:nowrap}
+.top span.on{color:var(--primary-text);font-weight:600}
+.cols{flex:1;display:grid;grid-template-columns:minmax(0,1fr) var(--assistant-width);min-height:0}
+.work{padding:var(--space-4);overflow:auto;display:grid;gap:var(--space-3);align-content:start}
+.side{border-left:1px solid var(--border);background:var(--card);display:flex;flex-direction:column;min-height:0}
+.side header{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.chat{flex:1;overflow:auto;padding:var(--space-4);display:grid;gap:var(--space-3);align-content:start}
+.ask{display:flex;gap:var(--space-2);padding:var(--space-3);border-top:1px solid var(--border)}
+.me{justify-self:end;background:var(--accent);border-radius:var(--radius-lg);padding:var(--space-2) var(--space-3);max-width:85%}
+.card{border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--background);padding:var(--space-3);display:grid;gap:var(--space-3)}
+.card.waiting{border-color:var(--primary)}
+.status{font-size:var(--text-small);font-weight:600;color:var(--primary-text)}
+.status.ok{color:var(--success-text)}
+.change{background:var(--primary-soft);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-3)}
+.list>div{display:flex;justify-content:space-between;align-items:center;gap:var(--space-3);padding:var(--space-2) 0;border-bottom:1px solid var(--border);min-height:52px}
+.list>div.new{background:var(--primary-soft);padding-inline:var(--space-2)}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:var(--space-2)}
+legend{font-weight:500;margin-bottom:var(--space-2);padding:0}
+table{width:100%;border-collapse:collapse;text-align:left}
+th,td{padding:var(--space-3) var(--space-2);border-bottom:1px solid var(--border)}
+th{font-size:var(--text-small);color:var(--muted-foreground);font-weight:500}
+tr.hit td{background:var(--primary-soft)}
+.bar{display:none}
+.tabbar{display:none}
+@container (max-width:767px){
+  .btn,input[type=text],select{height:var(--control-height-touch)}
+  input[type=text],select{font-size:var(--text-input-mobile)}
+  .cols{grid-template-columns:minmax(0,1fr)}
+  .top .nav{display:none}
+  .side{display:none;position:absolute;inset:auto 0 0 0;max-height:85%;border:0;border-top:1px solid var(--border);border-radius:var(--radius-lg) var(--radius-lg) 0 0;box-shadow:0 0 0 100vmax #0006;z-index:2}
+  .side.open{display:flex}
+  .bar{display:block;padding:var(--space-2) var(--space-3);border-top:1px solid var(--border)}
+  .bar .btn{width:100%}
+  .tabbar{display:flex;justify-content:space-around;padding:var(--space-3);border-top:1px solid var(--border);background:var(--card);font-size:var(--text-small)}
+  .card .btn.main{width:100%}
+  thead{display:none}
+  tr{display:grid;grid-template-columns:1fr auto;padding:var(--space-2) 0;border-bottom:1px solid var(--border)}
+  td{border:0;padding:0 var(--space-2)}
+  td:first-child{grid-column:1/-1;font-weight:600}
+}
+@container (min-width:768px){ .close{display:none} }
+.parts{display:grid;gap:var(--space-5);grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));align-items:start}
+.parts section{display:grid;gap:var(--space-3)}
+.swatch{width:88px;font-size:var(--text-caption)} .swatch i{display:block;height:40px;border-radius:var(--radius-sm);border:1px solid var(--border)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="row between">
+    <h1>Dilcore design system</h1>
+    <div class="row">
+      <button class="btn out" id="phone" aria-pressed="false">Phone view</button>
+      <button class="btn out" id="dark" aria-pressed="false">Dark</button>
+    </div>
+  </div>
+  <div class="row" id="tabs">
+    <button class="btn out" data-tab="setup" aria-pressed="true">Set up data</button>
+    <button class="btn out" data-tab="data" aria-pressed="false">Work with data</button>
+    <button class="btn out" data-tab="parts" aria-pressed="false">Parts</button>
+  </div>
+
+  <div class="frame" id="setup">
+    <div class="app">
+      <div class="top"><b>Acme Studio</b><div class="row nav"><span>Home</span><span class="on">Data setup</span><span>Data</span></div></div>
+      <div class="cols">
+        <main class="work">
+          <div class="row between"><div><h2>Customer</h2><p class="muted">What you save about each customer</p></div><button class="btn out" id="addBtn">Add field</button></div>
+          <form class="card" id="manual" hidden>
+            <label>Field name<input type="text" id="mName"></label>
+            <label>What kind of information?<select id="mType"><option value="">Choose one</option><option>Text</option><option>Number</option><option>Money</option><option>Date</option><option>Yes or no</option><option>Choice</option></select></label>
+            <label>Must every customer have one?<select id="mReq"><option value="">Choose one</option><option>Required</option><option>Optional</option></select></label>
+            <div class="row"><button class="btn out main" id="mSave" disabled>Save field</button><button type="button" class="btn text" id="mCancel">Cancel</button></div>
+          </form>
+          <div class="list" id="fields">
+            <div><span><b>Name</b><br><span class="muted small">Text, required</span></span><button class="btn text">Edit</button></div>
+            <div><span><b>Email</b><br><span class="muted small">Text, required</span></span><button class="btn text">Edit</button></div>
+            <div><span><b>Joined on</b><br><span class="muted small">Date, optional</span></span><button class="btn text">Edit</button></div>
+          </div>
+          <p class="muted">Each order belongs to one customer.</p>
+        </main>
+        <aside class="side">
+          <header><h3>Assistant</h3><button class="btn text close">Close</button></header>
+          <div class="chat">
+            <div class="me">I want to track how customers pay</div>
+            <p>I can add a field to Customer. I need two answers first.</p>
+            <div class="card waiting" id="p1">
+              <div class="status" id="s1">Nothing has changed yet</div>
+              <fieldset><legend>Which ways can customers pay?</legend><div class="row" id="ways"><button class="btn out" aria-pressed="false">Card</button><button class="btn out" aria-pressed="false">Bank transfer</button><button class="btn out" aria-pressed="false">Cash</button></div><input type="text" id="other" placeholder="Another way (optional)" aria-label="Another way to pay"></fieldset>
+              <fieldset><legend>Must every customer have one?</legend><div class="row" id="req"><button class="btn out" aria-pressed="false">Yes, required</button><button class="btn out" aria-pressed="false">No, optional</button></div></fieldset>
+              <div class="change" id="c1">Answer the questions to see the change.</div>
+              <label id="rename" hidden>Field name<input type="text" id="fname" value="Payment method"></label>
+              <button class="btn main" id="ok1" disabled>Add 1 field</button>
+              <div class="row"><button class="btn out" id="edit1">Edit name</button><button class="btn text" id="no1">Discard</button></div>
+            </div>
+          </div>
+          <div class="ask"><input type="text" placeholder="Ask or describe a change" aria-label="Message the assistant"><button class="btn out">Send</button></div>
+        </aside>
+      </div>
+      <div class="bar"><button class="btn open">Ask assistant · 1 change waiting</button></div>
+      <div class="tabbar"><span>Home</span><b>Data setup</b><span>Data</span></div>
+    </div>
+  </div>
+
+  <div class="frame" id="data" hidden>
+    <div class="app">
+      <div class="top"><b>Acme Studio</b><div class="row nav"><span>Home</span><span>Data setup</span><span class="on">Data</span></div></div>
+      <div class="cols">
+        <main class="work">
+          <div class="row between"><h2>Customers</h2><button class="btn out">New customer</button></div>
+          <input type="text" placeholder="Search customers" aria-label="Search customers">
+          <table><thead><tr><th>Name</th><th>Last order</th><th>Status</th></tr></thead><tbody>
+            <tr><td>Northwind Bakery</td><td>12 Nov</td><td>Active</td></tr>
+            <tr class="hit"><td>Blue Finch Cafe</td><td>3 Apr</td><td class="st">Active</td></tr>
+            <tr><td>Harbor Florist</td><td>28 Oct</td><td>Active</td></tr>
+            <tr class="hit"><td>Olive &amp; Oak</td><td>19 May</td><td class="st">Active</td></tr>
+          </tbody></table>
+        </main>
+        <aside class="side">
+          <header><h3>Assistant</h3><button class="btn text close">Close</button></header>
+          <div class="chat">
+            <div class="me">Mark customers with no order since June as inactive</div>
+            <div class="card waiting" id="p2">
+              <div class="status" id="s2">Nothing has changed yet</div>
+              <p>2 customers have had no order since 1 June. They are highlighted in the list.</p>
+              <div class="change">Blue Finch Cafe: Active → <b>Inactive</b><br>Olive &amp; Oak: Active → <b>Inactive</b></div>
+              <button class="btn main" id="ok2">Update 2 customers</button>
+              <div class="row"><button class="btn text" id="no2">Discard</button></div>
+            </div>
+          </div>
+          <div class="ask"><input type="text" placeholder="Ask or describe a change" aria-label="Message the assistant"><button class="btn out">Send</button></div>
+        </aside>
+      </div>
+      <div class="bar"><button class="btn open">Ask assistant · 1 change waiting</button></div>
+      <div class="tabbar"><span>Home</span><span>Data setup</span><b>Data</b></div>
+    </div>
+  </div>
+
+  <div class="frame" id="parts" hidden style="padding:var(--space-4)">
+    <div class="parts">
+      <section><h2>Colors</h2><div class="row" id="swatches"></div>
+        <h2>Type</h2><h1>Page title 24</h1><h2>Section 18</h2><h3>Card title 16</h3><p>Body 14</p><p class="small muted">Small 13, muted</p>
+        <h2>Buttons</h2><div class="row"><button class="btn">Main action</button><button class="btn out">Other</button><button class="btn text">Minor</button><button class="btn danger">Delete 12 customers</button><button class="btn" disabled>Disabled</button></div></section>
+      <section><h2>Proposal states</h2>
+        <div class="card"><div class="status" style="color:var(--warning-text)">This changed since I suggested it</div><div class="row"><button class="btn">Review again</button><button class="btn text">Discard</button></div></div>
+        <div class="card"><div class="status">Saving</div></div>
+        <div class="card"><div class="status ok">Saved</div><p>Added Payment method to Customer.</p><div class="row"><button class="btn out">Undo</button></div></div>
+        <div class="card"><div class="status" style="color:var(--destructive-text)">Not saved</div><p>Nothing changed. The connection dropped.</p><div class="row"><button class="btn">Try again</button><button class="btn text">Discard</button></div></div>
+        <div class="card waiting"><div class="status">Nothing has changed yet</div><p>This removes 12 customers and their details.</p><label class="row" style="font-weight:400"><input type="checkbox" id="sure">I understand this cannot be undone</label><button class="btn danger" id="del" disabled>Delete 12 customers</button></div>
+        <h2>Empty</h2><div class="card" style="justify-items:center;text-align:center"><p>No orders yet.</p><button class="btn">Add your first order</button></div></section>
+    </div>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id), all=s=>document.querySelectorAll(s);
+const press=(b,v)=>b.setAttribute('aria-pressed',v);
+const pressed=id=>[...$(id).children].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.textContent);
+const esc=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+all('#tabs button').forEach(b=>b.onclick=()=>all('#tabs button').forEach(o=>{press(o,o===b);$(o.dataset.tab).hidden=o!==b}));
+$('dark').onclick=()=>press($('dark'),document.documentElement.classList.toggle('dark'));
+$('phone').onclick=()=>{let on;all('.frame').forEach(f=>on=f.classList.toggle('phone'));press($('phone'),on)};
+all('.open').forEach(b=>b.onclick=()=>b.closest('.app').querySelector('.side').classList.add('open'));
+all('.close').forEach(b=>b.onclick=()=>b.closest('.side').classList.remove('open'));
+const done=(card,text,undo)=>{
+  const app=card.closest('.app'), old=[...card.children];
+  const msg=document.createElement('p'), btn=document.createElement('button'), st=document.createElement('div');
+  st.className='status ok'; st.textContent=undo?'Saved':'Discarded'; msg.textContent=text; btn.className='btn out'; btn.textContent=undo?'Undo':'Bring back';
+  old.forEach(e=>e.style.display='none'); card.classList.remove('waiting'); card.append(st,msg,btn);
+  app.querySelector('.open').textContent='Ask assistant';
+  btn.onclick=()=>{st.remove();msg.remove();btn.remove();old.forEach(e=>e.style.display='');card.classList.add('waiting');app.querySelector('.open').textContent='Ask assistant · 1 change waiting';undo&&undo()};
+};
+const refresh=()=>{
+  const ways=[...pressed('ways'),$('other').value.trim()].filter(Boolean), req=pressed('req')[0], name=$('fname').value.trim();
+  const ready=ways.length&&req&&name;
+  $('ok1').disabled=!ready;
+  $('c1').innerHTML=ready?`Add to Customer: <b>${esc(name)}</b><br>Choice of ${esc(ways.join(', '))}<br>${req.startsWith('Yes')?'Required':'Optional'}`:'Answer the questions to see the change.';
+};
+all('#ways button').forEach(b=>b.onclick=()=>{press(b,b.getAttribute('aria-pressed')!=='true');refresh()});
+all('#req button').forEach(b=>b.onclick=()=>{all('#req button').forEach(o=>press(o,o===b));refresh()});
+$('other').oninput=$('fname').oninput=refresh;
+$('edit1').onclick=()=>{$('rename').hidden=false;$('fname').focus()};
+const addField=(name,detail)=>{const d=document.createElement('div');d.className='new';d.innerHTML=`<span><b>${esc(name)}</b><br><span class="small">${esc(detail)}</span></span><button class="btn text">Edit</button>`;$('fields').append(d);return d};
+$('ok1').onclick=()=>{const name=$('fname').value.trim(), row=addField(name,'Choice, '+(pressed('req')[0].startsWith('Yes')?'required':'optional'));done($('p1'),`Added ${name} to Customer.`,()=>row.remove())};
+$('no1').onclick=()=>done($('p1'),'Nothing changed.');
+const setStatus=(v)=>all('.st').forEach(c=>{c.textContent=v;c.parentElement.classList.toggle('hit',v==='Active')});
+$('ok2').onclick=()=>{setStatus('Inactive');done($('p2'),'2 customers are now inactive.',()=>setStatus('Active'))};
+$('no2').onclick=()=>done($('p2'),'Nothing changed.');
+const mReady=()=>$('mSave').disabled=!($('mName').value.trim()&&$('mType').value&&$('mReq').value);
+$('mName').oninput=$('mType').onchange=$('mReq').onchange=mReady;
+$('addBtn').onclick=()=>{$('manual').hidden=false;$('mName').focus()};
+$('mCancel').onclick=()=>$('manual').hidden=true;
+$('manual').onsubmit=e=>{e.preventDefault();addField($('mName').value.trim(),$('mType').value+', '+$('mReq').value.toLowerCase());$('manual').reset();mReady();$('manual').hidden=true};
+$('sure').onchange=()=>$('del').disabled=!$('sure').checked;
+['background','card','border','foreground','muted-foreground','primary','primary-soft','success','warning','destructive','info'].forEach(n=>$('swatches').insertAdjacentHTML('beforeend',`<div class="swatch"><i style="background:var(--${n})"></i>${n}</div>`));
+</script>
+</body>
+</html>
