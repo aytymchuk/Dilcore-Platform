@@ -106,6 +106,10 @@ Each view has one filled button: the next thing the person should do. While a pr
 | Empty state | One sentence and one button. |
 | Loading, error, not found | As in `WebApp.Spa/src/shared/states`. |
 
+## Assets
+
+The [proposed logo](assets/Logos/README.md), [icons](assets/Icons/README.md) and [empty-state illustrations](assets/Illustrations/README.md). The logo needs agreement before a product uses it.
+
 ## Words
 
 Relationships are sentences, not lines between boxes: "Each order belongs to one customer."
