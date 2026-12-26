@@ -21,7 +21,7 @@ internal sealed class GetCurrentUserQueryHandler(IIdentityClient identityClient)
 
         if (result.IsSuccess)
         {
-            return result.Map(dto => (UserModel?)UserModel.FromDto(dto));
+            return result.Map(MapUser);
         }
 
         // Check if the error is a 404 (user not found)
@@ -31,4 +31,6 @@ internal sealed class GetCurrentUserQueryHandler(IIdentityClient identityClient)
             ? Result.Ok<UserModel?>(null)
             : result.ToResult();
     }
+
+    private static UserModel? MapUser(Dilcore.Identity.Contracts.Profile.UserDto dto) => UserModel.FromDto(dto);
 }

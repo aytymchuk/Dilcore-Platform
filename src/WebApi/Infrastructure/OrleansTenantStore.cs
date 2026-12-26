@@ -34,18 +34,7 @@ public sealed class OrleansTenantStore : IMultiTenantStore<AppTenantInfo>
 
         try
         {
-            var grain = _grainFactory.GetGrain<ITenantGrain>(identifier);
-            var tenantDto = await grain.GetAsync();
-
-            if (tenantDto is null)
-            {
-                _logger.LogTenantStoreNotFound(identifier);
-                return null;
-            }
-
-            var tenantInfo = MapToAppTenantInfo(tenantDto);
-            _logger.LogTenantStoreResolved(identifier, tenantInfo.Name ?? identifier);
-            return tenantInfo;
+            return await ResolveTenantAsync(identifier);
         }
         catch (Exception ex)
         {
@@ -112,6 +101,26 @@ public sealed class OrleansTenantStore : IMultiTenantStore<AppTenantInfo>
     {
         _logger.LogTenantStoreModificationNotSupported("RemoveAsync");
         return Task.FromResult(false);
+    }
+
+    private async Task<AppTenantInfo?> ResolveTenantAsync(string identifier)
+    {
+        var grain = _grainFactory.GetGrain<ITenantGrain>(identifier);
+        var tenantDto = await grain.GetAsync();
+        return MapResolvedTenant(identifier, tenantDto);
+    }
+
+    private AppTenantInfo? MapResolvedTenant(string identifier, TenantDto? tenantDto)
+    {
+        if (tenantDto is null)
+        {
+            _logger.LogTenantStoreNotFound(identifier);
+            return null;
+        }
+
+        var tenantInfo = MapToAppTenantInfo(tenantDto);
+        _logger.LogTenantStoreResolved(identifier, tenantInfo.Name ?? identifier);
+        return tenantInfo;
     }
 
     private static AppTenantInfo MapToAppTenantInfo(TenantDto dto)

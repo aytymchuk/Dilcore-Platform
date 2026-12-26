@@ -9,14 +9,20 @@ public static class SiloBuilderExtensions
 {
     public static ISiloBuilder AddTenancyActors(this ISiloBuilder builder)
     {
-        builder.ConfigureServices(services =>
-        {
-            services.AddAutoMapper(opt => opt.AddMaps(typeof(TenantStateMappingProfile).Assembly));
-
-            services.AddKeyedSingleton<IGrainStorage>("TenantStore", (sp, key) =>
-                ActivatorUtilities.CreateInstance<TenantGrainStorage>(sp));
-        });
+        builder.ConfigureServices(RegisterTenancyActors);
 
         return builder;
     }
+
+    private static void RegisterTenancyActors(IServiceCollection services)
+    {
+        services.AddAutoMapper(AddTenantStateMaps);
+        services.AddKeyedSingleton<IGrainStorage>("TenantStore", CreateTenantGrainStorage);
+    }
+
+    private static void AddTenantStateMaps(IMapperConfigurationExpression options) =>
+        options.AddMaps(typeof(TenantStateMappingProfile).Assembly);
+
+    private static TenantGrainStorage CreateTenantGrainStorage(IServiceProvider serviceProvider, object? key) =>
+        ActivatorUtilities.CreateInstance<TenantGrainStorage>(serviceProvider);
 }

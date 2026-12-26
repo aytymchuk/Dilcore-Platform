@@ -57,4 +57,3 @@
 1. Fix Auth0 logout to unblock multi-user E2E tests
 2. Execute remaining E2E tests in staging environment
 3. Add integration tests for API error handling
-

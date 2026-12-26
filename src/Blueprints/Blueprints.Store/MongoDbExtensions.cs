@@ -30,20 +30,23 @@ public static class MongoDbExtensions
     /// <returns>The builder for chaining.</returns>
     public static IMongoDbBuilder AddBlueprintsDatabase(this IMongoDbBuilder builder, string clusterName)
     {
-        builder.AddDatabase(DatabaseName, database =>
+        builder.AddDatabase(DatabaseName, ConfigureDatabase);
+        return builder;
+
+        void ConfigureDatabase(IMongoDatabaseBuilder database)
         {
             database.OnCluster(clusterName);
             database.WithNamespacePrefixResolver<TenantDatabasePrefixResolver>();
-            database.AddDocumentBinding<EntityDefinitionDocument>(EntityDefinitionsCollectionName, binding =>
-            {
-                binding.WithCollectionName(EntityDefinitionsCollectionName);
-                binding.WithGuidIdGeneration(GuidIdGenerationStrategy.SequentialVersion7);
-                binding.WithSoftDelete();
-                binding.WithIndexes(CreateIndexes());
-            });
-        });
+            database.AddDocumentBinding<EntityDefinitionDocument>(EntityDefinitionsCollectionName, ConfigureBinding);
+        }
+    }
 
-        return builder;
+    private static void ConfigureBinding(IMongoDocumentBindingBuilder<EntityDefinitionDocument> binding)
+    {
+        binding.WithCollectionName(EntityDefinitionsCollectionName);
+        binding.WithGuidIdGeneration(GuidIdGenerationStrategy.SequentialVersion7);
+        binding.WithSoftDelete();
+        binding.WithIndexes(CreateIndexes());
     }
 
     internal static CreateIndexModel<EntityDefinitionDocument>[] CreateIndexes()

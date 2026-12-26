@@ -1,8 +1,5 @@
-using Dilcore.MultiTenant.Abstractions;
 using Finbuckle.MultiTenant.Abstractions;
 using Microsoft.AspNetCore.Http;
-using Moq;
-using Shouldly;
 
 namespace Dilcore.MultiTenant.Http.Extensions.Tests;
 
@@ -12,10 +9,20 @@ public class HttpTenantContextProviderTests
     [Test]
     public void GetTenantContext_WhenTenantExists_ReturnsContext()
     {
-        // Arrange
         var tenantId = Guid.CreateVersion7().ToString();
-        var tenantInfo = new AppTenantInfo(tenantId, "t1", "T1", "stx1");
+        var provider = CreateProviderWithTenant(tenantId);
 
+        var result = provider.GetTenantContext();
+
+        result.ShouldNotBeNull();
+        result.Id.ShouldBe(Guid.Parse(tenantId));
+        result.Name.ShouldBe("t1");
+        result.StorageIdentifier.ShouldBe("stx1");
+    }
+
+    private static HttpTenantContextProvider CreateProviderWithTenant(string tenantId)
+    {
+        var tenantInfo = new AppTenantInfo(tenantId, "t1", "T1", "stx1");
         var mtContextMock = new Mock<IMultiTenantContext<AppTenantInfo>>();
         mtContextMock.Setup(x => x.TenantInfo).Returns(tenantInfo);
 
@@ -24,17 +31,7 @@ public class HttpTenantContextProviderTests
 
         var httpContextAccessorMock = new Mock<IHttpContextAccessor>();
         httpContextAccessorMock.Setup(x => x.HttpContext).Returns(httpContext);
-
-        var provider = new HttpTenantContextProvider(httpContextAccessorMock.Object);
-
-        // Act
-        var result = provider.GetTenantContext();
-
-        // Assert
-        result.ShouldNotBeNull();
-        result.Id.ShouldBe(Guid.Parse(tenantId));
-        result.Name.ShouldBe("t1");
-        result.StorageIdentifier.ShouldBe("stx1");
+        return new HttpTenantContextProvider(httpContextAccessorMock.Object);
     }
 
     [Test]

@@ -54,13 +54,13 @@ sequenceDiagram
     GH->>GH: Extract Docker metadata
     GH->>GH: Build image with version tag
     GH->>Reg: Push versioned image
-    
+
     GH->>GH: Lowercase image name
     GH->>AzConf: Login to Azure
     GH->>AzConf: Resolve environment-specific App Config<br/>(resource group, container app name)
     AzConf-->>GH: Return config values
     GH->>AzCA: Deploy new image to Container App
-    
+
     loop Health Check (with retries)
         GH->>Health: Query health endpoint
         alt Success (200)

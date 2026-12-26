@@ -16,7 +16,7 @@ public abstract class BaseIntegrationTest
     }
 
     [OneTimeTearDown]
-    public async Task OneTimeTearDown()
+    public async Task OneTimeTearDownAsync()
     {
         await Factory.DisposeAsync();
     }
@@ -38,11 +38,7 @@ public abstract class BaseIntegrationTest
         var existing = await tenantGrain.GetAsync();
         if (existing is null)
         {
-            await tenantGrain.CreateAsync(new CreateTenantGrainCommand
-            {
-                DisplayName = $"Test Tenant {tenantId}",
-                Description = "Seeded for Integration Tests"
-            });
+            await CreateSeedTenantAsync(tenantGrain, tenantId);
         }
     }
 
@@ -50,5 +46,14 @@ public abstract class BaseIntegrationTest
     {
         await SeedUserAsync(factory, fakeUser.UserId);
         await SeedTenantAsync(factory, fakeUser.TenantId);
+    }
+
+    private static async Task CreateSeedTenantAsync(ITenantGrain tenantGrain, string tenantId)
+    {
+        await tenantGrain.CreateAsync(new CreateTenantGrainCommand
+        {
+            DisplayName = $"Test Tenant {tenantId}",
+            Description = "Seeded for Integration Tests"
+        });
     }
 }

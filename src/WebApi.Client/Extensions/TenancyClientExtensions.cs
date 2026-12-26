@@ -22,7 +22,9 @@ public static class TenancyClientExtensions
         CreateTenantDto request,
         CancellationToken cancellationToken = default)
     {
-        return SafeApiInvoker.InvokeAsync(() => client.CreateTenantAsync(request, cancellationToken));
+        return SafeApiInvoker.InvokeAsync(CreateAsync);
+
+        Task<TenantDto> CreateAsync() => client.CreateTenantAsync(request, cancellationToken);
     }
 
     /// <summary>
@@ -35,7 +37,9 @@ public static class TenancyClientExtensions
         this ITenancyClient client,
         CancellationToken cancellationToken = default)
     {
-        return SafeApiInvoker.InvokeAsync(() => client.GetTenantAsync(cancellationToken));
+        return SafeApiInvoker.InvokeAsync(GetAsync);
+
+        Task<TenantDto> GetAsync() => client.GetTenantAsync(cancellationToken);
     }
 
     /// <summary>
@@ -48,6 +52,8 @@ public static class TenancyClientExtensions
         this ITenancyClient client,
         CancellationToken cancellationToken = default)
     {
-        return SafeApiInvoker.InvokeAsync(() => client.GetTenantsListAsync(cancellationToken));
+        return SafeApiInvoker.InvokeAsync(GetListAsync);
+
+        Task<IReadOnlyList<TenantDto>> GetListAsync() => client.GetTenantsListAsync(cancellationToken);
     }
 }

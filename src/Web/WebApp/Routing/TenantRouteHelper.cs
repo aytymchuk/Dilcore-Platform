@@ -20,17 +20,26 @@ public static class TenantRouteHelper
         }
 
         var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return ExtractTenantFromSegments(segments);
+    }
 
-        if (segments.Length < 2)
-        {
-            return null;
-        }
-
-        if (!string.Equals(segments[0], RouteConstants.Workspace.Prefix, StringComparison.OrdinalIgnoreCase))
+    private static string? ExtractTenantFromSegments(string[] segments)
+    {
+        if (!HasTenantRoutePrefix(segments))
         {
             return null;
         }
 
         return segments[1];
+    }
+
+    private static bool HasTenantRoutePrefix(string[] segments)
+    {
+        if (segments.Length < 2)
+        {
+            return false;
+        }
+
+        return string.Equals(segments[0], WorkspaceRouteConstants.Prefix, StringComparison.OrdinalIgnoreCase);
     }
 }

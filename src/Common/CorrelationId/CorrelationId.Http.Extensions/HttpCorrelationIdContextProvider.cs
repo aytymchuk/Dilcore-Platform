@@ -1,4 +1,3 @@
-using Dilcore.CorrelationId.Abstractions;
 using Microsoft.AspNetCore.Http;
 
 namespace Dilcore.CorrelationId.Http.Extensions;

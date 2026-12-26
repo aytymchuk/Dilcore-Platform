@@ -1,12 +1,11 @@
-using Dilcore.FluentValidation.Extensions.MinimalApi;
-using Dilcore.Identity.Contracts.Profile;
+using Dilcore.Identity.Actors.Abstractions;
 using Dilcore.Identity.Contracts.Register;
+using UserDto = Dilcore.Identity.Contracts.Profile.UserDto;
 using Dilcore.Identity.Core.Features.GetCurrent;
 using Dilcore.Identity.Core.Features.Register;
 using Dilcore.Results.Extensions.Api;
 using Finbuckle.MultiTenant.AspNetCore.Extensions;
 using MediatR;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using HttpResults = Microsoft.AspNetCore.Http.Results;
@@ -27,62 +26,70 @@ public static class EndpointExtensions
             .WithTags("Users")
             .ExcludeFromMultiTenantResolution();
 
-        // POST /users/register - Register the current user
-        group.MapPost("/register", async (
-            RegisterUserDto dto,
-            IMediator mediator,
-            CancellationToken cancellationToken) =>
+        MapRegisterEndpoint(group);
+        MapGetCurrentEndpoint(group);
+    }
+
+    private static void MapRegisterEndpoint(RouteGroupBuilder group)
+    {
+        group.MapPost("/register", RegisterAsync)
+            .WithName("RegisterUser")
+            .AddValidationFilter<RegisterUserDto>()
+            .Produces<UserDto>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+    }
+
+    private static async Task<IResult> RegisterAsync(
+        RegisterUserDto dto,
+        IMediator mediator,
+        CancellationToken cancellationToken)
+    {
+        var command = new RegisterUserCommand(dto.Email, dto.FirstName, dto.LastName);
+        var result = await mediator.Send(command, cancellationToken);
+
+        if (result.IsFailed)
         {
-            var command = new RegisterUserCommand(dto.Email, dto.FirstName, dto.LastName);
-            var result = await mediator.Send(command, cancellationToken);
+            return result.ToMinimalApiResult();
+        }
 
-            if (result.IsFailed)
-            {
-                return result.ToMinimalApiResult();
-            }
+        return HttpResults.Ok(ToUserDto(result.Value));
+    }
 
-            var userResponse = result.Value;
-            return HttpResults.Ok(new UserDto(
-                userResponse.Id,
-                userResponse.Email,
-                userResponse.FirstName,
-                userResponse.LastName,
-                userResponse.RegisteredAt));
-        })
-        .WithName("RegisterUser")
-        .AddValidationFilter<RegisterUserDto>()
-        .Produces<UserDto>()
-        .ProducesValidationProblem()
-        .ProducesProblem(StatusCodes.Status401Unauthorized);
+    private static void MapGetCurrentEndpoint(RouteGroupBuilder group)
+    {
+        group.MapGet("/me", GetCurrentAsync)
+            .WithName("GetCurrentUser")
+            .Produces<UserDto>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+    }
 
-        // GET /users/me - Get current user profile
-        group.MapGet("/me", async (
-            IMediator mediator,
-            CancellationToken cancellationToken) =>
+    private static async Task<IResult> GetCurrentAsync(
+        IMediator mediator,
+        CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new GetCurrentUserQuery(), cancellationToken);
+        if (result.IsFailed)
         {
-            var result = await mediator.Send(new GetCurrentUserQuery(), cancellationToken);
+            return result.ToMinimalApiResult();
+        }
 
-            if (result.IsFailed)
-            {
-                return result.ToMinimalApiResult();
-            }
+        if (result.Value is null)
+        {
+            return HttpResults.NotFound();
+        }
 
-            var userResponse = result.Value;
-            if (userResponse is null)
-            {
-                return HttpResults.NotFound();
-            }
+        return HttpResults.Ok(ToUserDto(result.Value));
+    }
 
-            return HttpResults.Ok(new UserDto(
-                userResponse.Id,
-                userResponse.Email,
-                userResponse.FirstName,
-                userResponse.LastName,
-                userResponse.RegisteredAt));
-        })
-        .WithName("GetCurrentUser")
-        .Produces<UserDto>()
-        .ProducesProblem(StatusCodes.Status404NotFound)
-        .ProducesProblem(StatusCodes.Status401Unauthorized);
+    private static UserDto ToUserDto(UserResponse userResponse)
+    {
+        return new UserDto(
+            userResponse.Id,
+            userResponse.Email,
+            userResponse.FirstName,
+            userResponse.LastName,
+            userResponse.RegisteredAt);
     }
 }

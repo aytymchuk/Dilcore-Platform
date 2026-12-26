@@ -1,5 +1,3 @@
-using Refit;
-
 namespace Dilcore.WebApi.Client.Exceptions;
 
 /// <summary>

@@ -13,14 +13,31 @@ public class UserTests
         var email = "test@example.com";
         var firstName = "John";
         var lastName = "Doe";
-        var timeProviderMock = new Mock<TimeProvider>();
         var now = DateTimeOffset.UtcNow;
-        timeProviderMock.Setup(x => x.GetUtcNow()).Returns(now);
+        var timeProvider = CreateTimeProvider(now);
 
         // Act
-        var user = User.Create(identityId, email, firstName, lastName, timeProviderMock.Object);
+        var user = User.Create(identityId, email, firstName, lastName, timeProvider);
 
         // Assert
+        AssertCreatedUser(user, identityId, email, firstName, lastName, now);
+    }
+
+    private static TimeProvider CreateTimeProvider(DateTimeOffset now)
+    {
+        var timeProviderMock = new Mock<TimeProvider>();
+        timeProviderMock.Setup(x => x.GetUtcNow()).Returns(now);
+        return timeProviderMock.Object;
+    }
+
+    private static void AssertCreatedUser(
+        User user,
+        string identityId,
+        string email,
+        string firstName,
+        string lastName,
+        DateTimeOffset now)
+    {
         user.ShouldNotBeNull();
         user.Id.ShouldNotBe(Guid.Empty);
         user.IdentityId.ShouldBe(identityId);

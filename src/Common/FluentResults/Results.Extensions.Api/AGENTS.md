@@ -1,0 +1,13 @@
+# Results.Extensions.Api
+
+Maps `Result` failures and successes onto Minimal API HTTP responses and Problem Details. Module WebApi libraries and the API host use this so endpoint error shapes stay consistent.
+
+Terms: [../../../../GLOSSARY.md](../../../../GLOSSARY.md)
+
+## Rules
+
+- [Workflow](../../../../.rules/workflow.md)
+- [Evaluation](../../../../.rules/evaluation.md)
+- [Maintenance](../../../../.rules/maintenance.md)
+- [Production](../../../../.rules/production.md)
+- [Architecture](../../../../.rules/architecture.md)

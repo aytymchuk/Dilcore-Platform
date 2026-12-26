@@ -1,22 +1,16 @@
-using System.Security.Claims;
-using Dilcore.Authentication.Abstractions;
 using Dilcore.Identity.Actors.Abstractions;
-using Dilcore.MultiTenant.Abstractions;
 using Dilcore.WebApi.Authentication;
-using Microsoft.Extensions.Logging;
-using Moq;
-using Shouldly;
 
 namespace Dilcore.WebApi.Tests.Authentication;
 
 [TestFixture]
 public class UserClaimsTransformationTests
 {
-    private Mock<IClusterClient> _startClusterClientMock;
-    private Mock<ITenantContextResolver> _tenantContextResolverMock;
-    private Mock<ILogger<UserClaimsTransformation>> _loggerMock;
-    private Mock<IUserGrain> _userGrainMock;
-    private UserClaimsTransformation _sut;
+    private Mock<IClusterClient> _startClusterClientMock = null!;
+    private Mock<ITenantContextResolver> _tenantContextResolverMock = null!;
+    private Mock<ILogger<UserClaimsTransformation>> _loggerMock = null!;
+    private Mock<IUserGrain> _userGrainMock = null!;
+    private UserClaimsTransformation _sut = null!;
 
     [SetUp]
     public void Setup()
@@ -28,12 +22,13 @@ public class UserClaimsTransformationTests
 
         _startClusterClientMock.Setup(x => x.GetGrain<IUserGrain>(It.IsAny<string>(), null))
             .Returns(_userGrainMock.Object);
-
         _userGrainMock.Setup(x => x.GetProfileAsync()).ReturnsAsync((UserResponse?)null);
-
         _loggerMock.Setup(x => x.IsEnabled(LogLevel.Error)).Returns(true);
 
-        _sut = new UserClaimsTransformation(_startClusterClientMock.Object, _tenantContextResolverMock.Object, _loggerMock.Object);
+        _sut = new UserClaimsTransformation(
+            _startClusterClientMock.Object,
+            _tenantContextResolverMock.Object,
+            _loggerMock.Object);
     }
 
     [Test]
@@ -48,25 +43,13 @@ public class UserClaimsTransformationTests
     [Test]
     public async Task TransformAsync_ShouldAddTenantClaims_WhenUserHasTenants()
     {
-        var userId = "test-user";
-        var tenantId1 = "tenant1";
-        var tenantId2 = "tenant2";
-
-        var principal = new ClaimsPrincipal(new ClaimsIdentity(
-            [new Claim(ClaimTypes.NameIdentifier, userId)], "TestAuth"));
-
-        var tenantAccess = new List<TenantAccess>
-        {
-            new() { TenantId = tenantId1 },
-            new() { TenantId = tenantId2 }
-        };
-
-        _userGrainMock.Setup(x => x.GetTenantsAsync()).ReturnsAsync(tenantAccess);
+        var principal = CreateAuthenticatedPrincipal("test-user");
+        SetupTenants(new TenantAccess { TenantId = "tenant1" }, new TenantAccess { TenantId = "tenant2" });
 
         var result = await _sut.TransformAsync(principal);
 
-        result.HasClaim(c => c.Type == UserConstants.TenantsClaimType && c.Value == tenantId1).ShouldBeTrue();
-        result.HasClaim(c => c.Type == UserConstants.TenantsClaimType && c.Value == tenantId2).ShouldBeTrue();
+        result.HasClaim(c => c.Type == UserConstants.TenantsClaimType && c.Value == "tenant1").ShouldBeTrue();
+        result.HasClaim(c => c.Type == UserConstants.TenantsClaimType && c.Value == "tenant2").ShouldBeTrue();
     }
 
     [Test]
@@ -85,17 +68,51 @@ public class UserClaimsTransformationTests
     [Test]
     public async Task TransformAsync_ShouldReturnOriginalPrincipal_WhenExceptionOccurs()
     {
-        var userId = "test-user";
-        var principal = new ClaimsPrincipal(new ClaimsIdentity(
-            [new Claim(ClaimTypes.NameIdentifier, userId)], "TestAuth"));
-
-        _startClusterClientMock.Setup(x => x.GetGrain<IUserGrain>(userId, null))
+        var principal = CreateAuthenticatedPrincipal("test-user");
+        _startClusterClientMock.Setup(x => x.GetGrain<IUserGrain>("test-user", null))
             .Throws(new Exception("Cluster error"));
 
         var result = await _sut.TransformAsync(principal);
 
         result.ShouldBe(principal);
-        // Verify LogTransformationError was called (extension method uses LogError internally)
+        VerifyTransformationErrorLogged();
+    }
+
+    [Test]
+    public async Task TransformAsync_ShouldAddRoleClaims_WhenTenantContextIsActive()
+    {
+        var principal = CreateAuthenticatedPrincipal("test-user");
+        SetupTenants(new TenantAccess { TenantId = "active-tenant", Roles = new HashSet<string> { "admin" } });
+        ResolveTenant("active-tenant");
+
+        var result = await _sut.TransformAsync(principal);
+
+        result.HasClaim(c => c.Type == ClaimTypes.Role && c.Value == "admin").ShouldBeTrue();
+    }
+
+    private static ClaimsPrincipal CreateAuthenticatedPrincipal(string userId)
+    {
+        return new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, userId)], "TestAuth"));
+    }
+
+    private void SetupTenants(params TenantAccess[] tenantAccess)
+    {
+        _userGrainMock.Setup(x => x.GetTenantsAsync()).ReturnsAsync(tenantAccess.ToList());
+    }
+
+    private void ResolveTenant(string tenantId)
+    {
+        var tenantContextMock = new Mock<ITenantContext>();
+        tenantContextMock.Setup(x => x.Id).Returns(Guid.NewGuid());
+        tenantContextMock.Setup(x => x.Name).Returns(tenantId);
+
+        ITenantContext? outTenantContext = tenantContextMock.Object;
+        _tenantContextResolverMock.Setup(x => x.TryResolve(out outTenantContext)).Returns(true);
+    }
+
+    private void VerifyTransformationErrorLogged()
+    {
         _loggerMock.Verify(
             x => x.Log(
                 LogLevel.Error,
@@ -104,35 +121,5 @@ public class UserClaimsTransformationTests
                 It.IsAny<Exception>(),
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.Once);
-    }
-
-    [Test]
-    public async Task TransformAsync_ShouldAddRoleClaims_WhenTenantContextIsActive()
-    {
-        var userId = "test-user";
-        var tenantId = "active-tenant";
-        var role = "admin";
-
-        var principal = new ClaimsPrincipal(new ClaimsIdentity(
-            [new Claim(ClaimTypes.NameIdentifier, userId)], "TestAuth"));
-
-        var tenantAccess = new List<TenantAccess>
-        {
-            new() { TenantId = tenantId, Roles = new HashSet<string> { role } }
-        };
-
-        _userGrainMock.Setup(x => x.GetTenantsAsync()).ReturnsAsync(tenantAccess);
-
-        // Mock the resolved tenant context
-        var tenantContextMock = new Mock<ITenantContext>();
-        tenantContextMock.Setup(x => x.Id).Returns(Guid.NewGuid());
-        tenantContextMock.Setup(x => x.Name).Returns(tenantId);
-
-        ITenantContext? outTenantContext = tenantContextMock.Object;
-        _tenantContextResolverMock.Setup(x => x.TryResolve(out outTenantContext)).Returns(true);
-
-        var result = await _sut.TransformAsync(principal);
-
-        result.HasClaim(c => c.Type == ClaimTypes.Role && c.Value == role).ShouldBeTrue();
     }
 }

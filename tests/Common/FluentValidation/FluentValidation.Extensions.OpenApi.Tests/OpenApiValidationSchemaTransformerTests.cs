@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-using FluentValidation;
 using FluentValidation.Validators;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.DependencyInjection;
@@ -69,87 +68,26 @@ public class OpenApiValidationSchemaTransformerTests
     [Test]
     public async Task TransformAsync_WithRegisteredValidator_AppliesValidationRules()
     {
-        // Arrange
-        var scopeFactoryMock = CreateScopeFactoryMock(_serviceProvider);
+        var schema = await TransformValidationDtoAsync(_serviceProvider);
 
-        var transformer = new OpenApiValidationSchemaTransformer(scopeFactoryMock.Object);
-        var schema = CreateValidationDtoSchema();
-        var context = CreateContext<ValidationDto>();
-
-        // Act
-        await transformer.TransformAsync(schema, context, CancellationToken.None);
-
-        // Assert - At minimum, the transformer should have processed the schema
-
-        // 1. Name: NotEmpty (Required), MinLength(2), MaxLength(100)
-        schema.Required.ShouldNotBeNull();
-        schema.Required.ShouldContain("name");
-        var nameSchema = schema.Properties!["name"] as OpenApiSchema;
-        nameSchema.ShouldNotBeNull();
-        nameSchema.MinLength.ShouldBe(2);
-        nameSchema.MaxLength.ShouldBe(100);
-
-        // 2. Email: NotEmpty (Required), EmailAddress, MaxLength(255)
-        schema.Required.ShouldContain("email");
-        var emailSchema = schema.Properties!["email"] as OpenApiSchema;
-        emailSchema.ShouldNotBeNull();
-        emailSchema.Format.ShouldBe("email");
-        emailSchema.MaxLength.ShouldBe(255);
-        // Standard AspNetCoreCompatibleEmailValidator does not expose Pattern, so we expect it to be null here
-        emailSchema.Pattern.ShouldBeNull();
-
-        // 3. Age: InclusiveBetween(0, 150)
-        var ageSchema = schema.Properties!["age"] as OpenApiSchema;
-        ageSchema.ShouldNotBeNull();
-        ageSchema.Minimum.ShouldBe("0");
-        ageSchema.Maximum.ShouldBe("150");
-
-        // 4. PhoneNumber: Matches(@"^\+?[1-9]\d{1,14}$")
-        var phoneSchema = schema.Properties!["phoneNumber"] as OpenApiSchema;
-        phoneSchema.ShouldNotBeNull();
-        phoneSchema.Pattern.ShouldBe(@"^\+?[1-9]\d{1,14}$");
-
-        // 5. StartDate: NotEmpty
+        AssertNameRules(schema);
+        AssertEmailRules(schema);
+        AssertAgeRules(schema);
+        AssertPhoneRules(schema);
         schema.Required.ShouldContain("startDate");
-
-        // 6. Website: Custom Must - ignored by transformer
-        // 7. Tags: Must, RuleForEach - complex handling, typically ignored or simple checks only
-        //    (RuleForEach usually requires child validator logic in transformer which might not be fully implemented)
     }
 
     [Test]
     public async Task TransformAsync_WithRegexEmailValidator_ExtractsPattern()
     {
-        // Arrange
         var services = new ServiceCollection();
         services.AddSingleton<IValidator<RegexValidationDto>, RegexValidationDtoValidator>();
         using var provider = services.BuildServiceProvider();
+        var schema = CreateEmailOnlySchema();
 
-        var scopeFactoryMock = CreateScopeFactoryMock(provider);
+        await TransformAsync<RegexValidationDto>(provider, schema);
 
-        var transformer = new OpenApiValidationSchemaTransformer(scopeFactoryMock.Object);
-        var schema = new OpenApiSchema
-        {
-            Properties = new Dictionary<string, IOpenApiSchema>
-            {
-                ["email"] = new OpenApiSchema { Type = JsonSchemaType.String }
-            }
-        };
-
-        var context = new OpenApiSchemaTransformerContext
-        {
-            JsonTypeInfo = _jsonOptions.GetTypeInfo(typeof(RegexValidationDto)),
-            DocumentName = "v1",
-            JsonPropertyInfo = null,
-            ParameterDescription = null,
-            ApplicationServices = provider
-        };
-
-        // Act
-        await transformer.TransformAsync(schema, context, CancellationToken.None);
-
-        // Assert
-        var emailSchema = schema.Properties["email"] as OpenApiSchema;
+        var emailSchema = schema.Properties!["email"] as OpenApiSchema;
         emailSchema.ShouldNotBeNull();
         emailSchema.Format.ShouldBe("email");
         emailSchema.Pattern.ShouldBe("^.+@.+$");
@@ -158,20 +96,10 @@ public class OpenApiValidationSchemaTransformerTests
     [Test]
     public async Task TransformAsync_NoValidator_ReturnsUnmodifiedSchema()
     {
-        // Arrange - create a service provider with no validators
         var services = new ServiceCollection();
         using var emptyServiceProvider = services.BuildServiceProvider();
+        var schema = await TransformValidationDtoAsync(emptyServiceProvider);
 
-        var scopeFactoryMock = CreateScopeFactoryMock(emptyServiceProvider);
-
-        var transformer = new OpenApiValidationSchemaTransformer(scopeFactoryMock.Object);
-        var schema = CreateValidationDtoSchema();
-        var context = CreateContext<ValidationDto>();
-
-        // Act
-        await transformer.TransformAsync(schema, context, CancellationToken.None);
-
-        // Assert
         schema.Required.ShouldBeNull();
         var nameSchema = schema.Properties!["name"] as OpenApiSchema;
         nameSchema!.MinLength.ShouldBeNull();
@@ -181,31 +109,31 @@ public class OpenApiValidationSchemaTransformerTests
     [Test]
     public async Task TransformAsync_NullProperties_DoesNotThrow()
     {
-        // Arrange
-        var scopeFactoryMock = CreateScopeFactoryMock(_serviceProvider);
+        // Act & Assert - should not throw
+        await Should.NotThrowAsync(TransformNullPropertiesAsync);
+    }
 
-        var transformer = new OpenApiValidationSchemaTransformer(scopeFactoryMock.Object);
+    private async Task TransformNullPropertiesAsync()
+    {
+        var transformer = new OpenApiValidationSchemaTransformer(CreateScopeFactoryMock(_serviceProvider).Object);
         var schema = new OpenApiSchema { Properties = null };
         var context = CreateContext<ValidationDto>();
-
-        // Act & Assert - should not throw
-        await Should.NotThrowAsync(async () =>
-            await transformer.TransformAsync(schema, context, CancellationToken.None));
+        await transformer.TransformAsync(schema, context, CancellationToken.None);
     }
 
     [Test]
     public async Task TransformAsync_EmptyProperties_DoesNotThrow()
     {
-        // Arrange
-        var scopeFactoryMock = CreateScopeFactoryMock(_serviceProvider);
+        // Act & Assert - should not throw
+        await Should.NotThrowAsync(TransformEmptyPropertiesAsync);
+    }
 
-        var transformer = new OpenApiValidationSchemaTransformer(scopeFactoryMock.Object);
+    private async Task TransformEmptyPropertiesAsync()
+    {
+        var transformer = new OpenApiValidationSchemaTransformer(CreateScopeFactoryMock(_serviceProvider).Object);
         var schema = new OpenApiSchema { Properties = new Dictionary<string, IOpenApiSchema>() };
         var context = CreateContext<ValidationDto>();
-
-        // Act & Assert - should not throw
-        await Should.NotThrowAsync(async () =>
-            await transformer.TransformAsync(schema, context, CancellationToken.None));
+        await transformer.TransformAsync(schema, context, CancellationToken.None);
     }
 
     [Test]
@@ -249,46 +177,75 @@ public class OpenApiValidationSchemaTransformerTests
         };
     }
 
-    private OpenApiSchemaTransformerContext CreateContext<T>()
+    private async Task<OpenApiSchema> TransformValidationDtoAsync(IServiceProvider serviceProvider)
     {
-        var typeInfo = _jsonOptions.GetTypeInfo(typeof(T));
+        var schema = CreateValidationDtoSchema();
+        await TransformAsync<ValidationDto>(serviceProvider, schema);
+        return schema;
+    }
 
+    private async Task TransformAsync<T>(IServiceProvider serviceProvider, OpenApiSchema schema)
+    {
+        var transformer = new OpenApiValidationSchemaTransformer(CreateScopeFactoryMock(serviceProvider).Object);
+        await transformer.TransformAsync(schema, CreateContext<T>(serviceProvider), CancellationToken.None);
+    }
+
+    private OpenApiSchemaTransformerContext CreateContext<T>(IServiceProvider? serviceProvider = null)
+    {
         return new OpenApiSchemaTransformerContext
         {
-            JsonTypeInfo = typeInfo,
+            JsonTypeInfo = _jsonOptions.GetTypeInfo(typeof(T)),
             DocumentName = "v1",
             JsonPropertyInfo = null,
             ParameterDescription = null,
-            ApplicationServices = _serviceProvider
+            ApplicationServices = serviceProvider ?? _serviceProvider
         };
     }
 
-    // Helpers
-    private class RegexValidationDto
+    private static OpenApiSchema CreateEmailOnlySchema()
     {
-        public string Email { get; set; } = string.Empty;
+        return new OpenApiSchema
+        {
+            Properties = new Dictionary<string, IOpenApiSchema>
+            {
+                ["email"] = new OpenApiSchema { Type = JsonSchemaType.String }
+            }
+        };
     }
 
-    private class RegexValidationDtoValidator : AbstractValidator<RegexValidationDto>
+    private static void AssertNameRules(OpenApiSchema schema)
     {
-        public RegexValidationDtoValidator()
-        {
-            // Use our custom EmailValidator that implements IRegularExpressionValidator
-            RuleFor(x => x.Email).SetValidator(new EmailValidator<RegexValidationDto>());
-        }
+        schema.Required.ShouldNotBeNull();
+        schema.Required.ShouldContain("name");
+        var nameSchema = schema.Properties!["name"] as OpenApiSchema;
+        nameSchema.ShouldNotBeNull();
+        nameSchema.MinLength.ShouldBe(2);
+        nameSchema.MaxLength.ShouldBe(100);
     }
 
-    // Custom validator with the name matching "EmailValidator`1" to trigger the switch case
-    // and implementing IRegularExpressionValidator to trigger extraction
-    private sealed class EmailValidator<T> : PropertyValidator<T, string>, IRegularExpressionValidator
+    private static void AssertEmailRules(OpenApiSchema schema)
     {
-        public string Expression => "^.+@.+$";
-        public override string Name => "EmailValidator";
+        schema.Required.ShouldContain("email");
+        var emailSchema = schema.Properties!["email"] as OpenApiSchema;
+        emailSchema.ShouldNotBeNull();
+        emailSchema.Format.ShouldBe("email");
+        emailSchema.MaxLength.ShouldBe(255);
+        emailSchema.Pattern.ShouldBeNull();
+    }
 
-        public override bool IsValid(ValidationContext<T> context, string value)
-        {
-            return true;
-        }
+    private static void AssertAgeRules(OpenApiSchema schema)
+    {
+        var ageSchema = schema.Properties!["age"] as OpenApiSchema;
+        ageSchema.ShouldNotBeNull();
+        ageSchema.Minimum.ShouldBe("0");
+        ageSchema.Maximum.ShouldBe("150");
+    }
+
+    private static void AssertPhoneRules(OpenApiSchema schema)
+    {
+        var phoneSchema = schema.Properties!["phoneNumber"] as OpenApiSchema;
+        phoneSchema.ShouldNotBeNull();
+        phoneSchema.Pattern.ShouldBe(@"^\+?[1-9]\d{1,14}$");
     }
 
     private Mock<IServiceScopeFactory> CreateScopeFactoryMock(IServiceProvider serviceProvider)
@@ -298,30 +255,5 @@ public class OpenApiValidationSchemaTransformerTests
         scopeMock.Setup(s => s.ServiceProvider).Returns(serviceProvider);
         scopeFactoryMock.Setup(s => s.CreateScope()).Returns(scopeMock.Object);
         return scopeFactoryMock;
-    }
-
-    private class ValidationDto
-    {
-        public string Name { get; set; } = string.Empty;
-        public string Email { get; set; } = string.Empty;
-        public int Age { get; set; }
-        public string PhoneNumber { get; set; } = string.Empty;
-        public string Website { get; set; } = string.Empty;
-        public List<string> Tags { get; set; } = new();
-        public string StartDate { get; set; } = string.Empty;
-        public string EndDate { get; set; } = string.Empty;
-    }
-
-    private class ValidationDtoValidator : AbstractValidator<ValidationDto>
-    {
-        public ValidationDtoValidator()
-        {
-            RuleFor(x => x.Name).NotEmpty().Length(2, 100);
-            RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(255);
-            RuleFor(x => x.Age).InclusiveBetween(0, 150);
-            RuleFor(x => x.PhoneNumber).Matches(@"^\+?[1-9]\d{1,14}$");
-            RuleFor(x => x.StartDate).NotEmpty();
-            RuleFor(x => x.Website).Must(uri => Uri.TryCreate(uri, UriKind.Absolute, out _));
-        }
     }
 }

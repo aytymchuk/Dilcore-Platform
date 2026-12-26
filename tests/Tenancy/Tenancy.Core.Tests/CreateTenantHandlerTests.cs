@@ -1,10 +1,5 @@
-using AutoMapper;
-using Dilcore.Results.Abstractions;
-using Dilcore.Tenancy.Actors.Abstractions;
 using Dilcore.Tenancy.Core.Features.Create;
 using Microsoft.Extensions.Logging.Abstractions;
-using Moq;
-using Shouldly;
 using ActorDto = Dilcore.Tenancy.Actors.Abstractions.TenantDto;
 
 namespace Dilcore.Tenancy.Core.Tests;
@@ -24,8 +19,8 @@ public class CreateTenantHandlerTests
     {
         _grainFactoryMock = new Mock<IGrainFactory>();
         var loggerFactory = new NullLoggerFactory();
-        
-        var config = new MapperConfiguration(cfg => cfg.AddMaps(typeof(TenantMappingProfile).Assembly), loggerFactory);
+
+        var config = new MapperConfiguration(AddTenantMaps, loggerFactory);
         _mapper = config.CreateMapper();
 
         _sut = new CreateTenantHandler(_grainFactoryMock.Object, _mapper);
@@ -34,109 +29,84 @@ public class CreateTenantHandlerTests
     [Test]
     public async Task Handle_ShouldCallGrain_WithKebabCaseName()
     {
-        // Arrange
         const string displayName = "My Test Tenant";
         const string expectedKebabName = "my-test-tenant";
-        const string description = "A test tenant";
-        const string storageIdentifier = "my-test-tenant";
+        var tenantGrainMock = SetupSuccessfulCreate(displayName, expectedKebabName, "A test tenant");
 
-        var expectedDto = new ActorDto(Guid.CreateVersion7(), displayName, expectedKebabName, description, storageIdentifier, true, DateTime.UtcNow, null);
-        var tenantGrainMock = new Mock<ITenantGrain>();
-        tenantGrainMock.Setup(x => x.CreateAsync(It.Is<CreateTenantGrainCommand>(c => c.DisplayName == displayName && c.Description == description)))
-            .ReturnsAsync(TenantCreationResult.Success(expectedDto));
+        var result = await _sut.Handle(new CreateTenantCommand(displayName, "A test tenant"), CancellationToken.None);
 
-        _grainFactoryMock.Setup(x => x.GetGrain<ITenantGrain>(expectedKebabName, null)).Returns(tenantGrainMock.Object);
-
-        var command = new CreateTenantCommand(displayName, description);
-
-        // Act
-        var result = await _sut.Handle(command, CancellationToken.None);
-
-        // Assert
-        var tenant = result.ShouldBeSuccessWithValue();
-        tenant.SystemName.ShouldBe(expectedKebabName);
-        tenantGrainMock.Verify(x => x.CreateAsync(It.Is<CreateTenantGrainCommand>(c => c.DisplayName == displayName && c.Description == description)), Times.Once);
+        result.ShouldBeSuccessWithValue().SystemName.ShouldBe(expectedKebabName);
+        tenantGrainMock.Verify(
+            x => x.CreateAsync(It.Is<CreateTenantGrainCommand>(c => c.DisplayName == displayName && c.Description == "A test tenant")),
+            Times.Once);
     }
 
     [Test]
     public async Task Handle_ShouldConvertName_ToKebabCase()
     {
-        // Arrange
-        const string displayName = "UPPERCASE With Spaces";
-        const string expectedKebabName = "uppercase-with-spaces";
-        const string description = "Test";
-        const string storageIdentifier = "uppercase-with-spaces";
+        SetupSuccessfulCreate("UPPERCASE With Spaces", "uppercase-with-spaces", "Test");
 
-        var expectedDto = new ActorDto(Guid.CreateVersion7(), displayName, expectedKebabName, description, storageIdentifier, true, DateTime.UtcNow, null);
-        var tenantGrainMock = new Mock<ITenantGrain>();
-        tenantGrainMock.Setup(x => x.CreateAsync(It.Is<CreateTenantGrainCommand>(c => c.DisplayName == displayName)))
-            .ReturnsAsync(TenantCreationResult.Success(expectedDto));
+        var result = await _sut.Handle(new CreateTenantCommand("UPPERCASE With Spaces", "Test"), CancellationToken.None);
 
-        _grainFactoryMock.Setup(x => x.GetGrain<ITenantGrain>(expectedKebabName, null)).Returns(tenantGrainMock.Object);
-
-        var command = new CreateTenantCommand(displayName, description);
-
-        // Act
-        var result = await _sut.Handle(command, CancellationToken.None);
-
-        // Assert
         result.ShouldBeSuccess();
-        _grainFactoryMock.Verify(x => x.GetGrain<ITenantGrain>(expectedKebabName, null), Times.Once);
+        _grainFactoryMock.Verify(x => x.GetGrain<ITenantGrain>("uppercase-with-spaces", null), Times.Once);
     }
 
     [Test]
     public async Task Handle_ShouldReturnTenantDto_FromGrain()
     {
-        // Arrange
-        const string displayName = "Return Test";
-        const string description = "Description";
-        const string storageIdentifier = "return-test";
         var createdAt = DateTime.UtcNow;
+        SetupSuccessfulCreate("Return Test", "return-test", "Description", createdAt);
 
-        var expectedDto = new ActorDto(Guid.CreateVersion7(), displayName, "return-test", description, storageIdentifier, true, createdAt, null);
-        var tenantGrainMock = new Mock<ITenantGrain>();
-        tenantGrainMock.Setup(x => x.CreateAsync(It.IsAny<CreateTenantGrainCommand>()))
-            .ReturnsAsync(TenantCreationResult.Success(expectedDto));
+        var result = await _sut.Handle(new CreateTenantCommand("Return Test", "Description"), CancellationToken.None);
 
-        _grainFactoryMock.Setup(x => x.GetGrain<ITenantGrain>("return-test", null)).Returns(tenantGrainMock.Object);
-
-        var command = new CreateTenantCommand(displayName, description);
-
-        // Act
-        var result = await _sut.Handle(command, CancellationToken.None);
-
-        // Assert
         var tenant = result.ShouldBeSuccessWithValue();
         tenant.CreatedAt.ShouldBe(createdAt);
-        tenant.Name.ShouldBe(displayName);
-        tenant.Description.ShouldBe(description);
+        tenant.Name.ShouldBe("Return Test");
+        tenant.Description.ShouldBe("Description");
     }
 
     [Test]
     public async Task Handle_ShouldFail_WhenTenantAlreadyExists()
     {
-        // Arrange
-        const string displayName = "Existing Tenant";
-        const string expectedKebabName = "existing-tenant";
-        const string description = "Description";
+        var tenantGrainMock = SetupExistingTenant("Existing Tenant", "existing-tenant");
 
-        // Grain returns an existing tenant via GetAsync
-        var existingTenant = new ActorDto(Guid.CreateVersion7(), displayName, expectedKebabName, description, expectedKebabName, true, DateTime.UtcNow, null);
-        var tenantGrainMock = new Mock<ITenantGrain>();
-        tenantGrainMock.Setup(x => x.GetAsync()).ReturnsAsync(existingTenant);
+        var result = await _sut.Handle(new CreateTenantCommand("Existing Tenant", "Description"), CancellationToken.None);
 
-        _grainFactoryMock.Setup(x => x.GetGrain<ITenantGrain>(expectedKebabName, null)).Returns(tenantGrainMock.Object);
-
-        var command = new CreateTenantCommand(displayName, description);
-
-        // Act
-        var result = await _sut.Handle(command, CancellationToken.None);
-
-        // Assert
         result.IsSuccess.ShouldBeFalse();
         result.Errors.ShouldContain(e => e is ConflictError);
         tenantGrainMock.Verify(x => x.GetAsync(), Times.Once);
         tenantGrainMock.Verify(x => x.CreateAsync(It.IsAny<CreateTenantGrainCommand>()), Times.Never);
+    }
+
+    private Mock<ITenantGrain> SetupSuccessfulCreate(
+        string displayName,
+        string systemName,
+        string description,
+        DateTime? createdAt = null)
+    {
+        var expectedDto = new ActorDto(
+            Guid.CreateVersion7(), displayName, systemName, description, systemName, true, createdAt ?? DateTime.UtcNow, null);
+        var tenantGrainMock = new Mock<ITenantGrain>();
+        tenantGrainMock.Setup(x => x.CreateAsync(It.IsAny<CreateTenantGrainCommand>()))
+            .ReturnsAsync(TenantCreationResult.Success(expectedDto));
+        _grainFactoryMock.Setup(x => x.GetGrain<ITenantGrain>(systemName, null)).Returns(tenantGrainMock.Object);
+        return tenantGrainMock;
+    }
+
+    private Mock<ITenantGrain> SetupExistingTenant(string displayName, string systemName)
+    {
+        var existingTenant = new ActorDto(
+            Guid.CreateVersion7(), displayName, systemName, "Description", systemName, true, DateTime.UtcNow, null);
+        var tenantGrainMock = new Mock<ITenantGrain>();
+        tenantGrainMock.Setup(x => x.GetAsync()).ReturnsAsync(existingTenant);
+        _grainFactoryMock.Setup(x => x.GetGrain<ITenantGrain>(systemName, null)).Returns(tenantGrainMock.Object);
+        return tenantGrainMock;
+    }
+
+    private static void AddTenantMaps(IMapperConfigurationExpression configuration)
+    {
+        configuration.AddMaps(typeof(TenantMappingProfile).Assembly);
     }
 
     [Test]

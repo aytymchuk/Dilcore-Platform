@@ -16,17 +16,10 @@ public static class MiddlewarePipelineExtensions
     {
         app.UseExceptionHandler();
         app.UseStatusCodePages();
-
-        // Configure OpenAPI documentation in development
-        if (app.Environment.IsDevelopment())
-        {
-            app.UseApiDocumentation();
-        }
-
+        UseDevelopmentDocumentation(app);
         app.UseHttpsRedirection();
         app.UseCorrelationId();
         app.UseMultiTenant();
-
         app.UseAuthentication();
         app.UseMultiTenantEnforcement();
         app.UseMiddleware<UserTenantAuthorizeMiddleware>();
@@ -35,35 +28,64 @@ public static class MiddlewarePipelineExtensions
         return app;
     }
 
+    private static void UseDevelopmentDocumentation(WebApplication app)
+    {
+        if (app.Environment.IsDevelopment())
+        {
+            app.UseApiDocumentation();
+        }
+    }
+
     private static void UseApiDocumentation(this WebApplication app)
     {
-        app.UseOpenApiDocumentation(configure =>
-        {
-            configure.ExcludeFromMultiTenantResolution();
-        });
+        app.UseOpenApiDocumentation(ExcludeOpenApiFromMultiTenantResolution);
+        app.UseScalarDocumentation(ConfigureScalarDocumentation);
 
-        app.UseScalarDocumentation(scalar =>
-        {
-            // Map OpenAPI settings
-            var openApiSettings = app.Services.GetService<OpenApiSettings>();
-            if (openApiSettings != null)
-            {
-                scalar.Title = openApiSettings.Name;
-                scalar.Version = openApiSettings.Version;
-            }
+        void ConfigureScalarDocumentation(ScalarSettings scalar) => ConfigureScalar(app, scalar);
+    }
 
-            // Map Authentication settings
-            var authSettings = app.Configuration.GetRequiredSettings<AuthenticationSettings>();
-            if (authSettings.Auth0 != null)
-            {
-                scalar.Authentication = new ScalarAuthenticationSettings
-                {
-                    ClientId = authSettings.Auth0.ClientId,
-                    ClientSecret = authSettings.Auth0.ClientSecret,
-                    Audience = authSettings.Auth0.Audience,
-                    Scopes = new HashSet<string>(authSettings.Scopes ?? ["openid", "profile", "email"])
-                };
-            }
-        });
+    private static void ExcludeOpenApiFromMultiTenantResolution(IEndpointConventionBuilder configure)
+    {
+        configure.ExcludeFromMultiTenantResolution();
+    }
+
+    private static void ConfigureScalar(WebApplication app, ScalarSettings scalar)
+    {
+        ApplyOpenApiSettings(app, scalar);
+        ApplyScalarAuthentication(app, scalar);
+    }
+
+    private static void ApplyOpenApiSettings(WebApplication app, ScalarSettings scalar)
+    {
+        var openApiSettings = app.Services.GetService<OpenApiSettings>();
+        if (openApiSettings == null)
+        {
+            return;
+        }
+
+        scalar.Title = openApiSettings.Name;
+        scalar.Version = openApiSettings.Version;
+    }
+
+    private static void ApplyScalarAuthentication(WebApplication app, ScalarSettings scalar)
+    {
+        var authSettings = app.Configuration.GetRequiredSettings<AuthenticationSettings>();
+        if (authSettings.Auth0 == null)
+        {
+            return;
+        }
+
+        scalar.Authentication = CreateScalarAuthentication(authSettings);
+    }
+
+    private static ScalarAuthenticationSettings CreateScalarAuthentication(AuthenticationSettings authSettings)
+    {
+        return new ScalarAuthenticationSettings
+        {
+            ClientId = authSettings.Auth0!.ClientId,
+            ClientSecret = authSettings.Auth0.ClientSecret,
+            Audience = authSettings.Auth0.Audience,
+            Scopes = new HashSet<string>(authSettings.Scopes ?? ["openid", "profile", "email"])
+        };
     }
 }

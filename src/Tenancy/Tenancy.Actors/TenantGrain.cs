@@ -1,7 +1,6 @@
 using Dilcore.Authentication.Abstractions;
 using Dilcore.Identity.Actors.Abstractions;
 using Dilcore.Tenancy.Actors.Abstractions;
-using Microsoft.Extensions.Logging;
 using System.Text.RegularExpressions;
 
 namespace Dilcore.Tenancy.Actors;
@@ -55,6 +54,15 @@ public partial class TenantGrain : Grain, ITenantGrain, IRemindable
             return TenantCreationResult.Failure($"Tenant '{tenantName}' already exists.");
         }
 
+        ApplyCreation(tenantName, command);
+        await _state.WriteStateAsync();
+        await AssignCreatorAccessAsync(tenantName);
+        _logger.LogTenantCreated(tenantName, command.DisplayName);
+        return TenantCreationResult.Success(ToDto());
+    }
+
+    private void ApplyCreation(string tenantName, CreateTenantGrainCommand command)
+    {
         _state.State.SystemName = tenantName;
         _state.State.Name = command.DisplayName;
         _state.State.Description = command.Description;
@@ -62,32 +70,29 @@ public partial class TenantGrain : Grain, ITenantGrain, IRemindable
         _state.State.Id = Guid.CreateVersion7();
         _state.State.CreatedAt = _timeProvider.GetUtcNow().UtcDateTime;
         _state.State.StorageIdentifier = GenerateStorageIdentifier(command.DisplayName, _state.State.Id);
+        _state.State.CreatedById = ResolveCreatedById(tenantName);
+    }
 
+    private string ResolveCreatedById(string tenantName)
+    {
         if (_userContext.TryResolve(out var userContext) && userContext != null)
         {
-            _state.State.CreatedById = userContext.Id;
-        }
-        else
-        {
-            _state.State.CreatedById = UserConstants.SystemUserId;
-            _logger.LogTenantCreatedWithoutUser(tenantName);
+            return userContext.Id;
         }
 
-        await _state.WriteStateAsync();
+        _logger.LogTenantCreatedWithoutUser(tenantName);
+        return UserConstants.SystemUserId;
+    }
 
-        // Update user context with new tenant access
-        if (!string.IsNullOrEmpty(_state.State.CreatedById))
-        {
-            await TryAssignOwnerRoleAsync(tenantName, _state.State.CreatedById);
-        }
-        else
+    private async Task AssignCreatorAccessAsync(string tenantName)
+    {
+        if (string.IsNullOrEmpty(_state.State.CreatedById))
         {
             _logger.LogTenantCreatedWithoutUser(tenantName);
+            return;
         }
 
-        _logger.LogTenantCreated(tenantName, command.DisplayName);
-
-        return TenantCreationResult.Success(ToDto());
+        await TryAssignOwnerRoleAsync(tenantName, _state.State.CreatedById);
     }
 
     public Task<TenantDto?> GetAsync()
@@ -118,27 +123,37 @@ public partial class TenantGrain : Grain, ITenantGrain, IRemindable
             await userGrain.AssignTenantOwnerAsync(tenantName);
 
             _logger.LogTenantAddedToUser(tenantName, userId);
-
-            // If we are running inside a reminder, we should unregister it
-            var reminder = await this.GetReminder(AssignRoleReminder);
-            if (reminder != null)
-            {
-                await this.UnregisterReminder(reminder);
-                _logger.LogTenantReminderUnregistered(tenantName, userId);
-            }
+            await UnregisterAssignRoleReminderAsync(tenantName, userId);
         }
         catch (Exception ex)
         {
-            // Register reminder if not already registered
-            var existingReminder = await this.GetReminder(AssignRoleReminder);
-            if (existingReminder == null)
-            {
-                await this.RegisterOrUpdateReminder(AssignRoleReminder, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5));
-                _logger.LogTenantReminderRegistered(tenantName, userId);
-            }
-
+            await RegisterAssignRoleReminderAsync(tenantName, userId);
             _logger.LogTenantReminderError(ex, tenantName, userId);
         }
+    }
+
+    private async Task UnregisterAssignRoleReminderAsync(string tenantName, string userId)
+    {
+        var reminder = await this.GetReminder(AssignRoleReminder);
+        if (reminder is null)
+        {
+            return;
+        }
+
+        await this.UnregisterReminder(reminder);
+        _logger.LogTenantReminderUnregistered(tenantName, userId);
+    }
+
+    private async Task RegisterAssignRoleReminderAsync(string tenantName, string userId)
+    {
+        var existingReminder = await this.GetReminder(AssignRoleReminder);
+        if (existingReminder is not null)
+        {
+            return;
+        }
+
+        await this.RegisterOrUpdateReminder(AssignRoleReminder, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5));
+        _logger.LogTenantReminderRegistered(tenantName, userId);
     }
 
     private TenantDto ToDto() => new(

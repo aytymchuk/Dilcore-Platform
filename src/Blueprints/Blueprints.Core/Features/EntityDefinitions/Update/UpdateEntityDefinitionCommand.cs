@@ -1,6 +1,3 @@
-using Dilcore.Blueprints.Domain.Entities;
-using Dilcore.MediatR.Abstractions;
-
 namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.Update;
 
 public record UpdateEntityDefinitionCommand : ICommand<EntityDefinition>, IEntityDefinitionFieldsCommand

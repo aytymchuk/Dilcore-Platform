@@ -1,8 +1,3 @@
-using Dilcore.Telemetry.Abstractions;
-using Microsoft.Extensions.Logging;
-using OpenTelemetry;
-using OpenTelemetry.Logs;
-
 namespace Dilcore.Telemetry.Extensions.OpenTelemetry;
 
 /// <summary>
@@ -27,31 +22,44 @@ public class UnifiedLogRecordProcessor : BaseProcessor<LogRecord>
 
         try
         {
-            // Collect attributes from all providers
-            foreach (var provider in _attributeProviders)
-            {
-                try
-                {
-                    var providerAttributes = provider.GetAttributes();
-                    foreach (var attribute in providerAttributes)
-                    {
-                        // Remove existing attribute with same key to avoid duplicates
-                        attributes.RemoveAll(kv => kv.Key == attribute.Key);
-                        attributes.Add(attribute);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "Failed to get attributes from provider {ProviderName}", provider.GetType().Name);
-                }
-            }
-
-            data.Attributes = attributes;
+            Enrich(data, attributes);
         }
         finally
         {
-            // Always call base.OnEnd even if enrichment fails
             base.OnEnd(data);
+        }
+    }
+
+    private void Enrich(LogRecord data, List<KeyValuePair<string, object?>> attributes)
+    {
+        foreach (var provider in _attributeProviders)
+        {
+            ApplyProvider(attributes, provider);
+        }
+
+        data.Attributes = attributes;
+    }
+
+    private void ApplyProvider(List<KeyValuePair<string, object?>> attributes, ITelemetryAttributeProvider provider)
+    {
+        try
+        {
+            ApplyAttributes(attributes, provider.GetAttributes());
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to get attributes from provider {ProviderName}", provider.GetType().Name);
+        }
+    }
+
+    private static void ApplyAttributes(
+        List<KeyValuePair<string, object?>> attributes,
+        IEnumerable<KeyValuePair<string, object?>> providerAttributes)
+    {
+        foreach (var attribute in providerAttributes)
+        {
+            attributes.RemoveAll(kv => kv.Key == attribute.Key);
+            attributes.Add(attribute);
         }
     }
 }

@@ -3,4 +3,3 @@
     <ProjectReference Include="..\..\..\src\Identity\Identity.Domain\Identity.Domain.csproj" />
   </ItemGroup>
 </Project>
-

@@ -176,7 +176,7 @@ public class TenantService
 The client automatically retries transient HTTP errors (5xx, 408) using exponential backoff:
 
 - **Retry 1**: Wait 2 seconds
-- **Retry 2**: Wait 4 seconds  
+- **Retry 2**: Wait 4 seconds
 - **Retry 3**: Wait 8 seconds
 
 ## Error Handling

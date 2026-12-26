@@ -1,8 +1,7 @@
-using AutoMapper;
 using Dilcore.Tenancy.Core.Abstractions;
 using Dilcore.Tenancy.Domain;
+using FluentResults;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Orleans.Storage;
 
 namespace Dilcore.Tenancy.Actors.Storage;
@@ -25,40 +24,13 @@ public sealed class TenantGrainStorage : IGrainStorage
 
     public async Task ReadStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState)
     {
-        if (grainState.State is not TenantState && typeof(T) != typeof(TenantState))
-        {
-            throw new InvalidOperationException($"Expected TenantState but got {typeof(T).Name}");
-        }
+        EnsureTenantStateType<T>(grainState);
 
-        // Tenant storage keys are just the tenant system name (string key of the grain)
         var systemName = grainId.Key.ToString()!;
         _logger.LogReadingTenantState(systemName);
 
-        using var scope = _scopeFactory.CreateScope();
-        var repository = scope.ServiceProvider.GetRequiredService<ITenantRepository>();
-
-        var result = await repository.GetBySystemNameAsync(systemName);
-
-        if (result.IsFailed)
-        {
-            _logger.LogReadStateError(null, systemName);
-            throw new InvalidOperationException($"Failed to read state for tenant '{systemName}': {string.Join(", ", result.Errors.Select(e => e.Message))}");
-        }
-
-        if (result.Value is null)
-        {
-            _logger.LogTenantNotFoundForRead(systemName);
-            grainState.State = Activator.CreateInstance<T>();
-            grainState.RecordExists = false;
-            grainState.ETag = null;
-            return;
-        }
-
-        grainState.State = _mapper.Map<T>(result.Value);
-        grainState.RecordExists = true;
-        grainState.ETag = result.Value.ETag.ToString();
-
-        _logger.LogTenantStateLoaded(systemName);
+        var result = await LoadTenantAsync(systemName);
+        ApplyReadResult(systemName, grainState, result);
     }
 
     public async Task WriteStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState)
@@ -66,38 +38,104 @@ public sealed class TenantGrainStorage : IGrainStorage
         var systemName = grainId.Key.ToString()!;
         _logger.LogWritingTenantState(systemName);
 
-        if (grainState.State is not TenantState tenantState)
-        {
-            throw new InvalidOperationException($"Expected TenantState but got {typeof(T).Name}");
-        }
-
-        // Map TenantState to Tenant domain entity
-        var tenant = _mapper.Map<Tenant>(tenantState);
-
-        using var scope = _scopeFactory.CreateScope();
-        var repository = scope.ServiceProvider.GetRequiredService<ITenantRepository>();
-
-        var result = await repository.StoreAsync(tenant);
-
-        if (result.IsFailed)
-        {
-            _logger.LogWriteStateError(null, systemName);
-            throw new InvalidOperationException($"Failed to write state for tenant '{systemName}': {string.Join(", ", result.Errors.Select(e => e.Message))}");
-        }
-
-        // Update grain state with the persisted entity (e.g. usage of new ETag/Id)
-        grainState.State = _mapper.Map<T>(result.Value);
-        grainState.RecordExists = true;
-        grainState.ETag = result.Value.ETag.ToString();
-
-        _logger.LogTenantStateWritten(systemName);
+        var tenantState = RequireTenantState<T>(grainState);
+        var result = await StoreTenantAsync(tenantState);
+        ApplyWriteResult(systemName, grainState, result);
     }
 
     public Task ClearStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState)
     {
-        // Deletion not required/supported for now
         var systemName = grainId.Key.ToString()!;
         _logger.LogClearingTenantState(systemName);
         return Task.CompletedTask;
     }
+
+    private async Task<FluentResults.Result<Tenant?>> LoadTenantAsync(string systemName)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<ITenantRepository>();
+        return await repository.GetBySystemNameAsync(systemName);
+    }
+
+    private async Task<FluentResults.Result<Tenant>> StoreTenantAsync(TenantState tenantState)
+    {
+        var tenant = _mapper.Map<Tenant>(tenantState);
+        using var scope = _scopeFactory.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<ITenantRepository>();
+        return await repository.StoreAsync(tenant);
+    }
+
+    private void ApplyReadResult<T>(string systemName, IGrainState<T> grainState, FluentResults.Result<Tenant?> result)
+    {
+        ThrowIfFailed(result, systemName, "read", _logger.LogReadStateError);
+
+        if (result.Value is null)
+        {
+            SetMissingState(grainState);
+            _logger.LogTenantNotFoundForRead(systemName);
+            return;
+        }
+
+        SetLoadedState(grainState, result.Value, result.Value.ETag);
+        _logger.LogTenantStateLoaded(systemName);
+    }
+
+    private void ApplyWriteResult<T>(string systemName, IGrainState<T> grainState, FluentResults.Result<Tenant> result)
+    {
+        ThrowIfFailed(result, systemName, "write", _logger.LogWriteStateError);
+        SetLoadedState(grainState, result.Value, result.Value.ETag);
+        _logger.LogTenantStateWritten(systemName);
+    }
+
+    private static void EnsureTenantStateType<T>(IGrainState<T> grainState)
+    {
+        if (grainState.State is TenantState || typeof(T) == typeof(TenantState))
+        {
+            return;
+        }
+
+        throw new InvalidOperationException($"Expected TenantState but got {typeof(T).Name}");
+    }
+
+    private static TenantState RequireTenantState<T>(IGrainState<T> grainState)
+    {
+        if (grainState.State is TenantState tenantState)
+        {
+            return tenantState;
+        }
+
+        throw new InvalidOperationException($"Expected TenantState but got {typeof(T).Name}");
+    }
+
+    private void SetLoadedState<T>(IGrainState<T> grainState, Tenant tenant, long eTag)
+    {
+        grainState.State = _mapper.Map<T>(tenant);
+        grainState.RecordExists = true;
+        grainState.ETag = eTag.ToString();
+    }
+
+    private static void SetMissingState<T>(IGrainState<T> grainState)
+    {
+        grainState.State = Activator.CreateInstance<T>();
+        grainState.RecordExists = false;
+        grainState.ETag = null;
+    }
+
+    private static void ThrowIfFailed(
+        FluentResults.ResultBase result,
+        string systemName,
+        string operation,
+        Action<Exception?, string> logError)
+    {
+        if (result.IsSuccess)
+        {
+            return;
+        }
+
+        logError(null, systemName);
+        throw new InvalidOperationException(
+            $"Failed to {operation} state for tenant '{systemName}': {string.Join(", ", result.Errors.Select(GetErrorMessage))}");
+    }
+
+    private static string GetErrorMessage(IError error) => error.Message;
 }

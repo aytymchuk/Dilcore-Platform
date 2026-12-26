@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Dilcore.MediatR.Abstractions;
-using MediatR;
 using Microsoft.Extensions.Hosting;
 
 namespace Dilcore.MediatR.Extensions;
@@ -49,18 +48,7 @@ public class TracingBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, 
     {
         using var activity = ActivitySource.StartActivity(ActivityName, ActivityKind);
 
-        if (activity != null)
-        {
-            try
-            {
-                EnrichActivity(activity, request);
-            }
-            catch (Exception ex)
-            {
-                activity.SetTag("mediatr.enrich_error", ex.GetType().FullName);
-                activity.SetTag("mediatr.enrich_error_message", ex.Message);
-            }
-        }
+        TryEnrichActivity(activity, request);
 
         try
         {
@@ -68,13 +56,43 @@ public class TracingBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, 
         }
         catch (Exception ex)
         {
-            if (activity != null)
-            {
-                activity.SetStatus(ActivityStatusCode.Error, ex.Message);
-                activity.AddEvent(new ActivityEvent("exception"));
-            }
+            RecordActivityFailure(activity, ex);
             throw;
         }
+    }
+
+    private void TryEnrichActivity(Activity? activity, TRequest request)
+    {
+        if (activity is null)
+        {
+            return;
+        }
+
+        EnrichActivitySafely(activity, request);
+    }
+
+    private void EnrichActivitySafely(Activity activity, TRequest request)
+    {
+        try
+        {
+            EnrichActivity(activity, request);
+        }
+        catch (Exception ex)
+        {
+            activity.SetTag("mediatr.enrich_error", ex.GetType().FullName);
+            activity.SetTag("mediatr.enrich_error_message", ex.Message);
+        }
+    }
+
+    private static void RecordActivityFailure(Activity? activity, Exception ex)
+    {
+        if (activity is null)
+        {
+            return;
+        }
+
+        activity.SetStatus(ActivityStatusCode.Error, ex.Message);
+        activity.AddEvent(new ActivityEvent("exception"));
     }
 
     private void EnrichActivity(Activity activity, TRequest request)

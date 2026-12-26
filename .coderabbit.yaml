@@ -10,48 +10,50 @@ reviews:
   path_instructions:
     - path: "**/*.cs"
       instructions: |
-        Enforce strict .NET Clean Architecture constraints for the Dilcore Platform.
+        Review against the canonical Dilcore rules in `.rules/`.
+        Use nested `AGENTS.md` for the changed project's WHAT and WHY.
+        Use `GLOSSARY.md` for Dilcore business terms: users, roles, actions, and entities.
+        `.rules/architecture.md` is the source of truth for layers, hosts, and the client.
+        `.rules/production.md` is the source of truth for C# style, logging, contracts, and project files.
+        `.rules/core.md` applies in `*.Core` projects.
+        Flag missing tests for behavior changes, and flag assertion libraries that the test project does not already use.
 
-        General Architecture Rules:
-        - **Domain Isolation**: 'Tenancy' and 'Identity' domains must remain isolated.
-          - Direct cross-domain references are FORBIDDEN (e.g., Tenancy projects cannot reference Identity projects).
-          - EXCEPTION: Domains MAY reference another domain's `Actors.Abstractions` project to communicate via Orleans.
-        
-        Layer Dependency Rules (within each Domain):
-        1. **Domain Project** (`<Domain>.Domain`):
-           - Must NOT depend on any other project.
-           - Contains strictly DDD Aggregates, Entities, and Value Objects.
-        
-        2. **Actors.Abstractions Project** (`<Domain>.Actors.Abstractions`):
-           - Depends on: `Domain`.
-           - Contains Orleans Actor Interfaces.
-        
-        3. **Core Project** (`<Domain>.Core`):
-           - Depends on: `Domain`, `Actors.Abstractions`.
-           - Contains Business Logic, Services, Use Cases.
-           - Must define interfaces implemented by `Store` and `Infrastructure`.
-        
-        4. **Store Project** (`<Domain>.Store`):
-           - Depends on: `Core` (Interfaces), `Domain` (Entities).
-           - Implements Data Persistence (Repositories, DB Contexts).
-        
-        5. **Infrastructure Project** (`<Domain>.Infrastructure`):
-           - Depends on: `Core` (Interfaces).
-           - Implements External Services (Email, Bus, 3rd Party APIs).
-        
-        6. **Actors Project** (`<Domain>.Actors`):
-           - Depends on: `Actors.Abstractions`, `Store`.
-           - Contains Orleans Actor Implementations (Stateful Logic).
-        
-        7. **WebApi Project** (`<Domain>.WebApi`):
-           - Depends on: All Domain Projects.
-           - Entry Point (Minimal APIs, Controllers).
+    - path: "tests/**"
+      instructions: |
+        Review against `.rules/testing.md` and `.rules/evaluation.md`.
+        Behavior changes and bug fixes need tests in the matching test project.
+        Test names follow `MethodName_Scenario_ExpectedResult`.
+        Match the assertion library already used by that test project.
+        HTTP endpoint behavior belongs in `tests/WebApi/WebApi.IntegrationTests`.
 
-        Code Quality & Style:
-        - Use modern C# features (file-scoped namespaces, global usings, records where appropriate).
-        - Ensure async/await is used correctly (avoid .Result or .Wait()).
-        - Verify that `Store` and `Infrastructure` dependencies are injected via interfaces defined in `Core`.
-        - Check for proper error handling and logging standards.
+    - path: "**/*.{csproj,props}"
+      instructions: |
+        Review against `.rules/architecture.md` and `.rules/production.md`.
+        Keep project files minimal and inherit shared settings from Directory.Build.props.
+        Package versions belong in Directory.Packages.props.
+        Flag forbidden layer or cross-module references.
+
+    - path: "**/AGENTS.md"
+      instructions: |
+        AGENTS.md files describe WHAT and WHY only.
+        Flag HOW instructions, duplicated glossary definitions, and stale project responsibilities.
+        Each guide must stay within 150 lines and link the applicable `.rules/` files.
+
+    - path: "GLOSSARY.md"
+      instructions: |
+        Keep one canonical business definition per Dilcore term: users, roles, actions, and entities.
+        Flag technical or engineering terms, invented synonyms, and proposed language presented as current behavior.
+
+    - path: ".rules/**"
+      instructions: |
+        `.rules/` is the canonical HOW for Cursor, Claude Code, and CodeRabbit.
+        Flag duplicated policy bodies in `.cursor/rules/` or `.claude/rules/`.
+        Those adapters should only load and scope the matching `.rules/` file.
+
+    - path: "**/*"
+      instructions: |
+        Flag trailing spaces or tabs, and flag text files that end with a newline or extra blank lines.
+        `.editorconfig` trims trailing whitespace and does not insert a final newline.
 
     - path: "**/*.{yaml,yml}"
       instructions: |
@@ -59,7 +61,7 @@ reviews:
 
         GitHub Actions Workflows (.github/workflows/**/*.yml):
         - **Action Versioning**: Ensure all actions use pinned versions or semantic versioning tags (e.g., `actions/checkout@v4`).
-        - **Security**: 
+        - **Security**:
           - Check for secure secret management; ensure secrets are not printed or exposed.
           - Verify `run` commands are secure and avoid script injection vulnerabilities.
           - Ensure least privilege permissions are set for `GITHUB_TOKEN` where applicable.
@@ -74,3 +76,24 @@ reviews:
 
 chat:
   auto_reply: true
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - files: ".rules/workflow.md"
+        applyTo: "**"
+      - files: ".rules/evaluation.md"
+        applyTo: "**"
+      - files: ".rules/maintenance.md"
+        applyTo: "**"
+      - files: ".rules/production.md"
+        applyTo: "**/*.cs, **/*.csproj, **/*.props"
+      - files: ".rules/architecture.md"
+        applyTo: "src/**, tests/**"
+      - files: ".rules/core.md"
+        applyTo: "src/**/*.Core/**"
+      - files: ".rules/testing.md"
+        applyTo: "tests/**"
+      - files: "GLOSSARY.md"
+        applyTo: "**"

@@ -1,6 +1,5 @@
 using Dilcore.Authentication.Abstractions;
 using Dilcore.Identity.Actors.Abstractions;
-using Microsoft.Extensions.Logging;
 
 namespace Dilcore.Identity.Actors;
 
@@ -46,6 +45,14 @@ public class UserGrain : Grain, IUserGrain
             return UserCreationResult.Failure("User is already registered.");
         }
 
+        ApplyRegistration(userId, email, firstName, lastName);
+        await _state.WriteStateAsync();
+        _logger.LogUserRegistered(userId, email);
+        return UserCreationResult.Success(ToResponse());
+    }
+
+    private void ApplyRegistration(string userId, string email, string firstName, string lastName)
+    {
         _state.State.Id = Guid.CreateVersion7();
         _state.State.IdentityId = userId;
         _state.State.Email = email.ToLowerInvariant();
@@ -53,12 +60,6 @@ public class UserGrain : Grain, IUserGrain
         _state.State.LastName = lastName;
         _state.State.RegisteredAt = _timeProvider.GetUtcNow().DateTime;
         _state.State.IsRegistered = true;
-
-        await _state.WriteStateAsync();
-
-        _logger.LogUserRegistered(userId, email);
-
-        return UserCreationResult.Success(ToResponse());
     }
 
     public Task<UserResponse?> GetProfileAsync()
@@ -80,24 +81,21 @@ public class UserGrain : Grain, IUserGrain
             throw new ArgumentException("Tenant ID cannot be null or whitespace.", nameof(tenantId));
         }
 
-        // We explicitly skip IsRegistered check here to allow owners to be assigned during registration flow
+        AssignOwnerAccess(tenantId);
+        await _state.WriteStateAsync();
+        _logger.LogUserTenantOwnerAssigned(this.GetPrimaryKeyString(), tenantId);
+    }
 
-        var roles = new HashSet<string> { Roles.Owner };
+    private void AssignOwnerAccess(string tenantId)
+    {
         var existingAccess = _state.State.Tenants.Find(t => t.TenantId == tenantId);
-
         if (existingAccess is null)
         {
-            existingAccess = new TenantAccess { TenantId = tenantId, Roles = roles };
-            _state.State.Tenants.Add(existingAccess);
-        }
-        else
-        {
-            existingAccess.Roles.Add(Roles.Owner);
+            _state.State.Tenants.Add(new TenantAccess { TenantId = tenantId, Roles = [Roles.Owner] });
+            return;
         }
 
-        await _state.WriteStateAsync();
-
-        _logger.LogUserTenantOwnerAssigned(this.GetPrimaryKeyString(), tenantId);
+        existingAccess.Roles.Add(Roles.Owner);
     }
 
     public Task<IReadOnlyList<TenantAccess>> GetTenantsAsync()

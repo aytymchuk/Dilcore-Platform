@@ -1,7 +1,4 @@
-using Dilcore.Blueprints.Domain.Entities;
-using Dilcore.Blueprints.Domain.Entities.Fields;
 using Dilcore.Domain.Abstractions;
-using Shouldly;
 
 namespace Dilcore.Blueprints.Domain.Tests.Entities;
 
@@ -25,6 +22,15 @@ public class EntityDefinitionTests
             Metadata = metadata
         };
 
+        AssertInstantiatedEntity(entity, id, extendsId, metadata);
+    }
+
+    private static void AssertInstantiatedEntity(
+        EntityDefinition entity,
+        Guid id,
+        Guid extendsId,
+        EntityMetadata metadata)
+    {
         entity.Id.ShouldBe(id);
         entity.SchemaName.ShouldBe("invoiceRecord");
         entity.DisplayName.ShouldBe("Invoice Record");
@@ -126,24 +132,9 @@ public class EntityDefinitionTests
     [Test]
     public void AddField_ShouldPreserveExistingFields()
     {
-        var field1 = new FieldDefinition
-        {
-            SchemaName = "name",
-            DisplayName = "Name",
-            Type = FieldType.String
-        };
-
-        var entity = new EntityDefinition([field1])
-        {
-            DisplayName = "Test"
-        };
-
-        var field2 = new FieldDefinition
-        {
-            SchemaName = "active",
-            DisplayName = "Active",
-            Type = FieldType.Boolean
-        };
+        var field1 = CreateField("name", "Name", FieldType.String);
+        var entity = new EntityDefinition([field1]) { DisplayName = "Test" };
+        var field2 = CreateField("active", "Active", FieldType.Boolean);
 
         entity.AddField(field2);
 
@@ -175,29 +166,24 @@ public class EntityDefinitionTests
     [Test]
     public void RemoveField_ShouldNotAffectOtherFields()
     {
-        var keepField = new FieldDefinition
-        {
-            SchemaName = "name",
-            DisplayName = "Name",
-            Type = FieldType.String
-        };
-
-        var removeField = new FieldDefinition
-        {
-            SchemaName = "temp",
-            DisplayName = "Temp",
-            Type = FieldType.String
-        };
-
-        var entity = new EntityDefinition([keepField, removeField])
-        {
-            DisplayName = "Test"
-        };
+        var keepField = CreateField("name", "Name", FieldType.String);
+        var removeField = CreateField("temp", "Temp", FieldType.String);
+        var entity = new EntityDefinition([keepField, removeField]) { DisplayName = "Test" };
 
         entity.RemoveField("temp");
 
         entity.Fields.Count.ShouldBe(1);
         entity.Fields[0].ShouldBe(keepField);
+    }
+
+    private static FieldDefinition CreateField(string schemaName, string displayName, FieldType type)
+    {
+        return new FieldDefinition
+        {
+            SchemaName = schemaName,
+            DisplayName = displayName,
+            Type = type
+        };
     }
 
     [Test]

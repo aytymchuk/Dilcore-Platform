@@ -1,6 +1,3 @@
-using Scalar.AspNetCore;
-using Shouldly;
-
 namespace Dilcore.Extensions.Scalar.Tests;
 
 [TestFixture]

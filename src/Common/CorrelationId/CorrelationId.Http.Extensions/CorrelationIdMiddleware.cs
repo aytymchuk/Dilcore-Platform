@@ -1,4 +1,3 @@
-using Dilcore.CorrelationId.Abstractions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 
@@ -18,21 +17,7 @@ public class CorrelationIdMiddleware : IMiddleware
 
     public async Task InvokeAsync(HttpContext context, RequestDelegate next)
     {
-        string correlationId;
-
-        // Try to get correlation ID from header
-        if (context.Request.Headers.TryGetValue(CorrelationIdConstants.HeaderName, out var headerValue)
-            && !string.IsNullOrWhiteSpace(headerValue.ToString()))
-        {
-            correlationId = headerValue.ToString()!;
-            _logger.LogCorrelationIdExtracted(correlationId);
-        }
-        else
-        {
-            // Generate new correlation ID if not provided
-            correlationId = Guid.CreateVersion7().ToString();
-            _logger.LogCorrelationIdGenerated(correlationId);
-        }
+        var correlationId = ResolveCorrelationId(context);
 
         // Store correlation ID in HttpContext.Items for access by provider
         context.Items[CorrelationIdConstants.HeaderName] = correlationId;
@@ -44,5 +29,33 @@ public class CorrelationIdMiddleware : IMiddleware
         context.Response.Headers[CorrelationIdConstants.HeaderName] = correlationId;
 
         await next(context);
+    }
+
+    private string ResolveCorrelationId(HttpContext context)
+    {
+        // Try to get correlation ID from header
+        if (TryGetCorrelationIdFromHeader(context, out var headerCorrelationId))
+        {
+            _logger.LogCorrelationIdExtracted(headerCorrelationId);
+            return headerCorrelationId;
+        }
+
+        // Generate new correlation ID if not provided
+        var correlationId = Guid.CreateVersion7().ToString();
+        _logger.LogCorrelationIdGenerated(correlationId);
+        return correlationId;
+    }
+
+    private static bool TryGetCorrelationIdFromHeader(HttpContext context, out string correlationId)
+    {
+        if (context.Request.Headers.TryGetValue(CorrelationIdConstants.HeaderName, out var headerValue)
+            && !string.IsNullOrWhiteSpace(headerValue.ToString()))
+        {
+            correlationId = headerValue.ToString()!;
+            return true;
+        }
+
+        correlationId = string.Empty;
+        return false;
     }
 }

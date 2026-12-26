@@ -1,22 +1,16 @@
-using System.Security.Claims;
-using Dilcore.Authentication.Abstractions;
 using Dilcore.Authentication.Abstractions.Exceptions;
-using Dilcore.MultiTenant.Abstractions;
 using Dilcore.WebApi.Middleware;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Logging;
-using Moq;
-using Shouldly;
 
 namespace Dilcore.WebApi.Tests.Middleware;
 
 [TestFixture]
 public class UserTenantAuthorizeMiddlewareTests
 {
-    private Mock<ILogger<UserTenantAuthorizeMiddleware>> _loggerMock;
-    private Mock<RequestDelegate> _nextMock;
-    private Mock<ITenantContextResolver> _resolverMock;
-    private UserTenantAuthorizeMiddleware _sut;
+    private Mock<ILogger<UserTenantAuthorizeMiddleware>> _loggerMock = null!;
+    private Mock<RequestDelegate> _nextMock = null!;
+    private Mock<ITenantContextResolver> _resolverMock = null!;
+    private UserTenantAuthorizeMiddleware _sut = null!;
 
     [SetUp]
     public void Setup()
@@ -27,20 +21,11 @@ public class UserTenantAuthorizeMiddlewareTests
         _sut = new UserTenantAuthorizeMiddleware(_loggerMock.Object, _resolverMock.Object);
     }
 
-    private void SetEndpoint(HttpContext context)
-    {
-        var endpoint = new Endpoint(null, new EndpointMetadataCollection(), "TestEndpoint");
-        context.SetEndpoint(endpoint);
-    }
-
     [Test]
     public async Task InvokeAsync_ShouldCallNext_WhenNoTenantContext()
     {
-        var context = new DefaultHttpContext();
-        SetEndpoint(context);
-
-        ITenantContext? nullContext = null;
-        _resolverMock.Setup(x => x.TryResolve(out nullContext)).Returns(false);
+        var context = CreateContext();
+        ResolveMissingTenant();
 
         await _sut.InvokeAsync(context, _nextMock.Object);
 
@@ -50,15 +35,8 @@ public class UserTenantAuthorizeMiddlewareTests
     [Test]
     public async Task InvokeAsync_ShouldCallNext_WhenUserNotAuthenticated()
     {
-        var context = new DefaultHttpContext();
-        SetEndpoint(context);
-
-        // Mock success but with valid context to pass first check
-        var tenantContextMock = new Mock<ITenantContext>();
-        tenantContextMock.Setup(x => x.Id).Returns(Guid.NewGuid());
-        tenantContextMock.Setup(x => x.StorageIdentifier).Returns("tenant1");
-        ITenantContext? outContext = tenantContextMock.Object;
-        _resolverMock.Setup(x => x.TryResolve(out outContext)).Returns(true);
+        var context = CreateContext();
+        ResolveTenant("tenant1");
 
         await _sut.InvokeAsync(context, _nextMock.Object);
 
@@ -69,19 +47,8 @@ public class UserTenantAuthorizeMiddlewareTests
     public async Task InvokeAsync_ShouldCallNext_WhenUserAuthorizedForTenant()
     {
         var tenantId = "tenant1";
-        var context = new DefaultHttpContext();
-        SetEndpoint(context);
-        var user = new ClaimsPrincipal(new ClaimsIdentity(
-            [new Claim("tenants", tenantId)], "TestAuth"));
-        context.User = user;
-
-        var tenantContextMock = new Mock<ITenantContext>();
-        tenantContextMock.Setup(x => x.Id).Returns(Guid.NewGuid()); // Ensure ID is not empty
-        tenantContextMock.Setup(x => x.StorageIdentifier).Returns(tenantId);
-        tenantContextMock.Setup(x => x.Name).Returns(tenantId);
-
-        ITenantContext? outContext = tenantContextMock.Object;
-        _resolverMock.Setup(x => x.TryResolve(out outContext)).Returns(true);
+        var context = CreateContext(CreateUser(tenantId, "tenants"));
+        ResolveTenant(tenantId);
 
         await _sut.InvokeAsync(context, _nextMock.Object);
 
@@ -92,24 +59,54 @@ public class UserTenantAuthorizeMiddlewareTests
     public async Task InvokeAsync_ShouldReturnForbidden_WhenUserNotAuthorizedForTenant()
     {
         var tenantId = "tenant1";
-        var context = new DefaultHttpContext();
-        SetEndpoint(context);
-        var identity = new ClaimsIdentity(new[] { new Claim(UserConstants.TenantsClaimType, "other-tenant") }, "TestAuth");
-        var user = new ClaimsPrincipal(identity);
-        context.User = user;
+        var context = CreateContext(CreateUser("other-tenant", UserConstants.TenantsClaimType));
+        ResolveTenant(tenantId);
 
-        var tenantContextMock = new Mock<ITenantContext>();
-        tenantContextMock.Setup(x => x.Id).Returns(Guid.NewGuid());
-        tenantContextMock.Setup(x => x.StorageIdentifier).Returns(tenantId);
-        tenantContextMock.Setup(x => x.Name).Returns("tenant1");
+        var ex = await Should.ThrowAsync<ForbiddenException>(InvokeUnauthorizedAsync);
 
-        ITenantContext? outContext = tenantContextMock.Object;
-        _resolverMock.Setup(x => x.TryResolve(out outContext)).Returns(true);
-
-        // Act & Assert
-        var ex = await Should.ThrowAsync<ForbiddenException>(() => _sut.InvokeAsync(context, _nextMock.Object));
+        Task InvokeUnauthorizedAsync() => _sut.InvokeAsync(context, _nextMock.Object);
         ex.Message.ShouldBe("Access to tenant is forbidden.");
 
         _nextMock.Verify(x => x(context), Times.Never);
+    }
+
+    private static DefaultHttpContext CreateContext(ClaimsPrincipal? user = null)
+    {
+        var context = new DefaultHttpContext();
+        SetEndpoint(context);
+        if (user is not null)
+        {
+            context.User = user;
+        }
+
+        return context;
+    }
+
+    private static void SetEndpoint(HttpContext context)
+    {
+        var endpoint = new Endpoint(null, new EndpointMetadataCollection(), "TestEndpoint");
+        context.SetEndpoint(endpoint);
+    }
+
+    private static ClaimsPrincipal CreateUser(string tenantId, string claimType)
+    {
+        return new ClaimsPrincipal(new ClaimsIdentity([new Claim(claimType, tenantId)], "TestAuth"));
+    }
+
+    private void ResolveMissingTenant()
+    {
+        ITenantContext? nullContext = null;
+        _resolverMock.Setup(x => x.TryResolve(out nullContext)).Returns(false);
+    }
+
+    private void ResolveTenant(string tenantId)
+    {
+        var tenantContextMock = new Mock<ITenantContext>();
+        tenantContextMock.Setup(x => x.Id).Returns(Guid.NewGuid());
+        tenantContextMock.Setup(x => x.StorageIdentifier).Returns(tenantId);
+        tenantContextMock.Setup(x => x.Name).Returns(tenantId);
+
+        ITenantContext? outContext = tenantContextMock.Object;
+        _resolverMock.Setup(x => x.TryResolve(out outContext)).Returns(true);
     }
 }

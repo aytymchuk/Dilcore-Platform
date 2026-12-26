@@ -1,4 +1,3 @@
-using Dilcore.Authentication.Abstractions;
 using Shouldly;
 
 namespace Dilcore.Authentication.Orleans.Extensions.Tests;
@@ -55,25 +54,23 @@ public class OrleansUserContextAccessorTests
     [Test]
     public void SetUserContext_ShouldOverwriteExistingContext()
     {
-        // Arrange
         var context1 = new UserContext("user1", "user1@test.com", "User One", ["t1"], ["r1"]);
         var context2 = new UserContext("user2", "user2@test.com", "User Two", ["t2"], ["r2"]);
 
-        // Act
         OrleansUserContextAccessor.SetUserContext(context1);
         var firstResult = OrleansUserContextAccessor.GetUserContext();
         OrleansUserContextAccessor.SetUserContext(context2);
         var secondResult = OrleansUserContextAccessor.GetUserContext();
 
-        // Assert
-        firstResult.ShouldNotBeNull();
-        firstResult.Id.ShouldBe("user1");
-        firstResult.Tenants.ShouldBe(["t1"]);
-        firstResult.Roles.ShouldBe(["r1"]);
+        AssertStoredContext(firstResult, "user1", "t1", "r1");
+        AssertStoredContext(secondResult, "user2", "t2", "r2");
+    }
 
-        secondResult.ShouldNotBeNull();
-        secondResult.Id.ShouldBe("user2");
-        secondResult.Tenants.ShouldBe(["t2"]);
-        secondResult.Roles.ShouldBe(["r2"]);
+    private static void AssertStoredContext(IUserContext? result, string id, string tenant, string role)
+    {
+        result.ShouldNotBeNull();
+        result.Id.ShouldBe(id);
+        result.Tenants.ShouldBe([tenant]);
+        result.Roles.ShouldBe([role]);
     }
 }

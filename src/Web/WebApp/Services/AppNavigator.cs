@@ -3,15 +3,6 @@ using Microsoft.AspNetCore.Components;
 
 namespace Dilcore.WebApp.Services;
 
-public interface IAppNavigator
-{
-    void ToHome(bool forceLoad = false);
-    void ToLogin();
-    void ToLogout();
-    void ToRegister();
-    void ToTenantWorkspace(string tenantSystemName);
-}
-
 public class AppNavigator : IAppNavigator
 {
     private readonly NavigationManager _navigationManager;
@@ -23,11 +14,11 @@ public class AppNavigator : IAppNavigator
 
     public void ToHome(bool forceLoad = false) => _navigationManager.NavigateTo(RouteConstants.Home, forceLoad);
 
-    public void ToLogin() => _navigationManager.NavigateTo(RouteConstants.Identity.Login, forceLoad: true);
+    public void ToLogin() => _navigationManager.NavigateTo(IdentityRouteConstants.Login, forceLoad: true);
 
-    public void ToLogout() => _navigationManager.NavigateTo(RouteConstants.Identity.Logout, forceLoad: true);
+    public void ToLogout() => _navigationManager.NavigateTo(IdentityRouteConstants.Logout, forceLoad: true);
 
-    public void ToRegister() => _navigationManager.NavigateTo(RouteConstants.Users.Register);
+    public void ToRegister() => _navigationManager.NavigateTo(UserRouteConstants.Register);
 
     public void ToTenantWorkspace(string tenantSystemName)
     {
@@ -36,6 +27,6 @@ public class AppNavigator : IAppNavigator
             return;
         }
 
-        _navigationManager.NavigateTo(RouteConstants.Workspace.ForTenant(tenantSystemName));
+        _navigationManager.NavigateTo(WorkspaceRouteConstants.ForTenant(tenantSystemName));
     }
 }

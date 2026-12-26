@@ -1,6 +1,4 @@
 using FluentResults;
-using MediatR;
-using Microsoft.Extensions.Logging;
 
 namespace Dilcore.MediatR.Extensions;
 
@@ -22,28 +20,7 @@ public class LoggingBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, 
 
         try
         {
-            var response = await next(cancellationToken);
-
-            if (response is IResultBase result)
-            {
-                if (result.IsFailed)
-                {
-                    var errorMessages = new List<string>();
-                    ProcessErrors(result.Errors, errorMessages, requestName);
-
-                    _logger.LogRequestFailed(requestName, string.Join(", ", errorMessages));
-                }
-                else
-                {
-                    _logger.LogHandledRequest(requestName);
-                }
-            }
-            else
-            {
-                _logger.LogHandledRequest(requestName);
-            }
-
-            return response;
+            return await HandleRequestAsync(next, cancellationToken, requestName);
         }
         catch (Exception ex)
         {
@@ -52,21 +29,73 @@ public class LoggingBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, 
         }
     }
 
+    private async Task<TResponse> HandleRequestAsync(
+        RequestHandlerDelegate<TResponse> next,
+        CancellationToken cancellationToken,
+        string requestName)
+    {
+        var response = await next(cancellationToken);
+        LogResponse(response, requestName);
+        return response;
+    }
+
+    private void LogResponse(TResponse response, string requestName)
+    {
+        if (response is IResultBase result)
+        {
+            LogResult(result, requestName);
+            return;
+        }
+
+        _logger.LogHandledRequest(requestName);
+    }
+
+    private void LogResult(IResultBase result, string requestName)
+    {
+        if (result.IsFailed)
+        {
+            LogFailedResult(result, requestName);
+            return;
+        }
+
+        _logger.LogHandledRequest(requestName);
+    }
+
+    private void LogFailedResult(IResultBase result, string requestName)
+    {
+        var errorMessages = new List<string>();
+        ProcessErrors(result.Errors, errorMessages, requestName);
+
+        _logger.LogRequestFailed(requestName, string.Join(", ", errorMessages));
+    }
+
     private void ProcessErrors(IEnumerable<IReason> reasons, List<string> messages, string requestName)
     {
         foreach (var reason in reasons)
         {
-            if (reason is IError error)
-            {
-                messages.Add(error.Message);
-
-                if (error is ExceptionalError exceptionalError)
-                {
-                    _logger.LogRequestFailedWithException(exceptionalError.Exception, requestName, error.Message);
-                }
-
-                ProcessErrors(error.Reasons, messages, requestName);
-            }
+            ProcessReason(reason, messages, requestName);
         }
+    }
+
+    private void ProcessReason(IReason reason, List<string> messages, string requestName)
+    {
+        if (reason is not IError error)
+        {
+            return;
+        }
+
+        messages.Add(error.Message);
+        LogExceptionalError(error, requestName);
+        ProcessErrors(error.Reasons, messages, requestName);
+    }
+
+    private void LogExceptionalError(IError error, string requestName)
+    {
+        if (error is not ExceptionalError exceptionalError)
+        {
+            return;
+        }
+
+        _logger.LogRequestFailedWithException(exceptionalError.Exception, requestName, error.Message);
     }
 }

@@ -1,5 +1,3 @@
-using Microsoft.AspNetCore.OpenApi;
-
 namespace Dilcore.MultiTenant.Extensions.OpenApi;
 
 public static class MultiTenantOpenApiExtensions

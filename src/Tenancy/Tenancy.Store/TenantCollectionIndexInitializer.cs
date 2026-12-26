@@ -1,7 +1,6 @@
 using Dilcore.MongoDb.Migrations;
-using Dilcore.MongoDB.Abstractions;
 using Dilcore.MongoDB.Abstractions.Keys;
-using Dilcore.Tenancy.Store.Entities;
+using FluentResults;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -24,18 +23,22 @@ internal sealed class TenantCollectionIndexInitializer : IHostedService
             new MongoDocumentBindingKey(MongoDbExtensions.TenantsCollectionName),
             cancellationToken);
 
-        if (collection.IsFailed)
+        var tenants = ResolveCollection(collection);
+        await tenants.Indexes.DropIndexesIfExistAsync(MongoDbExtensions.LegacyIndexNames, cancellationToken);
+        await tenants.Indexes.CreateManyAsync(MongoDbExtensions.CreateIndexes(), cancellationToken);
+    }
+
+    private static IMongoCollection<TenantDocument> ResolveCollection(Result<IMongoCollection<TenantDocument>> collection)
+    {
+        if (collection.IsSuccess)
         {
-            var message = collection.Errors.Count > 0
-                ? collection.Errors[0].Message
-                : "Failed to resolve the tenants collection.";
-            throw new InvalidOperationException(message);
+            return collection.Value;
         }
 
-        await collection.Value.Indexes.DropIndexesIfExistAsync(
-            MongoDbExtensions.LegacyIndexNames,
-            cancellationToken);
-        await collection.Value.Indexes.CreateManyAsync(MongoDbExtensions.CreateIndexes(), cancellationToken);
+        var message = collection.Errors.Count > 0
+            ? collection.Errors[0].Message
+            : "Failed to resolve the tenants collection.";
+        throw new InvalidOperationException(message);
     }
 
     public Task StopAsync(CancellationToken cancellationToken)

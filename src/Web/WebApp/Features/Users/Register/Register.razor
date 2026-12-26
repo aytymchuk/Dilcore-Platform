@@ -23,7 +23,7 @@
 
             <!-- Form Section -->
             <MudForm Model="@_model" @ref="@_form" Validation="@ValidateValue" @bind-IsValid="@_isFormValid" Disabled="@IsLoading">
-                <MudCardContent Class="px-0"> 
+                <MudCardContent Class="px-0">
                     <MudStack Spacing="3">
                         <MudTextField Label="Email Address"
                                     @bind-Value="_model.Email"
@@ -32,14 +32,14 @@
                                     Variant="Variant.Outlined"
                                     Margin="Margin.Dense"
                                     Required="true" />
-                        
+
                         <MudTextField Label="First Name"
                                     @bind-Value="_model.FirstName"
                                     For="@(() => _model.FirstName)"
                                     Variant="Variant.Outlined"
                                     Margin="Margin.Dense"
                                     Required="true" />
-                        
+
                         <MudTextField Label="Last Name"
                                     @bind-Value="_model.LastName"
                                     For="@(() => _model.LastName)"

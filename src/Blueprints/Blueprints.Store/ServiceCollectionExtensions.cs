@@ -1,3 +1,4 @@
+using AutoMapper;
 using Dilcore.Blueprints.Core.Abstractions;
 using Dilcore.Blueprints.Store.Repositories;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,10 +9,13 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddBlueprintsStore(this IServiceCollection services)
     {
-        services.AddAutoMapper(opts => opts.AddMaps(typeof(ServiceCollectionExtensions).Assembly));
+        services.AddAutoMapper(AddBlueprintsStoreMaps);
         services.AddSingleton<BlueprintsIndexInitializer>();
         services.AddScoped<IEntityDefinitionRepository, EntityDefinitionRepository>();
 
         return services;
     }
+
+    private static void AddBlueprintsStoreMaps(IMapperConfigurationExpression options) =>
+        options.AddMaps(typeof(ServiceCollectionExtensions).Assembly);
 }

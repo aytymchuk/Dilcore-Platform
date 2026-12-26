@@ -1,9 +1,4 @@
-using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.RemoveReference;
-using Dilcore.Results.Abstractions;
-using FluentAssertions;
-using FluentResults;
-using Moq;
 
 namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.RemoveReference;
 
@@ -26,30 +21,9 @@ public class RemoveEntityReferenceHandlerTests
     public async Task Handle_WhenGrainSucceeds_ShouldReturnSuccess()
     {
         var entityId = Guid.CreateVersion7();
-        var dto = new EntityDefinitionGrainDto
-        {
-            Id = entityId,
-            SchemaName = "myEntity",
-            DisplayName = "My Entity",
-            ETag = 1,
-            Fields = [],
-            References = [],
-            Tags = []
-        };
 
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(entityId))
-            .Returns(_grainMock.Object);
-
-        _grainMock
-            .Setup(x => x.RemoveReferenceAsync(It.Is<RemoveEntityReferenceGrainCommand>(c => c.SchemaName == "customer")))
-            .ReturnsAsync(EntityDefinitionGrainResult.Success(dto, new EntityReferenceGrainDto
-            {
-                SchemaName = "customer",
-                ReferenceType = "OneToOne",
-                RelatedEntityDefinitionId = Guid.CreateVersion7(),
-                RelatedEntitySchemaName = "customer"
-            }));
+        SetupGrain(entityId);
+        SetupSuccessfulRemove(entityId);
 
         var command = new RemoveEntityReferenceCommand(entityId, "customer");
 
@@ -62,30 +36,9 @@ public class RemoveEntityReferenceHandlerTests
     public async Task Handle_WhenGivenNonCanonicalSchema_ShouldNormalizeAndReturnSuccess()
     {
         var entityId = Guid.CreateVersion7();
-        var dto = new EntityDefinitionGrainDto
-        {
-            Id = entityId,
-            SchemaName = "myEntity",
-            DisplayName = "My Entity",
-            ETag = 1,
-            Fields = [],
-            References = [],
-            Tags = []
-        };
 
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(entityId))
-            .Returns(_grainMock.Object);
-
-        _grainMock
-            .Setup(x => x.RemoveReferenceAsync(It.Is<RemoveEntityReferenceGrainCommand>(c => c.SchemaName == "customer")))
-            .ReturnsAsync(EntityDefinitionGrainResult.Success(dto, new EntityReferenceGrainDto
-            {
-                SchemaName = "customer",
-                ReferenceType = "OneToOne",
-                RelatedEntityDefinitionId = Guid.CreateVersion7(),
-                RelatedEntitySchemaName = "customer"
-            }));
+        SetupGrain(entityId);
+        SetupSuccessfulRemove(entityId);
 
         var command = new RemoveEntityReferenceCommand(entityId, "Customer ");
 
@@ -102,22 +55,12 @@ public class RemoveEntityReferenceHandlerTests
     {
         var entityId = Guid.CreateVersion7();
 
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(entityId))
-            .Returns(_grainMock.Object);
+        SetupGrain(entityId);
+        SetupRemoveResult(EntityDefinitionGrainResult.NotFound("Reference does not exist."));
 
-        _grainMock
-            .Setup(x => x.RemoveReferenceAsync(It.IsAny<RemoveEntityReferenceGrainCommand>()))
-            .ReturnsAsync(EntityDefinitionGrainResult.NotFound("Reference does not exist."));
+        var result = await _sut.Handle(new RemoveEntityReferenceCommand(entityId, "customer"), CancellationToken.None);
 
-        var command = new RemoveEntityReferenceCommand(entityId, "customer");
-
-        var result = await _sut.Handle(command, CancellationToken.None);
-
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Should().BeOfType<NotFoundError>()
-            .Which.Message.Should().Contain("does not exist");
+        AssertFailedWith<NotFoundError>(result, "does not exist");
     }
 
     [Test]
@@ -125,22 +68,12 @@ public class RemoveEntityReferenceHandlerTests
     {
         var entityId = Guid.CreateVersion7();
 
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(entityId))
-            .Returns(_grainMock.Object);
+        SetupGrain(entityId);
+        SetupRemoveResult(EntityDefinitionGrainResult.Validation("Reverse reference removal failed."));
 
-        _grainMock
-            .Setup(x => x.RemoveReferenceAsync(It.IsAny<RemoveEntityReferenceGrainCommand>()))
-            .ReturnsAsync(EntityDefinitionGrainResult.Validation("Reverse reference removal failed."));
+        var result = await _sut.Handle(new RemoveEntityReferenceCommand(entityId, "customer"), CancellationToken.None);
 
-        var command = new RemoveEntityReferenceCommand(entityId, "customer");
-
-        var result = await _sut.Handle(command, CancellationToken.None);
-
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Should().BeOfType<ValidationError>()
-            .Which.Message.Should().Contain("Reverse reference removal failed");
+        AssertFailedWith<ValidationError>(result, "Reverse reference removal failed");
     }
 
     [Test]
@@ -148,26 +81,71 @@ public class RemoveEntityReferenceHandlerTests
     {
         var entityId = Guid.CreateVersion7();
 
+        SetupGrain(entityId);
+        SetupRemoveResult(new EntityDefinitionGrainResult
+        {
+            IsSuccess = false,
+            ErrorCode = "SOME_UNKNOWN_CODE",
+            ErrorMessage = "Unexpected failure."
+        });
+
+        var result = await _sut.Handle(new RemoveEntityReferenceCommand(entityId, "customer"), CancellationToken.None);
+
+        AssertFailedWith<UnexpectedError>(result, "Unexpected failure.");
+    }
+
+    private void SetupGrain(Guid entityId)
+    {
         _grainFactoryMock
             .Setup(x => x.GetGrain<IEntityDefinitionGrain>(entityId))
             .Returns(_grainMock.Object);
+    }
 
+    private void SetupSuccessfulRemove(Guid entityId)
+    {
+        _grainMock
+            .Setup(x => x.RemoveReferenceAsync(It.Is<RemoveEntityReferenceGrainCommand>(c => c.SchemaName == "customer")))
+            .ReturnsAsync(EntityDefinitionGrainResult.Success(CreateGrainDto(entityId), CreateRemovedReference()));
+    }
+
+    private void SetupRemoveResult(EntityDefinitionGrainResult result)
+    {
         _grainMock
             .Setup(x => x.RemoveReferenceAsync(It.IsAny<RemoveEntityReferenceGrainCommand>()))
-            .ReturnsAsync(new EntityDefinitionGrainResult
-            {
-                IsSuccess = false,
-                ErrorCode = "SOME_UNKNOWN_CODE",
-                ErrorMessage = "Unexpected failure."
-            });
+            .ReturnsAsync(result);
+    }
 
-        var command = new RemoveEntityReferenceCommand(entityId, "customer");
+    private static EntityDefinitionGrainDto CreateGrainDto(Guid entityId)
+    {
+        return new EntityDefinitionGrainDto
+        {
+            Id = entityId,
+            SchemaName = "myEntity",
+            DisplayName = "My Entity",
+            ETag = 1,
+            Fields = [],
+            References = [],
+            Tags = []
+        };
+    }
 
-        var result = await _sut.Handle(command, CancellationToken.None);
+    private static EntityReferenceGrainDto CreateRemovedReference()
+    {
+        return new EntityReferenceGrainDto
+        {
+            SchemaName = "customer",
+            ReferenceType = "OneToOne",
+            RelatedEntityDefinitionId = Guid.CreateVersion7(),
+            RelatedEntitySchemaName = "customer"
+        };
+    }
 
+    private static void AssertFailedWith<TError>(ResultBase result, string messageFragment)
+        where TError : IError
+    {
         result.IsFailed.Should().BeTrue();
         result.Errors.Should().ContainSingle()
-            .Which.Should().BeOfType<UnexpectedError>()
-            .Which.Message.Should().Contain("Unexpected failure.");
+            .Which.Should().BeOfType<TError>()
+            .Which.Message.Should().Contain(messageFragment);
     }
 }

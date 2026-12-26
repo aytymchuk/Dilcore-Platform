@@ -1,8 +1,7 @@
-using AutoMapper;
 using Dilcore.Identity.Core.Abstractions;
 using Dilcore.Identity.Domain;
+using FluentResults;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Orleans.Storage;
 
 namespace Dilcore.Identity.Actors.Storage;
@@ -31,31 +30,8 @@ public sealed class UserGrainStorage : IGrainStorage
         var identityId = grainId.Key.ToString()!;
         _logger.LogReadingUserState(identityId);
 
-        using var scope = _scopeFactory.CreateScope();
-        var userRepository = scope.ServiceProvider.GetRequiredService<IUserRepository>();
-
-        var result = await userRepository.GetByIdentityIdAsync(identityId);
-
-        if (result.IsFailed)
-        {
-            _logger.LogReadStateError(null, identityId);
-            throw new InvalidOperationException($"Failed to read state for user '{identityId}': {string.Join(", ", result.Errors.Select(e => e.Message))}");
-        }
-
-        if (result.Value is null)
-        {
-            _logger.LogUserNotFoundForRead(identityId);
-            grainState.State = Activator.CreateInstance<T>();
-            grainState.RecordExists = false;
-            grainState.ETag = null;
-            return;
-        }
-
-        grainState.State = _mapper.Map<T>(result.Value);
-        grainState.RecordExists = true;
-        grainState.ETag = result.Value.ETag.ToString();
-
-        _logger.LogUserStateLoaded(identityId);
+        var result = await LoadUserAsync(identityId);
+        ApplyReadResult(identityId, grainState, result);
     }
 
     public async Task WriteStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState)
@@ -63,31 +39,9 @@ public sealed class UserGrainStorage : IGrainStorage
         var identityId = grainId.Key.ToString()!;
         _logger.LogWritingUserState(identityId);
 
-        if (grainState.State is not UserState userState)
-        {
-            throw new InvalidOperationException($"Expected UserState but got {typeof(T).Name}");
-        }
-
-        // Map UserState to User domain entity
-        var user = _mapper.Map<User>(userState);
-
-        using var scope = _scopeFactory.CreateScope();
-        var userRepository = scope.ServiceProvider.GetRequiredService<IUserRepository>();
-
-        var result = await userRepository.StoreAsync(user);
-
-        if (result.IsFailed)
-        {
-            _logger.LogWriteStateError(null, identityId);
-            throw new InvalidOperationException($"Failed to write state for user '{identityId}': {string.Join(", ", result.Errors.Select(e => e.Message))}");
-        }
-
-        // Update grain state with the persisted entity to reflect any repository-side changes
-        grainState.State = _mapper.Map<T>(result.Value);
-        grainState.RecordExists = true;
-        grainState.ETag = result.Value.ETag.ToString();
-
-        _logger.LogUserStateWritten(identityId);
+        var userState = RequireUserState<T>(grainState);
+        var result = await StoreUserAsync(userState);
+        ApplyWriteResult(identityId, grainState, result);
     }
 
     public async Task ClearStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState)
@@ -95,41 +49,115 @@ public sealed class UserGrainStorage : IGrainStorage
         var identityId = grainId.Key.ToString()!;
         _logger.LogClearingUserState(identityId);
 
-        if (grainState.State is not UserState userState)
-        {
-            throw new InvalidOperationException($"Expected UserState but got {typeof(T).Name}");
-        }
-
+        var userState = RequireUserState<T>(grainState);
         if (string.IsNullOrEmpty(userState.IdentityId))
         {
             _logger.LogInvalidUserId(identityId);
             return;
         }
 
-        var eTag = long.TryParse(grainState.ETag, out var parsedETag) ? parsedETag : 0;
+        await DeleteUserStateAsync(identityId, grainState, userState);
+    }
 
+    private async Task<FluentResults.Result<User?>> LoadUserAsync(string identityId)
+    {
         using var scope = _scopeFactory.CreateScope();
         var userRepository = scope.ServiceProvider.GetRequiredService<IUserRepository>();
+        return await userRepository.GetByIdentityIdAsync(identityId);
+    }
 
+    private async Task<FluentResults.Result<User>> StoreUserAsync(UserState userState)
+    {
+        var user = _mapper.Map<User>(userState);
+        using var scope = _scopeFactory.CreateScope();
+        var userRepository = scope.ServiceProvider.GetRequiredService<IUserRepository>();
+        return await userRepository.StoreAsync(user);
+    }
+
+    private async Task DeleteUserStateAsync<T>(string identityId, IGrainState<T> grainState, UserState userState)
+    {
+        var eTag = long.TryParse(grainState.ETag, out var parsedETag) ? parsedETag : 0;
+        using var scope = _scopeFactory.CreateScope();
+        var userRepository = scope.ServiceProvider.GetRequiredService<IUserRepository>();
         var result = await userRepository.DeleteByIdentityIdAsync(userState.IdentityId, eTag);
+        ApplyClearResult(identityId, grainState, result);
+    }
 
-        if (result.IsFailed)
+    private void ApplyReadResult<T>(string identityId, IGrainState<T> grainState, FluentResults.Result<User?> result)
+    {
+        ThrowIfFailed(result, identityId, "read", _logger.LogReadStateError);
+
+        if (result.Value is null)
         {
-            _logger.LogClearStateError(null, identityId);
-            throw new InvalidOperationException($"Failed to clear state for user '{identityId}': {string.Join(", ", result.Errors.Select(e => e.Message))}");
+            SetMissingState(grainState);
+            _logger.LogUserNotFoundForRead(identityId);
+            return;
         }
 
-        if (result.Value)
-        {
-            grainState.State = Activator.CreateInstance<T>();
-            grainState.RecordExists = false;
-            grainState.ETag = null;
+        SetLoadedState(grainState, result.Value, result.Value.ETag);
+        _logger.LogUserStateLoaded(identityId);
+    }
 
-            _logger.LogUserStateCleared(identityId);
-        }
-        else
+    private void ApplyWriteResult<T>(string identityId, IGrainState<T> grainState, FluentResults.Result<User> result)
+    {
+        ThrowIfFailed(result, identityId, "write", _logger.LogWriteStateError);
+        SetLoadedState(grainState, result.Value, result.Value.ETag);
+        _logger.LogUserStateWritten(identityId);
+    }
+
+    private void ApplyClearResult<T>(string identityId, IGrainState<T> grainState, FluentResults.Result<bool> result)
+    {
+        ThrowIfFailed(result, identityId, "clear", _logger.LogClearStateError);
+
+        if (!result.Value)
         {
             _logger.LogUserStateClearSkipped(identityId, grainState.ETag);
+            return;
         }
+
+        SetMissingState(grainState);
+        _logger.LogUserStateCleared(identityId);
     }
+
+    private static UserState RequireUserState<T>(IGrainState<T> grainState)
+    {
+        if (grainState.State is UserState userState)
+        {
+            return userState;
+        }
+
+        throw new InvalidOperationException($"Expected UserState but got {typeof(T).Name}");
+    }
+
+    private void SetLoadedState<T>(IGrainState<T> grainState, User user, long eTag)
+    {
+        grainState.State = _mapper.Map<T>(user);
+        grainState.RecordExists = true;
+        grainState.ETag = eTag.ToString();
+    }
+
+    private static void SetMissingState<T>(IGrainState<T> grainState)
+    {
+        grainState.State = Activator.CreateInstance<T>();
+        grainState.RecordExists = false;
+        grainState.ETag = null;
+    }
+
+    private static void ThrowIfFailed(
+        FluentResults.ResultBase result,
+        string identityId,
+        string operation,
+        Action<Exception?, string> logError)
+    {
+        if (result.IsSuccess)
+        {
+            return;
+        }
+
+        logError(null, identityId);
+        throw new InvalidOperationException(
+            $"Failed to {operation} state for user '{identityId}': {string.Join(", ", result.Errors.Select(GetErrorMessage))}");
+    }
+
+    private static string GetErrorMessage(IError error) => error.Message;
 }

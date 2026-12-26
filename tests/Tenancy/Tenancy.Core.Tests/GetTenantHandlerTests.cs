@@ -1,11 +1,6 @@
-using AutoMapper;
 using Dilcore.MultiTenant.Abstractions;
-using Dilcore.Results.Abstractions;
-using Dilcore.Tenancy.Actors.Abstractions;
 using Dilcore.Tenancy.Core.Features.Get;
 using Microsoft.Extensions.Logging;
-using Moq;
-using Shouldly;
 
 namespace Dilcore.Tenancy.Core.Tests;
 
@@ -26,9 +21,9 @@ public class GetTenantHandlerTests
         _grainFactoryMock = new Mock<IGrainFactory>();
         _tenantContextMock = new Mock<ITenantContext>();
 
-        var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
-        
-        var config = new MapperConfiguration(cfg => cfg.AddMaps(typeof(TenantMappingProfile).Assembly), loggerFactory);
+        var loggerFactory = LoggerFactory.Create(AddConsoleLogging);
+
+        var config = new MapperConfiguration(AddTenantMaps, loggerFactory);
         _mapper = config.CreateMapper();
 
         _sut = new GetTenantHandler(_tenantContextMock.Object, _grainFactoryMock.Object, _mapper);
@@ -37,53 +32,43 @@ public class GetTenantHandlerTests
     [Test]
     public async Task Handle_ShouldReturnTenant_WhenFound()
     {
-        // Arrange
-        const string tenantName = "test-tenant";
-        const string displayName = "Test Tenant";
-        const string description = "A test tenant";
-        const string storageIdentifier = "storage-identifier";
-        var createdAt = DateTime.UtcNow;
+        SetupTenant("test-tenant", new TenantDto(
+            Guid.CreateVersion7(), "Test Tenant", "test-tenant", "A test tenant", "storage-identifier", true, DateTime.UtcNow, null));
 
-        _tenantContextMock.Setup(x => x.Name).Returns(tenantName);
+        var result = await _sut.Handle(new GetTenantQuery(), CancellationToken.None);
 
-        var expectedDto = new TenantDto(Guid.CreateVersion7(), displayName, tenantName, description, storageIdentifier, true, createdAt, null);
-        var tenantGrainMock = new Mock<ITenantGrain>();
-        tenantGrainMock.Setup(x => x.GetAsync()).ReturnsAsync(expectedDto);
-
-        _grainFactoryMock.Setup(x => x.GetGrain<ITenantGrain>(tenantName, null)).Returns(tenantGrainMock.Object);
-
-        var query = new GetTenantQuery();
-
-        // Act
-        var result = await _sut.Handle(query, CancellationToken.None);
-
-        // Assert
         var tenant = result.ShouldBeSuccessWithValue();
-        tenant.Name.ShouldBe(displayName);
-        tenant.SystemName.ShouldBe(tenantName);
+        tenant.Name.ShouldBe("Test Tenant");
+        tenant.SystemName.ShouldBe("test-tenant");
     }
 
     [Test]
     public async Task Handle_ShouldReturnFail_WhenTenantNotFound()
     {
-        // Arrange
-        const string tenantName = "nonexistent";
+        SetupTenant("nonexistent", null);
 
-        _tenantContextMock.Setup(x => x.Name).Returns(tenantName);
+        var result = await _sut.Handle(new GetTenantQuery(), CancellationToken.None);
 
-        var tenantGrainMock = new Mock<ITenantGrain>();
-        tenantGrainMock.Setup(x => x.GetAsync()).ReturnsAsync((TenantDto?)null);
-
-        _grainFactoryMock.Setup(x => x.GetGrain<ITenantGrain>(tenantName, null)).Returns(tenantGrainMock.Object);
-
-        var query = new GetTenantQuery();
-
-        // Act
-        var result = await _sut.Handle(query, CancellationToken.None);
-
-        // Assert
         result.ShouldBeFailed();
         result.Errors.ShouldContain(e => e is NotFoundError);
+    }
+
+    private void SetupTenant(string tenantName, TenantDto? tenant)
+    {
+        _tenantContextMock.Setup(x => x.Name).Returns(tenantName);
+        var tenantGrainMock = new Mock<ITenantGrain>();
+        tenantGrainMock.Setup(x => x.GetAsync()).ReturnsAsync(tenant);
+        _grainFactoryMock.Setup(x => x.GetGrain<ITenantGrain>(tenantName, null)).Returns(tenantGrainMock.Object);
+    }
+
+    private static void AddConsoleLogging(ILoggingBuilder builder)
+    {
+        builder.AddConsole();
+    }
+
+    private static void AddTenantMaps(IMapperConfigurationExpression configuration)
+    {
+        configuration.AddMaps(typeof(TenantMappingProfile).Assembly);
     }
 
     [Test]

@@ -1,7 +1,5 @@
-using Dilcore.FluentValidation.Extensions.MinimalApi;
 using Dilcore.Identity.Core;
 using Dilcore.Identity.Store;
-using Microsoft.AspNetCore.Builder;
 
 namespace Dilcore.Identity.WebApi;
 

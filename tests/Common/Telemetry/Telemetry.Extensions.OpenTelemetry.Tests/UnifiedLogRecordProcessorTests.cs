@@ -18,85 +18,121 @@ public class UnifiedLogRecordProcessorTests
     [Test]
     public void UnifiedLogRecordProcessor_ShouldEnrichLogs_WhenContextIsPresent()
     {
-        // Arrange
         var tenantContext = new TenantContext(Guid.CreateVersion7(), "test-tenant", "test-shard");
         var userContext = new UserContext("test-user", "test@test.com", "Test User", [], []);
 
         var unifiedProcessor = CreateLogProcessor(tenantContext, userContext);
         var logRecord = CreateLogRecord();
 
-        // Act
         unifiedProcessor.OnEnd(logRecord);
 
-        // Assert
-        var attributes = logRecord.Attributes!.ToDictionary(kv => kv.Key, kv => kv.Value);
-
-        attributes.ShouldContainKey(TenantConstants.TelemetryTagName);
-        attributes[TenantConstants.TelemetryTagName].ShouldBe("test-tenant");
-
-        attributes.ShouldContainKey("user.id");
-        attributes["user.id"].ShouldBe("test-user");
+        AssertEnrichedAttributes(logRecord);
     }
 
     [Test]
     public void UnifiedLogRecordProcessor_ShouldHandleMissingContext()
     {
-        // Arrange
         var unifiedProcessor = CreateLogProcessor(null, null);
         var logRecord = CreateLogRecord();
 
-        // Act
         unifiedProcessor.OnEnd(logRecord);
 
-        // Assert
         logRecord.Attributes!.ShouldNotContain(kv => kv.Key == TenantConstants.TelemetryTagName);
         logRecord.Attributes!.ShouldNotContain(kv => kv.Key == "user.id");
     }
 
-    private UnifiedLogRecordProcessor CreateLogProcessor(ITenantContext? tenantContext, IUserContext? userContext)
+    private static UnifiedLogRecordProcessor CreateLogProcessor(ITenantContext? tenantContext, IUserContext? userContext)
     {
-        // Tenant setup
-        var tenantResolverMock = new Mock<ITenantContextResolver>();
-        if (tenantContext != null)
-        {
-            tenantResolverMock.Setup(x => x.Resolve()).Returns(tenantContext);
-            ITenantContext? outContext = tenantContext;
-            tenantResolverMock.Setup(x => x.TryResolve(out outContext)).Returns(true);
-        }
-        else
-        {
-            tenantResolverMock.Setup(x => x.Resolve()).Throws<TenantNotResolvedException>();
-            ITenantContext? outContext = null;
-            tenantResolverMock.Setup(x => x.TryResolve(out outContext)).Returns(false);
-        }
-
-        // User setup
-        var userResolverMock = new Mock<IUserContextResolver>();
-        if (userContext != null)
-        {
-            IUserContext? outUserContext = userContext;
-            userResolverMock.Setup(x => x.TryResolve(out outUserContext)).Returns(true);
-        }
-        else
-        {
-            IUserContext? outUserContext = null;
-            userResolverMock.Setup(x => x.TryResolve(out outUserContext)).Returns(false);
-        }
-
-        var tenantProvider = new TenantAttributeProvider(tenantResolverMock.Object);
-        var userProvider = new UserAttributeProvider(userResolverMock.Object);
-
-        var serviceCollection = new ServiceCollection();
-        serviceCollection.AddSingleton<ITelemetryAttributeProvider>(tenantProvider);
-        serviceCollection.AddSingleton<ITelemetryAttributeProvider>(userProvider);
-        var serviceProvider = serviceCollection.BuildServiceProvider();
-
-
-        var attributeProviders = serviceProvider.GetServices<ITelemetryAttributeProvider>();
+        var tenantProvider = new TenantAttributeProvider(CreateTenantResolver(tenantContext).Object);
+        var userProvider = new UserAttributeProvider(CreateUserResolver(userContext).Object);
+        var attributeProviders = CreateAttributeProviders(tenantProvider, userProvider);
         return new UnifiedLogRecordProcessor(attributeProviders, Mock.Of<ILogger<UnifiedLogRecordProcessor>>());
     }
 
-    private LogRecord CreateLogRecord()
+    private static Mock<ITenantContextResolver> CreateTenantResolver(ITenantContext? tenantContext)
+    {
+        var tenantResolverMock = new Mock<ITenantContextResolver>();
+        if (tenantContext is null)
+        {
+            SetupMissingTenant(tenantResolverMock);
+            return tenantResolverMock;
+        }
+
+        SetupPresentTenant(tenantResolverMock, tenantContext);
+        return tenantResolverMock;
+    }
+
+    private static void SetupPresentTenant(Mock<ITenantContextResolver> tenantResolverMock, ITenantContext tenantContext)
+    {
+        tenantResolverMock.Setup(x => x.Resolve()).Returns(tenantContext);
+        ITenantContext? outContext = tenantContext;
+        tenantResolverMock.Setup(x => x.TryResolve(out outContext)).Returns(true);
+    }
+
+    private static void SetupMissingTenant(Mock<ITenantContextResolver> tenantResolverMock)
+    {
+        tenantResolverMock.Setup(x => x.Resolve()).Throws<TenantNotResolvedException>();
+        ITenantContext? outContext = null;
+        tenantResolverMock.Setup(x => x.TryResolve(out outContext)).Returns(false);
+    }
+
+    private static Mock<IUserContextResolver> CreateUserResolver(IUserContext? userContext)
+    {
+        var userResolverMock = new Mock<IUserContextResolver>();
+        if (userContext is null)
+        {
+            SetupMissingUser(userResolverMock);
+            return userResolverMock;
+        }
+
+        SetupPresentUser(userResolverMock, userContext);
+        return userResolverMock;
+    }
+
+    private static void SetupPresentUser(Mock<IUserContextResolver> userResolverMock, IUserContext userContext)
+    {
+        IUserContext? outUserContext = userContext;
+        userResolverMock.Setup(x => x.TryResolve(out outUserContext)).Returns(true);
+    }
+
+    private static void SetupMissingUser(Mock<IUserContextResolver> userResolverMock)
+    {
+        IUserContext? outUserContext = null;
+        userResolverMock.Setup(x => x.TryResolve(out outUserContext)).Returns(false);
+    }
+
+    private static IEnumerable<ITelemetryAttributeProvider> CreateAttributeProviders(
+        TenantAttributeProvider tenantProvider,
+        UserAttributeProvider userProvider)
+    {
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddSingleton<ITelemetryAttributeProvider>(tenantProvider);
+        serviceCollection.AddSingleton<ITelemetryAttributeProvider>(userProvider);
+        return serviceCollection.BuildServiceProvider().GetServices<ITelemetryAttributeProvider>();
+    }
+
+    private static Dictionary<string, object?> IndexAttributes(IEnumerable<KeyValuePair<string, object?>> attributes)
+    {
+        var indexed = new Dictionary<string, object?>();
+        foreach (var attribute in attributes)
+        {
+            indexed.Add(attribute.Key, attribute.Value);
+        }
+
+        return indexed;
+    }
+
+    private static void AssertEnrichedAttributes(LogRecord logRecord)
+    {
+        var attributes = IndexAttributes(logRecord.Attributes!);
+
+        attributes.ShouldContainKey(TenantConstants.TelemetryTagName);
+        attributes[TenantConstants.TelemetryTagName].ShouldBe("test-tenant");
+        attributes.ShouldContainKey("user.id");
+        attributes["user.id"].ShouldBe("test-user");
+    }
+
+    private static LogRecord CreateLogRecord()
     {
         try
         {

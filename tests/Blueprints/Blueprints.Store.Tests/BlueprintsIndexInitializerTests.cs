@@ -1,24 +1,20 @@
 using System.Net;
 using Dilcore.Blueprints.Store;
-using Dilcore.Blueprints.Store.Entities;
-using Dilcore.MongoDB.Abstractions;
 using Dilcore.MongoDB.Abstractions.Keys;
-using FluentAssertions;
-using FluentResults;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MongoDB.Driver.Core.Clusters;
 using MongoDB.Driver.Core.Connections;
 using MongoDB.Driver.Core.Servers;
-using Moq;
 
 namespace Dilcore.Blueprints.Store.Tests;
 
 [TestFixture]
 public class BlueprintsIndexInitializerTests
 {
+    private int _createManyCalls;
+    private List<string> _indexOrder = null!;
+
     [Test]
     public async Task EnsureAsync_SameStorageIdentifier_CreatesIndexesOnce()
     {
@@ -30,19 +26,7 @@ public class BlueprintsIndexInitializerTests
 
         first.IsSuccess.Should().BeTrue();
         second.IsSuccess.Should().BeTrue();
-        factory.Verify(
-            x => x.GetCollectionAsync<EntityDefinitionDocument>(
-                It.IsAny<MongoDocumentBindingKey>(),
-                It.IsAny<CancellationToken>()),
-            Times.Once);
-        indexes.Verify(
-            x => x.CreateManyAsync(
-                It.IsAny<IEnumerable<CreateIndexModel<EntityDefinitionDocument>>>(),
-                It.IsAny<CancellationToken>()),
-            Times.Once);
-        indexes.Verify(
-            x => x.DropOneAsync("schemaName_1", It.IsAny<CancellationToken>()),
-            Times.Once);
+        VerifyIndexWork(factory, indexes, Times.Once());
     }
 
     [Test]
@@ -56,19 +40,7 @@ public class BlueprintsIndexInitializerTests
 
         first.IsSuccess.Should().BeTrue();
         second.IsSuccess.Should().BeTrue();
-        factory.Verify(
-            x => x.GetCollectionAsync<EntityDefinitionDocument>(
-                It.IsAny<MongoDocumentBindingKey>(),
-                It.IsAny<CancellationToken>()),
-            Times.Exactly(2));
-        indexes.Verify(
-            x => x.CreateManyAsync(
-                It.IsAny<IEnumerable<CreateIndexModel<EntityDefinitionDocument>>>(),
-                It.IsAny<CancellationToken>()),
-            Times.Exactly(2));
-        indexes.Verify(
-            x => x.DropOneAsync("schemaName_1", It.IsAny<CancellationToken>()),
-            Times.Exactly(2));
+        VerifyIndexWork(factory, indexes, Times.Exactly(2));
     }
 
     [Test]
@@ -77,19 +49,8 @@ public class BlueprintsIndexInitializerTests
         var (factory, indexes) = CreateFactory();
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var calls = 0;
-
-        indexes
-            .Setup(x => x.CreateManyAsync(
-                It.IsAny<IEnumerable<CreateIndexModel<EntityDefinitionDocument>>>(),
-                It.IsAny<CancellationToken>()))
-            .Returns(async (IEnumerable<CreateIndexModel<EntityDefinitionDocument>> _, CancellationToken _) =>
-            {
-                Interlocked.Increment(ref calls);
-                started.TrySetResult();
-                await release.Task;
-                return ["entity_definitions_schema_name"];
-            });
+        _createManyCalls = 0;
+        SetupDelayedCreateMany(indexes, started, release, CountCreateManyCall);
 
         var sut = CreateInitializer();
         var first = sut.EnsureAsync("tenant-a", factory.Object, CancellationToken.None);
@@ -97,41 +58,25 @@ public class BlueprintsIndexInitializerTests
 
         await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
         release.TrySetResult();
-
         var results = await Task.WhenAll(first, second);
 
         results.Should().OnlyContain(result => result.IsSuccess);
-        calls.Should().Be(1);
+        _createManyCalls.Should().Be(1);
     }
 
     [Test]
     public async Task EnsureAsync_WhenCreationFails_RetriesOnNextCall()
     {
         var (factory, indexes) = CreateFactory();
-        indexes
-            .SetupSequence(x => x.CreateManyAsync(
-                It.IsAny<IEnumerable<CreateIndexModel<EntityDefinitionDocument>>>(),
-                It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new InvalidOperationException("index creation failed"))
-            .ReturnsAsync(["entity_definitions_schema_name"]);
-
+        SetupFailThenSucceed(indexes);
         var sut = CreateInitializer();
 
         var failed = await sut.EnsureAsync("tenant-a", factory.Object, CancellationToken.None);
         var retried = await sut.EnsureAsync("tenant-a", factory.Object, CancellationToken.None);
 
-        failed.IsFailed.Should().BeTrue();
-        failed.Errors.Should().ContainSingle()
-            .Which.Message.Should().Be("Failed to create Blueprints indexes.");
+        AssertCreationFailed(failed);
         retried.IsSuccess.Should().BeTrue();
-        indexes.Verify(
-            x => x.CreateManyAsync(
-                It.IsAny<IEnumerable<CreateIndexModel<EntityDefinitionDocument>>>(),
-                It.IsAny<CancellationToken>()),
-            Times.Exactly(2));
-        indexes.Verify(
-            x => x.DropOneAsync("schemaName_1", It.IsAny<CancellationToken>()),
-            Times.Exactly(2));
+        VerifyIndexWrites(indexes, Times.Exactly(2));
     }
 
     [Test]
@@ -139,30 +84,15 @@ public class BlueprintsIndexInitializerTests
     {
         var (factory, indexes) = CreateFactory();
         var exception = new InvalidOperationException("secret mongo failure");
-        indexes
-            .Setup(x => x.CreateManyAsync(
-                It.IsAny<IEnumerable<CreateIndexModel<EntityDefinitionDocument>>>(),
-                It.IsAny<CancellationToken>()))
-            .ThrowsAsync(exception);
-
-        var logger = new Mock<ILogger<BlueprintsIndexInitializer>>();
-        logger.Setup(x => x.IsEnabled(LogLevel.Error)).Returns(true);
+        SetupCreateManyFailure(indexes, exception);
+        var logger = CreateErrorLogger();
         var sut = new BlueprintsIndexInitializer(logger.Object);
 
         var result = await sut.EnsureAsync("tenant-a", factory.Object, CancellationToken.None);
 
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Message.Should().Be("Failed to create Blueprints indexes.");
+        AssertCreationFailed(result);
         result.Errors.Should().NotContain(error => error.Message.Contains("secret mongo failure"));
-        logger.Verify(
-            x => x.Log(
-                LogLevel.Error,
-                It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((state, _) => state.ToString()!.Contains("tenant-a")),
-                exception,
-                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
-            Times.Once);
+        VerifyErrorLogged(logger, exception);
     }
 
     [Test]
@@ -188,23 +118,43 @@ public class BlueprintsIndexInitializerTests
     public async Task EnsureAsync_DropsLegacySchemaNameIndexBeforeCreatingIndexes()
     {
         var (factory, indexes) = CreateFactory();
-        var order = new List<string>();
-        indexes
-            .Setup(x => x.DropOneAsync("schemaName_1", It.IsAny<CancellationToken>()))
-            .Callback(() => order.Add("drop"))
-            .Returns(Task.CompletedTask);
-        indexes
-            .Setup(x => x.CreateManyAsync(
-                It.IsAny<IEnumerable<CreateIndexModel<EntityDefinitionDocument>>>(),
-                It.IsAny<CancellationToken>()))
-            .Callback(() => order.Add("create"))
-            .ReturnsAsync(["entity_definitions_schema_name"]);
+        _indexOrder = [];
+        SetupIndexOrder(indexes);
 
         var sut = CreateInitializer();
         var result = await sut.EnsureAsync("tenant-a", factory.Object, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        order.Should().Equal("drop", "create");
+        _indexOrder.Should().Equal("drop", "create");
+    }
+
+    private void SetupIndexOrder(Mock<IMongoIndexManager<EntityDefinitionDocument>> indexes)
+    {
+        indexes
+            .Setup(x => x.DropOneAsync("schemaName_1", It.IsAny<CancellationToken>()))
+            .Callback(RecordDrop)
+            .Returns(Task.CompletedTask);
+        indexes
+            .Setup(x => x.CreateManyAsync(
+                It.IsAny<IEnumerable<CreateIndexModel<EntityDefinitionDocument>>>(),
+                It.IsAny<CancellationToken>()))
+            .Callback(RecordCreate)
+            .ReturnsAsync(["entity_definitions_schema_name"]);
+    }
+
+    private void RecordDrop()
+    {
+        _indexOrder.Add("drop");
+    }
+
+    private void RecordCreate()
+    {
+        _indexOrder.Add("create");
+    }
+
+    private void CountCreateManyCall()
+    {
+        Interlocked.Increment(ref _createManyCalls);
     }
 
     private static BlueprintsIndexInitializer CreateInitializer()
@@ -229,16 +179,7 @@ public class BlueprintsIndexInitializerTests
 
     private static (Mock<IMongoDbCollectionFactory> Factory, Mock<IMongoIndexManager<EntityDefinitionDocument>> Indexes) CreateFactory()
     {
-        var indexes = new Mock<IMongoIndexManager<EntityDefinitionDocument>>();
-        indexes
-            .Setup(x => x.CreateManyAsync(
-                It.IsAny<IEnumerable<CreateIndexModel<EntityDefinitionDocument>>>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(["entity_definitions_schema_name"]);
-        indexes
-            .Setup(x => x.DropOneAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
-
+        var indexes = CreateIndexesMock();
         var collection = new Mock<IMongoCollection<EntityDefinitionDocument>>();
         collection.SetupGet(x => x.Indexes).Returns(indexes.Object);
 
@@ -250,5 +191,114 @@ public class BlueprintsIndexInitializerTests
             .ReturnsAsync(Result.Ok(collection.Object));
 
         return (factory, indexes);
+    }
+
+    private static Mock<IMongoIndexManager<EntityDefinitionDocument>> CreateIndexesMock()
+    {
+        var indexes = new Mock<IMongoIndexManager<EntityDefinitionDocument>>();
+        indexes
+            .Setup(x => x.CreateManyAsync(
+                It.IsAny<IEnumerable<CreateIndexModel<EntityDefinitionDocument>>>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(["entity_definitions_schema_name"]);
+        indexes
+            .Setup(x => x.DropOneAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        return indexes;
+    }
+
+    private static void VerifyIndexWork(
+        Mock<IMongoDbCollectionFactory> factory,
+        Mock<IMongoIndexManager<EntityDefinitionDocument>> indexes,
+        Times times)
+    {
+        factory.Verify(
+            x => x.GetCollectionAsync<EntityDefinitionDocument>(
+                It.IsAny<MongoDocumentBindingKey>(),
+                It.IsAny<CancellationToken>()),
+            times);
+        VerifyIndexWrites(indexes, times);
+    }
+
+    private static void VerifyIndexWrites(
+        Mock<IMongoIndexManager<EntityDefinitionDocument>> indexes,
+        Times times)
+    {
+        indexes.Verify(
+            x => x.CreateManyAsync(
+                It.IsAny<IEnumerable<CreateIndexModel<EntityDefinitionDocument>>>(),
+                It.IsAny<CancellationToken>()),
+            times);
+        indexes.Verify(
+            x => x.DropOneAsync("schemaName_1", It.IsAny<CancellationToken>()),
+            times);
+    }
+
+    private static void SetupDelayedCreateMany(
+        Mock<IMongoIndexManager<EntityDefinitionDocument>> indexes,
+        TaskCompletionSource started,
+        TaskCompletionSource release,
+        Action onCall)
+    {
+        indexes
+            .Setup(x => x.CreateManyAsync(
+                It.IsAny<IEnumerable<CreateIndexModel<EntityDefinitionDocument>>>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(DelayCreateManyAsync);
+
+        async Task<IEnumerable<string>> DelayCreateManyAsync(IEnumerable<CreateIndexModel<EntityDefinitionDocument>> models, CancellationToken cancellationToken)
+        {
+            onCall();
+            started.TrySetResult();
+            await release.Task;
+            return ["entity_definitions_schema_name"];
+        }
+    }
+
+    private static void SetupFailThenSucceed(Mock<IMongoIndexManager<EntityDefinitionDocument>> indexes)
+    {
+        indexes
+            .SetupSequence(x => x.CreateManyAsync(
+                It.IsAny<IEnumerable<CreateIndexModel<EntityDefinitionDocument>>>(),
+                It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("index creation failed"))
+            .ReturnsAsync(["entity_definitions_schema_name"]);
+    }
+
+    private static void SetupCreateManyFailure(
+        Mock<IMongoIndexManager<EntityDefinitionDocument>> indexes,
+        Exception exception)
+    {
+        indexes
+            .Setup(x => x.CreateManyAsync(
+                It.IsAny<IEnumerable<CreateIndexModel<EntityDefinitionDocument>>>(),
+                It.IsAny<CancellationToken>()))
+            .ThrowsAsync(exception);
+    }
+
+    private static Mock<ILogger<BlueprintsIndexInitializer>> CreateErrorLogger()
+    {
+        var logger = new Mock<ILogger<BlueprintsIndexInitializer>>();
+        logger.Setup(x => x.IsEnabled(LogLevel.Error)).Returns(true);
+        return logger;
+    }
+
+    private static void AssertCreationFailed(Result result)
+    {
+        result.IsFailed.Should().BeTrue();
+        result.Errors.Should().ContainSingle()
+            .Which.Message.Should().Be("Failed to create Blueprints indexes.");
+    }
+
+    private static void VerifyErrorLogged(Mock<ILogger<BlueprintsIndexInitializer>> logger, Exception exception)
+    {
+        logger.Verify(
+            x => x.Log(
+                LogLevel.Error,
+                It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((state, _) => state.ToString()!.Contains("tenant-a")),
+                exception,
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Once);
     }
 }

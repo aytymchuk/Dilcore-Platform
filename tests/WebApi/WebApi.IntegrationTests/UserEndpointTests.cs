@@ -1,4 +1,5 @@
 using System.Net;
+using Dilcore.Identity.Contracts.Profile;
 using Dilcore.Identity.Contracts.Register;
 using Dilcore.WebApi.Client.Clients;
 using Dilcore.WebApi.IntegrationTests.Infrastructure;
@@ -17,7 +18,7 @@ public class UserEndpointTests : BaseIntegrationTest
     private string TenantId = null!;
 
     [SetUp]
-    public async Task SetUpClient()
+    public async Task SetUpClientAsync()
     {
         TenantId = $"test-tenant-{Guid.CreateVersion7():N}";
         await SeedTenantAsync(Factory, TenantId);
@@ -69,8 +70,10 @@ public class UserEndpointTests : BaseIntegrationTest
         await _identityClient.Client.RegisterUserAsync(request);
 
         // Act & Assert - second registration with same user ID should return Conflict
-        var exception = await Should.ThrowAsync<ApiException>(() => _identityClient.Client.RegisterUserAsync(request));
+        var exception = await Should.ThrowAsync<ApiException>(RegisterExistingUserAsync);
         exception.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+
+        Task<UserDto> RegisterExistingUserAsync() => _identityClient.Client.RegisterUserAsync(request);
     }
 
     [Test]
@@ -81,8 +84,10 @@ public class UserEndpointTests : BaseIntegrationTest
         var request = new RegisterUserDto("test@example.com", "Test", "User");
 
         // Act & Assert
-        var exception = await Should.ThrowAsync<ApiException>(() => _identityClient.Client.RegisterUserAsync(request));
+        var exception = await Should.ThrowAsync<ApiException>(RegisterUnauthorizedUserAsync);
         exception.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+
+        Task<UserDto> RegisterUnauthorizedUserAsync() => _identityClient.Client.RegisterUserAsync(request);
     }
 
     [Test]
@@ -98,8 +103,10 @@ public class UserEndpointTests : BaseIntegrationTest
         var secondRequest = new RegisterUserDto("TEST@EXAMPLE.COM", "Second", "User");
 
         // Act & Assert - should return Conflict due to case-insensitive email lookup
-        var exception = await Should.ThrowAsync<ApiException>(() => _identityClient.Client.RegisterUserAsync(secondRequest));
+        var exception = await Should.ThrowAsync<ApiException>(RegisterDifferentCaseEmailAsync);
         exception.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+
+        Task<UserDto> RegisterDifferentCaseEmailAsync() => _identityClient.Client.RegisterUserAsync(secondRequest);
     }
 
     [Test]
@@ -115,8 +122,10 @@ public class UserEndpointTests : BaseIntegrationTest
         var secondRequest = new RegisterUserDto("user@example.com", "Second", "User");
 
         // Act & Assert - should return Conflict due to case-insensitive email lookup
-        var exception = await Should.ThrowAsync<ApiException>(() => _identityClient.Client.RegisterUserAsync(secondRequest));
+        var exception = await Should.ThrowAsync<ApiException>(RegisterMixedCaseEmailAsync);
         exception.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+
+        Task<UserDto> RegisterMixedCaseEmailAsync() => _identityClient.Client.RegisterUserAsync(secondRequest);
     }
 
     [Test]
@@ -169,8 +178,10 @@ public class UserEndpointTests : BaseIntegrationTest
         Factory.FakeUser.UserId = $"nonexistent-{Guid.CreateVersion7():N}";
 
         // Act & Assert
-        var exception = await Should.ThrowAsync<ApiException>(() => _identityClient.Client.GetCurrentUserAsync());
+        var exception = await Should.ThrowAsync<ApiException>(GetMissingCurrentUserAsync);
         exception.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        Task<UserDto> GetMissingCurrentUserAsync() => _identityClient.Client.GetCurrentUserAsync();
     }
 
     [Test]
@@ -180,8 +191,10 @@ public class UserEndpointTests : BaseIntegrationTest
         Factory.FakeUser.IsAuthenticated = false;
 
         // Act & Assert
-        var exception = await Should.ThrowAsync<ApiException>(() => _identityClient.Client.GetCurrentUserAsync());
+        var exception = await Should.ThrowAsync<ApiException>(GetUnauthorizedCurrentUserAsync);
         exception.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+
+        Task<UserDto> GetUnauthorizedCurrentUserAsync() => _identityClient.Client.GetCurrentUserAsync();
     }
 
     #endregion

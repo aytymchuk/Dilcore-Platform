@@ -1,4 +1,3 @@
-using Dilcore.MultiTenant.Abstractions;
 using Dilcore.MultiTenant.Orleans.Extensions.Tests.TestGrains;
 using Orleans.TestingHost;
 using Shouldly;
@@ -38,24 +37,23 @@ public class TenantContextIntegrationTests
     [Test]
     public async Task Grain_ShouldReceiveTenantContext_WhenSetInRequestContext()
     {
-        // Arrange
-        var grainId = Guid.CreateVersion7().ToString();
-        var grain = Cluster.GrainFactory.GetGrain<ITenantTestGrain>(grainId);
-
+        var grain = CreateGrain();
         var tenantId = Guid.CreateVersion7();
-        // Set tenant context in RequestContext (simulating outgoing filter behavior)
         OrleansTenantContextAccessor.SetTenantContext(
             new TenantContext(tenantId, "test-tenant", "storage-123"));
 
-        // Act
         var tenantName = await grain.GetCurrentTenantNameAsync();
         var storageId = await grain.GetCurrentTenantStorageIdentifierAsync();
         var resolvedTenantId = await grain.GetCurrentTenantIdAsync();
 
-        // Assert
         tenantName.ShouldBe("test-tenant");
         storageId.ShouldBe("storage-123");
         resolvedTenantId.ShouldBe(tenantId);
+    }
+
+    private ITenantTestGrain CreateGrain()
+    {
+        return Cluster.GrainFactory.GetGrain<ITenantTestGrain>(Guid.CreateVersion7().ToString());
     }
 
     [Test]
@@ -97,25 +95,22 @@ public class TenantContextIntegrationTests
     [Test]
     public async Task TenantContext_ShouldIsolateAcrossDifferentCalls()
     {
-        // Arrange
-        var grainId = Guid.CreateVersion7().ToString();
-        var grain = Cluster.GrainFactory.GetGrain<ITenantTestGrain>(grainId);
+        var grain = CreateGrain();
 
-        // Act & Assert - First call with tenant A
-        OrleansTenantContextAccessor.SetTenantContext(
-            new TenantContext(Guid.CreateVersion7(), "tenant-a", "storage-a"));
-        var tenantNameA = await grain.GetCurrentTenantNameAsync();
-        tenantNameA.ShouldBe("tenant-a");
-
-        // Clear and set different tenant context
+        var tenantNameA = await ReadTenantNameAsync(grain, "tenant-a", "storage-a");
         RequestContext.Clear();
-        OrleansTenantContextAccessor.SetTenantContext(
-            new TenantContext(Guid.CreateVersion7(), "tenant-b", "storage-b"));
-        var tenantNameB = await grain.GetCurrentTenantNameAsync();
-        tenantNameB.ShouldBe("tenant-b");
+        var tenantNameB = await ReadTenantNameAsync(grain, "tenant-b", "storage-b");
 
-        // Verify tenant B is different from tenant A
+        tenantNameA.ShouldBe("tenant-a");
+        tenantNameB.ShouldBe("tenant-b");
         tenantNameB.ShouldNotBe(tenantNameA);
+    }
+
+    private static async Task<string?> ReadTenantNameAsync(ITenantTestGrain grain, string name, string storage)
+    {
+        OrleansTenantContextAccessor.SetTenantContext(
+            new TenantContext(Guid.CreateVersion7(), name, storage));
+        return await grain.GetCurrentTenantNameAsync();
     }
 
     [Test]

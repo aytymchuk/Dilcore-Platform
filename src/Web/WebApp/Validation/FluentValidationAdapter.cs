@@ -1,4 +1,5 @@
 using FluentValidation;
+using FluentValidation.Internal;
 
 namespace Dilcore.WebApp.Validation;
 
@@ -19,21 +20,21 @@ public class FluentValidationAdapter<T>
     /// Validates a specific property of the model.
     /// Matches MudBlazor's Func&lt;object, string, Task&lt;IEnumerable&lt;string&gt;&gt;&gt; signature.
     /// </summary>
-    public async Task<IEnumerable<string>> ValidateValue(object model, string propertyName)
+    public async Task<IEnumerable<string>> ValidateValueAsync(object model, string propertyName)
     {
         if (model is not T typedModel)
         {
             return [];
         }
 
-        var result = await _validator.ValidateAsync(ValidationContext<T>.CreateWithOptions(typedModel, x => x.IncludeProperties(propertyName)));
+        var result = await _validator.ValidateAsync(CreatePropertyContext(typedModel, propertyName));
 
         if (result.IsValid)
         {
             return [];
         }
 
-        return result.Errors.Select(e => e.ErrorMessage);
+        return result.Errors.Select(GetErrorMessage);
     }
 
     /// <summary>
@@ -44,4 +45,13 @@ public class FluentValidationAdapter<T>
         var result = await _validator.ValidateAsync(model);
         return result.IsValid;
     }
+
+    private static ValidationContext<T> CreatePropertyContext(T model, string propertyName)
+    {
+        return ValidationContext<T>.CreateWithOptions(model, IncludeProperty);
+
+        void IncludeProperty(ValidationStrategy<T> options) => options.IncludeProperties(propertyName);
+    }
+
+    private static string GetErrorMessage(FluentValidation.Results.ValidationFailure error) => error.ErrorMessage;
 }

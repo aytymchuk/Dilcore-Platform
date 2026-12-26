@@ -1,5 +1,3 @@
-using Microsoft.AspNetCore.OpenApi;
-
 namespace Dilcore.CorrelationId.Extensions.OpenApi;
 
 public static class CorrelationIdOpenApiExtensions

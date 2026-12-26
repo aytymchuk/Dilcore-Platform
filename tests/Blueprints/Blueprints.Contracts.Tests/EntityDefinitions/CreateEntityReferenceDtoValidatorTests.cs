@@ -1,6 +1,3 @@
-using Dilcore.Blueprints.Contracts.EntityDefinitions;
-using FluentValidation.TestHelper;
-
 namespace Dilcore.Blueprints.Contracts.Tests.EntityDefinitions;
 
 [TestFixture]

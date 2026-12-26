@@ -14,12 +14,12 @@
 }
 
 .initials-badge {
-    height: 48px; 
-    width: 48px; 
+    height: 48px;
+    width: 48px;
     background-color: var(--mud-palette-action-default-hover);
     border: 1px solid var(--mud-palette-lines-default);
-    font-size: 1.5rem; 
-    font-weight: 700; 
+    font-size: 1.5rem;
+    font-weight: 700;
     color: var(--mud-palette-primary);
 }
 
@@ -33,7 +33,7 @@
 }
 
 .role-chip {
-    color: var(--mud-palette-text-secondary); 
+    color: var(--mud-palette-text-secondary);
     background-color: var(--mud-palette-action-default-hover);
     border: 1px solid var(--mud-palette-lines-default);
 }

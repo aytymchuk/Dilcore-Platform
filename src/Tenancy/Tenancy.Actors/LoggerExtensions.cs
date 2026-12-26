@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Logging;
-
 namespace Dilcore.Tenancy.Actors;
 
 /// <summary>

@@ -1,4 +1,3 @@
-using Dilcore.CorrelationId.Abstractions;
 using Dilcore.Telemetry.Abstractions;
 
 namespace Dilcore.CorrelationId.Http.Extensions;

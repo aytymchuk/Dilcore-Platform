@@ -25,7 +25,7 @@ public sealed partial record Tenant : BaseDomain
                 throw new ArgumentException("System name must be in lower-kebab-case format.", nameof(value));
             }
 
-            var parts = KebabCasePartRegex().Matches(value).Select(m => m.Value).ToList();
+            var parts = KebabCasePartRegex().Matches(value).Select(GetMatchValue).ToList();
             if (parts.Count == 0 || string.Join("-", parts) != value)
             {
                 throw new ArgumentException("System name must be in lower-kebab-case format.", nameof(value));
@@ -62,11 +62,13 @@ public sealed partial record Tenant : BaseDomain
         }
 
         var parts = KebabCasePartRegex().Matches(input.ToLowerInvariant())
-            .Select(m => m.Value);
+            .Select(GetMatchValue);
 
         return string.Join("-", parts);
     }
-    
+
     [GeneratedRegex("[a-z0-9]+")]
     private static partial Regex KebabCasePartRegex();
+
+    private static string GetMatchValue(Match match) => match.Value;
 }

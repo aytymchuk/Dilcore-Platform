@@ -1,5 +1,5 @@
 using AutoMapper;
-using Dilcore.Blueprints.Actors.Abstractions;
+using AutoMapper.Configuration;
 using Dilcore.Blueprints.Domain.Entities;
 using Dilcore.Blueprints.Domain.Entities.Fields;
 
@@ -9,54 +9,76 @@ public class EntityDefinitionStateMappingProfile : Profile
 {
     public EntityDefinitionStateMappingProfile()
     {
+        ConfigureStateToDomain();
+        ConfigureDomainToState();
+        ConfigureFieldMaps();
+        ConfigureReferenceMaps();
+    }
+
+    private void ConfigureStateToDomain()
+    {
         CreateMap<EntityDefinitionState, EntityDefinition>()
-            .ForCtorParam("fields", opt => opt.MapFrom(src => MapFieldDtos(src.Fields)))
-            .ForCtorParam("references", opt => opt.MapFrom(src => MapReferenceDtos(src.References ?? new List<EntityReferenceGrainDto>())))
-            .ForMember(dest => dest.Metadata, opt => opt.MapFrom(src => new EntityMetadata { Tags = src.Tags.ToList() }))
-            .ForMember(dest => dest.Fields, opt => opt.Ignore());
+            .ForCtorParam("fields", MapFieldsFromState)
+            .ForCtorParam("references", MapReferencesFromState)
+            .ForMember(dest => dest.Metadata, MapMetadataFromState)
+            .ForMember(dest => dest.Fields, IgnoreMember);
+    }
 
+    private void ConfigureDomainToState()
+    {
         CreateMap<EntityDefinition, EntityDefinitionState>()
-            .ForMember(dest => dest.IsCreated, opt => opt.MapFrom(_ => true))
-            .ForMember(dest => dest.Fields, opt => opt.MapFrom(src => MapFields(src.Fields)))
-            .ForMember(dest => dest.References, opt => opt.MapFrom(src => MapReferences(src.References ?? new List<EntityReference>())))
-            .ForMember(dest => dest.Tags, opt => opt.MapFrom(src => src.Metadata.Tags.ToList()))
-            .ForMember(dest => dest.SchemaName, opt => opt.MapFrom(src => src.SchemaName));
+            .ForMember(dest => dest.IsCreated, MapIsCreated)
+            .ForMember(dest => dest.Fields, MapFieldsFromDomain)
+            .ForMember(dest => dest.References, MapReferencesFromDomain)
+            .ForMember(dest => dest.Tags, MapTagsFromDomain)
+            .ForMember(dest => dest.SchemaName, MapSchemaNameFromDomain);
+    }
 
+    private void ConfigureFieldMaps()
+    {
         CreateMap<FieldDefinitionGrainDto, FieldDefinition>()
-            .ConstructUsing(src => FieldDefinitionMapper.ToFieldDefinition(src))
-            .ForAllMembers(opt => opt.Ignore());
+            .ConstructUsing(ConstructFieldDefinition)
+            .ForAllMembers(IgnoreMember);
 
         CreateMap<FieldDefinition, FieldDefinitionGrainDto>()
-            .ForMember(dest => dest.Type, opt => opt.MapFrom(src => src.Type.ToString()))
-            .ForMember(dest => dest.Fields, opt => opt.MapFrom(new FieldDefinitionFieldsResolver()));
+            .ForMember(dest => dest.Type, MapFieldTypeName)
+            .ForMember(dest => dest.Fields, MapNestedFields);
+    }
 
+    private void ConfigureReferenceMaps()
+    {
         CreateMap<EntityReferenceGrainDto, EntityReference>()
-            .ForMember(dest => dest.ReferenceType, opt => opt.MapFrom(src =>
-                Enum.Parse<EntityReferenceType>(src.ReferenceType, ignoreCase: true)));
+            .ForMember(dest => dest.ReferenceType, MapReferenceTypeFromDto);
 
         CreateMap<EntityReference, EntityReferenceGrainDto>()
-            .ForMember(dest => dest.ReferenceType, opt => opt.MapFrom(src => src.ReferenceType.ToString()));
+            .ForMember(dest => dest.ReferenceType, MapReferenceTypeName);
     }
 
     private static List<EntityReference> MapReferenceDtos(List<EntityReferenceGrainDto> dtos) =>
-        dtos.Select(dto => new EntityReference
+        dtos.Select(ToEntityReference).ToList();
+
+    private static EntityReference ToEntityReference(EntityReferenceGrainDto dto) =>
+        new()
         {
             SchemaName = dto.SchemaName,
             ReferenceType = Enum.Parse<EntityReferenceType>(dto.ReferenceType, ignoreCase: true),
             RelatedEntityDefinitionId = dto.RelatedEntityDefinitionId,
             RelatedEntitySchemaName = dto.RelatedEntitySchemaName,
             ReverseSchemaName = dto.ReverseSchemaName
-        }).ToList();
+        };
 
     private static List<EntityReferenceGrainDto> MapReferences(IReadOnlyList<EntityReference> references) =>
-        references.Select(r => new EntityReferenceGrainDto
+        references.Select(ToReferenceDto).ToList();
+
+    private static EntityReferenceGrainDto ToReferenceDto(EntityReference reference) =>
+        new()
         {
-            SchemaName = r.SchemaName,
-            ReferenceType = r.ReferenceType.ToString(),
-            RelatedEntityDefinitionId = r.RelatedEntityDefinitionId,
-            RelatedEntitySchemaName = r.RelatedEntitySchemaName,
-            ReverseSchemaName = r.ReverseSchemaName
-        }).ToList();
+            SchemaName = reference.SchemaName,
+            ReferenceType = reference.ReferenceType.ToString(),
+            RelatedEntityDefinitionId = reference.RelatedEntityDefinitionId,
+            RelatedEntitySchemaName = reference.RelatedEntitySchemaName,
+            ReverseSchemaName = reference.ReverseSchemaName
+        };
 
     private static List<FieldDefinition> MapFieldDtos(List<FieldDefinitionGrainDto> dtos) =>
         dtos.Select(FieldDefinitionMapper.ToFieldDefinition).ToList();
@@ -74,20 +96,57 @@ public class EntityDefinitionStateMappingProfile : Profile
                 ? complex.Fields.Select(MapField).ToArray()
                 : null
         };
-}
 
-internal class FieldDefinitionFieldsResolver
-    : IValueResolver<FieldDefinition, FieldDefinitionGrainDto, FieldDefinitionGrainDto[]?>
-{
-    public FieldDefinitionGrainDto[]? Resolve(
-        FieldDefinition source, FieldDefinitionGrainDto destination,
-        FieldDefinitionGrainDto[]? destMember, ResolutionContext context)
-    {
-        if (source is not ComplexFieldDefinition complex)
-            return null;
+    private static void MapFieldsFromState(ICtorParamConfigurationExpression<EntityDefinitionState> opt) =>
+        opt.MapFrom(src => MapFieldDtos(src.Fields));
 
-        return complex.Fields
-            .Select(f => context.Mapper.Map<FieldDefinitionGrainDto>(f))
-            .ToArray();
-    }
+    private static void MapReferencesFromState(ICtorParamConfigurationExpression<EntityDefinitionState> opt) =>
+        opt.MapFrom(src => MapReferenceDtos(src.References ?? new List<EntityReferenceGrainDto>()));
+
+    private static void MapMetadataFromState(
+        IMemberConfigurationExpression<EntityDefinitionState, EntityDefinition, EntityMetadata> opt) =>
+        opt.MapFrom(src => new EntityMetadata { Tags = src.Tags.ToList() });
+
+    private static void MapIsCreated(
+        IMemberConfigurationExpression<EntityDefinition, EntityDefinitionState, bool> opt) =>
+        opt.MapFrom(_ => true);
+
+    private static void MapFieldsFromDomain(
+        IMemberConfigurationExpression<EntityDefinition, EntityDefinitionState, List<FieldDefinitionGrainDto>> opt) =>
+        opt.MapFrom(src => MapFields(src.Fields));
+
+    private static void MapReferencesFromDomain(
+        IMemberConfigurationExpression<EntityDefinition, EntityDefinitionState, List<EntityReferenceGrainDto>> opt) =>
+        opt.MapFrom(src => MapReferences(src.References ?? new List<EntityReference>()));
+
+    private static void MapTagsFromDomain(
+        IMemberConfigurationExpression<EntityDefinition, EntityDefinitionState, List<string>> opt) =>
+        opt.MapFrom(src => src.Metadata.Tags.ToList());
+
+    private static void MapSchemaNameFromDomain(
+        IMemberConfigurationExpression<EntityDefinition, EntityDefinitionState, string> opt) =>
+        opt.MapFrom(src => src.SchemaName);
+
+    private static void MapFieldTypeName(
+        IMemberConfigurationExpression<FieldDefinition, FieldDefinitionGrainDto, string> opt) =>
+        opt.MapFrom(src => src.Type.ToString());
+
+    private static void MapNestedFields(
+        IMemberConfigurationExpression<FieldDefinition, FieldDefinitionGrainDto, FieldDefinitionGrainDto[]?> opt) =>
+        opt.MapFrom(new FieldDefinitionFieldsResolver());
+
+    private static void MapReferenceTypeFromDto(
+        IMemberConfigurationExpression<EntityReferenceGrainDto, EntityReference, EntityReferenceType> opt) =>
+        opt.MapFrom(src => Enum.Parse<EntityReferenceType>(src.ReferenceType, ignoreCase: true));
+
+    private static void MapReferenceTypeName(
+        IMemberConfigurationExpression<EntityReference, EntityReferenceGrainDto, string> opt) =>
+        opt.MapFrom(src => src.ReferenceType.ToString());
+
+    private static void IgnoreMember<TSource, TDestination, TMember>(
+        IMemberConfigurationExpression<TSource, TDestination, TMember> opt) =>
+        opt.Ignore();
+
+    private static FieldDefinition ConstructFieldDefinition(FieldDefinitionGrainDto src, ResolutionContext _) =>
+        FieldDefinitionMapper.ToFieldDefinition(src);
 }

@@ -29,7 +29,7 @@ logger.LogConfigurationMissing(configName);
 
 Each project should have a `LoggerExtensions.cs` file containing all LoggerMessage extension methods.
 
-**Location**: 
+**Location**:
 - WebApi: `src/WebApi/Extensions/LoggerExtensions.cs`
 - MultiTenant: `src/Common/MultiTenant/MultiTenant.Http.Extensions/LoggerExtensions.cs`
 - Other projects: `<ProjectRoot>/LoggerExtensions.cs`

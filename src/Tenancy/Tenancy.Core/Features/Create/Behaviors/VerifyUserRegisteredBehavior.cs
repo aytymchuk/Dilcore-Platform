@@ -1,6 +1,5 @@
 using Dilcore.Authentication.Abstractions;
 using Dilcore.Identity.Actors.Abstractions;
-using Dilcore.Tenancy.Domain;
 using FluentResults;
 using MediatR;
 using Microsoft.Extensions.Logging;

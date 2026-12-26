@@ -1,11 +1,3 @@
-using Dilcore.MongoDB.Abstractions.Repositories;
-using Dilcore.Tenancy.Domain;
-using Dilcore.Tenancy.Store.Entities;
-using Dilcore.Tenancy.Store.Repositories;
-using FluentResults;
-using Microsoft.Extensions.Logging;
-using MongoDB.Driver;
-using Moq;
 using Shouldly;
 
 namespace Dilcore.Tenancy.Store.Tests;
@@ -28,29 +20,12 @@ public class TenantRepositoryTests
     [Test]
     public async Task StoreAsync_ShouldSucceed_WhenRepositorySucceeds()
     {
-        // Arrange
-        var tenant = new Tenant
-        {
-            Id = Guid.CreateVersion7(),
-            Name = "Test Tenant",
-            SystemName = "test-tenant",
-            StorageIdentifier = "storage-identifier",
-            CreatedById = "test-user"
-        };
+        var tenant = CreateTenant("Test Tenant", "test-tenant");
+        SetupStoreSuccess(tenant);
 
-        var tenantDoc = TenantDocument.FromDomain(tenant);
-        _genericRepositoryMock!.Setup(x => x.StoreAsync(It.IsAny<TenantDocument>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Ok(tenantDoc));
-
-        // Act
         var result = await _sut!.StoreAsync(tenant);
 
-        // Assert
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.Id.ShouldBe(tenant.Id);
-        result.Value.Name.ShouldBe(tenant.Name);
-        result.Value.SystemName.ShouldBe(tenant.SystemName);
-        _genericRepositoryMock.Verify(x => x.StoreAsync(It.Is<TenantDocument>(d => d.Id == tenant.Id), It.IsAny<CancellationToken>()), Times.Once);
+        AssertStoredTenant(result, tenant);
     }
 
     [Test]
@@ -73,8 +48,47 @@ public class TenantRepositoryTests
     [Test]
     public async Task GetBySystemNameAsync_ShouldReturnTenant_WhenFound()
     {
-        // Arrange
-        var systemName = "found-tenant";
+        const string systemName = "found-tenant";
+        SetupFoundTenant(systemName);
+
+        var result = await _sut!.GetBySystemNameAsync(systemName);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.ShouldNotBeNull();
+        result.Value!.SystemName.ShouldBe(systemName);
+    }
+
+    private static Tenant CreateTenant(string name, string systemName)
+    {
+        return new Tenant
+        {
+            Id = Guid.CreateVersion7(),
+            Name = name,
+            SystemName = systemName,
+            StorageIdentifier = "storage-identifier",
+            CreatedById = "test-user"
+        };
+    }
+
+    private void SetupStoreSuccess(Tenant tenant)
+    {
+        _genericRepositoryMock!.Setup(x => x.StoreAsync(It.IsAny<TenantDocument>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Ok(TenantDocument.FromDomain(tenant)));
+    }
+
+    private void AssertStoredTenant(FluentResults.Result<Tenant> result, Tenant tenant)
+    {
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Id.ShouldBe(tenant.Id);
+        result.Value.Name.ShouldBe(tenant.Name);
+        result.Value.SystemName.ShouldBe(tenant.SystemName);
+        _genericRepositoryMock!.Verify(
+            x => x.StoreAsync(It.Is<TenantDocument>(d => d.Id == tenant.Id), It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    private void SetupFoundTenant(string systemName)
+    {
         var tenantDoc = new TenantDocument
         {
             Id = Guid.CreateVersion7(),
@@ -84,17 +98,8 @@ public class TenantRepositoryTests
             CreatedById = "test-user",
             IsDeleted = false
         };
-
         _genericRepositoryMock!.Setup(x => x.GetAsync(It.IsAny<FilterDefinition<TenantDocument>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Ok(tenantDoc));
-
-        // Act
-        var result = await _sut!.GetBySystemNameAsync(systemName);
-
-        // Assert
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.ShouldNotBeNull();
-        result.Value!.SystemName.ShouldBe(systemName);
     }
 
     [Test]

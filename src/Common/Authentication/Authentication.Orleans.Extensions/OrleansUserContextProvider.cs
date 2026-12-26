@@ -1,5 +1,3 @@
-using Dilcore.Authentication.Abstractions;
-
 namespace Dilcore.Authentication.Orleans.Extensions;
 
 /// <summary>

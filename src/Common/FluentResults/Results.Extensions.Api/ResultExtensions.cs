@@ -45,53 +45,14 @@ public static class ResultExtensions
             return Microsoft.AspNetCore.Http.Results.Problem(statusCode: StatusCodes.Status500InternalServerError, title: "An unexpected error occurred.");
         }
 
+        return CreateProblemDetails(result);
+    }
+
+    private static IResult CreateProblemDetails(ResultBase result)
+    {
         var error = result.Errors.First(); // Use primary error for main status
-
-        // Default to 400 Bad Request
-        var statusCode = StatusCodes.Status400BadRequest;
-        var title = "Bad Request";
-        var (type, code) = error is AppError appError
-            ? (appError.Type, appError.Code)
-            : (ErrorType.Failure, ProblemDetailsConstants.UnexpectedError);
-
-        switch (type)
-        {
-            case ErrorType.Validation:
-                statusCode = StatusCodes.Status400BadRequest;
-                title = "Validation Error";
-                break;
-            case ErrorType.NotFound:
-                statusCode = StatusCodes.Status404NotFound;
-                title = "Resource Not Found";
-                break;
-            case ErrorType.Conflict:
-                statusCode = StatusCodes.Status409Conflict;
-                title = "Conflict";
-                break;
-            case ErrorType.Unauthorized:
-                statusCode = StatusCodes.Status401Unauthorized;
-                title = "Unauthorized";
-                break;
-            case ErrorType.Forbidden:
-                statusCode = StatusCodes.Status403Forbidden;
-                title = "Forbidden";
-                break;
-            case ErrorType.Unexpected:
-                statusCode = StatusCodes.Status500InternalServerError;
-                title = "Internal Server Error";
-                break;
-            case ErrorType.Failure:
-            default:
-                statusCode = StatusCodes.Status400BadRequest;
-                title = "Bad Request";
-                break;
-        }
-
-        var extensions = new Dictionary<string, object?>
-        {
-            { ProblemDetailsFields.ErrorCode, code },
-            { ProblemDetailsFields.Errors, result.Errors.Select(e => new { e.Message }).ToArray() }
-        };
+        var (statusCode, title, code) = ResolveProblemDetails(error);
+        var extensions = CreateProblemExtensions(result, code);
 
         return Microsoft.AspNetCore.Http.Results.Problem(
             statusCode: statusCode,
@@ -100,5 +61,40 @@ public static class ResultExtensions
             type: ProblemDetailsHelper.BuildTypeUri(code),
             extensions: extensions
         );
+    }
+
+    private static (int StatusCode, string Title, string Code) ResolveProblemDetails(IError error)
+    {
+        // Default to 400 Bad Request
+        var (type, code) = error is AppError appError
+            ? (appError.Type, appError.Code)
+            : (ErrorType.Failure, ProblemDetailsConstants.UnexpectedError);
+
+        var (statusCode, title) = MapErrorType(type);
+        return (statusCode, title, code);
+    }
+
+    private static (int StatusCode, string Title) MapErrorType(ErrorType type)
+    {
+        return type switch
+        {
+            ErrorType.Validation => (StatusCodes.Status400BadRequest, "Validation Error"),
+            ErrorType.NotFound => (StatusCodes.Status404NotFound, "Resource Not Found"),
+            ErrorType.Conflict => (StatusCodes.Status409Conflict, "Conflict"),
+            ErrorType.Unauthorized => (StatusCodes.Status401Unauthorized, "Unauthorized"),
+            ErrorType.Forbidden => (StatusCodes.Status403Forbidden, "Forbidden"),
+            ErrorType.Unexpected => (StatusCodes.Status500InternalServerError, "Internal Server Error"),
+            ErrorType.Failure => (StatusCodes.Status400BadRequest, "Bad Request"),
+            _ => (StatusCodes.Status400BadRequest, "Bad Request")
+        };
+    }
+
+    private static Dictionary<string, object?> CreateProblemExtensions(ResultBase result, string code)
+    {
+        return new Dictionary<string, object?>
+        {
+            { ProblemDetailsFields.ErrorCode, code },
+            { ProblemDetailsFields.Errors, result.Errors.Select(e => new { e.Message }).ToArray() }
+        };
     }
 }

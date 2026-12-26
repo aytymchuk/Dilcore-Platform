@@ -1,4 +1,3 @@
-using Dilcore.MultiTenant.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -19,11 +18,7 @@ public static class MultiTenantOrleansExtensions
     public static ISiloBuilder AddOrleansTenantContext(this ISiloBuilder builder)
     {
         // Register the Orleans tenant context provider
-        builder.ConfigureServices(services =>
-        {
-            // Register tenant context provider (singleton, higher priority than HTTP provider)
-            services.AddTenantContextProvider<OrleansTenantContextProvider>();
-        });
+        builder.ConfigureServices(RegisterOrleansTenantContext);
 
         // Register incoming grain call filter to extract tenant context
         builder.AddIncomingGrainCallFilter<TenantIncomingGrainCallFilter>();
@@ -32,6 +27,11 @@ public static class MultiTenantOrleansExtensions
         builder.AddOutgoingGrainCallFilter<TenantOutgoingGrainCallFilter>();
 
         return builder;
+    }
+
+    private static void RegisterOrleansTenantContext(IServiceCollection services)
+    {
+        services.AddTenantContextProvider<OrleansTenantContextProvider>();
     }
 
     /// <summary>
