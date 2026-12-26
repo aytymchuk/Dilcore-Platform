@@ -2,7 +2,9 @@
 
 ASP.NET Core backend for frontend that will serve the React app in `WebApp.Spa`, replacing the Blazor `WebApp`. The browser talks only to this host.
 
-Today it exposes `/health` and, in Development, forwards every other request to the Vite dev server. Sign-in, the Platform API proxy, and hosting of the built React files are not implemented yet.
+It exposes `/health`. In Development it forwards every other request to the Vite dev server. Elsewhere it serves the built React files from `wwwroot`, returns `index.html` for app routes, answers 404 under `/api` and `/bff`, and sends a content security policy and other security headers. Sign-in and the Platform API proxy are not implemented yet.
+
+`Dockerfile` builds the React app and this host into one image, from the repository root. `Dockerfile.dockerignore` lists what the build can see. `tools/docker-smoke.cjs` checks the running container and the image. `tests/Web/WebApp.Bff.Tests` covers health, forwarding, hosting and headers.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

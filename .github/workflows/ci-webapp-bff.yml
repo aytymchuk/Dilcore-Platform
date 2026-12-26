@@ -39,3 +39,48 @@ jobs:
 
       - name: ✅ Check
         run: make check
+
+  container:
+    name: Container Smoke Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@v7
+
+      # Exports the HTTPS certificate that the local container uses.
+      - name: 🔧 Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: 🔧 Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: src/Web/WebApp.Spa/.nvmrc
+          cache: npm
+          cache-dependency-path: src/Web/WebApp.Spa/package-lock.json
+
+      - name: 🌐 Install Chromium
+        working-directory: src/Web/WebApp.Spa
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: 🐳 Build image
+        run: make docker-build
+
+      - name: 🚀 Run container
+        run: |
+          cp .env.example .env
+          make docker-run
+
+      - name: 💨 Smoke test
+        run: make docker-smoke
+
+      - name: 📜 Container logs
+        if: failure()
+        run: make docker-logs
+
+      - name: 🧹 Stop container
+        if: always()
+        run: make docker-stop || true

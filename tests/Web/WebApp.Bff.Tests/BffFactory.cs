@@ -10,17 +10,30 @@ internal sealed class BffFactory : WebApplicationFactory<Program>
 
     private readonly string _environment;
     private readonly string _devServerUrl;
+    private readonly string? _webRoot;
 
-    public BffFactory(string environment, string devServerUrl)
+    public BffFactory(string environment, string devServerUrl, string? webRoot = null)
     {
         _environment = environment;
         _devServerUrl = devServerUrl;
+        _webRoot = webRoot;
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(_environment);
         builder.ConfigureAppConfiguration(AddDevServerUrl);
+        UseWebRoot(builder);
+    }
+
+    private void UseWebRoot(IWebHostBuilder builder)
+    {
+        if (_webRoot is null)
+        {
+            return;
+        }
+
+        builder.UseWebRoot(_webRoot);
     }
 
     private void AddDevServerUrl(IConfigurationBuilder configuration)
