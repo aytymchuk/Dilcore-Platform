@@ -1,0 +1,329 @@
+# Dilcore — DESIGN.md
+
+> A calm, clean workspace for people who are not technical. An AI assistant sits beside the work, shows what it would change, and waits.
+
+**Themes:** light and dark
+**Density:** compact
+**Status:** proposed design. The React and Blazor apps do not implement all of it yet.
+
+## Rules for the design agent
+
+Follow these before anything else in this file. If a request conflicts with a MUST rule, say which rule and ask before going on.
+
+### AI behavior (never break)
+
+1. The assistant MUST NOT change anything without approval. Only the confirm button on a proposal starts an action. Typing "yes", pressing Enter, waiting or closing a panel is not approval.
+2. The assistant MUST NOT assume. A missing detail becomes a question with choices, none preselected, plus a way to type another answer.
+3. Confirm MUST stay disabled until every question is answered.
+4. A proposal MUST preview the exact result: what is added, changed or removed, and how many records are affected.
+5. One approval covers one proposal as shown. If it or its data changes, ask again.
+6. A suggested value MUST stay marked "Suggested" until the person chooses it.
+7. After an action, MUST show a receipt with Undo, or say what did and did not change.
+8. Removal MUST use the danger button naming what is lost. If it cannot be undone, also require a tick box.
+
+### Simplicity
+
+9. Design for a person who does not know what a database is.
+10. MUST NOT show diagrams, graphs of relationships, code, identifiers or schema names.
+11. At most two panels side by side. Avoid two columns inside a panel.
+12. One level of boxes. A card never holds a card.
+13. One filled button per view: the next thing the person should do.
+14. Design the phone layout for every screen, not only the desktop one.
+
+### Working method
+
+15. Use only the tokens below. MUST NOT add or change a color without asking.
+16. Reuse a listed component before making a new one. Ask before adding one.
+17. Ask when a requirement or a business meaning is unclear.
+18. Use sample data that is clearly made up.
+19. Show every state a screen needs: empty, loading, error, waiting for approval and done.
+20. When writing code, follow the repository's `.rules/` files.
+
+## Colors
+
+The palette comes from `FutureSlateTheme.cs` and the React app. Tokens marked "Proposed addition" add readable shades.
+
+| Token | Light | Dark | Role |
+|---|---|---|---|
+| `--background` | `#ffffff` | `#09090b` | Page and input background. |
+| `--foreground` | `#0f172a` | `#fafafa` | Main text on background, card, accent and primary-soft. |
+| `--card` | `#f9fafb` | `#18181b` | Top bar, assistant panel and other raised surfaces. |
+| `--popover` | `#f9fafb` | `#18181b` | Menus and toasts. |
+| `--muted-foreground` | `#64748b` | `#a1a1aa` | Secondary text on background and card. Too light for primary-soft in the light theme. |
+| `--border` | `#e4e4e7` | `#27272a` | Divider lines and panel edges. Also the source input border, which is below 3:1, so every input needs a visible label. |
+| `--input` | `#e4e4e7` | `#27272a` | Input borders. Below 3:1 in the source, kept as is. |
+| `--accent` | `#e4e4e7` | `#27272a` | Hover, disabled fill and the person's chat message. |
+| `--primary` | `#5e6ad2` | `#5e6ad2` | The one filled button in a view, the focus ring and the edge of a waiting proposal. |
+| `--primary-foreground` | `#ffffff` | `#ffffff` | Text on primary. |
+| `--primary-text` | `#4f5ac4` | `#9aa2ec` | Proposed addition. Links, text buttons and status text on background, card and primary-soft. |
+| `--primary-edge` | `#4f5ac4` | `#4f5ac4` | The 1px edge of the filled button. |
+| `--primary-soft` | `#eef0fc` | `#1c1e3a` | Proposed addition. Highlight behind whatever is waiting for the person. |
+| `--secondary` | `#414141` | `#414141` | From the source. Not used by the new components. |
+| `--secondary-foreground` | `#ffffff` | `#ffffff` | Text on secondary. |
+| `--success` | `#10b981` | `#10b981` | Status dots and icons only, with a word. Too light for text in the light theme. |
+| `--success-text` | `#047857` | `#34d399` | Proposed addition. Success text on background and card. |
+| `--warning` | `#f59e0b` | `#f59e0b` | Status dots and icons only, with a word. Too light for text in the light theme. |
+| `--warning-text` | `#b45309` | `#fbbf24` | Proposed addition. Warning text on background and card. |
+| `--destructive` | `#ef4444` | `#ef4444` | Danger dots and icons, with a word. |
+| `--destructive-fill` | `#dc2626` | `#dc2626` | Proposed addition. Delete button fill, with primary-foreground text. |
+| `--destructive-text` | `#b91c1c` | `#f87171` | Proposed addition. Error text on background and card. |
+| `--info` | `#3b82f6` | `#3b82f6` | Information icons. |
+
+- Text needs at least 4.5:1 contrast. Use the `-text` tokens for colored words.
+- On `primary-soft`, write in `foreground` or `primary-text`, not `muted-foreground`.
+- `input` and `border` are faint. Every input MUST have a visible label.
+- Never rely on color alone. Pair it with a word or a symbol.
+
+## Typography
+
+One family: **Inter** (`--font-sans`). Buttons, tags and navigation items are tracked at 0.025em. Use sentence case everywhere. No monospace and no all-capitals labels.
+
+| Style | Size | Line height | Weight | Use |
+|---|---|---|---|---|
+| `page-title` | 24px | 32px | 600 | One per page. |
+| `section` | 18px | 26px | 600 | Section headings. |
+| `card-title` | 16px | 24px | 600 | Panel and card headings. |
+| `body` | 14px | 20px | 400 | Default text. |
+| `label` | 14px | 20px | 500 | Field labels and buttons. |
+| `small` | 13px | 18px | 400 | A row's second line, statuses. |
+| `caption` | 12px | 16px | 400 | Smallest text allowed. |
+| `input-mobile` | 16px | 24px | 400 | Inputs below 768px, so iOS does not zoom. |
+
+## Spacing, shapes and sizes
+
+Base unit 4px.
+
+| Token | Value | Use |
+|---|---|---|
+| `--space-1` | 4px | Between a label and its input. |
+| `--space-2` | 8px | Between buttons. |
+| `--space-3` | 12px | Inside rows and cards. |
+| `--space-4` | 16px | Inside panels. |
+| `--space-5` | 24px | Between sections. |
+| `--space-6` | 32px | Page margins on large screens. |
+| `--radius-sm` | 2px | Tags and navigation items. |
+| `--radius-md` | 6px | Buttons, inputs, cards and panels. |
+| `--radius-lg` | 10px | Chat messages and the phone sheet. |
+| `--control-height` | 36px | Buttons and inputs. |
+| `--control-height-touch` | 44px | Buttons and inputs below 768px. |
+| `--assistant-width` | 360px | The assistant panel. |
+| `--page-max-width` | 1280px | Widest page. |
+
+No pill shapes. Circles are only for status dots and illustration backgrounds.
+
+## Surfaces and elevation
+
+| Level | Token | Use |
+|---|---|---|
+| 0 | `background` | Page, work area, inputs, cards |
+| 1 | `card` | Top bar, assistant panel, card header strip, table header |
+| 2 | `primary-soft` | Whatever is waiting for the person |
+
+Separate things with 1px `border` lines. No drop shadows. In the dark theme, cards and panels add `edge-highlight`. The only dimming is the backdrop behind the phone sheet.
+
+## Layout
+
+- Top bar for navigation, so it never becomes a third column.
+- Below it: the work (flexible) and the assistant (`assistant-width`).
+- Page width at most `page-max-width`.
+
+### Below 768px
+
+- One column. Navigation moves to a bottom bar.
+- The assistant opens as a bottom sheet from an always visible "Ask assistant" bar. With a proposal pending it reads "1 change waiting for you".
+- Tables become rows: the name, then up to two details.
+- Controls are `control-height-touch` high and inputs use `input-mobile`.
+- The main button is full width.
+
+## Components
+
+| Component | Specification |
+|---|---|
+| Filled button | `primary` fill, 1px `primary-edge`, `primary-foreground` text, `radius-md`, `control-height`, 16px side padding, `label` style. |
+| Outlined button | `background` fill, 1px `border`; the border darkens to `muted-foreground` on hover. |
+| Text button | No border or fill, `primary-text`. For minor actions. |
+| Danger button | `destructive-fill`, 1px `destructive-text` edge, `primary-foreground` text. |
+| Disabled button | `accent` fill, `muted-foreground` text. |
+| Choice button | Outlined; when chosen, `primary-soft` fill and `primary` border. |
+| Form field | `label` above, one short hint below, `input` border, `radius-md`. Errors say how to fix the problem. |
+| Card | 1px `border`, `radius-md`, `space-3` padding, `edge-highlight`. |
+| Status header | A strip on `card` at the top of a card: an 8px dot and words. |
+| List row | Name, one line of detail, one action, divided by `border` lines. |
+| Data table | At most five columns, header on `card`. Highlight rows a proposal would change. |
+| Tag | 12px, weight 500, `radius-sm`, 4px by 8px padding, 1px border. One word or two. Never a button. |
+| Navigation | Items with `radius-sm`; the current one has `background` fill, `border` and `primary-text`. |
+| Assistant panel | On `card`: header, conversation, one input. Sending a message never changes data. |
+| Question card | A card with `primary` border: status, question, choice buttons, "Something else" input, Cancel. |
+| Proposal card | A card with `primary` border: status, summary, preview on `primary-soft`, confirm, Edit, Discard. |
+| Receipt | A card: outcome status, one sentence, Undo or Try again. |
+| Empty state | One illustration, one sentence, one button. |
+
+### Proposal states
+
+| State | Status text | Actions |
+|---|---|---|
+| Needs details | I need one answer first | Answer choices, Cancel |
+| Ready | Nothing has changed yet | Confirm, Edit, Discard |
+| Out of date | This changed since I suggested it | Review again, Discard |
+| Applying | Saving | None |
+| Done | Saved | Undo |
+| Failed | Not saved | Try again, Discard |
+
+## Content
+
+- Short sentences. "You" is the person, "I" is the assistant.
+- Name the action and its size: "Add 2 fields", "Delete 12 customers". Never "OK", "Yes" or "Apply".
+- Say relationships as sentences: "Each order belongs to one customer."
+- Field types: Text, Number, Money, Date, Yes or no, Choice, Link.
+- Proposed screen words, not yet in the glossary: Workspace (tenant), Record type (entity definition), Link (relationship), Data setup (Blueprints). Never show schema names.
+
+## Assets
+
+- **Logo:** a proposal, in [assets/Logos](assets/Logos/README.md). Agree it before using it in a product.
+- **Icons:** Lucide, in [assets/Icons](assets/Icons/README.md). `lucide-react` in code. Always beside a word.
+- **Illustrations:** one per empty or error state, in [assets/Illustrations](assets/Illustrations/README.md).
+- No stock photos, 3D renders or decorative gradients.
+
+## Do and don't
+
+| Do | Don't |
+|---|---|
+| Show a preview before any change | Apply a change and offer to reverse it instead |
+| Ask one short question with choices | Guess a default |
+| Keep one filled button in view | Compete for attention with several |
+| Use rows and lines | Nest cards or boxes |
+| Write "Each order belongs to one customer" | Draw boxes joined by lines |
+| Keep gaps small and even | Use large marketing-style spacing |
+
+## Agent prompt guide
+
+Use these as starting prompts.
+
+1. **Data setup screen:** "A record type called Customer as a list of field rows, with an 'Add field' outlined button and the assistant panel at the right. The assistant shows a question card with no choice selected."
+2. **Data screen:** "A customer table with search. The assistant shows a proposal to update two customers, both rows highlighted on primary-soft, and an 'Update 2 customers' button."
+3. **Phone:** "The same screen at 390px: rows instead of a table, the assistant as a bottom sheet, and a bottom navigation bar."
+
+Before delivering, check:
+
+- [ ] Nothing happens without a confirm button.
+- [ ] No choice or value is preselected by the assistant.
+- [ ] One filled button, at most two panels, no nested cards, no diagrams.
+- [ ] Works at 390px and in both themes.
+- [ ] Only listed tokens and components.
+
+## Quick start
+
+### CSS custom properties
+
+```css
+:root {
+  --background: #ffffff;
+  --foreground: #0f172a;
+  --card: #f9fafb;
+  --popover: #f9fafb;
+  --muted-foreground: #64748b;
+  --border: #e4e4e7;
+  --input: #e4e4e7;
+  --accent: #e4e4e7;
+  --primary: #5e6ad2;
+  --primary-foreground: #ffffff;
+  --primary-text: #4f5ac4;
+  --primary-edge: #4f5ac4;
+  --primary-soft: #eef0fc;
+  --secondary: #414141;
+  --secondary-foreground: #ffffff;
+  --success: #10b981;
+  --success-text: #047857;
+  --warning: #f59e0b;
+  --warning-text: #b45309;
+  --destructive: #ef4444;
+  --destructive-fill: #dc2626;
+  --destructive-text: #b91c1c;
+  --info: #3b82f6;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --radius-sm: 2px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --control-height: 36px;
+  --control-height-touch: 44px;
+  --assistant-width: 360px;
+  --page-max-width: 1280px;
+  --edge-highlight: none;
+  --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #09090b;
+  --foreground: #fafafa;
+  --card: #18181b;
+  --popover: #18181b;
+  --muted-foreground: #a1a1aa;
+  --border: #27272a;
+  --input: #27272a;
+  --accent: #27272a;
+  --primary: #5e6ad2;
+  --primary-foreground: #ffffff;
+  --primary-text: #9aa2ec;
+  --primary-edge: #4f5ac4;
+  --primary-soft: #1c1e3a;
+  --secondary: #414141;
+  --secondary-foreground: #ffffff;
+  --success: #10b981;
+  --success-text: #34d399;
+  --warning: #f59e0b;
+  --warning-text: #fbbf24;
+  --destructive: #ef4444;
+  --destructive-fill: #dc2626;
+  --destructive-text: #f87171;
+  --info: #3b82f6;
+  --edge-highlight: rgba(255, 255, 255, 0.06) 0px 1px 0px 0px inset;
+  color-scheme: dark;
+}
+```
+
+### Tailwind v4
+
+```css
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-popover: var(--popover);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-accent: var(--accent);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-text: var(--primary-text);
+  --color-primary-edge: var(--primary-edge);
+  --color-primary-soft: var(--primary-soft);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-success: var(--success);
+  --color-success-text: var(--success-text);
+  --color-warning: var(--warning);
+  --color-warning-text: var(--warning-text);
+  --color-destructive: var(--destructive);
+  --color-destructive-fill: var(--destructive-fill);
+  --color-destructive-text: var(--destructive-text);
+  --color-info: var(--info);
+
+  --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
+  --radius-sm: 2px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --shadow-edge: var(--edge-highlight);
+}
+```
+
+## Source
+
+Structure and component shapes take their inspiration from the [Depot style reference](https://styles.refero.design/style/f4636c5b-1342-48b2-b9b1-a82e2182440e). Its colors, fonts, dark-only theme and wide spacing are not used.
