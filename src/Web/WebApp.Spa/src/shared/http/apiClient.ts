@@ -1,0 +1,104 @@
+import type { z } from 'zod'
+
+import { ErrorCodes, failure, type Result, success } from '@/shared/result/result'
+
+import { problemErrors } from './problemDetails'
+
+export type ApiClientOptions = {
+  fetch: typeof fetch
+  getTenant: () => string | undefined
+}
+
+export type ApiClient = {
+  get<T>(path: string, schema: z.ZodType<T>, signal?: AbortSignal): Promise<Result<T>>
+  post<T>(
+    path: string,
+    body: unknown,
+    schema: z.ZodType<T>,
+    signal?: AbortSignal,
+  ): Promise<Result<T>>
+}
+
+const basePath = '/api'
+
+function requestHeaders(tenant: string | undefined, hasBody: boolean) {
+  // The BFF rejects API requests without this header, which other sites cannot send.
+  const headers = new Headers({ Accept: 'application/json', 'X-CSRF': '1' })
+
+  if (tenant) {
+    headers.set('x-tenant', tenant)
+  }
+
+  if (hasBody) {
+    headers.set('Content-Type', 'application/json')
+  }
+
+  return headers
+}
+
+// An empty body reads as undefined, and anything that is not JSON as null.
+async function readBody(response: Response): Promise<unknown> {
+  const text = await response.text()
+
+  if (!text) {
+    return undefined
+  }
+
+  if (!response.headers.get('Content-Type')?.includes('json')) {
+    return null
+  }
+
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+async function toResult<T>(response: Response, schema: z.ZodType<T>): Promise<Result<T>> {
+  const body = await readBody(response)
+
+  if (!response.ok) {
+    return failure(...problemErrors(body, response.status))
+  }
+
+  const parsed = schema.safeParse(body)
+
+  if (parsed.success) {
+    return success(parsed.data)
+  }
+
+  return failure({
+    code: ErrorCodes.invalidResponse,
+    message: 'The server sent an unexpected response.',
+    status: response.status,
+  })
+}
+
+function transportError(error: unknown) {
+  if (error instanceof DOMException && error.name === 'AbortError') {
+    return { code: ErrorCodes.cancelled, message: 'The request was cancelled.' }
+  }
+
+  return { code: ErrorCodes.network, message: 'The server could not be reached.' }
+}
+
+export function createApiClient({ fetch, getTenant }: ApiClientOptions): ApiClient {
+  async function send<T>(path: string, schema: z.ZodType<T>, init: RequestInit) {
+    const headers = requestHeaders(getTenant(), init.body !== undefined)
+
+    try {
+      const response = await fetch(`${basePath}${path}`, { ...init, headers })
+
+      return await toResult(response, schema)
+    } catch (error) {
+      return failure(transportError(error))
+    }
+  }
+
+  return {
+    get: (path, schema, signal) => send(path, schema, { method: 'GET', signal }),
+    post: (path, body, schema, signal) =>
+      send(path, schema, { method: 'POST', body: JSON.stringify(body), signal }),
+  }
+}

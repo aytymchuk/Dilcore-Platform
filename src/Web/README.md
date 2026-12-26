@@ -1,0 +1,111 @@
+# Web
+
+The new web app has two parts:
+
+- `WebApp.Spa` is the user interface: React and TypeScript, built with Vite. It runs in the browser.
+- `WebApp.Bff` is an ASP.NET Core host, the backend for frontend (BFF). The browser talks only to it.
+
+`WebApp` and `WebApp.Components` are the Blazor app that these will replace. To run the new app, see [React app](../../README.md#react-app-in-progress).
+
+Sign-in and the Platform API proxy are not built yet. Until the proxy exists, a request to `/api` returns an error in the app.
+
+## The React app for a .NET developer
+
+| In .NET | In `WebApp.Spa` |
+|---|---|
+| `Program.cs` service registration | `app/createServices.ts` |
+| `IServiceCollection` and constructor injection | `useServices()` and function parameters |
+| MediatR `IRequest<T>` | `defineQuery` and `defineCommand` |
+| `IRequestHandler` | A function passed to `mediator.register` |
+| `IPipelineBehavior` | `Behavior`, for example `errorToastBehavior` |
+| FluentResults `Result<T>` | `Result<T>` in `shared/result` |
+| Refit client | `ApiClient` in `shared/http` |
+| Contracts DTO and its validator | A `zod` schema, which gives both the type and the check |
+| Razor component | React component (`.tsx`) |
+| `@layout` | A layout route in `app/routes.tsx` |
+
+## Folders
+
+```text
+WebApp.Spa/src/
+  app/                          starts the app: services, routes, layouts
+  features/<domain>/<operation> one slice per user operation
+  shared/                       building blocks every slice can use
+```
+
+`app` may import `features` and `shared`, `features` may import `shared`, and nothing imports upward. A slice does not import another slice, and `app` imports a slice only through its `index.ts`. `make lint` enforces this. `@/` stands for `src/`.
+
+## How a request flows
+
+1. A component calls `useRequestQuery` (read) or `useRequestCommand` (change).
+2. The mediator runs the behaviors and then the handler.
+3. The handler calls the API client, which adds the `X-CSRF` and `x-tenant` headers and checks the response against a `zod` schema.
+4. The handler returns a `Result`. The error toast behavior shows each error of a failed one.
+
+A 401 response is an ordinary failed result. The page shows its error state and does not redirect.
+
+[TanStack Query](https://tanstack.com/query) keeps the result of a query, so that components can share it. It keeps each tenant's results apart. It does not retry by itself.
+
+## Add a feature
+
+This example shows the current user's name. Create `features/identity/profile`.
+
+`getProfile.ts` holds the request and its handler:
+
+```ts
+import { z } from 'zod'
+
+import type { RegisterFeature } from '@/shared/di/services'
+import { defineQuery } from '@/shared/mediator/requestType'
+
+const profileSchema = z.object({ firstName: z.string(), lastName: z.string() })
+
+export type Profile = z.infer<typeof profileSchema>
+
+export const getProfile = defineQuery<void, Profile>('identity/getProfile')
+
+export const registerProfile: RegisterFeature = (mediator, { api }) => {
+  mediator.register(getProfile, (_, signal) => api.get('/users/me', profileSchema, signal))
+}
+```
+
+`ProfilePage.tsx` shows it. `QueryState` handles loading, errors and retry:
+
+```tsx
+import { useRequestQuery } from '@/shared/data/useRequest'
+import { QueryState } from '@/shared/states/QueryState'
+
+import { getProfile } from './getProfile'
+
+export function ProfilePage() {
+  const profile = useRequestQuery(getProfile, undefined)
+
+  return <QueryState query={profile}>{(user) => <h1>{user.firstName}</h1>}</QueryState>
+}
+```
+
+`index.ts` is the only file `app` can import:
+
+```ts
+export { registerProfile } from './getProfile'
+export { ProfilePage } from './ProfilePage'
+```
+
+Then connect the slice:
+
+1. Add `registerProfile` to the list in `app/features.ts`.
+2. Add a route for `ProfilePage` in `app/routes.tsx`.
+
+A command that changes data does not refresh queries by itself. After it succeeds, call `queryClient.invalidateQueries` with the query's name, for example `{ queryKey: [getProfile.name] }`.
+
+## Tests
+
+Tests sit next to the code. `*.test.ts` runs in Node and `*.test.tsx` in Chromium. Write the test first, as described in [Testing](../../.rules/testing.md).
+
+Every service can be replaced. `renderWithServices` and `testServices` in `shared/testing` render one component with fakes. `createServices({ fetch })` runs the real services against a fake server.
+
+## UI components
+
+Components come from [shadcn/ui](https://ui.shadcn.com) and are copied into `shared/ui`, so you can change them. `npx shadcn@latest add <name>` adds one. Add only what you use, because unused code counts against the coverage limits.
+
+Colors are CSS variables in `shared/styles/global.css`. The app follows the system's light or dark setting until the user picks one.

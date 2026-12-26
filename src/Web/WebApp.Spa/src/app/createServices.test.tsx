@@ -1,0 +1,66 @@
+import { expect, test, vi } from 'vitest'
+import { z } from 'zod'
+
+import { defineQuery } from '@/shared/mediator/requestType'
+
+import { createServices } from './createServices'
+
+const ping = defineQuery<void, string>('test/ping')
+
+function jsonResponse(body: unknown) {
+  return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
+}
+
+test('CreateServices_WithFeature_RegistersHandlersOverReplacedFetch', async () => {
+  // Arrange
+  const fetch = vi.fn(async () => jsonResponse('pong'))
+  const services = createServices({
+    fetch,
+    getPath: () => '/workspaces/acme',
+    features: [(mediator, { api }) => mediator.register(ping, () => api.get('/ping', z.string()))],
+  })
+
+  // Act
+  const result = await services.mediator.send(ping, undefined)
+
+  // Assert
+  expect(result).toEqual({ ok: true, value: 'pong' })
+  expect(services.getTenant()).toBe('acme')
+  expect(fetch).toHaveBeenCalledWith('/api/ping', expect.anything())
+})
+
+test('CreateServices_FailedRequest_NotifiesThroughReplacedNotifier', async () => {
+  // Arrange
+  const notifier = { error: vi.fn() }
+  const services = createServices({
+    notifier,
+    features: [
+      (mediator) =>
+        mediator.register(ping, async () => ({
+          ok: false,
+          errors: [{ code: 'X', message: 'Broken' }],
+        })),
+    ],
+  })
+
+  // Act
+  await services.mediator.send(ping, undefined)
+
+  // Assert
+  expect(notifier.error).toHaveBeenCalledWith('Broken')
+})
+
+test('CreateServices_ByDefault_UsesTheBrowser', async () => {
+  // Arrange
+  const fetch = vi.spyOn(window, 'fetch').mockResolvedValue(jsonResponse('pong'))
+  const services = createServices()
+
+  // Act
+  const result = await services.api.get('/ping', z.string())
+
+  // Assert
+  expect(result).toEqual({ ok: true, value: 'pong' })
+  expect(services.getTenant()).toBeUndefined()
+  expect(['light', 'dark']).toContain(services.systemTheme.current())
+  fetch.mockRestore()
+})
