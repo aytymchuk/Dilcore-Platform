@@ -22,8 +22,10 @@ public class DependencyInjectionTests
     [Test]
     public void AddTelemetry_ShouldRegisterOpenTelemetryServices()
     {
+        // Act
         using var serviceProvider = BuildTelemetryProvider(includeConnectionString: true);
 
+        // Assert
         serviceProvider.GetService<LoggerProvider>().ShouldNotBeNull("LoggerProvider should be registered");
         serviceProvider.GetService<TracerProvider>().ShouldNotBeNull("TracerProvider should be registered");
         serviceProvider.GetService<MeterProvider>().ShouldNotBeNull("MeterProvider should be registered");
@@ -32,8 +34,10 @@ public class DependencyInjectionTests
     [Test]
     public void AddTelemetry_ShouldRegisterProcessors()
     {
+        // Act
         using var serviceProvider = BuildTelemetryProvider(includeConnectionString: false);
 
+        // Assert
         serviceProvider.GetService<UnifiedLogRecordProcessor>()
             .ShouldNotBeNull("UnifiedLogRecordProcessor should be registered");
         serviceProvider.GetService<UnifiedActivityProcessor>()
@@ -43,18 +47,18 @@ public class DependencyInjectionTests
     [Test]
     public void Verify_DI_Container_Is_Valid()
     {
+        // Act
         var services = new ServiceCollection();
         var configuration = CreateHostConfiguration();
         var envMock = CreateHostEnvironment();
-
         RegisterHostPipeline(services, configuration, envMock.Object);
-
         using var serviceProvider = services.BuildServiceProvider(new ServiceProviderOptions
         {
             ValidateScopes = true,
             ValidateOnBuild = true
         });
 
+        // Assert
         serviceProvider.ShouldNotBeNull();
     }
 

@@ -14,9 +14,11 @@ public class DependencyInjectionTests
     [Test]
     public void AddWebAppServices_RegistersExpectedServices()
     {
+        // Act
         var services = CreateConfiguredServices();
         var provider = services.BuildServiceProvider(validateScopes: true);
 
+        // Assert
         AssertExpectedServicesRegistered(provider);
     }
 

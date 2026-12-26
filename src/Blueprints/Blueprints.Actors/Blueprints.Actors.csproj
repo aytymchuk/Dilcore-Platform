@@ -9,6 +9,8 @@
     <ProjectReference Include="..\Blueprints.Store\Blueprints.Store.csproj" />
     <ProjectReference Include="..\..\Identity\Identity.Actors.Abstractions\Identity.Actors.Abstractions.csproj" />
     <ProjectReference Include="..\..\Common\Authentication\Authentication.Abstractions\Authentication.Abstractions.csproj" />
+    <ProjectReference Include="..\..\Common\MultiTenant\MultiTenant.Abstractions\MultiTenant.Abstractions.csproj" />
+    <ProjectReference Include="..\..\Common\MultiTenant\MultiTenant.Orleans.Extensions\MultiTenant.Orleans.Extensions.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Blueprints.Actors.Tests" />

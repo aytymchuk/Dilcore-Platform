@@ -2,7 +2,4 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\src\Common\MultiTenant\MultiTenant.MongoDb\MultiTenant.MongoDb.csproj" />
   </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="FluentAssertions" />
-  </ItemGroup>
 </Project>

@@ -4,8 +4,13 @@ namespace Dilcore.Blueprints.Actors.Tests;
 
 internal static class EntityDefinitionGrainSetup
 {
+    public static readonly Guid TenantId = Guid.Parse("11111111-1111-7111-8111-111111111111");
+
     public static IEntityDefinitionGrain GetGrain(TestCluster cluster, Guid? id = null) =>
-        cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(id ?? Guid.CreateVersion7());
+        GetGrain(cluster, id ?? Guid.CreateVersion7(), TenantId);
+
+    public static IEntityDefinitionGrain GetGrain(TestCluster cluster, Guid id, Guid tenantId) =>
+        cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(id, tenantId.ToString("D"));
 
     public static async Task<(IEntityDefinitionGrain Source, IEntityDefinitionGrain Target, Guid SourceId, Guid TargetId)>
         CreateNamedPairAsync(TestCluster cluster, string sourceName, string targetName)

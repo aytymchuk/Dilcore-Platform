@@ -34,20 +34,27 @@ public class UserClaimsTransformationTests
     [Test]
     public async Task TransformAsync_ShouldReturnOriginalPrincipal_WhenUserNotAuthenticated()
     {
+        // Arrange
         var principal = new ClaimsPrincipal(new ClaimsIdentity());
+
+        // Act
         var result = await _sut.TransformAsync(principal);
 
+        // Assert
         result.ShouldBe(principal);
     }
 
     [Test]
     public async Task TransformAsync_ShouldAddTenantClaims_WhenUserHasTenants()
     {
+        // Arrange
         var principal = CreateAuthenticatedPrincipal("test-user");
         SetupTenants(new TenantAccess { TenantId = "tenant1" }, new TenantAccess { TenantId = "tenant2" });
 
+        // Act
         var result = await _sut.TransformAsync(principal);
 
+        // Assert
         result.HasClaim(c => c.Type == UserConstants.TenantsClaimType && c.Value == "tenant1").ShouldBeTrue();
         result.HasClaim(c => c.Type == UserConstants.TenantsClaimType && c.Value == "tenant2").ShouldBeTrue();
     }
@@ -55,12 +62,15 @@ public class UserClaimsTransformationTests
     [Test]
     public async Task TransformAsync_ShouldSkip_WhenAlreadyTransformed()
     {
+        // Arrange
         var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "test-user")], "TestAuth");
         identity.AddClaim(new Claim("urn:dilcore:claims-transformed", "true"));
         var principal = new ClaimsPrincipal(identity);
 
+        // Act
         var result = await _sut.TransformAsync(principal);
 
+        // Assert
         result.ShouldBe(principal);
         _startClusterClientMock.VerifyNoOtherCalls();
     }
@@ -68,12 +78,15 @@ public class UserClaimsTransformationTests
     [Test]
     public async Task TransformAsync_ShouldReturnOriginalPrincipal_WhenExceptionOccurs()
     {
+        // Arrange
         var principal = CreateAuthenticatedPrincipal("test-user");
         _startClusterClientMock.Setup(x => x.GetGrain<IUserGrain>("test-user", null))
             .Throws(new Exception("Cluster error"));
 
+        // Act
         var result = await _sut.TransformAsync(principal);
 
+        // Assert
         result.ShouldBe(principal);
         VerifyTransformationErrorLogged();
     }
@@ -81,12 +94,15 @@ public class UserClaimsTransformationTests
     [Test]
     public async Task TransformAsync_ShouldAddRoleClaims_WhenTenantContextIsActive()
     {
+        // Arrange
         var principal = CreateAuthenticatedPrincipal("test-user");
         SetupTenants(new TenantAccess { TenantId = "active-tenant", Roles = new HashSet<string> { "admin" } });
         ResolveTenant("active-tenant");
 
+        // Act
         var result = await _sut.TransformAsync(principal);
 
+        // Assert
         result.HasClaim(c => c.Type == ClaimTypes.Role && c.Value == "admin").ShouldBeTrue();
     }
 

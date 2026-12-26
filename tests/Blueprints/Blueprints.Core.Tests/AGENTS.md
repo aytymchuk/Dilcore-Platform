@@ -1,6 +1,6 @@
 # Blueprints.Core.Tests
 
-Covers entity-definition handlers, schema-name resolution, and pipeline behaviors. This suite uses FluentAssertions.
+Covers entity-definition handlers, schema-name resolution, pipeline behaviors, and tenant-scoped grain access.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

@@ -32,10 +32,13 @@ public class GetTenantsListHandlerTests
     [Test]
     public async Task Handle_ShouldReturnEmptyList_WhenUserHasNoTenants()
     {
+        // Arrange
         SetupUserTenants("test-user-123", []);
 
+        // Act
         var result = await _sut.Handle(new GetTenantsListQuery(), CancellationToken.None);
 
+        // Assert
         result.ShouldBeSuccessWithValue().ShouldBeEmpty();
         _tenantRepositoryMock.Verify(
             x => x.GetBySystemNamesAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()),
@@ -45,12 +48,15 @@ public class GetTenantsListHandlerTests
     [Test]
     public async Task Handle_ShouldReturnSingleTenant_WhenUserHasOneTenant()
     {
+        // Arrange
         var tenant = CreateTenant("test-tenant", "Test Tenant", "Description", "storage-identifier", "test-user-123");
         SetupUserTenants("test-user-123", ["test-tenant"]);
         SetupRepositoryTenants([tenant]);
 
+        // Act
         var result = await _sut.Handle(new GetTenantsListQuery(), CancellationToken.None);
 
+        // Assert
         var tenants = result.ShouldBeSuccessWithValue();
         tenants.ShouldHaveSingleItem();
         tenants[0].SystemName.ShouldBe("test-tenant");
@@ -60,6 +66,7 @@ public class GetTenantsListHandlerTests
     [Test]
     public async Task Handle_ShouldReturnMultipleTenants_WhenUserHasMultipleTenants()
     {
+        // Arrange
         SetupUserTenants("test-user-123", ["tenant-one", "tenant-two", "tenant-three"]);
         SetupRepositoryTenants(
         [
@@ -68,8 +75,10 @@ public class GetTenantsListHandlerTests
             CreateTenant("tenant-three", "Tenant Three", "Third", "prefix3", "test-user-123")
         ]);
 
+        // Act
         var result = await _sut.Handle(new GetTenantsListQuery(), CancellationToken.None);
 
+        // Assert
         var retrievedTenants = result.ShouldBeSuccessWithValue();
         retrievedTenants.Count.ShouldBe(3);
         retrievedTenants.Select(GetSystemName)
@@ -79,14 +88,17 @@ public class GetTenantsListHandlerTests
     [Test]
     public async Task Handle_ShouldReturnFailure_WhenRepositoryFails()
     {
+        // Arrange
         SetupUserTenants("test-user-123", ["test-tenant"]);
         var repositoryError = new Error("Repository error");
         _tenantRepositoryMock
             .Setup(x => x.GetBySystemNamesAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Fail<IReadOnlyList<Tenant>>(repositoryError));
 
+        // Act
         var result = await _sut.Handle(new GetTenantsListQuery(), CancellationToken.None);
 
+        // Assert
         result.ShouldBeFailed();
         result.Errors.ShouldContain(repositoryError);
     }
@@ -94,22 +106,28 @@ public class GetTenantsListHandlerTests
     [Test]
     public async Task Handle_ShouldMapPropertiesCorrectly_ToTenant()
     {
+        // Arrange
         var tenant = CreateTenant("test-tenant", "Test Tenant", "Test Description", "test-storage", "creator-123");
         SetupUserTenants("test-user-123", ["test-tenant"]);
         SetupRepositoryTenants([tenant]);
 
+        // Act
         var result = await _sut.Handle(new GetTenantsListQuery(), CancellationToken.None);
 
+        // Assert
         AssertMappedTenant(result.ShouldBeSuccessWithValue().ShouldHaveSingleItem(), tenant);
     }
 
     [Test]
     public async Task Handle_ShouldUseUserContextId_ToGetUserGrain()
     {
+        // Arrange
         SetupUserTenants("specific-user-id", []);
 
+        // Act
         await _sut.Handle(new GetTenantsListQuery(), CancellationToken.None);
 
+        // Assert
         _grainFactoryMock.Verify(x => x.GetGrain<IUserGrain>("specific-user-id", null), Times.Once);
     }
 

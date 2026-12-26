@@ -55,118 +55,151 @@ public class RegisterTests
     [Test]
     public async Task RendersWithCorrectUIElements_WhenNotAuthorized_ShowsRegistrationForm()
     {
+        // Arrange
         ArrangeUnauthorizedUser();
 
+        // Act
         var cut = RenderRegister();
 
+        // Assert
         AssertRegistrationFormMarkup(cut);
     }
 
     [Test]
     public async Task DisplaysLoadingProgressBar_WhenInitializing()
     {
+        // Arrange
         ArrangeUnauthorizedUser();
 
+        // Act
         var cut = RenderRegister();
 
+        // Assert
         cut.Markup.ShouldNotBeNullOrEmpty();
     }
 
     [Test]
     public async Task PopulatesModelFromStandardClaims_WhenAuthenticated()
     {
+        // Arrange
         AuthorizeWithClaims(
             new Claim(ClaimTypes.Email, TestEmail),
             new Claim(ClaimTypes.GivenName, TestFirstName),
             new Claim(ClaimTypes.Surname, TestLastName));
 
+        // Act
         var cut = RenderRegister();
 
+        // Assert
         AssertPopulatedModel(cut);
     }
 
     [Test]
     public async Task PopulatesModelFromAlternativeClaims_WhenAuthenticated()
     {
+        // Arrange
         AuthorizeWithClaims(
             new Claim("email", TestEmail),
             new Claim("given_name", TestFirstName),
             new Claim("family_name", TestLastName));
 
+        // Act
         var cut = RenderRegister();
 
+        // Assert
         AssertPopulatedModel(cut);
     }
 
     [Test]
     public async Task ModelRemainsEmpty_WhenNotAuthenticated()
     {
+        // Arrange
         ArrangeUnauthorizedUser();
 
+        // Act
         var cut = RenderRegister();
 
+        // Assert
         AssertEmptyModel(cut);
     }
 
     [Test]
     public void RedirectsToHome_WhenUserAlreadyExists()
     {
+        // Arrange
         _authContext.SetAuthorized("Test User");
         SetupIdentityClientWithExistingUser();
 
+        // Act
         RenderRegister();
 
+        // Assert
         _mockNavigator.Verify(n => n.ToHome(true), Times.Once);
     }
 
     [Test]
     public async Task DoesNotRedirect_WhenUserDoesNotExist()
     {
+        // Arrange
         _authContext.SetAuthorized("Test User");
         SetupIdentityClientNoUser();
 
+        // Act
         RenderRegister();
 
+        // Assert
         _mockNavigator.Verify(n => n.ToHome(It.IsAny<bool>()), Times.Never);
     }
 
     [Test]
     public async Task SubmitButtonDisabled_WhenFormIsInvalid()
     {
+        // Arrange
         ArrangeUnauthorizedUser();
 
+        // Act
         var cut = RenderRegister();
 
+        // Assert
         cut.Find("button").HasAttribute("disabled").ShouldBeTrue();
     }
 
     [Test]
     public async Task SendsRegisterCommand_OnSuccessfulSubmit()
     {
+        // Arrange
         var cut = ArrangeSuccessfulRegistrationForm();
 
+        // Act
         await FillAndSubmitFormAsync(cut);
 
+        // Assert
         VerifyRegisterCommandSent();
     }
 
     [Test]
     public async Task NavigatesToHome_AfterSuccessfulRegistration()
     {
+        // Arrange
         var cut = ArrangeSuccessfulRegistrationForm();
 
+        // Act
         await FillAndSubmitFormAsync(cut);
 
+        // Assert
         _mockNavigator.Verify(n => n.ToHome(true), Times.Once);
     }
 
     [Test]
     public async Task DisplaysSuccessMessage_AfterSuccessfulRegistration()
     {
+        // Arrange
         var cut = ArrangeSuccessfulRegistrationForm();
 
+        // Act
         await FillAndSubmitFormAsync(cut);
 
+        // Assert
         VerifySuccessSnackbar();
     }
 

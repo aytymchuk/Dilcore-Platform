@@ -5,7 +5,7 @@ namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.Create;
 
 public class CreateEntityDefinitionHandlerTests
 {
-    private Mock<IGrainFactory> _grainFactoryMock = null!;
+    private EntityDefinitionGrainAccessorFixture _grains = null!;
     private Mock<IEntityDefinitionGrain> _grainMock = null!;
     private Mock<IMapper> _mapperMock = null!;
     private CreateEntityDefinitionHandler _sut = null!;
@@ -13,50 +13,54 @@ public class CreateEntityDefinitionHandlerTests
     [SetUp]
     public void Setup()
     {
-        _grainFactoryMock = new Mock<IGrainFactory>();
+        _grains = new EntityDefinitionGrainAccessorFixture();
         _grainMock = new Mock<IEntityDefinitionGrain>();
         _mapperMock = new Mock<IMapper>();
 
-        _sut = new CreateEntityDefinitionHandler(_grainFactoryMock.Object, _mapperMock.Object);
+        _sut = new CreateEntityDefinitionHandler(_grains.Accessor, _mapperMock.Object);
     }
 
     [Test]
     public async Task Handle_WhenDisplayNameIsEmpty_ShouldReturnValidationError()
     {
+        // Arrange
         var command = new CreateEntityDefinitionCommand
         {
             DisplayName = "",
             Fields = []
         };
 
+        // Act
         var result = await _sut.Handle(command, CancellationToken.None);
 
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Should().BeOfType<ValidationError>()
-            .Which.Message.Should().Contain("DisplayName is required");
-        _grainFactoryMock.Verify(x => x.GetGrain<IEntityDefinitionGrain>(It.IsAny<Guid>()), Times.Never);
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>().Message.ShouldContain("DisplayName is required");
+        _grains.VerifyNeverCalled();
     }
 
     [Test]
     public async Task Handle_WhenDisplayNameIsWhitespace_ShouldReturnValidationError()
     {
+        // Arrange
         var command = new CreateEntityDefinitionCommand
         {
             DisplayName = "   ",
             Fields = []
         };
 
+        // Act
         var result = await _sut.Handle(command, CancellationToken.None);
 
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Should().BeOfType<ValidationError>();
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>();
     }
 
     [Test]
     public async Task Handle_WhenGrainSucceeds_ShouldReturnMappedEntity()
     {
+        // Arrange
         var grainId = Guid.CreateVersion7();
         var dto = CreateGrainDto(grainId);
         var expectedEntity = new EntityDefinition(fields: null) { Id = grainId, SchemaName = "myEntity", DisplayName = "My Entity" };
@@ -65,45 +69,47 @@ public class CreateEntityDefinitionHandlerTests
         SetupCreateResult(EntityDefinitionGrainResult.Success(dto));
         SetupCreateMapping(dto, expectedEntity);
 
+        // Act
         var result = await _sut.Handle(CreateCommand(), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(expectedEntity);
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.ShouldBe(expectedEntity);
     }
 
     [Test]
     public async Task Handle_WhenGrainReturnsValidationError_ShouldMapToValidationError()
     {
+        // Arrange
         SetupGrainFactory();
         SetupCreateResult(EntityDefinitionGrainResult.Validation("Invalid field type."));
 
+        // Act
         var result = await _sut.Handle(CreateCommand(), CancellationToken.None);
 
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Should().BeOfType<ValidationError>()
-            .Which.Message.Should().Be("Invalid field type.");
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>().Message.ShouldBe("Invalid field type.");
     }
 
     [Test]
     public async Task Handle_WhenGrainReturnsAlreadyExists_ShouldMapToConflictError()
     {
+        // Arrange
         SetupGrainFactory();
         SetupCreateResult(EntityDefinitionGrainResult.AlreadyExists("Entity definition already exists."));
 
+        // Act
         var result = await _sut.Handle(CreateCommand(), CancellationToken.None);
 
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Should().BeOfType<ConflictError>()
-            .Which.Message.Should().Contain("already exists");
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ConflictError>().Message.ShouldContain("already exists");
     }
 
     private void SetupGrainFactory()
     {
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(It.IsAny<Guid>()))
-            .Returns(_grainMock.Object);
+        _grains.SetupAnyGrain(_grainMock.Object);
     }
 
     private void SetupCreateResult(EntityDefinitionGrainResult result)

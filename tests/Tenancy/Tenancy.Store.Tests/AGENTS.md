@@ -1,6 +1,6 @@
 # Tenancy.Store.Tests
 
-Covers `TenantRepository` behavior and error mapping. These tests protect tenant persistence mapping and repository results. This suite uses FluentAssertions.
+Covers `TenantRepository` behavior and error mapping. These tests protect tenant persistence mapping and repository results.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

@@ -60,11 +60,14 @@ public class TracingBehaviorTests
     [Test]
     public async Task Handle_ShouldCreateQueryActivity_WithJsonPayload_WhenRequestIsQuery()
     {
+        // Arrange
         var behavior = new TracingBehavior<TestQuery, Result<string>>(_environmentMock.Object);
         var request = new TestQuery { Id = 123, SearchTerm = "test" };
 
+        // Act
         await behavior.Handle(request, ReturnSuccessResultAsync, CancellationToken.None);
 
+        // Assert
         AssertQueryActivity(_activities.Single());
     }
 

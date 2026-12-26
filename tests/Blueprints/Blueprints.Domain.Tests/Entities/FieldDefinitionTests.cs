@@ -5,6 +5,7 @@ public class FieldDefinitionTests
     [Test]
     public void Should_SetAllProperties_WhenInstantiated()
     {
+        // Act
         var field = new FieldDefinition
         {
             SchemaName = "total_amount",
@@ -12,6 +13,7 @@ public class FieldDefinitionTests
             Type = FieldType.Number
         };
 
+        // Assert
         field.SchemaName.ShouldBe("total_amount");
         field.DisplayName.ShouldBe("Total Amount");
         field.Type.ShouldBe(FieldType.Number);
@@ -25,6 +27,7 @@ public class FieldDefinitionTests
     [TestCase(FieldType.Identifier)]
     public void Should_SupportPrimitiveFieldTypes(FieldType type)
     {
+        // Act
         var field = new FieldDefinition
         {
             SchemaName = "test_field",
@@ -32,12 +35,14 @@ public class FieldDefinitionTests
             Type = type
         };
 
+        // Assert
         field.Type.ShouldBe(type);
     }
 
     [Test]
     public void ComplexField_ShouldBeAssignableToFieldDefinition()
     {
+        // Act
         var complex = new ComplexFieldDefinition
         {
             SchemaName = "address",
@@ -45,6 +50,7 @@ public class FieldDefinitionTests
             Type = FieldType.Object
         };
 
+        // Assert
         complex.ShouldBeAssignableTo<FieldDefinition>();
     }
 
@@ -56,6 +62,7 @@ public class FieldDefinitionTests
     [TestCase(FieldType.Identifier)]
     public void ComplexField_ShouldRejectNonComplexTypes(FieldType type)
     {
+        // Act & Assert
         Should.Throw<ArgumentException>(() => new ComplexFieldDefinition
         {
             SchemaName = "test",
@@ -68,6 +75,7 @@ public class FieldDefinitionTests
     [TestCase(FieldType.Array)]
     public void ComplexField_ShouldAcceptComplexTypes(FieldType type)
     {
+        // Act & Assert
         Should.NotThrow(() => new ComplexFieldDefinition
         {
             SchemaName = "test",
@@ -79,6 +87,7 @@ public class FieldDefinitionTests
     [Test]
     public void ComplexField_Fields_ShouldDefaultToEmpty()
     {
+        // Act
         var complex = new ComplexFieldDefinition
         {
             SchemaName = "address",
@@ -86,6 +95,7 @@ public class FieldDefinitionTests
             Type = FieldType.Object
         };
 
+        // Assert
         complex.Fields.ShouldNotBeNull();
         complex.Fields.ShouldBeEmpty();
     }
@@ -93,21 +103,10 @@ public class FieldDefinitionTests
     [Test]
     public void ComplexField_ShouldSupportNestedFields()
     {
-        var streetField = new FieldDefinition
-        {
-            SchemaName = "street",
-            DisplayName = "Street",
-            Type = FieldType.String
-        };
+        // Act
+        var objectField = CreateComplex("address", "Address", FieldType.Object, [CreatePrimitive("street", "Street", FieldType.String)]);
 
-        var objectField = new ComplexFieldDefinition
-        {
-            SchemaName = "address",
-            DisplayName = "Address",
-            Type = FieldType.Object,
-            Fields = [streetField]
-        };
-
+        // Assert
         objectField.Fields.Count.ShouldBe(1);
         objectField.Fields[0].SchemaName.ShouldBe("street");
     }
@@ -115,10 +114,12 @@ public class FieldDefinitionTests
     [Test]
     public void ComplexField_ShouldSupportDeeplyNestedStructures()
     {
+        // Act
         var cityField = CreatePrimitive("city", "City", FieldType.String);
         var locationField = CreateComplex("location", "Location", FieldType.Object, [cityField]);
         var addressField = CreateComplex("address", "Address", FieldType.Object, [locationField]);
 
+        // Assert
         var nested = addressField.Fields[0].ShouldBeOfType<ComplexFieldDefinition>();
         nested.Fields[0].SchemaName.ShouldBe("city");
     }
@@ -126,22 +127,26 @@ public class FieldDefinitionTests
     [Test]
     public void ArrayField_ShouldSupportNestedItemSchema()
     {
+        // Act
         var nameField = CreatePrimitive("product_name", "Product Name", FieldType.String);
         var quantityField = CreatePrimitive("quantity", "Quantity", FieldType.Number);
         var lineItemsField = CreateComplex("line_items", "Line Items", FieldType.Array, [nameField, quantityField]);
 
+        // Assert
         lineItemsField.Fields.Count.ShouldBe(2);
     }
 
     [Test]
     public void ComplexField_CanBeMixedWithPrimitiveInSameList()
     {
+        // Act
         var fields = new List<FieldDefinition>
         {
             CreatePrimitive("title", "Title", FieldType.String),
             CreateComplex("address", "Address", FieldType.Object, [CreatePrimitive("city", "City", FieldType.String)])
         };
 
+        // Assert
         fields.Count.ShouldBe(2);
         fields[0].ShouldBeOfType<FieldDefinition>();
         fields[1].ShouldBeOfType<ComplexFieldDefinition>();

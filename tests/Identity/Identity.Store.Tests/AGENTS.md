@@ -1,6 +1,6 @@
 # Identity.Store.Tests
 
-Covers the user mapping profile, `UserRepository`, and `UserCollectionIndexInitializer`. A placeholder test also remains. This suite uses FluentAssertions.
+Covers the user mapping profile, `UserRepository`, and `UserCollectionIndexInitializer`. A placeholder test also remains.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

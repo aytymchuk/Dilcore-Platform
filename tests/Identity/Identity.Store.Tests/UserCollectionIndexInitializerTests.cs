@@ -16,36 +16,47 @@ public class UserCollectionIndexInitializerTests
     [Test]
     public async Task StartAsync_DropsLegacyIndexesBeforeCreatingReplacementIndexes()
     {
+        // Arrange
         var (sut, indexes) = CreateInitializer();
         var order = new List<string>();
         SetupIndexOrderTracking(indexes, order);
 
+        // Act
         await sut.StartAsync(CancellationToken.None);
 
-        order.Should().Equal("drop:identityId_1", "drop:email_1", "create");
+        // Assert
+        order.ShouldBe(["drop:identityId_1", "drop:email_1", "create"]);
     }
 
     [Test]
     public async Task StartAsync_WhenLegacyIndexIsMissing_StillCreatesIndexes()
     {
+        // Arrange
         var (sut, indexes) = CreateInitializer();
         indexes
             .Setup(x => x.DropOneAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(CreateIndexNotFoundException());
 
+        // Act
         await StartShouldNotThrowAsync(sut);
+
+        // Assert
         VerifyIndexesCreated(indexes, Times.Once());
     }
 
     [Test]
     public async Task StartAsync_WhenDropFailsForOtherReasons_PropagatesTheError()
     {
+        // Arrange
         var (sut, indexes) = CreateInitializer();
         indexes
             .Setup(x => x.DropOneAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("drop failed"));
 
+        // Act
         await StartShouldThrowDropFailedAsync(sut);
+
+        // Assert
         VerifyIndexesCreated(indexes, Times.Never());
     }
 
@@ -148,7 +159,7 @@ public class UserCollectionIndexInitializerTests
         }
 
         Func<Task> start = StartAsync;
-        await start.Should().NotThrowAsync();
+        await Should.NotThrowAsync(start);
     }
 
     private static async Task StartShouldThrowDropFailedAsync(UserCollectionIndexInitializer sut)
@@ -159,7 +170,8 @@ public class UserCollectionIndexInitializerTests
         }
 
         Func<Task> start = StartAsync;
-        await start.Should().ThrowAsync<InvalidOperationException>().WithMessage("drop failed");
+        var exception = await Should.ThrowAsync<InvalidOperationException>(start);
+        exception.Message.ShouldBe("drop failed");
     }
 
     private static void VerifyIndexesCreated(Mock<IMongoIndexManager<UserDocument>> indexes, Times times)

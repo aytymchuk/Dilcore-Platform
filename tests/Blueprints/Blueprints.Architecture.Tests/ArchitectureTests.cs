@@ -43,6 +43,7 @@ public class ArchitectureTests
     [Test]
     public void Domain_Should_Not_Depend_On_Any_Other_Layer()
     {
+        // Arrange & Act & Assert
         Types().That().Are(_domainLayer)
             .Should().NotDependOnAny(_coreLayer)
             .AndShould().NotDependOnAny(_storeLayer)
@@ -57,6 +58,7 @@ public class ArchitectureTests
     [Test]
     public void Core_Should_Only_Depend_On_Domain_And_ActorsAbstractions()
     {
+        // Arrange & Act & Assert
         Types().That().Are(_coreLayer)
             .Should().NotDependOnAny(_storeLayer)
             .AndShould().NotDependOnAny(_infrastructureLayer)
@@ -69,6 +71,7 @@ public class ArchitectureTests
     [Test]
     public void Store_Should_Only_Depend_On_Core_And_Domain()
     {
+        // Arrange & Act & Assert
         Types().That().Are(_storeLayer)
             .Should().NotDependOnAny(_infrastructureLayer)
             .AndShould().NotDependOnAny(_actorsLayer)
@@ -81,6 +84,7 @@ public class ArchitectureTests
     [Test]
     public void Infrastructure_Should_Only_Depend_On_Core_And_Domain()
     {
+        // Arrange & Act & Assert
         Types().That().Are(_infrastructureLayer)
             .Should().NotDependOnAny(_storeLayer)
             .AndShould().NotDependOnAny(_actorsLayer)
@@ -93,6 +97,7 @@ public class ArchitectureTests
     [Test]
     public void ActorsAbstractions_Should_Only_Depend_On_Domain()
     {
+        // Arrange & Act & Assert
         Types().That().Are(_actorsAbstractionsLayer)
             .Should().NotDependOnAny(_coreLayer)
             .AndShould().NotDependOnAny(_storeLayer)
@@ -106,6 +111,7 @@ public class ArchitectureTests
     [Test]
     public void Actors_Should_Only_Depend_On_Store_And_Abstractions_And_Transitive()
     {
+        // Arrange & Act & Assert
         Types().That().Are(_actorsLayer)
             .Should().NotDependOnAny(_coreLayer)
             .AndShould().NotDependOnAny(_infrastructureLayer)

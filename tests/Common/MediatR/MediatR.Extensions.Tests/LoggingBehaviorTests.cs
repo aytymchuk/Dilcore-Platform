@@ -24,12 +24,15 @@ public class LoggingBehaviorTests
     [Test]
     public async Task Handle_ShouldLogException_WhenResultHasExceptionalError()
     {
+        // Arrange
         var request = new LoggingTestRequest();
         var exception = new Exception("Test fatal error");
         _nextResult = Result.Fail(new ExceptionalError("Operation failed", exception));
 
+        // Act
         await _behavior.Handle(request, ReturnNextResultAsync, CancellationToken.None);
 
+        // Assert
         VerifyLog(_loggerMock, LogLevel.Error, exception, Times.Once());
         VerifyLog(_loggerMock, LogLevel.Warning, null, Times.Once());
     }
@@ -37,14 +40,17 @@ public class LoggingBehaviorTests
     [Test]
     public async Task Handle_ShouldLogException_WhenResultHasNestedExceptionalError()
     {
+        // Arrange
         var request = new LoggingTestRequest();
         var innerException = new Exception("Inner fatal error");
         var error = new Error("Top level error")
             .CausedBy(new ExceptionalError("Inner operation failed", innerException));
         _nextResult = Result.Fail(error);
 
+        // Act
         await _behavior.Handle(request, ReturnNextResultAsync, CancellationToken.None);
 
+        // Assert
         VerifyLog(_loggerMock, LogLevel.Error, innerException, Times.Once());
         VerifyWarningContains(_loggerMock, "Top level error", "Inner operation failed");
     }
@@ -73,11 +79,14 @@ public class LoggingBehaviorTests
     [Test]
     public async Task Handle_ShouldLogWarning_WhenResultIsFail_AndNotExceptional()
     {
+        // Arrange
         var request = new LoggingTestRequest();
         _nextResult = Result.Fail("Some validation error");
 
+        // Act
         await _behavior.Handle(request, ReturnNextResultAsync, CancellationToken.None);
 
+        // Assert
         VerifyWarningContains(_loggerMock, "Some validation error");
         VerifyLog(_loggerMock, LogLevel.Error, It.IsAny<Exception>(), Times.Never());
     }
@@ -85,11 +94,14 @@ public class LoggingBehaviorTests
     [Test]
     public async Task Handle_ShouldLogInformation_WhenResponseIsNotResult()
     {
+        // Arrange
         var loggerMock = CreateLogger<TestRequestWithResponse, TestResponse>();
         var behavior = new LoggingBehavior<TestRequestWithResponse, TestResponse>(loggerMock.Object);
 
+        // Act
         await behavior.Handle(new TestRequestWithResponse(), ReturnTestResponseAsync, CancellationToken.None);
 
+        // Assert
         VerifyLog(loggerMock, LogLevel.Information, null, Times.Exactly(2));
         VerifyLog(loggerMock, LogLevel.Warning, It.IsAny<Exception?>(), Times.Never());
         VerifyLog(loggerMock, LogLevel.Error, It.IsAny<Exception?>(), Times.Never());
@@ -98,11 +110,12 @@ public class LoggingBehaviorTests
     [Test]
     public async Task Handle_ShouldReThrowAndLogException_WhenHandlerThrows()
     {
+        // Arrange
         var request = new LoggingTestRequest();
         _handlerException = new InvalidOperationException("Handler exploded");
 
+        // Act & Assert
         await Should.ThrowAsync<InvalidOperationException>(HandleThrowingRequestAsync);
-
         VerifyLog(_loggerMock, LogLevel.Error, _handlerException, Times.Once());
 
         async Task HandleThrowingRequestAsync()

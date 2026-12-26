@@ -26,33 +26,42 @@ public class EntityDefinitionStateMappingProfileTests
     [Test]
     public void StateToDomain_ShouldMapScalarProperties()
     {
+        // Arrange
         var state = EntityDefinitionStateMappingTestData.CreateCustomerState(
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             DateTime.UtcNow);
 
+        // Act
         var domain = _mapper.Map<EntityDefinition>(state);
 
+        // Assert
         EntityDefinitionStateMappingAssertions.AssertCustomerDomain(domain, state);
     }
 
     [Test]
     public void StateToDomain_ShouldMapSimpleFields()
     {
+        // Arrange
         var state = EntityDefinitionStateMappingTestData.CreateStateWithEmailField();
 
+        // Act
         var domain = _mapper.Map<EntityDefinition>(state);
 
+        // Assert
         EntityDefinitionStateMappingAssertions.AssertEmailField(domain);
     }
 
     [Test]
     public void StateToDomain_ShouldMapComplexFields()
     {
+        // Arrange
         var state = EntityDefinitionStateMappingTestData.CreateStateWithAddressField();
 
+        // Act
         var domain = _mapper.Map<EntityDefinition>(state);
 
+        // Assert
         EntityDefinitionStateMappingAssertions.AssertAddressField(domain);
     }
 
@@ -63,33 +72,42 @@ public class EntityDefinitionStateMappingProfileTests
     [Test]
     public void DomainToState_ShouldMapScalarProperties()
     {
+        // Arrange
         var domain = EntityDefinitionStateMappingTestData.CreateOrderDomain(
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             DateTime.UtcNow);
 
+        // Act
         var state = _mapper.Map<EntityDefinitionState>(domain);
 
+        // Assert
         EntityDefinitionStateMappingAssertions.AssertOrderState(state, domain);
     }
 
     [Test]
     public void DomainToState_ShouldMapSimpleFields()
     {
+        // Arrange
         var domain = EntityDefinitionStateMappingTestData.CreatePersonDomain();
 
+        // Act
         var state = _mapper.Map<EntityDefinitionState>(domain);
 
+        // Assert
         EntityDefinitionStateMappingAssertions.AssertAgeField(state);
     }
 
     [Test]
     public void DomainToState_ShouldMapComplexFields()
     {
+        // Arrange
         var domain = EntityDefinitionStateMappingTestData.CreateOrderWithItemsDomain();
 
+        // Act
         var state = _mapper.Map<EntityDefinitionState>(domain);
 
+        // Assert
         EntityDefinitionStateMappingAssertions.AssertItemsField(state);
     }
 
@@ -100,33 +118,42 @@ public class EntityDefinitionStateMappingProfileTests
     [Test]
     public void RoundTrip_StateToDomainAndBack_ShouldPreserveData()
     {
+        // Arrange
         var original = EntityDefinitionStateMappingTestData.CreateAccountRoundTripState();
 
+        // Act
         var domain = _mapper.Map<EntityDefinition>(original);
         var roundTripped = _mapper.Map<EntityDefinitionState>(domain);
 
+        // Assert
         EntityDefinitionStateMappingAssertions.AssertAccountRoundTrip(roundTripped, original);
     }
 
     [Test]
     public void StateToDomain_ShouldMapReferences()
     {
+        // Arrange
         var relatedId = Guid.CreateVersion7();
         var state = EntityDefinitionStateMappingTestData.CreateOrderStateWithCustomerReference(relatedId);
 
+        // Act
         var domain = _mapper.Map<EntityDefinition>(state);
 
+        // Assert
         EntityDefinitionStateMappingAssertions.AssertCustomerReference(domain, relatedId);
     }
 
     [Test]
     public void DomainToState_ShouldMapReferences()
     {
+        // Arrange
         var relatedId = Guid.CreateVersion7();
         var domain = EntityDefinitionStateMappingTestData.CreateLineItemDomainWithOrderReference(relatedId);
 
+        // Act
         var state = _mapper.Map<EntityDefinitionState>(domain);
 
+        // Assert
         EntityDefinitionStateMappingAssertions.AssertOrderReference(state, relatedId);
     }
 

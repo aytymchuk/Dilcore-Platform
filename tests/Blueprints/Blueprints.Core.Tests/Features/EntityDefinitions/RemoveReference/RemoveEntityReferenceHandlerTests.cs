@@ -4,22 +4,23 @@ namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.RemoveReferen
 
 public class RemoveEntityReferenceHandlerTests
 {
-    private Mock<IGrainFactory> _grainFactoryMock = null!;
+    private EntityDefinitionGrainAccessorFixture _grains = null!;
     private Mock<IEntityDefinitionGrain> _grainMock = null!;
     private RemoveEntityReferenceHandler _sut = null!;
 
     [SetUp]
     public void Setup()
     {
-        _grainFactoryMock = new Mock<IGrainFactory>();
+        _grains = new EntityDefinitionGrainAccessorFixture();
         _grainMock = new Mock<IEntityDefinitionGrain>();
 
-        _sut = new RemoveEntityReferenceHandler(_grainFactoryMock.Object);
+        _sut = new RemoveEntityReferenceHandler(_grains.Accessor);
     }
 
     [Test]
     public async Task Handle_WhenGrainSucceeds_ShouldReturnSuccess()
     {
+        // Arrange
         var entityId = Guid.CreateVersion7();
 
         SetupGrain(entityId);
@@ -27,14 +28,17 @@ public class RemoveEntityReferenceHandlerTests
 
         var command = new RemoveEntityReferenceCommand(entityId, "customer");
 
+        // Act
         var result = await _sut.Handle(command, CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
     }
 
     [Test]
     public async Task Handle_WhenGivenNonCanonicalSchema_ShouldNormalizeAndReturnSuccess()
     {
+        // Arrange
         var entityId = Guid.CreateVersion7();
 
         SetupGrain(entityId);
@@ -42,9 +46,11 @@ public class RemoveEntityReferenceHandlerTests
 
         var command = new RemoveEntityReferenceCommand(entityId, "Customer ");
 
+        // Act
         var result = await _sut.Handle(command, CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
         _grainMock.Verify(
             x => x.RemoveReferenceAsync(It.Is<RemoveEntityReferenceGrainCommand>(c => c.SchemaName == "customer")),
             Times.Once);
@@ -53,32 +59,39 @@ public class RemoveEntityReferenceHandlerTests
     [Test]
     public async Task Handle_WhenGrainReturnsNotFound_ShouldMapToNotFoundError()
     {
+        // Arrange
         var entityId = Guid.CreateVersion7();
 
         SetupGrain(entityId);
         SetupRemoveResult(EntityDefinitionGrainResult.NotFound("Reference does not exist."));
 
+        // Act
         var result = await _sut.Handle(new RemoveEntityReferenceCommand(entityId, "customer"), CancellationToken.None);
 
+        // Assert
         AssertFailedWith<NotFoundError>(result, "does not exist");
     }
 
     [Test]
     public async Task Handle_WhenGrainReturnsValidation_ShouldMapToValidationError()
     {
+        // Arrange
         var entityId = Guid.CreateVersion7();
 
         SetupGrain(entityId);
         SetupRemoveResult(EntityDefinitionGrainResult.Validation("Reverse reference removal failed."));
 
+        // Act
         var result = await _sut.Handle(new RemoveEntityReferenceCommand(entityId, "customer"), CancellationToken.None);
 
+        // Assert
         AssertFailedWith<ValidationError>(result, "Reverse reference removal failed");
     }
 
     [Test]
     public async Task Handle_WhenGrainReturnsUnknownErrorCode_ShouldMapToUnexpectedError()
     {
+        // Arrange
         var entityId = Guid.CreateVersion7();
 
         SetupGrain(entityId);
@@ -89,16 +102,16 @@ public class RemoveEntityReferenceHandlerTests
             ErrorMessage = "Unexpected failure."
         });
 
+        // Act
         var result = await _sut.Handle(new RemoveEntityReferenceCommand(entityId, "customer"), CancellationToken.None);
 
+        // Assert
         AssertFailedWith<UnexpectedError>(result, "Unexpected failure.");
     }
 
     private void SetupGrain(Guid entityId)
     {
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(entityId))
-            .Returns(_grainMock.Object);
+        _grains.SetupGrain(entityId, _grainMock.Object);
     }
 
     private void SetupSuccessfulRemove(Guid entityId)
@@ -143,9 +156,7 @@ public class RemoveEntityReferenceHandlerTests
     private static void AssertFailedWith<TError>(ResultBase result, string messageFragment)
         where TError : IError
     {
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Should().BeOfType<TError>()
-            .Which.Message.Should().Contain(messageFragment);
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<TError>().Message.ShouldContain(messageFragment);
     }
 }

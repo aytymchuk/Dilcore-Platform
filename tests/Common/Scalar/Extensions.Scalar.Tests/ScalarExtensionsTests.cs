@@ -26,10 +26,11 @@ public class ScalarExtensionsTests
     [Test]
     public async Task UseScalarDocumentation_WithCustomSettings_ShouldReturnApp()
     {
+        // Act
         await using var app = await CreateAppAsync();
-
         var result = app.UseScalarDocumentation(ApplyCustomSettings);
 
+        // Assert
         result.ShouldNotBeNull();
         result.ShouldBe(app);
     }
@@ -45,10 +46,11 @@ public class ScalarExtensionsTests
     [Test]
     public async Task UseScalarDocumentation_WithAuthentication_ShouldReturnApp()
     {
+        // Act
         await using var app = await CreateAppAsync();
-
         var result = app.UseScalarDocumentation(ApplyAuthenticationSettings);
 
+        // Assert
         result.ShouldNotBeNull();
         result.ShouldBe(app);
     }
@@ -84,12 +86,13 @@ public class ScalarExtensionsTests
     [Test]
     public async Task UseScalarDocumentation_WithConfigureAction_ShouldApplySettings()
     {
+        // Act
         await using var app = await CreateAppAsync();
         var configureInvoked = false;
         ScalarSettings? capturedSettings = null;
-
         app.UseScalarDocumentation(CaptureAndApplySettings);
 
+        // Assert
         AssertConfiguredSettings(configureInvoked, capturedSettings);
 
         void CaptureAndApplySettings(ScalarSettings settings)

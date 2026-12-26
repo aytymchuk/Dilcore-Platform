@@ -8,12 +8,12 @@ namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.AddReference;
 public class AddEntityReferenceHandler
     : ICommandHandler<AddEntityReferenceCommand, EntityDefinition>
 {
-    private readonly IGrainFactory _grainFactory;
+    private readonly EntityDefinitionGrainAccessor _grains;
     private readonly IMapper _mapper;
 
-    public AddEntityReferenceHandler(IGrainFactory grainFactory, IMapper mapper)
+    public AddEntityReferenceHandler(EntityDefinitionGrainAccessor grains, IMapper mapper)
     {
-        _grainFactory = grainFactory;
+        _grains = grains;
         _mapper = mapper;
     }
 
@@ -28,14 +28,14 @@ public class AddEntityReferenceHandler
         }
 
         var grainCommand = CreateGrainCommand(request, targetDto.SchemaName);
-        var sourceGrain = _grainFactory.GetGrain<IEntityDefinitionGrain>(request.EntityDefinitionId);
+        var sourceGrain = _grains.Get(request.EntityDefinitionId);
         var result = await sourceGrain.AddReferenceAsync(grainCommand);
         return MapAddReferenceResult(result);
     }
 
     private Task<EntityDefinitionGrainDto?> LoadTargetAsync(Guid relatedEntityDefinitionId)
     {
-        return _grainFactory.GetGrain<IEntityDefinitionGrain>(relatedEntityDefinitionId).GetAsync();
+        return _grains.Get(relatedEntityDefinitionId).GetAsync();
     }
 
     private static AddEntityReferenceGrainCommand CreateGrainCommand(

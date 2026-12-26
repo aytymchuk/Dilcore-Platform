@@ -20,11 +20,14 @@ public class TenantRepositoryTests
     [Test]
     public async Task StoreAsync_ShouldSucceed_WhenRepositorySucceeds()
     {
+        // Arrange
         var tenant = CreateTenant("Test Tenant", "test-tenant");
         SetupStoreSuccess(tenant);
 
+        // Act
         var result = await _sut!.StoreAsync(tenant);
 
+        // Assert
         AssertStoredTenant(result, tenant);
     }
 
@@ -48,11 +51,14 @@ public class TenantRepositoryTests
     [Test]
     public async Task GetBySystemNameAsync_ShouldReturnTenant_WhenFound()
     {
+        // Arrange
         const string systemName = "found-tenant";
         SetupFoundTenant(systemName);
 
+        // Act
         var result = await _sut!.GetBySystemNameAsync(systemName);
 
+        // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.ShouldNotBeNull();
         result.Value!.SystemName.ShouldBe(systemName);

@@ -1,20 +1,20 @@
-using Dilcore.Blueprints.Actors.Abstractions;
+using Dilcore.Blueprints.Core.Features.EntityDefinitions;
 using Dilcore.Results.Abstractions;
 
 namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.Delete;
 
 public class DeleteEntityDefinitionHandler : ICommandHandler<DeleteEntityDefinitionCommand>
 {
-    private readonly IGrainFactory _grainFactory;
+    private readonly EntityDefinitionGrainAccessor _grains;
 
-    public DeleteEntityDefinitionHandler(IGrainFactory grainFactory)
+    public DeleteEntityDefinitionHandler(EntityDefinitionGrainAccessor grains)
     {
-        _grainFactory = grainFactory;
+        _grains = grains;
     }
 
     public async Task<Result> Handle(DeleteEntityDefinitionCommand request, CancellationToken cancellationToken)
     {
-        var grain = _grainFactory.GetGrain<IEntityDefinitionGrain>(request.Id);
+        var grain = _grains.Get(request.Id);
         var result = await grain.DeleteAsync();
 
         if (!result.IsSuccess)

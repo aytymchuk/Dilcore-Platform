@@ -101,7 +101,7 @@ Creates a directed relationship from the source entity definition (`{id}`) to th
 
 - **201 Created**: Returns the updated source entity definition including its `references`
 - **400 Validation Failed**: Invalid reference type, invalid schema name, missing target id, or other relationship validation failure
-- **404 Not Found**: Source entity definition does not exist
+- **404 Not Found**: Source entity definition does not exist, or the target entity definition is unavailable in the current tenant
 
 ### Business Rules
 

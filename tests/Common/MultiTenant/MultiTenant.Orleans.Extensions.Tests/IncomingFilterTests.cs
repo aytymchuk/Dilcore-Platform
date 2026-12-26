@@ -19,31 +19,34 @@ public class IncomingFilterTests
     [Test]
     public async Task Invoke_ShouldLogTenantContext_WhenContextExists()
     {
+        // Arrange
         var logger = new Mock<ILogger<TenantIncomingGrainCallFilter>>();
         var filter = new TenantIncomingGrainCallFilter(logger.Object);
         var context = CreateContext();
-
         OrleansTenantContextAccessor.SetTenantContext(
             new TenantContext(Guid.CreateVersion7(), "test-tenant", "storage-123"));
-
         context.Setup(c => c.Invoke()).Returns(MarkInvokedAsync);
 
+        // Act
         await filter.Invoke(context.Object);
 
+        // Assert
         _invokeCalled.ShouldBeTrue();
     }
 
     [Test]
     public async Task Invoke_ShouldContinueChain_WhenNoTenantContext()
     {
+        // Arrange
         var logger = new Mock<ILogger<TenantIncomingGrainCallFilter>>();
         var filter = new TenantIncomingGrainCallFilter(logger.Object);
         var context = CreateContext();
-
         context.Setup(c => c.Invoke()).Returns(MarkInvokedAsync);
 
+        // Act
         await filter.Invoke(context.Object);
 
+        // Assert
         _invokeCalled.ShouldBeTrue();
     }
 

@@ -1,6 +1,6 @@
 # MultiTenant.Orleans.Extensions
 
-Orleans filters and accessors that propagate tenant context across grain calls. The API host uses this so tenant-scoped grains run with the request tenant.
+Orleans filters and accessors that propagate tenant context across grain calls. `TenantGrainIdentity` reads the resource id and tenant id from a compound grain identity. The API host uses this so tenant-scoped grains run with the request tenant.
 
 Terms: [../../../../GLOSSARY.md](../../../../GLOSSARY.md)
 

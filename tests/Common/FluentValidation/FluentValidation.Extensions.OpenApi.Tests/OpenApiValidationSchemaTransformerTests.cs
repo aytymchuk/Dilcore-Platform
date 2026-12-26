@@ -41,7 +41,7 @@ public class OpenApiValidationSchemaTransformerTests
     [Test]
     public void Validator_IsCorrectlyRegistered()
     {
-        // Arrange & Act
+        // Act
         var validatorType = typeof(IValidator<>).MakeGenericType(typeof(ValidationDto));
         var validator = _serviceProvider.GetService(validatorType) as IValidator;
 
@@ -68,8 +68,10 @@ public class OpenApiValidationSchemaTransformerTests
     [Test]
     public async Task TransformAsync_WithRegisteredValidator_AppliesValidationRules()
     {
+        // Act
         var schema = await TransformValidationDtoAsync(_serviceProvider);
 
+        // Assert
         AssertNameRules(schema);
         AssertEmailRules(schema);
         AssertAgeRules(schema);
@@ -80,14 +82,17 @@ public class OpenApiValidationSchemaTransformerTests
     [Test]
     public async Task TransformAsync_WithRegexEmailValidator_ExtractsPattern()
     {
+        // Arrange
         var services = new ServiceCollection();
         services.AddSingleton<IValidator<RegexValidationDto>, RegexValidationDtoValidator>();
         using var provider = services.BuildServiceProvider();
         var schema = CreateEmailOnlySchema();
 
+        // Act
         await TransformAsync<RegexValidationDto>(provider, schema);
-
         var emailSchema = schema.Properties!["email"] as OpenApiSchema;
+
+        // Assert
         emailSchema.ShouldNotBeNull();
         emailSchema.Format.ShouldBe("email");
         emailSchema.Pattern.ShouldBe("^.+@.+$");
@@ -96,10 +101,14 @@ public class OpenApiValidationSchemaTransformerTests
     [Test]
     public async Task TransformAsync_NoValidator_ReturnsUnmodifiedSchema()
     {
+        // Arrange
         var services = new ServiceCollection();
         using var emptyServiceProvider = services.BuildServiceProvider();
+
+        // Act
         var schema = await TransformValidationDtoAsync(emptyServiceProvider);
 
+        // Assert
         schema.Required.ShouldBeNull();
         var nameSchema = schema.Properties!["name"] as OpenApiSchema;
         nameSchema!.MinLength.ShouldBeNull();
@@ -139,20 +148,16 @@ public class OpenApiValidationSchemaTransformerTests
     [Test]
     public void ToPascalCase_ConvertsCorrectly()
     {
-        // This tests the internal helper method behavior indirectly
-        // by verifying the transformer can match camelCase schema properties
-        // to PascalCase C# property names
-
-        // The transformer converts "name" -> "Name" for lookup
+        // Arrange
         var validator = _serviceProvider.GetService<IValidator<ValidationDto>>()!;
         var descriptor = validator.CreateDescriptor();
 
-        // Verify that rules exist for the PascalCase property name
+        // Act
         var rulesForName = descriptor.GetRulesForMember("Name").ToList();
-        rulesForName.ShouldNotBeEmpty();
-
-        // But not for the camelCase version
         var rulesForCamelCase = descriptor.GetRulesForMember("name").ToList();
+
+        // Assert
+        rulesForName.ShouldNotBeEmpty();
         rulesForCamelCase.ShouldBeEmpty();
     }
 

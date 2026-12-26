@@ -7,30 +7,34 @@ public class SchemaNameResolverTests
     [Test]
     public void SafeResolve_WhenDisplayNameHasNoAlphanumeric_ShouldReturnValidationError()
     {
+        // Act
         var result = SchemaNameGenerator.SafeResolve(null, "!!!");
 
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Should().BeOfType<ValidationError>();
-        result.Errors[0].Message.Should().Contain("alphanumeric");
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>();
+        result.Errors[0].Message.ShouldContain("alphanumeric");
     }
 
     [Test]
     public void SafeResolve_WhenNameHasNoAlphanumeric_ShouldReturnValidationError()
     {
+        // Act
         var result = SchemaNameGenerator.SafeResolve("---", "Fallback");
 
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Should().BeOfType<ValidationError>();
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>();
     }
 
     [Test]
     public void SafeResolve_WhenInputsAreValid_ShouldReturnResolvedSchemaName()
     {
+        // Act
         var result = SchemaNameGenerator.SafeResolve(null, "Customer Order");
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be("customerOrder");
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.ShouldBe("customerOrder");
     }
 }

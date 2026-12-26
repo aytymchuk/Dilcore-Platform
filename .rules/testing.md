@@ -23,14 +23,24 @@ Do not write production behavior first and add tests afterward. Refactors start 
 
 Name tests `MethodName_Scenario_ExpectedResult`. Follow the existing folder layout of the test project. Use NUnit and Moq as provided by `tests/Directory.Build.props`. Reuse `Tests.Common` fixtures instead of copying cluster or logger helpers. Keep frequent test usings in the test project's `Usings.cs`, as described in [production.md](production.md).
 
+## Arrange, Act, Assert
+
+Every test method follows Arrange, Act, Assert.
+
+- Mark each phase that appears in the method with `// Arrange`, `// Act`, and `// Assert`.
+- Use `// Act & Assert` when one statement both performs the action and checks the outcome, such as an expected exception.
+- Use `// Arrange & Act & Assert` only when setup, execution, and the check are one inseparable chain, such as an ArchUnitNET rule.
+- Keep comments short. A brief scenario note after the label is allowed.
+- If the comments would push the method over the 20-line limit in [production.md](production.md), extract named helpers.
+
 ## Assertions
 
 Match the assertion library already used by the test project.
 
-- Most test projects use Shouldly from `tests/Directory.Build.props`.
-- FluentAssertions is referenced by `Blueprints.Core.Tests`, the module Store test projects, `MultiTenant.MongoDb.Tests`, and `WebApi.IntegrationTests`.
+- Test projects use Shouldly from `tests/Directory.Build.props`.
+- Keep ArchUnitNET rule syntax in architecture tests.
 
-Do not add FluentAssertions, Shouldly, or another assertion package to a project that does not already reference it without asking first.
+Do not add Shouldly or another assertion package to a project that does not already reference it without asking first.
 
 ## Integration tests
 

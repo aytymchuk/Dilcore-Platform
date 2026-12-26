@@ -21,13 +21,19 @@ public class LoadingServiceTests
     [Test]
     public void IsLoading_ShouldBeFalse_WhenNoMessages()
     {
-        _sut.IsLoading.ShouldBeFalse();
-        _sut.CurrentMessage.ShouldBeNull();
+        // Act
+        var isLoading = _sut.IsLoading;
+        var currentMessage = _sut.CurrentMessage;
+
+        // Assert
+        isLoading.ShouldBeFalse();
+        currentMessage.ShouldBeNull();
     }
 
     [Test]
     public void Show_ShouldNoOp_WhenMessageIsInvalid()
     {
+        // Act & Assert
         AssertShowDoesNotLoad(null!);
         AssertShowDoesNotLoad("");
     }
@@ -35,7 +41,10 @@ public class LoadingServiceTests
     [Test]
     public void Hide_ShouldNoOp_WhenMessageDoesNotExist()
     {
+        // Act
         _sut.Hide("nonexistent");
+
+        // Assert
         _sut.IsLoading.ShouldBeFalse();
         _sut.CurrentMessage.ShouldBeNull();
     }
@@ -43,11 +52,14 @@ public class LoadingServiceTests
     [Test]
     public void Show_ShouldAddMessage_AndTriggerOnChange()
     {
+        // Arrange
         var eventTriggered = false;
         _sut.OnChange += MarkEventTriggered;
 
+        // Act
         _sut.Show("Loading...");
 
+        // Assert
         AssertLoadingState(true, "Loading...");
         eventTriggered.ShouldBeTrue();
 
@@ -60,12 +72,15 @@ public class LoadingServiceTests
     [Test]
     public void Hide_ShouldRemoveMessage_AndTriggerOnChange()
     {
+        // Arrange
         _sut.Show("Loading...");
         var eventTriggered = false;
         _sut.OnChange += MarkEventTriggered;
 
+        // Act
         _sut.Hide("Loading...");
 
+        // Assert
         AssertLoadingState(false, null);
         eventTriggered.ShouldBeTrue();
 
@@ -78,50 +93,51 @@ public class LoadingServiceTests
     [Test]
     public void CurrentMessage_ShouldBeLastAdded_WhenMultipleMessagesExist()
     {
-        _sut.Show("Loading 1");
-        _sut.Show("Loading 2");
+        // Act
+        ShowThenHideLastMessages();
 
-        AssertLoadingState(true, "Loading 2");
-
-        _sut.Hide("Loading 2");
-        AssertLoadingState(true, "Loading 1");
-
-        _sut.Hide("Loading 1");
+        // Assert
         _sut.IsLoading.ShouldBeFalse();
     }
 
     [Test]
     public void ShowAndHide_ShouldBeThreadSafe()
     {
+        // Act
         Parallel.For(0, 100, ShowIndexedMessage);
 
+        // Assert
         _sut.IsLoading.ShouldBeTrue();
 
+        // Act
         Parallel.For(0, 100, HideIndexedMessage);
 
+        // Assert
         _sut.IsLoading.ShouldBeFalse();
     }
 
     [Test]
     public void MixedShowAndHide_ShouldBeThreadSafe()
     {
+        // Act
         Parallel.For(0, 1000, ShowAndHideIndexedMessage);
 
+        // Assert
         _sut.IsLoading.ShouldBeFalse();
     }
 
     [Test]
     public void MassiveConcurrency_ShouldNotDeadlockOrCorruptState()
     {
+        // Act
         var exceptions = new ConcurrentBag<Exception>();
-
         Parallel.For(0, 20, RunWorker);
-
         void RunWorker(int _)
         {
             RunMassiveConcurrencyWorker(exceptions);
         }
 
+        // Assert
         exceptions.ShouldBeEmpty();
         AssertLoadingState(false, null);
     }
@@ -129,13 +145,13 @@ public class LoadingServiceTests
     [Test]
     public void ChaosTesting_RandomShowHide_ShouldEventuallySettle()
     {
+        // Act
         var activeMessages = new ConcurrentDictionary<string, byte>();
         var exceptions = new ConcurrentBag<Exception>();
-
         Parallel.For(0, 10000, RunChaos);
-
         HideActiveMessages(activeMessages);
 
+        // Assert
         exceptions.ShouldBeEmpty();
 
         void RunChaos(int i)
@@ -147,12 +163,15 @@ public class LoadingServiceTests
     [Test]
     public void NotifyStateChanged_ShouldHandleSubscriberExceptions_WithoutBreakingService()
     {
+        // Arrange
         _exceptionThrowingSubscriberCalled = false;
         _normalSubscriberCalled = false;
         SubscribeThrowingAndNormal(MarkThrowingSubscriberCalled, MarkNormalSubscriberCalled);
 
+        // Act
         Should.NotThrow(ShowTestMessage);
 
+        // Assert
         AssertSubscribersHandled(_exceptionThrowingSubscriberCalled, _normalSubscriberCalled);
     }
 
@@ -287,6 +306,16 @@ public class LoadingServiceTests
     private void ShowTestMessage()
     {
         _sut.Show("Test");
+    }
+
+    private void ShowThenHideLastMessages()
+    {
+        _sut.Show("Loading 1");
+        _sut.Show("Loading 2");
+        AssertLoadingState(true, "Loading 2");
+        _sut.Hide("Loading 2");
+        AssertLoadingState(true, "Loading 1");
+        _sut.Hide("Loading 1");
     }
 
     private void SubscribeThrowingAndNormal(Action onThrowing, Action onNormal)

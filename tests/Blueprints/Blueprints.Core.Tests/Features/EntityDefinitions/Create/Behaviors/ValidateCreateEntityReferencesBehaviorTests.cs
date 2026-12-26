@@ -5,7 +5,7 @@ namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.Create.Behavi
 
 public class ValidateCreateEntityReferencesBehaviorTests
 {
-    private Mock<IGrainFactory> _grainFactoryMock = null!;
+    private EntityDefinitionGrainAccessorFixture _grains = null!;
     private Mock<IEntityDefinitionGrain> _targetGrainMock = null!;
     private ValidateCreateEntityReferencesBehavior _sut = null!;
     private bool _nextCalled;
@@ -13,15 +13,16 @@ public class ValidateCreateEntityReferencesBehaviorTests
     [SetUp]
     public void Setup()
     {
-        _grainFactoryMock = new Mock<IGrainFactory>();
+        _grains = new EntityDefinitionGrainAccessorFixture();
         _targetGrainMock = new Mock<IEntityDefinitionGrain>();
-        _sut = new ValidateCreateEntityReferencesBehavior(_grainFactoryMock.Object);
+        _sut = new ValidateCreateEntityReferencesBehavior(_grains.Accessor);
         _nextCalled = false;
     }
 
     [Test]
     public async Task Handle_WhenReferencesIsNull_ShouldCallNextWithoutCallingGrain()
     {
+        // Arrange
         var command = new CreateEntityDefinitionCommand
         {
             DisplayName = "My Entity",
@@ -29,16 +30,19 @@ public class ValidateCreateEntityReferencesBehaviorTests
             Fields = []
         };
 
+        // Act
         var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        _nextCalled.Should().BeTrue();
-        _grainFactoryMock.Verify(x => x.GetGrain<IEntityDefinitionGrain>(It.IsAny<Guid>()), Times.Never);
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        _nextCalled.ShouldBeTrue();
+        _grains.VerifyNeverCalled();
     }
 
     [Test]
     public async Task Handle_WhenReferencesIsEmpty_ShouldCallNextWithoutCallingGrain()
     {
+        // Arrange
         var command = new CreateEntityDefinitionCommand
         {
             DisplayName = "My Entity",
@@ -46,46 +50,54 @@ public class ValidateCreateEntityReferencesBehaviorTests
             Fields = []
         };
 
+        // Act
         var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        _nextCalled.Should().BeTrue();
-        _grainFactoryMock.Verify(x => x.GetGrain<IEntityDefinitionGrain>(It.IsAny<Guid>()), Times.Never);
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        _nextCalled.ShouldBeTrue();
+        _grains.VerifyNeverCalled();
     }
 
     [Test]
     public async Task Handle_WhenAllReferencedEntitiesExist_ShouldCallNext()
     {
+        // Arrange
         var relatedId = Guid.CreateVersion7();
         var command = CreateCommandWithReferences(CreateReference(relatedId, EntityReferenceType.OneToOne));
 
         SetupGrain(relatedId, _targetGrainMock, CreateDto(relatedId, "customer", "Customer"));
 
+        // Act
         var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        _nextCalled.Should().BeTrue();
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        _nextCalled.ShouldBeTrue();
     }
 
     [Test]
     public async Task Handle_WhenReferencedEntityDoesNotExist_ShouldReturnValidationError()
     {
+        // Arrange
         var relatedId = Guid.CreateVersion7();
         var command = CreateCommandWithReferences(CreateReference(relatedId, EntityReferenceType.OneToMany));
 
         SetupGrain(relatedId, _targetGrainMock, null);
 
+        // Act
         var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Message.Should().Contain("does not exist");
-        _nextCalled.Should().BeFalse();
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().Message.ShouldContain("does not exist");
+        _nextCalled.ShouldBeFalse();
     }
 
     [Test]
     public async Task Handle_WhenMultipleReferencesAndOneDoesNotExist_ShouldReturnValidationError()
     {
+        // Arrange
         var existingId = Guid.CreateVersion7();
         var missingId = Guid.CreateVersion7();
         var command = CreateCommandWithReferences(
@@ -95,12 +107,13 @@ public class ValidateCreateEntityReferencesBehaviorTests
         SetupGrain(existingId, new Mock<IEntityDefinitionGrain>(), CreateDto(existingId, "existing", "Existing"));
         SetupGrain(missingId, _targetGrainMock, null);
 
+        // Act
         var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
 
-        result.IsFailed.Should().BeTrue();
-        result.Errors.Should().ContainSingle()
-            .Which.Message.Should().Contain(missingId.ToString());
-        _nextCalled.Should().BeFalse();
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().Message.ShouldContain(missingId.ToString());
+        _nextCalled.ShouldBeFalse();
     }
 
     private Task<Result<EntityDefinition>> NextAsync(CancellationToken _)
@@ -111,9 +124,7 @@ public class ValidateCreateEntityReferencesBehaviorTests
 
     private void SetupGrain(Guid relatedId, Mock<IEntityDefinitionGrain> grainMock, EntityDefinitionGrainDto? dto)
     {
-        _grainFactoryMock
-            .Setup(x => x.GetGrain<IEntityDefinitionGrain>(relatedId))
-            .Returns(grainMock.Object);
+        _grains.SetupGrain(relatedId, grainMock.Object);
 
         grainMock
             .Setup(x => x.GetAsync())

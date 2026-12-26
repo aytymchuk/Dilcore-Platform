@@ -31,24 +31,30 @@ public class TenantGrainTests
     [Test]
     public async Task CreateAsync_ShouldCreateTenant_WhenNotExists()
     {
+        // Arrange
         var tenantName = $"test-tenant-{Guid.CreateVersion7():N}";
         var grain = Cluster.GrainFactory.GetGrain<ITenantGrain>(tenantName);
         const string displayName = "Test Tenant";
         const string description = "A test tenant for unit testing";
 
+        // Act
         var result = await grain.CreateAsync(CreateCommand(displayName, description));
 
+        // Assert
         AssertCreatedTenant(result, tenantName, displayName, description);
     }
 
     [Test]
     public async Task CreateAsync_ShouldReturnExisting_WhenAlreadyCreated()
     {
+        // Arrange
         var grain = Cluster.GrainFactory.GetGrain<ITenantGrain>($"existing-tenant-{Guid.CreateVersion7():N}");
-        await grain.CreateAsync(CreateCommand("Existing Tenant", "Original description"));
 
+        // Act
+        await grain.CreateAsync(CreateCommand("Existing Tenant", "Original description"));
         var secondResult = await grain.CreateAsync(CreateCommand("Different Name", "Different description"));
 
+        // Assert
         secondResult.IsSuccess.ShouldBeFalse();
         secondResult.ErrorMessage.ShouldNotBeNull();
         secondResult.ErrorMessage.ShouldContain("already exists");
@@ -71,27 +77,33 @@ public class TenantGrainTests
     [Test]
     public async Task GetAsync_ShouldReturnTenant_WhenExists()
     {
+        // Arrange
         var tenantName = $"get-tenant-{Guid.CreateVersion7():N}";
         var grain = Cluster.GrainFactory.GetGrain<ITenantGrain>(tenantName);
         const string displayName = "Get Tenant";
         const string description = "Tenant for get test";
-        await grain.CreateAsync(CreateCommand(displayName, description));
 
+        // Act
+        await grain.CreateAsync(CreateCommand(displayName, description));
         var result = await grain.GetAsync();
 
+        // Assert
         AssertLoadedTenant(result, tenantName, displayName, description);
     }
 
     [Test]
     public async Task TenantState_ShouldPersist_AcrossGrainCalls()
     {
+        // Arrange
         var tenantName = $"persist-tenant-{Guid.CreateVersion7():N}";
         var grain = Cluster.GrainFactory.GetGrain<ITenantGrain>(tenantName);
         const string displayName = "Persist Tenant";
-        await grain.CreateAsync(CreateCommand(displayName, "Tenant for persistence test"));
 
+        // Act
+        await grain.CreateAsync(CreateCommand(displayName, "Tenant for persistence test"));
         var result = await Cluster.GrainFactory.GetGrain<ITenantGrain>(tenantName).GetAsync();
 
+        // Assert
         result.ShouldNotBeNull();
         result.Name.ShouldBe(displayName);
     }

@@ -1,6 +1,6 @@
 # MultiTenant.MongoDb.Tests
 
-Covers `TenantDatabasePrefixResolver`: successful prefix resolution and failures when tenant context or storage identifier is missing. This suite uses FluentAssertions.
+Covers `TenantDatabasePrefixResolver`: successful prefix resolution and failures when tenant context or storage identifier is missing.
 
 Terms: [../../../../GLOSSARY.md](../../../../GLOSSARY.md)
 

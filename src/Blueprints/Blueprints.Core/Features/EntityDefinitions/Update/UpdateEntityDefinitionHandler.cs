@@ -1,25 +1,26 @@
 using AutoMapper;
 using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Results.Abstractions;
+using Dilcore.Blueprints.Core.Features.EntityDefinitions;
 
 namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.Update;
 
 public class UpdateEntityDefinitionHandler
     : ICommandHandler<UpdateEntityDefinitionCommand, EntityDefinition>
 {
-    private readonly IGrainFactory _grainFactory;
+    private readonly EntityDefinitionGrainAccessor _grains;
     private readonly IMapper _mapper;
 
-    public UpdateEntityDefinitionHandler(IGrainFactory grainFactory, IMapper mapper)
+    public UpdateEntityDefinitionHandler(EntityDefinitionGrainAccessor grains, IMapper mapper)
     {
-        _grainFactory = grainFactory;
+        _grains = grains;
         _mapper = mapper;
     }
 
     public async Task<Result<EntityDefinition>> Handle(
         UpdateEntityDefinitionCommand request, CancellationToken cancellationToken)
     {
-        var grain = _grainFactory.GetGrain<IEntityDefinitionGrain>(request.Id);
+        var grain = _grains.Get(request.Id);
 
         var grainCommand = _mapper.Map<UpdateEntityDefinitionGrainCommand>(request);
         var result = await grain.UpdateAsync(grainCommand);
