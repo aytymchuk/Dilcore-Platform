@@ -110,6 +110,7 @@ jobs:
            IMAGE_TAG="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ inputs.version }}"
 
            echo "Deploying $IMAGE_TAG to $CONTAINER_APP_NAME in $RESOURCE_GROUP"
+           echo "IMAGE_TAG=$IMAGE_TAG" >> $GITHUB_ENV
 
            az containerapp update \
              --name "$CONTAINER_APP_NAME" \
@@ -131,6 +132,8 @@ jobs:
            LAST_REPLICA_COUNT=""
            LAST_RUNNING_COUNT=""
            LAST_PROVISIONING_ERROR=""
+           LAST_REV_IMAGE=""
+           EXPECTED_IMAGE="${{ env.IMAGE_TAG }}"
 
            fail_revision() {
              local reason="$1"
@@ -143,6 +146,8 @@ jobs:
              echo "Active              : ${LAST_ACTIVE}"
              echo "Replica count       : ${LAST_REPLICA_COUNT}"
              echo "Running replicas    : ${LAST_RUNNING_COUNT}"
+             echo "Expected image      : ${EXPECTED_IMAGE}"
+             echo "Revision image      : ${LAST_REV_IMAGE}"
              if [[ -n "$LAST_PROVISIONING_ERROR" && "$LAST_PROVISIONING_ERROR" != "null" ]]; then
                echo "Provisioning error  : ${LAST_PROVISIONING_ERROR}"
              fi
@@ -174,19 +179,21 @@ jobs:
                continue
              fi
 
-             REV_JSON=$(az containerapp revision show --name "${{ env.CONTAINER_APP_NAME }}" --resource-group "${{ env.RESOURCE_GROUP }}" --revision "$LATEST_REV" --query "{provisioningState:properties.provisioningState,runningState:properties.runningState,active:properties.active,healthState:properties.healthState,provisioningError:properties.provisioningError}" -o json)
+             REV_JSON=$(az containerapp revision show --name "${{ env.CONTAINER_APP_NAME }}" --resource-group "${{ env.RESOURCE_GROUP }}" --revision "$LATEST_REV" --query "{provisioningState:properties.provisioningState,runningState:properties.runningState,active:properties.active,healthState:properties.healthState,provisioningError:properties.provisioningError,image:properties.template.containers[0].image}" -o json)
 
              REV_STATE=$(echo "$REV_JSON" | jq -r '.provisioningState // empty')
              RUN_STATE=$(echo "$REV_JSON" | jq -r '.runningState // empty')
              ACTIVE=$(echo "$REV_JSON" | jq -r '.active // empty')
              HEALTH_STATE=$(echo "$REV_JSON" | jq -r '.healthState // empty')
              PROVISIONING_ERROR=$(echo "$REV_JSON" | jq -r '.provisioningError // empty')
+             REV_IMAGE=$(echo "$REV_JSON" | jq -r '.image // empty')
 
              LAST_REV_STATE="$REV_STATE"
              LAST_RUN_STATE="$RUN_STATE"
              LAST_ACTIVE="$ACTIVE"
              LAST_HEALTH_STATE="$HEALTH_STATE"
              LAST_PROVISIONING_ERROR="$PROVISIONING_ERROR"
+             LAST_REV_IMAGE="$REV_IMAGE"
 
              if [[ "$REV_STATE" == "Failed" ]]; then
                fail_revision "Revision '$LATEST_REV' provisioning failed."
@@ -214,6 +221,12 @@ jobs:
                continue
              fi
 
+             if [[ "$REV_IMAGE" != "$EXPECTED_IMAGE" ]]; then
+               echo "Attempt $i/$MAX_RETRIES: Revision '$LATEST_REV' image is '$REV_IMAGE', expected '$EXPECTED_IMAGE'. Waiting..."
+               sleep $SLEEP_SECONDS
+               continue
+             fi
+
              REPLICAS_JSON=$(az containerapp replica list --name "${{ env.CONTAINER_APP_NAME }}" --resource-group "${{ env.RESOURCE_GROUP }}" --revision "$LATEST_REV" --query "[].{Name:name, State:properties.runningState}" -o json)
              REPLICA_COUNT=$(echo "$REPLICAS_JSON" | jq 'length')
              RUNNING_COUNT=$(echo "$REPLICAS_JSON" | jq '[.[] | select(.State == "Running")] | length')
@@ -221,18 +234,18 @@ jobs:
              LAST_RUNNING_COUNT="$RUNNING_COUNT"
 
              if [[ "$RUN_STATE" == "ScaledToZero" ]]; then
-               echo "✅ Success: Revision '$LATEST_REV' is ready and scaled to zero."
+               echo "✅ Success: Revision '$LATEST_REV' is ready, running image '$REV_IMAGE', and scaled to zero."
                exit 0
              fi
 
              if [[ "$RUN_STATE" == "Running" || "$RUN_STATE" == "RunningAtMaxScale" ]]; then
                if [[ "$REPLICA_COUNT" -eq 0 ]]; then
-                 echo "✅ Success: Revision '$LATEST_REV' is ready and running with no active replicas."
+                 echo "✅ Success: Revision '$LATEST_REV' is ready, running image '$REV_IMAGE', with no active replicas."
                  exit 0
                fi
 
                if [[ "$RUNNING_COUNT" -gt 0 ]]; then
-                 echo "✅ Success: Revision '$LATEST_REV' is ready and has $RUNNING_COUNT running replicas."
+                 echo "✅ Success: Revision '$LATEST_REV' is ready, running image '$REV_IMAGE', and has $RUNNING_COUNT running replicas."
                  exit 0
                fi
              fi

@@ -9,7 +9,7 @@ This reusable GitHub Actions workflow template automates the process of building
 *   **Docker Build & Push:** Builds the Docker image and pushes it to the GitHub Container Registry (GHCR) with the new version tag.
 *   **Sequential Deployment:** Deploys to environments (e.g., Dev -> QA -> Prod) sequentially.
 *   **Dynamic Configuration:** Resolves Azure Resource Group and Container App names dynamically from Azure App Configuration.
-*   **Revision Checks:** Validates that the newly deployed revision becomes ready and starts, including idle scale-to-zero after a successful start.
+*   **Revision Checks:** Validates that the ready revision is running the image deployed by this job and has started, including idle scale-to-zero after a successful start.
 
 ## Workflow Steps
 
@@ -31,9 +31,10 @@ This reusable GitHub Actions workflow template automates the process of building
     *   Deploys the specific image version to the Azure Container App.
 5.  **Validate Revision:**
     *   Polls the container app until the latest revision is the ready revision.
+    *   Requires the ready revision image to match the image deployed by this job.
     *   Requires the new revision to be provisioned, active, and running, or scaled to zero after it has started.
     *   Fails immediately when the revision provisioning or activation fails.
-    *   Fails on timeout if the deployed revision never becomes ready.
+    *   Fails on timeout if the deployed revision never becomes ready or never runs the requested image.
 
 ## Sequence Diagram
 
@@ -61,8 +62,8 @@ sequenceDiagram
     GH->>AzCA: Deploy new image to Container App
 
     loop Revision Check (with retries)
-        GH->>AzCA: Query latest revision, ready revision, and running state
-        alt Ready and running or scaled to zero
+        GH->>AzCA: Query latest revision, ready revision, image, and running state
+        alt Ready, requested image, and running or scaled to zero
             AzCA-->>GH: ✓ Started
         else Failed provisioning or activation
             AzCA-->>GH: ✗ Failed
