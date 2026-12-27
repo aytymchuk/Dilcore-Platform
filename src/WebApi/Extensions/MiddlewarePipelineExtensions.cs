@@ -70,7 +70,7 @@ public static class MiddlewarePipelineExtensions
     private static void ApplyScalarAuthentication(WebApplication app, ScalarSettings scalar)
     {
         var authSettings = app.Configuration.GetRequiredSettings<AuthenticationSettings>();
-        if (authSettings.Auth0 == null)
+        if (!HasClerkDocsClient(authSettings))
         {
             return;
         }
@@ -78,13 +78,22 @@ public static class MiddlewarePipelineExtensions
         scalar.Authentication = CreateScalarAuthentication(authSettings);
     }
 
+    private static bool HasClerkDocsClient(AuthenticationSettings authSettings)
+    {
+        if (authSettings.Clerk is null)
+        {
+            return false;
+        }
+
+        return !string.IsNullOrWhiteSpace(authSettings.Clerk.DocsClientId);
+    }
+
     private static ScalarAuthenticationSettings CreateScalarAuthentication(AuthenticationSettings authSettings)
     {
         return new ScalarAuthenticationSettings
         {
-            ClientId = authSettings.Auth0!.ClientId,
-            ClientSecret = authSettings.Auth0.ClientSecret,
-            Audience = authSettings.Auth0.Audience,
+            ClientId = authSettings.Clerk!.DocsClientId,
+            Audience = authSettings.Clerk.Audience,
             Scopes = new HashSet<string>(authSettings.Scopes ?? ["openid", "profile", "email"])
         };
     }

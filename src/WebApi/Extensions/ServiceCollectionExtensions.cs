@@ -52,7 +52,7 @@ internal static class ServiceCollectionExtensions
 
     public static IServiceCollection AddAuthenticationServices(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddAuth0Authentication(configuration);
+        services.AddPlatformAuthentication(configuration);
         services.AddScoped<IClaimsTransformation, Authentication.UserClaimsTransformation>();
         services.AddScoped<UserTenantAuthorizeMiddleware>();
         return services;
@@ -123,11 +123,35 @@ internal static class ServiceCollectionExtensions
     {
         options.Name = appSettings.Name;
         options.Version = buildVersion;
-        options.Authentication = new OpenApiAuthenticationSettings
-        {
-            Domain = authSettings.Auth0?.Domain
-        };
+        options.Authentication = CreateOpenApiAuthentication(authSettings);
         options.ConfigureOptions = ConfigureOpenApiOptions;
+    }
+
+    private static OpenApiAuthenticationSettings? CreateOpenApiAuthentication(AuthenticationSettings authSettings)
+    {
+        if (!HasClerkDocsClient(authSettings.Clerk))
+        {
+            return null;
+        }
+
+        var authority = authSettings.Clerk!.Authority.TrimEnd('/');
+        return new OpenApiAuthenticationSettings
+        {
+            AuthorizationUrl = $"{authority}{ClerkDocsConstants.AuthorizePath}",
+            TokenUrl = $"{authority}{ClerkDocsConstants.TokenPath}"
+        };
+    }
+
+    private static bool HasClerkDocsClient(ClerkSettings? clerk)
+    {
+        if (clerk is null)
+        {
+            return false;
+        }
+
+        var hasAuthority = !string.IsNullOrWhiteSpace(clerk.Authority);
+        var hasDocsClientId = !string.IsNullOrWhiteSpace(clerk.DocsClientId);
+        return hasAuthority && hasDocsClientId;
     }
 
     private static void ConfigureOpenApiOptions(OpenApiOptions apiOptions)

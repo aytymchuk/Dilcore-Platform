@@ -1,6 +1,6 @@
 # Authentication.Http.Extensions.Tests
 
-Covers HTTP user-context resolution.
+Covers HTTP user-context resolution, issuer-based scheme selection, and Auth0 or Clerk provider registration.
 
 Terms: [../../../../GLOSSARY.md](../../../../GLOSSARY.md)
 

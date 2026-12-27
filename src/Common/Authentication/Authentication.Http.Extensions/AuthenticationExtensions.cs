@@ -1,7 +1,5 @@
-using Auth0.AspNetCore.Authentication.Api;
-using Dilcore.Authentication.Auth0;
 using Dilcore.Telemetry.Abstractions;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,26 +8,56 @@ namespace Dilcore.Authentication.Http.Extensions;
 
 public static class AuthenticationExtensions
 {
-    public static IServiceCollection AddAuth0Authentication(
+    public static IServiceCollection AddPlatformAuthentication(
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        var authSettings = GetAuth0Settings(configuration);
-        services.AddAuth0ApiAuthentication(Configure);
-
-        void Configure(Auth0ApiOptions options) => ConfigureAuth0Api(options, authSettings);
+        var providers = AuthenticationProviderReader.Read(configuration);
+        RegisterSchemes(services, providers);
         ConfigureAuthorization(services);
         RegisterUserContext(services);
         services.AddTelemetryAttributeProvider<UserAttributeProvider>();
-
         return services;
     }
 
-    private static Auth0Settings GetAuth0Settings(IConfiguration configuration)
+    private static void RegisterSchemes(
+        IServiceCollection services,
+        IReadOnlyList<IAuthenticationProvider> providers)
     {
-        return configuration.GetSection("AuthenticationSettings:Auth0").Get<Auth0Settings>()
-            ?? throw new InvalidOperationException(
-                "Auth0 configuration is required. Please ensure AuthenticationSettings:Auth0 is configured in appsettings.json.");
+        var events = JwtBearerAuthenticationEvents.Create();
+        var builder = services.AddAuthentication(ConfigureDefaults);
+        AddProviderSchemes(builder, providers, events);
+        AddSelectorScheme(builder, providers);
+    }
+
+    private static void ConfigureDefaults(AuthenticationOptions options)
+    {
+        options.DefaultScheme = AuthenticationSchemeConstants.Selector;
+        options.DefaultAuthenticateScheme = AuthenticationSchemeConstants.Selector;
+        options.DefaultChallengeScheme = AuthenticationSchemeConstants.Selector;
+    }
+
+    private static void AddProviderSchemes(
+        AuthenticationBuilder builder,
+        IReadOnlyList<IAuthenticationProvider> providers,
+        Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerEvents events)
+    {
+        foreach (var provider in providers)
+        {
+            provider.AddScheme(builder, events);
+        }
+    }
+
+    private static void AddSelectorScheme(
+        AuthenticationBuilder builder,
+        IReadOnlyList<IAuthenticationProvider> providers)
+    {
+        var selector = new TokenIssuerSchemeSelector(providers);
+        var configurator = new SelectorSchemeConfigurator(selector);
+        builder.AddPolicyScheme(
+            AuthenticationSchemeConstants.Selector,
+            AuthenticationSchemeConstants.Selector,
+            configurator.Configure);
     }
 
     private static void ConfigureAuthorization(IServiceCollection services)
@@ -48,46 +76,6 @@ public static class AuthenticationExtensions
         services.AddScoped<IUserContext>(ResolveUserContext);
     }
 
-    private static void ConfigureAuth0Api(Auth0ApiOptions options, Auth0Settings authSettings)
-    {
-        options.Domain = authSettings.Domain;
-        options.JwtBearerOptions = new JwtBearerOptions
-        {
-            Audience = authSettings.Audience,
-            Events = ConfigureJwtBearerEvents()
-        };
-    }
-
     private static IUserContext ResolveUserContext(IServiceProvider serviceProvider) =>
         serviceProvider.GetRequiredService<IUserContextResolver>().Resolve();
-
-    private static JwtBearerEvents ConfigureJwtBearerEvents()
-    {
-        return new JwtBearerEvents
-        {
-            OnAuthenticationFailed = OnAuthenticationFailedAsync,
-            OnChallenge = OnChallengeAsync
-        };
-    }
-
-    private static Task OnAuthenticationFailedAsync(AuthenticationFailedContext context)
-    {
-        var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<JwtBearerEvents>>();
-        logger.LogAuthenticationFailed(context.Exception, context.Request.Path, context.Exception.Message);
-        return Task.CompletedTask;
-    }
-
-    private static Task OnChallengeAsync(JwtBearerChallengeContext context)
-    {
-        var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<JwtBearerEvents>>();
-        if (context.AuthenticateFailure != null)
-        {
-            logger.LogAuthenticationChallenge(
-                context.Request.Path,
-                context.Error ?? context.AuthenticateFailure.Message,
-                context.ErrorDescription ?? "No description");
-        }
-
-        return Task.CompletedTask;
-    }
 }

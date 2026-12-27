@@ -79,7 +79,7 @@ graph TD
 The main entry point for the platform. It is a Minimal API project that hosts the modular monolith. It aggregates APIs from all domains and provides a unified interface.
 - **Documentation**: Uses [Scalar](https://github.com/scalar/scalar) (available at `/api-doc`) for verifying the OpenAPI V3 specification.
     - Provides an interactive API reference.
-    - Includes authentication support for testing secure endpoints.
+    - Includes authentication support for testing secure endpoints. Local Clerk sign-in uses `AuthenticationSettings:Clerk` in `dotnet user-secrets` for `src/WebApi`: `Authority`, `Audience`, and `DocsClientId`. Do not commit those values to `appsettings.Development.json`.
 - **Error Handling**: Implements standardized **Problem Details** (RFC 7807) for all API errors.
     - **Extensions**: Custom fields `traceId`, `errorCode`, and `requestTime` are included.
     - **Integration**: `FluentResults` extensions map domain errors directly to standard HTTP status codes (`VALIDATION_ERROR` -> 400, `NOT_FOUND` -> 404, etc.) with consistent `type` URIs.
