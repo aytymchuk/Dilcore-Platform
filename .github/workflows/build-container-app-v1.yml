@@ -28,6 +28,7 @@ on:
 concurrency:
   group: version-bump-${{ github.repository }}
   cancel-in-progress: false
+  queue: max
 
 env:
   REGISTRY: ghcr.io
