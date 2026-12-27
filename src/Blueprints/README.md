@@ -556,14 +556,12 @@ app.MapBlueprintsEndpoints();
 
 ### Configuration
 
-The store requires a MongoDB connection string:
+The host requires a MongoDB connection string:
 
 ```json
 {
-  "Blueprints": {
-    "MongoDb": {
-      "ConnectionString": "mongodb://localhost:27017"
-    }
+  "MongoDbSettings": {
+    "ConnectionString": "mongodb://localhost:27017"
   }
 }
 ```

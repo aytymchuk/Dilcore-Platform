@@ -1,6 +1,6 @@
 # WebApi
 
-API and Orleans host. `Program` composes authentication, tenant resolution, correlation, OpenAPI, Scalar, telemetry, module endpoints, and the co-hosted silo. Host-specific pieces include `UserTenantAuthorizeMiddleware`, `UserClaimsTransformation`, `GlobalExceptionHandler`, and `OrleansTenantStore`. The host accepts Auth0 and Clerk access tokens. Development docs sign in through Clerk when `AuthenticationSettings:Clerk:DocsClientId` is set.
+API and Orleans host. `Program` composes authentication, tenant resolution, correlation, OpenAPI, Scalar, telemetry, module endpoints, and the co-hosted silo. Host-specific pieces include `UserTenantAuthorizeMiddleware`, `UserClaimsTransformation`, `GlobalExceptionHandler`, `OrleansTenantStore`, and `MongoDbSettings`. MongoDB is configured from `MongoDbSettings:ConnectionString`. The host accepts Auth0 and Clerk access tokens. Development docs sign in through Clerk when `AuthenticationSettings:Clerk:DocsClientId` is set.
 
 This project is the process entry for the platform API. Module `*.WebApi` libraries supply routes; they are not separate hosts.
 
