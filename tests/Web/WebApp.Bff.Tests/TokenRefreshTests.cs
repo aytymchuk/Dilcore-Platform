@@ -71,6 +71,60 @@ public class TokenRefreshTests : SignInTestBase
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task SignInAgain_WhileRefreshIsPending_KeepsTheNewSession(bool refreshFails)
+    {
+        // Arrange
+        var (login, pending, gate) = await HoldRefreshDuringLoginAsync(refreshFails);
+
+        // Act
+        await ReturnFromClerkDuringAsync(login, gate);
+        using var refreshed = await pending;
+
+        // Assert
+        var refreshToken = await NextRefreshTokenAsync();
+        refreshToken.ShouldBe("refresh-token-2");
+    }
+
+    // The refresh token the session holds shows which sign-in it belongs to.
+    private async Task<string> NextRefreshTokenAsync()
+    {
+        Host.Clerk.RefreshGate = null;
+        Host.Clerk.FailRefresh = false;
+        Host.Time.Advance(PastAccessTokenLifetime);
+        using var response = await Host.GetSessionAsync();
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        return Host.Clerk.TokenRequests.Last(IsRefresh)["refresh_token"];
+    }
+
+    // The user is already at Clerk when the access token expires and a request starts refreshing it.
+    private async Task<(Dictionary<string, string>, Task<HttpResponseMessage>, TestGate)> HoldRefreshDuringLoginAsync(
+        bool refreshFails)
+    {
+        Host.Time.Advance(TimeSpan.FromMinutes(55));
+        var login = await Host.StartLoginAsync();
+        Host.Time.Advance(TimeSpan.FromMinutes(5));
+
+        var gate = new TestGate();
+        Host.Clerk.RefreshGate = gate;
+        Host.Clerk.FailRefresh = refreshFails;
+        var pending = Host.GetSessionAsync();
+        await gate.Arrived;
+
+        return (login, pending, gate);
+    }
+
+    // The sign-in may have to wait for the refresh, so the gate opens while it runs.
+    private async Task ReturnFromClerkDuringAsync(Dictionary<string, string> login, TestGate gate)
+    {
+        var signIn = Host.ReturnFromClerkAsync(login);
+        await Task.WhenAny(signIn, Task.Delay(TimeSpan.FromMilliseconds(500)));
+        gate.Open();
+        using var response = await signIn;
+    }
+
     private static bool IsRefresh(Dictionary<string, string> form) => form["grant_type"] == "refresh_token";
 
     private Task<HttpResponseMessage> GetSessionAsync(int request) => Host.GetSessionAsync();

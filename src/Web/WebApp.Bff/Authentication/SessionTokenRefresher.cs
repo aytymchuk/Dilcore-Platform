@@ -58,7 +58,7 @@ internal sealed class SessionTokenRefresher(
         }
 
         Apply(ticket.Properties, tokens);
-        await store.RenewAsync(key, ticket);
+        await store.WriteAsync(key, ticket);
 
         return ticket.Properties;
     }

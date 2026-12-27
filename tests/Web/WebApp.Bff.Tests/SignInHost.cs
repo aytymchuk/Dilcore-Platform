@@ -72,9 +72,16 @@ internal sealed class SignInHost : IDisposable
     public async Task<HttpResponseMessage> SignInAsync(string path = "/bff/login")
     {
         var parameters = await StartLoginAsync(path);
-        var state = Uri.EscapeDataString(parameters["state"]);
 
-        return await SendAsync($"/signin-oidc?code=the-code&state={state}", "cross-site");
+        return await ReturnFromClerkAsync(parameters);
+    }
+
+    /// <summary>The redirect back from Clerk for a login that <see cref="StartLoginAsync"/> began.</summary>
+    public Task<HttpResponseMessage> ReturnFromClerkAsync(Dictionary<string, string> login)
+    {
+        var state = Uri.EscapeDataString(login["state"]);
+
+        return SendAsync($"/signin-oidc?code=the-code&state={state}", "cross-site");
     }
 
     public void Dispose()

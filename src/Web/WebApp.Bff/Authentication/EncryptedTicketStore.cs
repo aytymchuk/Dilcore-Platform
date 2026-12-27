@@ -23,12 +23,20 @@ internal sealed class EncryptedTicketStore : ITicketStore
     public async Task<string> StoreAsync(AuthenticationTicket ticket)
     {
         var key = AuthenticationConstants.SessionCachePrefix + Guid.NewGuid().ToString("N");
-        await RenewAsync(key, ticket);
+        await WriteAsync(key, ticket);
 
         return key;
     }
 
-    public Task RenewAsync(string key, AuthenticationTicket ticket)
+    // A repeated sign-in reuses the key, so it must not run into a refresh of the earlier session.
+    public async Task RenewAsync(string key, AuthenticationTicket ticket)
+    {
+        using var held = await _locks.AcquireAsync(key);
+        await WriteAsync(key, ticket);
+    }
+
+    /// <summary>Writes a session that is new, or whose lock the caller already holds.</summary>
+    public Task WriteAsync(string key, AuthenticationTicket ticket)
     {
         ticket.Properties.Items[AuthenticationConstants.SessionKeyItem] = key;
         var bytes = _protector.Protect(TicketSerializer.Default.Serialize(ticket));
