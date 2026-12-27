@@ -11,7 +11,7 @@ internal static class LoginEndpoint
 {
     public static async Task<IResult> HandleAsync(HttpContext context, ClerkClientSettings settings, string? returnUrl)
     {
-        if (!settings.HasClient || !await IsClerkReachableAsync(context))
+        if (await IsSignInUnavailableAsync(context, settings))
         {
             return Results.Redirect(RouteConstants.LoginFailed);
         }
@@ -21,21 +21,24 @@ internal static class LoginEndpoint
         return Results.Challenge(properties, [OpenIdConnectDefaults.AuthenticationScheme]);
     }
 
+    private static async Task<bool> IsSignInUnavailableAsync(HttpContext context, ClerkClientSettings settings) =>
+        settings.LacksClient || await IsClerkUnreachableAsync(context);
+
     // Without Clerk's metadata the challenge would end in an error page with no way to retry.
-    private static async Task<bool> IsClerkReachableAsync(HttpContext context)
+    private static async Task<bool> IsClerkUnreachableAsync(HttpContext context)
     {
         var options = context.RequestServices.GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>()
             .Get(OpenIdConnectDefaults.AuthenticationScheme);
         try
         {
             await options.ConfigurationManager!.GetConfigurationAsync(context.RequestAborted);
-            return true;
+            return false;
         }
         catch (InvalidOperationException ex)
         {
             var logger = context.RequestServices.GetRequiredService<ILogger<ClerkClientSettings>>();
             logger.LogIdentityProviderUnreachable(ex);
-            return false;
+            return true;
         }
     }
 }

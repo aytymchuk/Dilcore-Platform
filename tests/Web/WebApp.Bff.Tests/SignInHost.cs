@@ -44,9 +44,9 @@ internal sealed class SignInHost : IDisposable
     public Task<HttpResponseMessage> SendAsync(string path, string? site = "same-origin", bool csrf = false)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, path);
-        if (site is not null)
+        if (site is { } fetchSite)
         {
-            request.Headers.Add("Sec-Fetch-Site", site);
+            request.Headers.Add("Sec-Fetch-Site", fetchSite);
         }
 
         if (csrf)

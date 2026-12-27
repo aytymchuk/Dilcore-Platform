@@ -36,12 +36,18 @@ internal sealed class ClerkTokenClient(
         using var content = new FormUrlEncodedContent(RefreshForm(client, refreshToken));
 
         using var response = await client.Backchannel.PostAsync(configuration.TokenEndpoint, content);
-        if (!response.IsSuccessStatusCode)
+        if (response.IsSuccessStatusCode)
         {
-            logger.LogTokenRefreshRejected((int)response.StatusCode);
-            return null;
+            return await ReadTokensAsync(response);
         }
 
+        logger.LogTokenRefreshRejected((int)response.StatusCode);
+
+        return null;
+    }
+
+    private static async Task<TokenResponse?> ReadTokensAsync(HttpResponseMessage response)
+    {
         var tokens = await response.Content.ReadFromJsonAsync<TokenResponse>();
 
         return string.IsNullOrEmpty(tokens?.AccessToken) ? null : tokens;

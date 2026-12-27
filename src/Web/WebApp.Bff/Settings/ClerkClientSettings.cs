@@ -14,4 +14,6 @@ public class ClerkClientSettings
     /// so they alone do not turn sign-in on.
     /// </summary>
     public bool HasClient => !string.IsNullOrWhiteSpace(ClientId) || !string.IsNullOrWhiteSpace(ClientSecret);
+
+    public bool LacksClient => !HasClient;
 }

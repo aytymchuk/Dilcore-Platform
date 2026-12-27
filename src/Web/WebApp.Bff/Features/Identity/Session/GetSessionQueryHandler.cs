@@ -16,14 +16,19 @@ internal sealed class GetSessionQueryHandler(IHttpContextAccessor accessor)
     public Task<Result<SessionResponse>> Handle(GetSessionQuery request, CancellationToken cancellationToken)
     {
         var user = accessor.HttpContext?.User;
-        if (user?.Identity?.IsAuthenticated != true)
+        if (user?.Identity?.IsAuthenticated == true)
         {
-            return Task.FromResult(Result.Fail<SessionResponse>(NotSignedIn));
+            return Task.FromResult(Result.Ok(ToSession(user)));
         }
 
+        return Task.FromResult(Result.Fail<SessionResponse>(NotSignedIn));
+    }
+
+    private static SessionResponse ToSession(ClaimsPrincipal user)
+    {
         var email = user.FindFirstValue(EmailClaim) ?? string.Empty;
 
-        return Task.FromResult(Result.Ok(new SessionResponse(DisplayName(user, email), email)));
+        return new SessionResponse(DisplayName(user, email), email);
     }
 
     // Clerk does not require a first or last name.

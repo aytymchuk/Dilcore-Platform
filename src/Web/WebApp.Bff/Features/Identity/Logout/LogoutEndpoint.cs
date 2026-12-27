@@ -10,7 +10,7 @@ internal static class LogoutEndpoint
 {
     public static async Task<IResult> HandleAsync(HttpContext context, ClerkClientSettings settings)
     {
-        if (!settings.HasClient)
+        if (settings.LacksClient)
         {
             await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return Results.Redirect(RouteConstants.Home);

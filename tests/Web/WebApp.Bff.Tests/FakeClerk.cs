@@ -49,11 +49,16 @@ internal sealed class FakeClerk : HttpMessageHandler
         var form = await ReadFormAsync(request, cancellationToken);
         TokenRequests.Enqueue(form);
 
-        if (form["grant_type"] != "refresh_token")
+        if (form["grant_type"] == "refresh_token")
         {
-            return Tokens();
+            return await RefreshAsync(cancellationToken);
         }
 
+        return Tokens();
+    }
+
+    private async Task<HttpResponseMessage> RefreshAsync(CancellationToken cancellationToken)
+    {
         await Task.Delay(RefreshDelay, cancellationToken);
 
         return FailRefresh ? Json(HttpStatusCode.BadRequest, new { error = "invalid_grant" }) : Tokens();

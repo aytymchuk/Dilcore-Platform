@@ -8,11 +8,11 @@ internal sealed class SpaOnlyFilter(Func<HttpRequest, bool> isAllowed) : IEndpoi
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         context.HttpContext.Response.Headers.CacheControl = NoStore;
-        if (!isAllowed(context.HttpContext.Request))
+        if (isAllowed(context.HttpContext.Request))
         {
-            return Results.StatusCode(StatusCodes.Status403Forbidden);
+            return await next(context);
         }
 
-        return await next(context);
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
     }
 }

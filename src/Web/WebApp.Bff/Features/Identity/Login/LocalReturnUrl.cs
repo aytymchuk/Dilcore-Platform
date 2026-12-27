@@ -9,12 +9,12 @@ internal static class LocalReturnUrl
 
     private static bool IsLocal(string? url)
     {
-        // Browsers drop control characters, which could turn a path into another host.
-        if (string.IsNullOrEmpty(url) || url[0] != '/' || url.Any(char.IsControl))
-        {
-            return false;
-        }
+        // A second slash or backslash would name another host.
+        var isRootedPath = url is ['/'] or ['/', not ('/' or '\\'), ..];
 
-        return url.Length == 1 || (url[1] != '/' && url[1] != '\\');
+        return isRootedPath && url!.All(IsPrintable);
     }
+
+    // Browsers drop control characters, which could turn a path into another host.
+    private static bool IsPrintable(char character) => !char.IsControl(character);
 }

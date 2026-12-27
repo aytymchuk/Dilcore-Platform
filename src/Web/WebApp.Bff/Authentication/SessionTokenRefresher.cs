@@ -17,7 +17,7 @@ internal sealed class SessionTokenRefresher(
 {
     public async Task ValidateAsync(CookieValidatePrincipalContext context)
     {
-        if (!IsExpired(context.Properties))
+        if (IsCurrent(context.Properties))
         {
             return;
         }
@@ -44,7 +44,7 @@ internal sealed class SessionTokenRefresher(
             return null;
         }
 
-        return IsExpired(ticket.Properties) ? await RefreshAsync(key, ticket) : ticket.Properties;
+        return IsCurrent(ticket.Properties) ? ticket.Properties : await RefreshAsync(key, ticket);
     }
 
     private async Task<AuthenticationProperties?> RefreshAsync(string key, AuthenticationTicket ticket)
@@ -75,20 +75,21 @@ internal sealed class SessionTokenRefresher(
 
     private static void UpdateWhenReturned(AuthenticationProperties properties, string name, string? value)
     {
-        if (!string.IsNullOrEmpty(value))
+        if (value is { Length: > 0 })
         {
             properties.UpdateTokenValue(name, value);
         }
     }
 
-    private bool IsExpired(AuthenticationProperties properties)
+    // A session without an expiry time has nothing to refresh.
+    private bool IsCurrent(AuthenticationProperties properties)
     {
         var value = properties.GetTokenValue(AuthenticationConstants.ExpiresAt);
-        if (!DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, out var expiresAt))
+        if (DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, out var expiresAt))
         {
-            return false;
+            return time.GetUtcNow() < expiresAt - AuthenticationConstants.RefreshMargin;
         }
 
-        return time.GetUtcNow() >= expiresAt - AuthenticationConstants.RefreshMargin;
+        return true;
     }
 }

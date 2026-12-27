@@ -89,7 +89,7 @@ knowledge_base:
       - files: ".rules/maintenance.md"
         applyTo: "**"
       - files: ".rules/production.md"
-        applyTo: "**/*.cs, **/*.csproj, **/*.props"
+        applyTo: "**/*.cs, **/*.csproj, **/*.props, src/Web/WebApp.Spa/**/*.ts, src/Web/WebApp.Spa/**/*.tsx"
       - files: ".rules/architecture.md"
         applyTo: "src/**, tests/**"
       - files: ".rules/core.md"

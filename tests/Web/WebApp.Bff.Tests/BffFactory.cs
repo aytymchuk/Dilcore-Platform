@@ -35,9 +35,9 @@ internal sealed class BffFactory : WebApplicationFactory<Program>
     private void AddSettings(IWebHostBuilder builder)
     {
         // UseSetting is visible while services are registered, unlike ConfigureAppConfiguration.
-        if (_devServerUrl is not null)
+        if (_devServerUrl is { } devServerUrl)
         {
-            builder.UseSetting(DevServerUrlKey, _devServerUrl);
+            builder.UseSetting(DevServerUrlKey, devServerUrl);
         }
 
         foreach (var (key, value) in Settings)

@@ -12,17 +12,7 @@ internal static class WebApplicationExtensions
     {
         WarnWhenSignInIsOff(app);
 
-        // Set by the launch profile of `make dev`. Every other run serves the built React files.
-        var devServer = app.Configuration.GetSection(nameof(SpaDevServerSettings)).Get<SpaDevServerSettings>();
-        if (string.IsNullOrEmpty(devServer?.Url))
-        {
-            MapBuiltSpa(app);
-        }
-        else
-        {
-            MapSpaDevServer(app, devServer.Url);
-        }
-
+        MapSpa(app);
         app.MapIdentityEndpoints();
         app.MapHealthChecks(RouteConstants.Health);
 
@@ -31,10 +21,25 @@ internal static class WebApplicationExtensions
 
     private static void WarnWhenSignInIsOff(WebApplication app)
     {
-        if (!app.Services.GetRequiredService<ClerkClientSettings>().HasClient)
+        if (app.Services.GetRequiredService<ClerkClientSettings>().HasClient)
         {
-            app.Logger.LogSignInDisabled();
+            return;
         }
+
+        app.Logger.LogSignInDisabled();
+    }
+
+    // The launch profile of `make dev` sets the URL. Every other run serves the built React files.
+    private static void MapSpa(WebApplication app)
+    {
+        var devServer = app.Configuration.GetSection(nameof(SpaDevServerSettings)).Get<SpaDevServerSettings>();
+        if (devServer?.Url is { Length: > 0 } url)
+        {
+            MapSpaDevServer(app, url);
+            return;
+        }
+
+        MapBuiltSpa(app);
     }
 
     // Vite needs inline scripts for hot reload, so it gets no security headers.
