@@ -84,6 +84,11 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     {
         services.AddSingleton(FakeUser);
         RemoveOpenTelemetryServices(services);
+        ConfigureAuthentication(services);
+    }
+
+    protected virtual void ConfigureAuthentication(IServiceCollection services)
+    {
         RemoveAuthenticationServices(services);
         services.AddScoped<IClaimsTransformation, Dilcore.WebApi.Authentication.UserClaimsTransformation>();
         AddTestAuthentication(services);

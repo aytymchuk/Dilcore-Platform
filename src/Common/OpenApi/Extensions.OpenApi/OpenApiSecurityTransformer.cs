@@ -2,23 +2,15 @@ namespace Dilcore.Extensions.OpenApi;
 
 /// <summary>
 /// OpenAPI document transformer that adds security schemes for Bearer token and OAuth2 authentication.
-/// This enables the Scalar API documentation to display authentication options for Auth0.
 /// </summary>
 internal sealed class OpenApiSecurityTransformer(OpenApiSettings settings) : IOpenApiDocumentTransformer
 {
     public Task TransformAsync(OpenApiDocument document, OpenApiDocumentTransformerContext context, CancellationToken cancellationToken)
     {
-        var authenticationSettings = settings.Authentication;
-        if (string.IsNullOrWhiteSpace(authenticationSettings?.Domain))
-        {
-            return Task.CompletedTask;
-        }
-
         InitializeComponents(document);
         AddBearerSecurityScheme(document);
-        AddAuth0SecurityScheme(document, authenticationSettings.Domain);
+        AddOAuth2SecurityScheme(document);
         AddSecurityRequirements(document);
-
         return Task.CompletedTask;
     }
 
@@ -39,23 +31,36 @@ internal sealed class OpenApiSecurityTransformer(OpenApiSettings settings) : IOp
         };
     }
 
-    private static void AddAuth0SecurityScheme(OpenApiDocument document, string auth0Domain)
+    private void AddOAuth2SecurityScheme(OpenApiDocument document)
     {
-        document.Components!.SecuritySchemes![OpenApiSecurityConstants.Auth0SchemeName] = CreateAuth0SecurityScheme(auth0Domain);
+        if (!HasOAuthUrls())
+        {
+            return;
+        }
+
+        document.Components!.SecuritySchemes![OpenApiSecurityConstants.OAuth2SchemeName] = CreateOAuth2SecurityScheme();
     }
 
-    private static OpenApiSecurityScheme CreateAuth0SecurityScheme(string auth0Domain)
+    private bool HasOAuthUrls()
+    {
+        var authentication = settings.Authentication;
+        var hasAuthorizationUrl = !string.IsNullOrWhiteSpace(authentication?.AuthorizationUrl);
+        var hasTokenUrl = !string.IsNullOrWhiteSpace(authentication?.TokenUrl);
+        return hasAuthorizationUrl && hasTokenUrl;
+    }
+
+    private OpenApiSecurityScheme CreateOAuth2SecurityScheme()
     {
         return new OpenApiSecurityScheme
         {
             Type = SecuritySchemeType.OAuth2,
             Scheme = OpenApiSecurityConstants.OAuth2Scheme,
-            Description = OpenApiSecurityConstants.Auth0Description,
-            Flows = CreateAuth0Flows(auth0Domain)
+            Description = OpenApiSecurityConstants.OAuth2Description,
+            Flows = CreateOAuth2Flows()
         };
     }
 
-    private static OpenApiOAuthFlows CreateAuth0Flows(string auth0Domain)
+    private OpenApiOAuthFlows CreateOAuth2Flows()
     {
         var scopes = new Dictionary<string, string>
         {
@@ -66,25 +71,39 @@ internal sealed class OpenApiSecurityTransformer(OpenApiSettings settings) : IOp
         {
             AuthorizationCode = new OpenApiOAuthFlow
             {
-                AuthorizationUrl = new Uri($"https://{auth0Domain}/authorize"),
-                TokenUrl = new Uri($"https://{auth0Domain}/oauth/token"),
+                AuthorizationUrl = new Uri(settings.Authentication!.AuthorizationUrl!),
+                TokenUrl = new Uri(settings.Authentication.TokenUrl!),
                 Scopes = scopes
             }
         };
     }
 
-    private static void AddSecurityRequirements(OpenApiDocument document)
+    private void AddSecurityRequirements(OpenApiDocument document)
     {
-        var bearerRequirement = new OpenApiSecurityRequirement
+        var bearerRequirement = CreateBearerRequirement(document);
+        if (!HasOAuthUrls())
+        {
+            document.Security = [bearerRequirement];
+            return;
+        }
+
+        document.Security = [bearerRequirement, CreateOAuth2Requirement(document)];
+    }
+
+    private static OpenApiSecurityRequirement CreateBearerRequirement(OpenApiDocument document)
+    {
+        return new OpenApiSecurityRequirement
         {
             [new OpenApiSecuritySchemeReference(OpenApiSecurityConstants.BearerSchemeName, document)] = new List<string>()
         };
+    }
 
-        var oauth2Requirement = new OpenApiSecurityRequirement
+    private static OpenApiSecurityRequirement CreateOAuth2Requirement(OpenApiDocument document)
+    {
+        return new OpenApiSecurityRequirement
         {
-            [new OpenApiSecuritySchemeReference(OpenApiSecurityConstants.Auth0SchemeName, document)] = new List<string> { OpenApiSecurityConstants.OpenIdScope }
+            [new OpenApiSecuritySchemeReference(OpenApiSecurityConstants.OAuth2SchemeName, document)] =
+                new List<string> { OpenApiSecurityConstants.OpenIdScope }
         };
-
-        document.Security = [bearerRequirement, oauth2Requirement];
     }
 }

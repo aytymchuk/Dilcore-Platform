@@ -14,7 +14,7 @@ The part of Dilcore that owns user accounts, registration, and each user's tenan
 
 **Identity id**
 
-The sign-in provider's identifier for a user, such as an Auth0 subject. Distinct from Dilcore's own user id.
+The sign-in provider's identifier for a user, such as an Auth0 or Clerk subject. Distinct from Dilcore's own user id.
 
 **Registered user**
 

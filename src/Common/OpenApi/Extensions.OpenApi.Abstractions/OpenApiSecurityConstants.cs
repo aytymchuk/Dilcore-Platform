@@ -5,7 +5,7 @@ namespace Dilcore.Extensions.OpenApi.Abstractions;
 /// </summary>
 public static class OpenApiSecurityConstants
 {
-    public const string Auth0SchemeName = "auth0";
+    public const string OAuth2SchemeName = "oauth2";
     public const string BearerSchemeName = "Bearer";
 
     public const string BearerHttpScheme = "bearer";
@@ -15,8 +15,8 @@ public static class OpenApiSecurityConstants
     public const string OpenIdScope = "openid";
     public const string OpenIdScopeDescription = "OpenID Connect scope";
 
-    public const string AudienceParameter = "audience";
+    public const string ResourceParameter = "resource";
 
     public const string BearerDescription = "Enter your JWT Bearer token";
-    public const string Auth0Description = "Auth0 OAuth2 authentication";
+    public const string OAuth2Description = "OAuth2 authentication";
 }

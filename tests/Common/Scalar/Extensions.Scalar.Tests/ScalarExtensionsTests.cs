@@ -60,9 +60,8 @@ public class ScalarExtensionsTests
         settings.Authentication = new ScalarAuthenticationSettings
         {
             ClientId = "test-client-id",
-            ClientSecret = "test-client-secret",
             Audience = "https://api.example.com",
-            PreferredSecurityScheme = OpenApiSecurityConstants.Auth0SchemeName,
+            PreferredSecurityScheme = OpenApiSecurityConstants.OAuth2SchemeName,
             Scopes = ["openid", "profile", "email"]
         };
     }
