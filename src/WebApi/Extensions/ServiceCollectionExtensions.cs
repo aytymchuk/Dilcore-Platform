@@ -67,17 +67,24 @@ internal static class ServiceCollectionExtensions
 
     public static WebApplicationBuilder AddDomainModules(this WebApplicationBuilder builder)
     {
-        var connectionString = builder.Configuration.GetConnectionString("MongoDb");
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            throw new InvalidOperationException("Connection string 'MongoDb' is not configured.");
-        }
+        var connectionString = ReadMongoConnectionString(builder.Configuration);
 
         RegisterMongo(builder, connectionString);
         builder.AddIdentityModule();
         builder.AddTenancyModule();
         builder.AddBlueprintsModule();
         return builder;
+    }
+
+    private static string ReadMongoConnectionString(IConfiguration configuration)
+    {
+        var settings = configuration.GetRequiredSettings<MongoDbSettings>();
+        if (string.IsNullOrWhiteSpace(settings.ConnectionString))
+        {
+            throw new InvalidOperationException("MongoDbSettings:ConnectionString is not configured.");
+        }
+
+        return settings.ConnectionString;
     }
 
     private static void RegisterMongo(WebApplicationBuilder builder, string connectionString)
