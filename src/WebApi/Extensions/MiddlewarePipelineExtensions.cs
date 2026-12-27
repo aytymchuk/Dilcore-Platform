@@ -36,7 +36,7 @@ public static class MiddlewarePipelineExtensions
         }
     }
 
-    private static void UseApiDocumentation(this WebApplication app)
+    internal static void UseApiDocumentation(this WebApplication app)
     {
         app.UseOpenApiDocumentation(ExcludeOpenApiFromMultiTenantResolution);
         app.UseScalarDocumentation(ConfigureScalarDocumentation);

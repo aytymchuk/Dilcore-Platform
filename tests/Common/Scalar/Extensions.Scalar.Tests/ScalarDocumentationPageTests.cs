@@ -23,8 +23,8 @@ public class ScalarDocumentationPageTests
         // Assert
         html.ShouldContain("docs-client-id");
         html.ShouldContain("SHA-256");
-        html.ShouldContain("resource");
-        html.ShouldContain("https://api.example.com");
+        html.ShouldContain("\"x-scalar-security-query\":{\"resource\":\"https://api.example.com\"}");
+        html.ShouldContain("\"x-scalar-security-body\":{\"resource\":\"https://api.example.com\"}");
         html.ShouldNotContain("test-client-secret");
         html.ShouldNotContain("clientSecret");
     }

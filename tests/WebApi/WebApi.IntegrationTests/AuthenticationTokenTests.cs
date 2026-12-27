@@ -47,9 +47,9 @@ public class AuthenticationTokenTests
         // Arrange
         var token = TestJwtTokenBuilder.Create(CreateRequest(
             TestAuthenticationConstants.UnknownIssuer,
-            TestAuthenticationConstants.ClerkAudience,
-            TestAuthenticationConstants.AccessTokenType,
-            TestSigningKeys.Clerk));
+            TestAuthenticationConstants.Auth0Audience,
+            TestAuthenticationConstants.SessionTokenType,
+            TestSigningKeys.Auth0));
 
         // Act
         var response = await SendGetCurrentUserAsync(token);
