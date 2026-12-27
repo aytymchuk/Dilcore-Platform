@@ -1,0 +1,29 @@
+name: 🚀 CD Platform WebApp BFF
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - 'src/Web/WebApp.Bff/**'
+      - 'src/Web/WebApp.Spa/**'
+      - '.github/workflows/cd-webapp-bff.yml'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: write
+  packages: write
+
+jobs:
+  deploy-platform:
+    uses: ./.github/workflows/build-and-deploy-container-app-v2.yml
+    with:
+      componentName: "PLATFORM"
+      serviceName: "web-spa-bff"
+      dockerfile: "src/Web/WebApp.Bff/Dockerfile"
+      environments: |
+        [
+          { "name": "Development", "region": "westeurope" },
+          { "name": "QA", "region": "westeurope" }
+        ]
+    secrets: inherit
