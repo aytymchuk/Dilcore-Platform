@@ -110,6 +110,7 @@ jobs:
            IMAGE_TAG="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ inputs.version }}"
 
            echo "Deploying $IMAGE_TAG to $CONTAINER_APP_NAME in $RESOURCE_GROUP"
+           echo "IMAGE_TAG=$IMAGE_TAG" >> $GITHUB_ENV
 
            az containerapp update \
              --name "$CONTAINER_APP_NAME" \
@@ -122,10 +123,49 @@ jobs:
 
            MAX_RETRIES=20
            SLEEP_SECONDS=10
+           LAST_LATEST_REV=""
+           LAST_READY_REV=""
+           LAST_REV_STATE=""
+           LAST_RUN_STATE=""
+           LAST_HEALTH_STATE=""
+           LAST_ACTIVE=""
+           LAST_REPLICA_COUNT=""
+           LAST_RUNNING_COUNT=""
+           LAST_PROVISIONING_ERROR=""
+           LAST_REV_IMAGE=""
+           EXPECTED_IMAGE="${{ env.IMAGE_TAG }}"
+
+           fail_revision() {
+             local reason="$1"
+             echo "::error::Deployed revision did not start. ${reason}"
+             echo "Latest revision     : ${LAST_LATEST_REV}"
+             echo "Ready revision      : ${LAST_READY_REV}"
+             echo "Provisioning state  : ${LAST_REV_STATE}"
+             echo "Running state       : ${LAST_RUN_STATE}"
+             echo "Health state        : ${LAST_HEALTH_STATE}"
+             echo "Active              : ${LAST_ACTIVE}"
+             echo "Replica count       : ${LAST_REPLICA_COUNT}"
+             echo "Running replicas    : ${LAST_RUNNING_COUNT}"
+             echo "Expected image      : ${EXPECTED_IMAGE}"
+             echo "Revision image      : ${LAST_REV_IMAGE}"
+             if [[ -n "$LAST_PROVISIONING_ERROR" && "$LAST_PROVISIONING_ERROR" != "null" ]]; then
+               echo "Provisioning error  : ${LAST_PROVISIONING_ERROR}"
+             fi
+             exit 1
+           }
 
            for ((i=1;i<=MAX_RETRIES;i++)); do
-             # 1. Check App Provisioning State
-             APP_STATE=$(az containerapp show --name "${{ env.CONTAINER_APP_NAME }}" --resource-group "${{ env.RESOURCE_GROUP }}" --query properties.provisioningState -o tsv)
+             APP_JSON=$(az containerapp show --name "${{ env.CONTAINER_APP_NAME }}" --resource-group "${{ env.RESOURCE_GROUP }}" --query "{provisioningState:properties.provisioningState,latestRevisionName:properties.latestRevisionName,latestReadyRevisionName:properties.latestReadyRevisionName}" -o json)
+
+             APP_STATE=$(echo "$APP_JSON" | jq -r '.provisioningState // empty')
+             LATEST_REV=$(echo "$APP_JSON" | jq -r '.latestRevisionName // empty')
+             READY_REV=$(echo "$APP_JSON" | jq -r '.latestReadyRevisionName // empty')
+             LAST_LATEST_REV="$LATEST_REV"
+             LAST_READY_REV="$READY_REV"
+
+             if [[ "$APP_STATE" == "Failed" ]]; then
+               fail_revision "Container app provisioning state is 'Failed'."
+             fi
 
              if [[ "$APP_STATE" != "Succeeded" ]]; then
                echo "Attempt $i/$MAX_RETRIES: App Provisioning State is '$APP_STATE'. Waiting..."
@@ -133,39 +173,85 @@ jobs:
                continue
              fi
 
-             # 2. Get Latest Revision Name
-             LATEST_REV=$(az containerapp show --name "${{ env.CONTAINER_APP_NAME }}" --resource-group "${{ env.RESOURCE_GROUP }}" --query properties.latestRevisionName -o tsv)
-
-             # 3. Check Latest Revision Provisioning State
-             REV_STATE=$(az containerapp revision show --name "${{ env.CONTAINER_APP_NAME }}" --resource-group "${{ env.RESOURCE_GROUP }}" --revision "$LATEST_REV" --query properties.provisioningState -o tsv)
-
-             if [[ "$REV_STATE" != "Provisioned" ]]; then
-               echo "Attempt $i/$MAX_RETRIES: Revision '$LATEST_REV' state is '$REV_STATE'. Waiting..."
+             if [[ -z "$LATEST_REV" ]]; then
+               echo "Attempt $i/$MAX_RETRIES: Latest revision name is empty. Waiting..."
                sleep $SLEEP_SECONDS
                continue
              fi
 
-             # 4. Check Replica Status
-             # Get replicas for the latest revision
+             REV_JSON=$(az containerapp revision show --name "${{ env.CONTAINER_APP_NAME }}" --resource-group "${{ env.RESOURCE_GROUP }}" --revision "$LATEST_REV" --query "{provisioningState:properties.provisioningState,runningState:properties.runningState,active:properties.active,healthState:properties.healthState,provisioningError:properties.provisioningError,image:properties.template.containers[0].image}" -o json)
+
+             REV_STATE=$(echo "$REV_JSON" | jq -r '.provisioningState // empty')
+             RUN_STATE=$(echo "$REV_JSON" | jq -r '.runningState // empty')
+             ACTIVE=$(echo "$REV_JSON" | jq -r '.active // empty')
+             HEALTH_STATE=$(echo "$REV_JSON" | jq -r '.healthState // empty')
+             PROVISIONING_ERROR=$(echo "$REV_JSON" | jq -r '.provisioningError // empty')
+             REV_IMAGE=$(echo "$REV_JSON" | jq -r '.image // empty')
+
+             LAST_REV_STATE="$REV_STATE"
+             LAST_RUN_STATE="$RUN_STATE"
+             LAST_ACTIVE="$ACTIVE"
+             LAST_HEALTH_STATE="$HEALTH_STATE"
+             LAST_PROVISIONING_ERROR="$PROVISIONING_ERROR"
+             LAST_REV_IMAGE="$REV_IMAGE"
+
+             if [[ "$REV_STATE" == "Failed" ]]; then
+               fail_revision "Revision '$LATEST_REV' provisioning failed."
+             fi
+
+             if [[ "$RUN_STATE" == "Failed" || "$RUN_STATE" == "ActivationFailed" ]]; then
+               fail_revision "Revision '$LATEST_REV' running state is '$RUN_STATE'."
+             fi
+
+             if [[ "$REV_STATE" != "Provisioned" ]]; then
+               echo "Attempt $i/$MAX_RETRIES: Revision '$LATEST_REV' provisioning state is '$REV_STATE'. Waiting..."
+               sleep $SLEEP_SECONDS
+               continue
+             fi
+
+             if [[ "$READY_REV" != "$LATEST_REV" ]]; then
+               echo "Attempt $i/$MAX_RETRIES: Latest revision '$LATEST_REV' is not ready yet. Ready revision is '$READY_REV'. Waiting..."
+               sleep $SLEEP_SECONDS
+               continue
+             fi
+
+             if [[ "$ACTIVE" != "true" ]]; then
+               echo "Attempt $i/$MAX_RETRIES: Revision '$LATEST_REV' is not active yet. Waiting..."
+               sleep $SLEEP_SECONDS
+               continue
+             fi
+
+             if [[ "$REV_IMAGE" != "$EXPECTED_IMAGE" ]]; then
+               echo "Attempt $i/$MAX_RETRIES: Revision '$LATEST_REV' image is '$REV_IMAGE', expected '$EXPECTED_IMAGE'. Waiting..."
+               sleep $SLEEP_SECONDS
+               continue
+             fi
+
              REPLICAS_JSON=$(az containerapp replica list --name "${{ env.CONTAINER_APP_NAME }}" --resource-group "${{ env.RESOURCE_GROUP }}" --revision "$LATEST_REV" --query "[].{Name:name, State:properties.runningState}" -o json)
-
              REPLICA_COUNT=$(echo "$REPLICAS_JSON" | jq 'length')
-
-             if [[ "$REPLICA_COUNT" -eq 0 ]]; then
-                echo "✅ Revision '$LATEST_REV' is Provisioned. No replicas running (likely scaled to zero). Deployment successful."
-                exit 0
-             fi
-
              RUNNING_COUNT=$(echo "$REPLICAS_JSON" | jq '[.[] | select(.State == "Running")] | length')
+             LAST_REPLICA_COUNT="$REPLICA_COUNT"
+             LAST_RUNNING_COUNT="$RUNNING_COUNT"
 
-             if [[ "$RUNNING_COUNT" -gt 0 ]]; then
-                echo "✅ Success: Revision '$LATEST_REV' is Provisioned and has $RUNNING_COUNT running replicas."
-                exit 0
+             if [[ "$RUN_STATE" == "ScaledToZero" ]]; then
+               echo "✅ Success: Revision '$LATEST_REV' is ready, running image '$REV_IMAGE', and scaled to zero."
+               exit 0
              fi
 
-             echo "Attempt $i/$MAX_RETRIES: Revision '$LATEST_REV' has $REPLICA_COUNT replicas, but none are 'Running' yet. Waiting..."
+             if [[ "$RUN_STATE" == "Running" || "$RUN_STATE" == "RunningAtMaxScale" ]]; then
+               if [[ "$REPLICA_COUNT" -eq 0 ]]; then
+                 echo "✅ Success: Revision '$LATEST_REV' is ready, running image '$REV_IMAGE', with no active replicas."
+                 exit 0
+               fi
+
+               if [[ "$RUNNING_COUNT" -gt 0 ]]; then
+                 echo "✅ Success: Revision '$LATEST_REV' is ready, running image '$REV_IMAGE', and has $RUNNING_COUNT running replicas."
+                 exit 0
+               fi
+             fi
+
+             echo "Attempt $i/$MAX_RETRIES: Revision '$LATEST_REV' is not started yet. Running state='$RUN_STATE', health='$HEALTH_STATE', replicas=$REPLICA_COUNT, running=$RUNNING_COUNT. Waiting..."
              sleep $SLEEP_SECONDS
            done
 
-           echo "::error::Deployment verification timed out after $MAX_RETRIES attempts."
-           exit 1
+           fail_revision "Deployment verification timed out after $MAX_RETRIES attempts."

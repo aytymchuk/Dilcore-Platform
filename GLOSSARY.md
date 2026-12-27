@@ -14,7 +14,7 @@ The part of Dilcore that owns user accounts, registration, and each user's tenan
 
 **Identity id**
 
-The sign-in provider's identifier for a user, such as an Auth0 subject. Distinct from Dilcore's own user id.
+The sign-in provider's identifier for a user, such as an Auth0 or Clerk subject. Distinct from Dilcore's own user id.
 
 **Registered user**
 
@@ -81,6 +81,18 @@ A typed member of an entity definition. Object and array fields can contain nest
 **Relationship**
 
 A link from one entity definition to another. Cardinality is one-to-one, one-to-many, or many-to-one. Synonyms: reference, entity reference.
+
+**Record type**
+
+**Proposed** screen word for an entity definition. Screens still say entity definition today.
+
+**Link**
+
+**Proposed** screen word for a relationship.
+
+**Data setup**
+
+**Proposed** screen name for the place where a tenant works on its Blueprints.
 
 **Schema name**
 

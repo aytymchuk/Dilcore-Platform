@@ -1,0 +1,22 @@
+# Only what the Dockerfile copies is sent to the build, so local secrets stay out.
+*
+!.editorconfig
+!Directory.Build.props
+!Directory.Packages.props
+!nuget.config
+!tools/Dilcore.Analyzers
+!src/Common
+!src/Web/WebApp.Bff
+!src/Web/WebApp.Spa
+
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/coverage
+**/.vitest
+**/.env
+**/.env.*
+**/*.pfx
+**/*.pem
+**/*.key

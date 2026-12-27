@@ -2,5 +2,7 @@ namespace Dilcore.Extensions.OpenApi.Abstractions;
 
 public sealed class OpenApiAuthenticationSettings
 {
-    public string? Domain { get; set; }
+    public string? AuthorizationUrl { get; set; }
+
+    public string? TokenUrl { get; set; }
 }

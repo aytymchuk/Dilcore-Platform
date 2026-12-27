@@ -47,7 +47,7 @@ public class TestContainerFixture
     public async Task OneTimeTearDownAsync()
     {
         await DisposeMongoDbAsync();
-        Environment.SetEnvironmentVariable("ConnectionStrings__MongoDb", null);
+        Environment.SetEnvironmentVariable("MongoDbSettings__ConnectionString", null);
     }
 
     private static async Task StartMongoDbAsync()
@@ -58,7 +58,7 @@ public class TestContainerFixture
 
         await MongoDb.StartAsync();
         IsDockerAvailable = true;
-        Environment.SetEnvironmentVariable("ConnectionStrings__MongoDb", MongoDb.GetConnectionString());
+        Environment.SetEnvironmentVariable("MongoDbSettings__ConnectionString", MongoDb.GetConnectionString());
     }
 
     private static async Task DisposeMongoDbAsync()

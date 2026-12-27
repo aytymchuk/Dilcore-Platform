@@ -1,12 +1,105 @@
-import { expect, test } from 'vitest'
+import { createMemoryRouter, type RouteObject } from 'react-router'
+import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
+import { z } from 'zod'
+
+import { useRequestQuery } from '@/shared/data/useRequest'
+import { defineQuery } from '@/shared/mediator/requestType'
+import { QueryState } from '@/shared/states/QueryState'
 
 import { App } from './App'
+import { createServices } from './createServices'
+import { MainLayout } from './layouts/MainLayout'
+import { RouteError } from './RouteError'
+import { routes } from './routes'
 
-test('App_WhenOpened_ShowsHomePage', async () => {
+function renderApp(path: string, appRoutes: RouteObject[] = routes, services = createServices()) {
+  const router = createMemoryRouter(appRoutes, { initialEntries: [path] })
+
+  return { router, rendered: render(<App services={services} router={router} />) }
+}
+
+test('App_AtRoot_ShowsHomePageInMainLayout', async () => {
   // Act
-  const screen = await render(<App />)
+  const screen = await renderApp('/').rendered
 
   // Assert
   await expect.element(screen.getByRole('heading', { name: 'Dilcore Platform' })).toBeVisible()
+  await expect.element(screen.getByRole('banner')).toBeVisible()
+  await expect.element(screen.getByRole('button', { name: /Switch to/ })).toBeVisible()
+})
+
+test('App_AtWorkspace_ShowsTenantInWorkspaceLayout', async () => {
+  // Act
+  const screen = await renderApp('/workspaces/acme').rendered
+
+  // Assert
+  await expect.element(screen.getByRole('banner').getByText('acme')).toBeVisible()
+  await expect.element(screen.getByRole('heading', { name: 'Workspace' })).toBeVisible()
+})
+
+test.each(['/missing', '/workspaces/acme/missing'])(
+  'App_UnknownPath%s_ShowsNotFoundWithWayHome',
+  async (path) => {
+    // Arrange
+    const { router, rendered } = renderApp(path)
+    const screen = await rendered
+    await expect.element(screen.getByRole('heading', { name: 'Page not found' })).toBeVisible()
+
+    // Act
+    await screen.getByRole('link', { name: 'Go to home' }).click()
+
+    // Assert
+    await expect.poll(() => router.state.location.pathname).toBe('/')
+  },
+)
+
+test('App_PageThrows_ShowsErrorAndRecoversOnRetry', async () => {
+  // Arrange
+  const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {})
+  let broken = true
+  function Page() {
+    if (broken) {
+      throw new Error('boom')
+    }
+
+    return <p>Recovered</p>
+  }
+  const appRoutes = [{ path: '/', Component: Page, ErrorBoundary: RouteError }]
+  const screen = await renderApp('/', appRoutes).rendered
+  await expect.element(screen.getByRole('alert')).toBeVisible()
+  broken = false
+
+  // Act
+  await screen.getByRole('button', { name: 'Try again' }).click()
+
+  // Assert
+  await expect.element(screen.getByText('Recovered')).toBeVisible()
+  errorLog.mockRestore()
+})
+
+test('App_ApiAnswers401_ShowsErrorStateWithoutRedirect', async () => {
+  // Arrange
+  const me = defineQuery<void, string>('test/me')
+  function Profile() {
+    const query = useRequestQuery(me, undefined)
+
+    return <QueryState query={query}>{(name) => <p>{name}</p>}</QueryState>
+  }
+  const services = createServices({
+    fetch: async () => new Response(null, { status: 401 }),
+    features: [(mediator, { api }) => mediator.register(me, () => api.get('/me', z.string()))],
+  })
+  const address = window.location.href
+  const appRoutes = [{ Component: MainLayout, children: [{ index: true, Component: Profile }] }]
+
+  // Act
+  const { router, rendered } = renderApp('/', appRoutes, services)
+  const screen = await rendered
+
+  // Assert
+  await expect.element(screen.getByRole('alert')).toBeVisible()
+  await expect.element(screen.getByRole('alert').getByText('You are not signed in.')).toBeVisible()
+  expect(router.state.location.pathname).toBe('/')
+  expect(window.location.href).toBe(address)
 })

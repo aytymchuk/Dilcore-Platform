@@ -1,6 +1,6 @@
 # Build and Deploy Container App (v1)
 
-This reusable GitHub Actions workflow template automates the process of building, tagging, and deploying a Docker container application to Azure Container Apps. It enforces semantic versioning and performs post-deployment health validation.
+This reusable GitHub Actions workflow template automates the process of building, tagging, and deploying a Docker container application to Azure Container Apps. It enforces semantic versioning and performs post-deployment revision readiness validation.
 
 ## Features
 
@@ -9,7 +9,7 @@ This reusable GitHub Actions workflow template automates the process of building
 *   **Docker Build & Push:** Builds the Docker image and pushes it to the GitHub Container Registry (GHCR) with the new version tag.
 *   **Sequential Deployment:** Deploys to environments (e.g., Dev -> QA -> Prod) sequentially.
 *   **Dynamic Configuration:** Resolves Azure Resource Group and Container App names dynamically from Azure App Configuration.
-*   **Health Checks:** Validates the deployment by querying the application's health endpoint (supports 404 warnings).
+*   **Revision Checks:** Validates that the ready revision is running the image deployed by this job and has started, including idle scale-to-zero after a successful start.
 
 ## Workflow Steps
 
@@ -29,11 +29,12 @@ This reusable GitHub Actions workflow template automates the process of building
     *   Logs in to Azure via OIDC.
     *   Resolves configuration variables (`RESOURCE_GROUP`, `CONTAINER_APP_NAME`) from Azure App Configuration using standard naming conventions.
     *   Deploys the specific image version to the Azure Container App.
-5.  **Validate Health:**
-    *   Polls the application's `/health` endpoint.
-    *   Passes on `200 OK`.
-    *   Warns (but passes) on `404 Not Found`.
-    *   Fails on other errors or timeouts.
+5.  **Validate Revision:**
+    *   Polls the container app until the latest revision is the ready revision.
+    *   Requires the ready revision image to match the image deployed by this job.
+    *   Requires the new revision to be provisioned, active, and running, or scaled to zero after it has started.
+    *   Fails immediately when the revision provisioning or activation fails.
+    *   Fails on timeout if the deployed revision never becomes ready or never runs the requested image.
 
 ## Sequence Diagram
 
@@ -45,7 +46,6 @@ sequenceDiagram
     participant Reg as Container Registry
     participant AzConf as Azure App Configuration
     participant AzCA as Container App
-    participant Health as Health Endpoint
 
     GH->>Git: Checkout code
     GH->>Git: Describe latest tag (semver validation)
@@ -61,14 +61,14 @@ sequenceDiagram
     AzConf-->>GH: Return config values
     GH->>AzCA: Deploy new image to Container App
 
-    loop Health Check (with retries)
-        GH->>Health: Query health endpoint
-        alt Success (200)
-            Health-->>GH: ✓ Healthy
-        else Not Found (404)
-            Health-->>GH: ⚠ Non-fatal
+    loop Revision Check (with retries)
+        GH->>AzCA: Query latest revision, ready revision, image, and running state
+        alt Ready, requested image, and running or scaled to zero
+            AzCA-->>GH: ✓ Started
+        else Failed provisioning or activation
+            AzCA-->>GH: ✗ Failed
         else Timeout/Error
-            Health-->>GH: Retry or fail
+            AzCA-->>GH: Retry or fail
         end
     end
 ```

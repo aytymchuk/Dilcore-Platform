@@ -36,45 +36,45 @@ public static class ScalarExtensions
     {
         options.Title = $"{settings.Title} {settings.Version}";
         options.Theme = settings.Theme;
-
-        options
-            // Prefer auth0 (OAuth2) by default
-            .AddPreferredSecuritySchemes(settings.Authentication?.PreferredSecurityScheme ?? OpenApiSecurityConstants.Auth0SchemeName)
-            // Configure OAuth2 authorization code flow for Auth0
-            .AddAuthorizationCodeFlow(OpenApiSecurityConstants.Auth0SchemeName, ConfigureFlow)
-            // Configure Bearer token authentication for manual token input
-            .AddHttpAuthentication(OpenApiSecurityConstants.BearerSchemeName, ConfigureBearer);
-
-        void ConfigureFlow(AuthorizationCodeFlow flow) => ConfigureAuthorizationCodeFlow(flow, settings);
-
-        static void ConfigureBearer(ScalarHttpSecurityScheme auth)
-        {
-            auth.Token = string.Empty;
-        }
+        options.AddHttpAuthentication(OpenApiSecurityConstants.BearerSchemeName, ConfigureBearer);
+        AddOAuth2IfConfigured(options, settings);
     }
 
-    private static void ConfigureAuthorizationCodeFlow(AuthorizationCodeFlow flow, ScalarSettings settings)
+    private static void AddOAuth2IfConfigured(ScalarOptions options, ScalarSettings settings)
     {
         if (settings.Authentication is null)
         {
             return;
         }
 
-        flow.ClientId = settings.Authentication.ClientId;
-        flow.ClientSecret = settings.Authentication.ClientSecret;
-        // For Auth0, 'openid' is required for ID tokens
-        flow.SelectedScopes = settings.Authentication.Scopes;
-        AddAudienceQueryParameter(flow, settings.Authentication.Audience);
+        options.AddPreferredSecuritySchemes(
+            settings.Authentication.PreferredSecurityScheme ?? OpenApiSecurityConstants.OAuth2SchemeName);
+        options.AddAuthorizationCodeFlow(OpenApiSecurityConstants.OAuth2SchemeName, ConfigureFlow);
+
+        void ConfigureFlow(AuthorizationCodeFlow flow) => ConfigureAuthorizationCodeFlow(flow, settings);
     }
 
-    private static void AddAudienceQueryParameter(AuthorizationCodeFlow flow, string? audience)
+    private static void ConfigureBearer(ScalarHttpSecurityScheme auth)
     {
-        // Auth0 requires the audience parameter for token requests
+        auth.Token = string.Empty;
+    }
+
+    private static void ConfigureAuthorizationCodeFlow(AuthorizationCodeFlow flow, ScalarSettings settings)
+    {
+        flow.ClientId = settings.Authentication!.ClientId;
+        flow.Pkce = Pkce.Sha256;
+        flow.SelectedScopes = settings.Authentication.Scopes;
+        AddResourceParameters(flow, settings.Authentication.Audience);
+    }
+
+    private static void AddResourceParameters(AuthorizationCodeFlow flow, string? audience)
+    {
         if (string.IsNullOrEmpty(audience))
         {
             return;
         }
 
-        flow.AddQueryParameter(OpenApiSecurityConstants.AudienceParameter, audience);
+        flow.AddQueryParameter(OpenApiSecurityConstants.ResourceParameter, audience);
+        flow.AddBodyParameter(OpenApiSecurityConstants.ResourceParameter, audience);
     }
 }

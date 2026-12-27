@@ -21,6 +21,12 @@ describe('import boundaries', () => {
     ],
     ['SliceImportsOwnFile', 'src/features/system/home/probe.ts', './HomePage'],
     ['AppImportsPackage', 'src/app/probe.ts', 'react'],
+    ['AppImportsSliceIndexByAlias', 'src/app/probe.ts', '@/features/system/home'],
+    [
+      'SliceImportsSharedByAlias',
+      'src/features/system/home/probe.ts',
+      '@/shared/styles/global.css',
+    ],
   ])('Boundaries_%s_Allows', async (_, filePath, target) => {
     // Act & Assert
     expect(await boundaryRules(filePath, `import '${target}'`)).toEqual([])
@@ -33,6 +39,8 @@ describe('import boundaries', () => {
     ['SharedImportsSlice', 'src/shared/probe.ts', '../features/system/home'],
     ['SharedImportsApp', 'src/shared/probe.ts', '../app/App'],
     ['LayerImportsUnknownFile', 'src/app/probe.ts', '../../vite.config'],
+    ['AppSkipsSliceIndexByAlias', 'src/app/probe.ts', '@/features/system/home/HomePage'],
+    ['SharedImportsSliceByAlias', 'src/shared/probe.ts', '@/features/system/home'],
   ])('Boundaries_%s_Rejects', async (_, filePath, target) => {
     // Act & Assert
     expect(await boundaryRules(filePath, `import '${target}'`)).not.toEqual([])
