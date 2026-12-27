@@ -1,6 +1,6 @@
 # Authentication.Auth0
 
-Auth0-specific settings, claims transformation, and user-service integration. The API host uses this package to turn Auth0 tokens into Dilcore identity claims.
+Auth0-specific settings, claims transformation, and user-service integration. The API host still uses `Auth0Settings` for Auth0 token validation. `UserClaimsTransformation` in the API host loads email, name, tenants, and roles from Identity.
 
 Terms: [../../../../GLOSSARY.md](../../../../GLOSSARY.md)
 

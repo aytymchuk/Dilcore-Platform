@@ -499,7 +499,7 @@ Register the authentication and authorization services before domain modules:
 
 ```csharp
 builder.Services
-    .AddAuthentication()   // or AddAuth0Authentication(configuration) for Auth0
+    .AddAuthentication()   // or AddPlatformAuthentication(configuration) for Auth0 and Clerk
     .AddAuthorization();
 ```
 
@@ -556,14 +556,12 @@ app.MapBlueprintsEndpoints();
 
 ### Configuration
 
-The store requires a MongoDB connection string:
+The host requires a MongoDB connection string:
 
 ```json
 {
-  "Blueprints": {
-    "MongoDb": {
-      "ConnectionString": "mongodb://localhost:27017"
-    }
+  "MongoDbSettings": {
+    "ConnectionString": "mongodb://localhost:27017"
   }
 }
 ```

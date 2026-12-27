@@ -25,7 +25,6 @@ public class ScalarSettingsTests
 
         // Assert
         settings.ClientId.ShouldBeNull();
-        settings.ClientSecret.ShouldBeNull();
         settings.Audience.ShouldBeNull();
         settings.PreferredSecurityScheme.ShouldBeNull();
         settings.Scopes.ShouldBeEmpty();

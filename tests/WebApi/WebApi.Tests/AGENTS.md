@@ -1,6 +1,6 @@
 # WebApi.Tests
 
-Covers API host wiring, `UserTenantAuthorizeMiddleware`, claims transformation, global exception handling, and DI. Uses `Tests.Common` where host logging helpers are needed.
+Covers API host wiring, `UserTenantAuthorizeMiddleware`, claims transformation, global exception handling, DI, `MongoDbSettings` binding, the OpenAPI security schemes, and the host docs sign-in mapping. Uses `Tests.Common` where host logging helpers are needed.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

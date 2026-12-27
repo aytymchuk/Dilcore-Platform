@@ -95,3 +95,7 @@ src/Web/WebApp.Spa/node_modules/
 src/Web/WebApp.Spa/dist/
 src/Web/WebApp.Spa/coverage/
 src/Web/WebApp.Spa/.vitest/
+
+# Local container: settings and the exported development certificate
+.env
+.certs/

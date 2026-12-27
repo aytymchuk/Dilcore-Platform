@@ -1,6 +1,6 @@
 # Extensions.Scalar.Tests
 
-Covers Scalar options and registration helpers.
+Covers Scalar options, registration helpers, and the documentation page authentication configuration.
 
 Terms: [../../../../GLOSSARY.md](../../../../GLOSSARY.md)
 

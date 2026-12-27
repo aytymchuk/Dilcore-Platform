@@ -67,6 +67,12 @@ Member order: constants, private static fields, private readonly fields, interna
 
 Do not call `ILogger.Log*` directly. Add `[LoggerMessage]` methods on a partial `LoggerExtensions` class in the project and call those methods. Include the exception argument on error logs.
 
+## Configuration keys
+
+Keep existing configuration section names, keys, and environment-variable names stable. Do not rename, move, or replace a deployed key unless the user explicitly asks. Add a new key only when the current key cannot express the needed setting. When a key must change, update the API, tests, and configuration docs in the same change and call out the break.
+
+The API host reads MongoDB from `MongoDbSettings:ConnectionString`. Do not switch that setting to `ConnectionStrings:MongoDb` or another section.
+
 ## Project files
 
 Keep `.csproj` files minimal. Inherit `TargetFramework`, `ImplicitUsings`, `Nullable`, `Deterministic`, and `RootNamespace` from `Directory.Build.props`. Put package versions only in `Directory.Packages.props`. Test projects inherit common packages and NUnit usings from `tests/Directory.Build.props`. Project-wide C# usings belong in `Usings.cs`, not in the `.csproj`. Do not add a package version on `PackageReference`. Ask before adding a new package.
