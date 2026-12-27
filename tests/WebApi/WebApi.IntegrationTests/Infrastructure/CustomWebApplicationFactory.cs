@@ -128,6 +128,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             || HasOpenTelemetryNamespace(descriptor.ImplementationType?.Namespace)
             || HasOpenTelemetryGenericArgument(descriptor.ServiceType)
             || HasOpenTelemetryNamespace(descriptor.ImplementationFactory?.Method.DeclaringType?.Namespace)
+            || DependsOnOpenTelemetry(descriptor.ImplementationFactory)
             || HasOpenTelemetryAssembly(descriptor.ImplementationFactory?.Method.Module.Assembly.FullName);
     }
 
@@ -140,6 +141,12 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     {
         return serviceType.IsGenericType
             && serviceType.GetGenericArguments().Any(t => HasOpenTelemetryNamespace(t.Namespace));
+    }
+
+    // OptionsBuilder.Configure<TDependency> names its dependency only in the factory's closure type.
+    private static bool DependsOnOpenTelemetry(Delegate? factory)
+    {
+        return factory?.Method.DeclaringType is { } closure && HasOpenTelemetryGenericArgument(closure);
     }
 
     private static bool HasOpenTelemetryAssembly(string? assemblyName)
