@@ -1,7 +1,7 @@
 ---
 description: Dilcore production C# standards
-globs: **/*.cs,src/Web/WebApp.Spa/**/*.ts,src/Web/WebApp.Spa/**/*.tsx
+globs: **/*.cs
 alwaysApply: false
 ---
 
-Read and follow `.rules/production.md` in full when editing C#. When editing the React app, follow its Conditions section. That file is the canonical HOW for production and shared C# conventions.
+Read and follow `.rules/production.md` in full when editing C#. That file is the canonical HOW for production and shared C# conventions.
