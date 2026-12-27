@@ -1,0 +1,56 @@
+using Dilcore.WebApp.Bff.Constants;
+using Dilcore.WebApp.Bff.Settings;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+
+namespace Dilcore.WebApp.Bff.Authentication;
+
+internal static class ClerkOpenIdConnectSetup
+{
+    public static void Configure(OpenIdConnectOptions options, ClerkClientSettings settings)
+    {
+        options.Authority = settings.Authority;
+        options.ClientId = settings.ClientId;
+        options.ClientSecret = settings.ClientSecret;
+        options.Resource = settings.Audience;
+        options.ResponseType = OpenIdConnectResponseType.Code;
+        options.ResponseMode = OpenIdConnectResponseMode.Query;
+        options.SaveTokens = true;
+        options.MapInboundClaims = false;
+
+        AddScopes(options);
+        AddEvents(options.Events);
+    }
+
+    private static void AddScopes(OpenIdConnectOptions options)
+    {
+        options.Scope.Clear();
+        foreach (var scope in AuthenticationConstants.Scopes)
+        {
+            options.Scope.Add(scope);
+        }
+    }
+
+    private static void AddEvents(OpenIdConnectEvents events)
+    {
+        events.OnRemoteFailure = ShowFailurePageAsync;
+        events.OnRedirectToIdentityProviderForSignOut = SendClientIdAsync;
+    }
+
+    // Covers a cancelled sign-in as well as a failed one.
+    private static Task ShowFailurePageAsync(RemoteFailureContext context)
+    {
+        context.Response.Redirect(RouteConstants.LoginFailed);
+        context.HandleResponse();
+
+        return Task.CompletedTask;
+    }
+
+    // Clerk refuses a post-logout address without the client it belongs to.
+    private static Task SendClientIdAsync(RedirectContext context)
+    {
+        context.ProtocolMessage.ClientId = context.Options.ClientId;
+        return Task.CompletedTask;
+    }
+}

@@ -124,6 +124,8 @@ make docker-stop
 
 The container needs Docker. `make docker-run` exports the development certificate to `.certs/`, which git ignores, and mounts it read-only. The key there has no password. Delete the folder to export a new one.
 
+The app signs users in through Clerk. Without a Clerk client in the BFF's user secrets or in `.env`, it shows that sign-in did not work; [src/Web/README.md](src/Web/README.md#sign-in) lists the settings.
+
 The Blazor app, `make dev` and the container use the same port, so run only one of them at a time. [src/Web/README.md](src/Web/README.md) explains how the React app is built.
 
 ## Project Structure

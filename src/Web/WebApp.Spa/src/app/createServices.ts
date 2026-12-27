@@ -1,7 +1,9 @@
+import { createLoginRedirect } from '@/shared/auth/loginRedirect'
 import { createQueryClient } from '@/shared/data/queryClient'
 import type { RegisterFeature, Services } from '@/shared/di/services'
 import { createApiClient } from '@/shared/http/apiClient'
 import { errorToastBehavior } from '@/shared/mediator/errorToastBehavior'
+import { loginBehavior } from '@/shared/mediator/loginBehavior'
 import { Mediator } from '@/shared/mediator/mediator'
 import { toastNotifier } from '@/shared/notifications/toastNotifier'
 import { tenantFromPath } from '@/shared/tenancy/tenantFromPath'
@@ -16,6 +18,15 @@ export type ServiceOverrides = Partial<Services> & {
   features?: RegisterFeature[]
 }
 
+function browserLogin() {
+  return createLoginRedirect({
+    assign: (url) => window.location.assign(url),
+    getPath: () => window.location.pathname + window.location.search + window.location.hash,
+    getStorage: () => window.sessionStorage,
+    now: () => Date.now(),
+  })
+}
+
 // The composition root: every service is created here, and tests replace the ones they need.
 export function createServices(overrides: ServiceOverrides = {}): Services {
   const {
@@ -26,15 +37,21 @@ export function createServices(overrides: ServiceOverrides = {}): Services {
 
   const getTenant = overrides.getTenant ?? (() => tenantFromPath(getPath()))
   const api = overrides.api ?? createApiClient({ fetch, getTenant })
+  // The BFF's own endpoints belong to no tenant.
+  const bff = createApiClient({ fetch, getTenant: () => undefined, basePath: '/bff' })
   const notifier = overrides.notifier ?? toastNotifier
-  const mediator = overrides.mediator ?? new Mediator([errorToastBehavior(notifier)])
+  const login = overrides.login ?? browserLogin()
+  // The login behavior runs inside the toast one, so a redirect shows no error.
+  const mediator =
+    overrides.mediator ?? new Mediator([errorToastBehavior(notifier), loginBehavior(login)])
 
-  features.forEach((register) => register(mediator, { api }))
+  features.forEach((register) => register(mediator, { api, bff }))
 
   return {
     api,
     mediator,
     notifier,
+    login,
     getTenant,
     queryClient: overrides.queryClient ?? createQueryClient(),
     themeStore: overrides.themeStore ?? createThemeStore(() => window.localStorage),

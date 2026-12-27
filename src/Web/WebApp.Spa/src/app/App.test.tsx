@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { useRequestQuery } from '@/shared/data/useRequest'
 import { defineQuery } from '@/shared/mediator/requestType'
 import { QueryState } from '@/shared/states/QueryState'
+import { signedInFetch } from '@/shared/testing/session'
 
 import { App } from './App'
 import { createServices } from './createServices'
@@ -13,7 +14,9 @@ import { MainLayout } from './layouts/MainLayout'
 import { RouteError } from './RouteError'
 import { routes } from './routes'
 
-function renderApp(path: string, appRoutes: RouteObject[] = routes, services = createServices()) {
+const signedIn = () => createServices({ fetch: signedInFetch })
+
+function renderApp(path: string, appRoutes: RouteObject[] = routes, services = signedIn()) {
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] })
 
   return { router, rendered: render(<App services={services} router={router} />) }
@@ -78,7 +81,20 @@ test('App_PageThrows_ShowsErrorAndRecoversOnRetry', async () => {
   errorLog.mockRestore()
 })
 
-test('App_ApiAnswers401_ShowsErrorStateWithoutRedirect', async () => {
+test('App_SignedOut_StartsLogin', async () => {
+  // Arrange
+  const login = { start: vi.fn(() => true) }
+  const services = createServices({ login, fetch: async () => new Response(null, { status: 401 }) })
+
+  // Act
+  const screen = await renderApp('/', routes, services).rendered
+
+  // Assert
+  await expect.poll(() => login.start.mock.calls.length).toBe(1)
+  await expect.element(screen.getByRole('status')).toBeVisible()
+})
+
+test('App_ApiAnswers401_StartsLoginThroughTheMediator', async () => {
   // Arrange
   const me = defineQuery<void, string>('test/me')
   function Profile() {
@@ -86,20 +102,32 @@ test('App_ApiAnswers401_ShowsErrorStateWithoutRedirect', async () => {
 
     return <QueryState query={query}>{(name) => <p>{name}</p>}</QueryState>
   }
+  const login = { start: vi.fn(() => true) }
+  const notifier = { error: vi.fn() }
   const services = createServices({
+    login,
+    notifier,
     fetch: async () => new Response(null, { status: 401 }),
     features: [(mediator, { api }) => mediator.register(me, () => api.get('/me', z.string()))],
   })
-  const address = window.location.href
   const appRoutes = [{ Component: MainLayout, children: [{ index: true, Component: Profile }] }]
 
   // Act
-  const { router, rendered } = renderApp('/', appRoutes, services)
-  const screen = await rendered
+  await renderApp('/', appRoutes, services).rendered
 
   // Assert
-  await expect.element(screen.getByRole('alert')).toBeVisible()
-  await expect.element(screen.getByRole('alert').getByText('You are not signed in.')).toBeVisible()
-  expect(router.state.location.pathname).toBe('/')
-  expect(window.location.href).toBe(address)
+  await expect.poll(() => login.start.mock.calls.length).toBe(1)
+  expect(notifier.error).not.toHaveBeenCalled()
+})
+
+test('App_AtLoginFailed_ShowsRetryWithoutAskingForASession', async () => {
+  // Arrange
+  const fetch = vi.fn()
+
+  // Act
+  const screen = await renderApp('/login-failed', routes, createServices({ fetch })).rendered
+
+  // Assert
+  await expect.element(screen.getByRole('link', { name: 'Try again' })).toBeVisible()
+  expect(fetch).not.toHaveBeenCalled()
 })

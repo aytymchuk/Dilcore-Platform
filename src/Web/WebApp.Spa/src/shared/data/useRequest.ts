@@ -18,12 +18,14 @@ function unwrap<T>(result: Result<T>): T {
 export function useRequestQuery<TInput, TOutput>(
   type: RequestType<TInput, TOutput>,
   input: TInput,
+  { sharedByTenants = false } = {},
 ) {
   const { mediator, getTenant } = useServices()
+  const tenant = sharedByTenants ? null : (getTenant() ?? null)
 
   return useQuery({
     // The tenant is part of the key, so that one workspace never shows another's data.
-    queryKey: [type.name, getTenant() ?? null, input],
+    queryKey: [type.name, tenant, input],
     queryFn: async ({ signal }) => unwrap(await mediator.send(type, input, signal)),
   })
 }

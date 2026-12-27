@@ -1,0 +1,43 @@
+using System.Security.Claims;
+using Dilcore.MediatR.Abstractions;
+using FluentResults;
+
+namespace Dilcore.WebApp.Bff.Features.Identity.Session;
+
+internal sealed class GetSessionQueryHandler(IHttpContextAccessor accessor)
+    : IQueryHandler<GetSessionQuery, SessionResponse>
+{
+    private const string EmailClaim = "email";
+    private const string GivenNameClaim = "given_name";
+    private const string FamilyNameClaim = "family_name";
+    private const string NameClaim = "name";
+    private const string NotSignedIn = "The user is not signed in.";
+
+    public Task<Result<SessionResponse>> Handle(GetSessionQuery request, CancellationToken cancellationToken)
+    {
+        var user = accessor.HttpContext?.User;
+        if (user?.Identity?.IsAuthenticated != true)
+        {
+            return Task.FromResult(Result.Fail<SessionResponse>(NotSignedIn));
+        }
+
+        var email = user.FindFirstValue(EmailClaim) ?? string.Empty;
+
+        return Task.FromResult(Result.Ok(new SessionResponse(DisplayName(user, email), email)));
+    }
+
+    // Clerk does not require a first or last name.
+    private static string DisplayName(ClaimsPrincipal user, string email)
+    {
+        string?[] parts = [user.FindFirstValue(GivenNameClaim), user.FindFirstValue(FamilyNameClaim)];
+        var fullName = string.Join(' ', parts.Where(HasText));
+        if (HasText(fullName))
+        {
+            return fullName;
+        }
+
+        return user.FindFirstValue(NameClaim) ?? email;
+    }
+
+    private static bool HasText(string? value) => !string.IsNullOrWhiteSpace(value);
+}

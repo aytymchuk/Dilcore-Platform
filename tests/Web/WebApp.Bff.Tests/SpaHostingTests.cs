@@ -11,7 +11,7 @@ public class SpaHostingTests
     public void SetUp()
     {
         _webRoot = new TestWebRoot();
-        _factory = new BffFactory(TestEnvironments.Testing, TestDevServerUrls.Unused, _webRoot.Path);
+        _factory = new BffFactory(TestEnvironments.Testing, webRoot: _webRoot.Path);
         _client = _factory.CreateClient();
     }
 
@@ -52,7 +52,7 @@ public class SpaHostingTests
     [TestCase("/api")]
     [TestCase("/api/users/me")]
     [TestCase("/api/file.js")]
-    [TestCase("/bff/session")]
+    [TestCase("/bff/unknown")]
     [TestCase("/assets/missing.js")]
     public async Task Get_ReservedOrMissingPath_ReturnsNotFound(string path)
     {
