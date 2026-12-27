@@ -1,6 +1,6 @@
 # Conditions
 
-Applies to C# in `src/` and `tests/`, and to the TypeScript in `src/Web/WebApp.Spa`.
+Applies to all C#, TypeScript and JavaScript.
 
 Write conditions so that they read forwards.
 

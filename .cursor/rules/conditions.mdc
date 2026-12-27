@@ -1,6 +1,6 @@
 ---
-description: Readable conditions in C# and the React app
-globs: **/*.cs,src/Web/WebApp.Spa/**/*.ts,src/Web/WebApp.Spa/**/*.tsx
+description: Readable conditions in C#, TypeScript and JavaScript
+globs: **/*.cs,**/*.ts,**/*.tsx,**/*.js,**/*.jsx,**/*.mjs,**/*.cjs
 alwaysApply: false
 ---
 
