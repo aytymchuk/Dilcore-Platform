@@ -9,7 +9,7 @@ public class LogoutTests : SignInTestBase
     public async Task Logout_SignedIn_EndsBffSessionAndSendsClerkNoIdToken()
     {
         // Arrange
-        using var signIn = await Host.SignInAsync();
+        await SignInAndConfirmAsync();
 
         // Act
         using var response = await Host.SendAsync("/bff/logout");
@@ -66,5 +66,14 @@ public class LogoutTests : SignInTestBase
         var query = QueryHelpers.ParseQuery(location.Query);
         query["client_id"].ToString().ShouldBe(ClerkTestSettings.ClientId);
         query.ShouldNotContainKey("id_token_hint");
+    }
+
+    // Without this, a failed sign-in would also leave no ID token to send.
+    private async Task SignInAndConfirmAsync()
+    {
+        using var signIn = await Host.SignInAsync();
+        using var session = await Host.GetSessionAsync();
+
+        session.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 }
