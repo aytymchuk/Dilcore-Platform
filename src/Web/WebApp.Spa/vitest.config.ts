@@ -1,7 +1,16 @@
 import { playwright } from '@vitest/browser-playwright'
+import type { BrowserCommand } from 'vitest/node'
 import { defineConfig, mergeConfig } from 'vitest/config'
 
 import viteConfig from './vite.config.ts'
+
+// Lets a test turn the system's reduced motion setting on.
+const setReducedMotion: BrowserCommand<['reduce' | 'no-preference']> = async (
+  { page },
+  reducedMotion,
+) => {
+  await page.emulateMedia({ reducedMotion })
+}
 
 export default mergeConfig(
   viteConfig,
@@ -32,6 +41,7 @@ export default mergeConfig(
               enabled: true,
               headless: true,
               provider: playwright(),
+              commands: { setReducedMotion },
               instances: [{ browser: 'chromium' }],
             },
           },

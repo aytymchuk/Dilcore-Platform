@@ -1,6 +1,8 @@
 import { Navigate, Outlet } from 'react-router'
 
+import { ScreenLoading } from '@/shared/loading/ScreenLoading'
 import { QueryState } from '@/shared/states/QueryState'
+import { WholeScreen } from '@/shared/states/WholeScreen'
 
 import { useProfile } from './useProfile'
 
@@ -10,7 +12,11 @@ export function RequireProfile() {
 
   // A known answer stays on screen, also when refreshing it fails.
   if (profile.data === undefined) {
-    return <QueryState query={profile}>{() => null}</QueryState>
+    return (
+      <QueryState query={profile} Loading={ScreenLoading} Frame={WholeScreen}>
+        {() => null}
+      </QueryState>
+    )
   }
 
   if (profile.data === null) {

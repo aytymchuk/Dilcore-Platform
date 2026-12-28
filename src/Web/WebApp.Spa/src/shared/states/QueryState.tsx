@@ -1,5 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { type ComponentType, Fragment, type ReactNode } from 'react'
 
 import { genericErrorMessage, RequestError } from '@/shared/data/RequestError'
 import { ErrorCodes } from '@/shared/result/result'
@@ -18,29 +18,45 @@ function isSigningIn(error: Error | null) {
   return error instanceof RequestError && error.errors.some((e) => e.code === ErrorCodes.signingIn)
 }
 
+type Props<T> = {
+  query: UseQueryResult<T> & { cancel?: () => void }
+  children: (data: T) => ReactNode
+  // What shows while the answer is on its way.
+  Loading?: ComponentType<{ onCancel?: () => void }>
+  // What surrounds a message that takes the data's place.
+  Frame?: ComponentType<{ children: ReactNode }>
+}
+
 export function QueryState<T>({
   query,
   children,
-}: {
-  query: UseQueryResult<T> & { cancel?: () => void }
-  children: (data: T) => ReactNode
-}) {
+  Loading = LoadingState,
+  Frame = Fragment,
+}: Props<T>) {
   // Cancelling leaves a query with no data and nothing under way.
   const isCancelled = query.isPending && query.fetchStatus === 'idle'
   if (isCancelled) {
-    return <CancelledState onRetry={() => void query.refetch()} />
+    return (
+      <Frame>
+        <CancelledState onRetry={() => void query.refetch()} />
+      </Frame>
+    )
   }
 
   if (query.isPending) {
-    return <LoadingState onCancel={query.cancel} />
+    return <Loading onCancel={query.cancel} />
   }
 
   if (isSigningIn(query.error)) {
-    return <LoadingState />
+    return <Loading />
   }
 
   if (query.isError) {
-    return <ErrorState message={userMessage(query.error)} onRetry={() => void query.refetch()} />
+    return (
+      <Frame>
+        <ErrorState message={userMessage(query.error)} onRetry={() => void query.refetch()} />
+      </Frame>
+    )
   }
 
   return children(query.data)

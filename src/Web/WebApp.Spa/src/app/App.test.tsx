@@ -166,7 +166,7 @@ test('App_SignedOut_StartsLogin', async () => {
 
   // Assert
   await expect.poll(() => login.start.mock.calls.length).toBe(1)
-  await expect.element(screen.getByRole('status')).toBeVisible()
+  await expect.element(screen.getByText('Loading', { exact: true })).toBeInTheDocument()
 })
 
 test('App_ApiAnswers401_StartsLoginThroughTheMediator', async () => {

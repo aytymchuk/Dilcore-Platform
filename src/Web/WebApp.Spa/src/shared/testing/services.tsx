@@ -7,6 +7,7 @@ import { createQueryClient } from '@/shared/data/queryClient'
 import type { Services } from '@/shared/di/services'
 import { ServicesProvider } from '@/shared/di/ServicesProvider'
 import { createApiClient } from '@/shared/http/apiClient'
+import { LoaderProvider } from '@/shared/loading/LoaderProvider'
 import { Mediator } from '@/shared/mediator/mediator'
 import type { Theme } from '@/shared/theme/themeStore'
 
@@ -46,7 +47,9 @@ export function testServices(overrides: Partial<Services> = {}): Services {
 export function renderWithServices(ui: ReactNode, services = testServices()) {
   return render(
     <ServicesProvider services={services}>
-      <QueryClientProvider client={services.queryClient}>{ui}</QueryClientProvider>
+      <QueryClientProvider client={services.queryClient}>
+        <LoaderProvider>{ui}</LoaderProvider>
+      </QueryClientProvider>
     </ServicesProvider>,
   )
 }
