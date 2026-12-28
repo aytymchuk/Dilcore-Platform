@@ -4,9 +4,10 @@ import { render } from 'vitest-browser-react'
 import { z } from 'zod'
 
 import { useRequestQuery } from '@/shared/data/useRequest'
+import type { Services } from '@/shared/di/services'
 import { defineQuery } from '@/shared/mediator/requestType'
 import { QueryState } from '@/shared/states/QueryState'
-import { profileBody, sessionBody, signedInFetch } from '@/shared/testing/session'
+import { profileBody, sessionBody, signedInFetch, tenantsBody } from '@/shared/testing/session'
 
 import { App } from './App'
 import { createServices } from './createServices'
@@ -14,12 +15,13 @@ import { MainLayout } from './layouts/MainLayout'
 import { RouteError } from './RouteError'
 import { routes } from './routes'
 
-const signedIn = () => createServices({ fetch: signedInFetch })
-
-function renderApp(path: string, appRoutes: RouteObject[] = routes, services = signedIn()) {
+// The memory router leaves the address bar alone, so the tenant is read from the router.
+function renderApp(path: string, appRoutes: RouteObject[] = routes, services?: Services) {
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] })
+  const getPath = () => router.state.location.pathname
+  const app = services ?? createServices({ fetch: signedInFetch, getPath })
 
-  return { router, rendered: render(<App services={services} router={router} />) }
+  return { router, rendered: render(<App services={app} router={router} />) }
 }
 
 test('App_AtRoot_ShowsHomePageInMainLayout', async () => {
@@ -27,18 +29,91 @@ test('App_AtRoot_ShowsHomePageInMainLayout', async () => {
   const screen = await renderApp('/').rendered
 
   // Assert
-  await expect.element(screen.getByRole('heading', { name: 'Dilcore Platform' })).toBeVisible()
+  await expect.element(screen.getByRole('heading', { name: 'Select workspace' })).toBeVisible()
   await expect.element(screen.getByRole('banner')).toBeVisible()
   await expect.element(screen.getByRole('button', { name: /Switch to/ })).toBeVisible()
 })
 
-test('App_AtWorkspace_ShowsTenantInWorkspaceLayout', async () => {
+test('App_AtWorkspace_ShowsTheDisplayNameInTheHeaderAndOnThePage', async () => {
   // Act
   const screen = await renderApp('/workspaces/acme').rendered
 
   // Assert
-  await expect.element(screen.getByRole('banner').getByText('acme')).toBeVisible()
-  await expect.element(screen.getByRole('heading', { name: 'Workspace' })).toBeVisible()
+  await expect.element(screen.getByRole('heading', { name: 'Acme Corp' })).toBeVisible()
+  await expect.element(screen.getByRole('banner').getByText('Acme Corp')).toBeVisible()
+  await expect.element(screen.getByText('Rockets and anvils.')).toBeVisible()
+})
+
+test('App_AtUnknownWorkspace_KeepsTheSwitcherAndAWayBack', async () => {
+  // Arrange
+  const { router, rendered } = renderApp('/workspaces/nobody')
+  const screen = await rendered
+  await expect
+    .element(screen.getByRole('heading', { name: 'Workspace not available' }))
+    .toBeVisible()
+  await expect
+    .element(screen.getByRole('button', { name: 'nobody, switch workspace' }))
+    .toBeVisible()
+
+  // Act
+  await screen.getByRole('link', { name: 'Back to workspaces' }).click()
+
+  // Assert
+  await expect.poll(() => router.state.location.pathname).toBe('/')
+})
+
+test('App_CardOnTheHomePage_OpensItsWorkspace', async () => {
+  // Arrange
+  const { router, rendered } = renderApp('/')
+  const screen = await rendered
+
+  // Act
+  await screen.getByRole('link', { name: /Acme Corp/ }).click()
+
+  // Assert
+  await expect.element(screen.getByRole('heading', { name: 'Acme Corp' })).toBeVisible()
+  expect(router.state.location.pathname).toBe('/workspaces/acme')
+})
+
+test.each([
+  ['Beta Labs', '/workspaces/beta', 'Beta Labs'],
+  ['All workspaces', '/', 'Select workspace'],
+])('App_Switcher%s_GoesThere', async (item, path, heading) => {
+  // Arrange
+  const { router, rendered } = renderApp('/workspaces/acme')
+  const screen = await rendered
+  await screen.getByRole('button', { name: 'Acme Corp, switch workspace' }).click()
+
+  // Act
+  await screen.getByRole('menuitem', { name: item }).click()
+
+  // Assert
+  await expect.element(screen.getByRole('heading', { name: heading })).toBeVisible()
+  expect(router.state.location.pathname).toBe(path)
+})
+
+test('App_WorkspaceCreated_ShowsItInTheList', async () => {
+  // Arrange
+  const tenants = [...tenantsBody]
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const isList = String(input) === '/api/tenants'
+    if (isList && init?.method === 'POST') {
+      tenants.push({ name: 'Gamma', systemName: 'gamma', description: null })
+
+      return Response.json(tenants.at(-1), { status: 201 })
+    }
+
+    return isList ? Response.json(tenants) : signedInFetch(input, init)
+  }
+  const screen = await renderApp('/', routes, createServices({ fetch })).rendered
+  await screen.getByRole('button', { name: 'Create workspace' }).click()
+  await screen.getByLabelText('Name').fill('Gamma')
+
+  // Act
+  await screen.getByRole('button', { name: 'Create', exact: true }).click()
+
+  // Assert
+  await expect.element(screen.getByRole('link', { name: /Gamma/ })).toBeVisible()
 })
 
 test.each(['/missing', '/workspaces/acme/missing'])(
@@ -156,7 +231,7 @@ test('App_UnregisteredUser_RegistersAndArrivesHome', async () => {
   await screen.getByRole('button', { name: 'Complete registration' }).click()
 
   // Assert
-  await expect.element(screen.getByRole('heading', { name: 'Dilcore Platform' })).toBeVisible()
+  await expect.element(screen.getByRole('heading', { name: 'Select workspace' })).toBeVisible()
   await expect.element(screen.getByRole('button', { name: 'User menu' })).toBeVisible()
   expect(router.state.location.pathname).toBe('/')
 })
