@@ -1,4 +1,4 @@
-using Dilcore.Identity.Actors.Abstractions;
+﻿using Dilcore.Identity.Actors.Abstractions;
 using Dilcore.WebApi.Authentication;
 
 namespace Dilcore.WebApi.Tests.Authentication;
@@ -64,7 +64,7 @@ public class UserClaimsTransformationTests
     {
         // Arrange
         var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "test-user")], "TestAuth");
-        identity.AddClaim(new Claim("urn:dilcore:claims-transformed", "true"));
+        identity.AddClaim(new Claim("urn:dilcore:claims-transformed", "true", null, "urn:dilcore"));
         var principal = new ClaimsPrincipal(identity);
 
         // Act
@@ -76,19 +76,77 @@ public class UserClaimsTransformationTests
     }
 
     [Test]
-    public async Task TransformAsync_ShouldReturnOriginalPrincipal_WhenExceptionOccurs()
+    public async Task TransformAsync_WhenLoadFails_KeepsNoAccessClaimsOfTheToken()
     {
         // Arrange
-        var principal = CreateAuthenticatedPrincipal("test-user");
+        var principal = CreateClaimingPrincipal();
         _startClusterClientMock.Setup(x => x.GetGrain<IUserGrain>("test-user", null))
-            .Throws(new Exception("Cluster error"));
+            .Throws(new InvalidOperationException("Cluster error"));
 
         // Act
         var result = await _sut.TransformAsync(principal);
 
         // Assert
-        result.ShouldBe(principal);
+        AssertNoAccessClaims(result);
         VerifyTransformationErrorLogged();
+    }
+
+    [Test]
+    public async Task TransformAsync_TokenAccessClaims_AreRemoved()
+    {
+        // Arrange
+        var principal = CreateClaimingPrincipal();
+        SetupTenants();
+
+        // Act
+        var result = await _sut.TransformAsync(principal);
+
+        // Assert
+        AssertNoAccessClaims(result);
+    }
+
+    [Test]
+    public async Task TransformAsync_TokenMarkerClaim_DoesNotSkipTheTransformation()
+    {
+        // Arrange
+        var principal = CreateClaimingPrincipal(new Claim("urn:dilcore:claims-transformed", "true"));
+        SetupTenants();
+
+        // Act
+        var result = await _sut.TransformAsync(principal);
+
+        // Assert
+        AssertNoAccessClaims(result);
+    }
+
+    [Test]
+    public async Task TransformAsync_OwnerOfTheCurrentTenant_AddsItsPermissions()
+    {
+        // Arrange
+        var principal = CreateAuthenticatedPrincipal("test-user");
+        SetupTenants(new TenantAccess { TenantId = "active-tenant", Roles = [Roles.Owner] });
+        ResolveTenant("active-tenant");
+
+        // Act
+        var result = await _sut.TransformAsync(principal);
+
+        // Assert
+        PermissionsOf(result).ShouldBe(RolePermissions.For([Roles.Owner]), ignoreOrder: true);
+    }
+
+    [Test]
+    public async Task TransformAsync_OwnerOfAnotherTenant_AddsNoPermissions()
+    {
+        // Arrange
+        var principal = CreateAuthenticatedPrincipal("test-user");
+        SetupTenants(new TenantAccess { TenantId = "other-tenant", Roles = [Roles.Owner] });
+        ResolveTenant("active-tenant");
+
+        // Act
+        var result = await _sut.TransformAsync(principal);
+
+        // Assert
+        PermissionsOf(result).ShouldBeEmpty();
     }
 
     [Test]
@@ -104,6 +162,39 @@ public class UserClaimsTransformationTests
 
         // Assert
         result.HasClaim(c => c.Type == ClaimTypes.Role && c.Value == "admin").ShouldBeTrue();
+    }
+
+    private static string ValueOf(Claim claim) => claim.Value;
+
+    private static ClaimsPrincipal CreateClaimingPrincipal(params Claim[] extra)
+    {
+        Claim[] claims =
+        [
+            new(ClaimTypes.NameIdentifier, "test-user"),
+            new(UserConstants.TenantsClaimType, "claimed-tenant"),
+            new(ClaimTypes.Role, "Owner"),
+            new("role", "Owner"),
+            new("Roles", "Owner"),
+            new(UserConstants.PermissionsClaimType, Permissions.WorkspaceBlueprintsManage),
+            .. extra
+        ];
+
+        return new ClaimsPrincipal(new ClaimsIdentity(claims, "TestAuth"));
+    }
+
+    private static void AssertNoAccessClaims(ClaimsPrincipal principal)
+    {
+        principal.Claims.Where(IsAccessClaim).ShouldBeEmpty();
+    }
+
+    private static bool IsAccessClaim(Claim claim)
+    {
+        return claim.Type is "tenants" or "role" or "Roles" or "permissions" or ClaimTypes.Role;
+    }
+
+    private static IEnumerable<string> PermissionsOf(ClaimsPrincipal principal)
+    {
+        return principal.FindAll(UserConstants.PermissionsClaimType).Select(ValueOf);
     }
 
     private static ClaimsPrincipal CreateAuthenticatedPrincipal(string userId)

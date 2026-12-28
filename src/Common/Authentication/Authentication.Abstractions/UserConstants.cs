@@ -36,8 +36,7 @@ public static class UserConstants
     public const string TenantsClaimType = "tenants";
 
     /// <summary>
-    /// Claim type for user's roles.
+    /// Claim type for the permissions in the CURRENT tenant. Set by the API, never taken from a token.
     /// </summary>
-    [Obsolete("Use ClaimTypes.Role for standard role claims. RolesClaimType is for external providers like Auth0 that use 'roles' string.")]
-    public const string RolesClaimType = "roles";
+    public const string PermissionsClaimType = "permissions";
 }

@@ -41,12 +41,10 @@ public sealed class HttpUserContextProvider(IHttpContextAccessor httpContextAcce
         var fullName = user.FindFirst(ClaimTypes.Name)?.Value
                        ?? user.FindFirst(UserConstants.NameClaimType)?.Value;
         var tenants = user.FindAll(UserConstants.TenantsClaimType).Select(GetClaimValue);
-        var roles = user.FindAll(ClaimTypes.Role)
-            .Concat(user.FindAll(UserConstants.RolesClaimType))
-            .Select(GetClaimValue)
-            .Distinct();
+        var roles = user.FindAll(ClaimTypes.Role).Select(GetClaimValue).Distinct();
+        var permissions = user.FindAll(UserConstants.PermissionsClaimType).Select(GetClaimValue);
 
-        return new UserContext(userId, email, fullName, tenants, roles);
+        return new UserContext(userId, email, fullName, tenants, roles, permissions);
     }
 
     private static string GetClaimValue(Claim claim) => claim.Value;

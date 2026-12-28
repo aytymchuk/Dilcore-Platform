@@ -1,6 +1,6 @@
 # Blueprints.WebApi
 
-Blueprints HTTP surface under `/blueprints/entity-definitions`, including references. Operations are tenant-scoped. The API host maps these endpoints and registers Blueprints actors and storage.
+Blueprints HTTP surface under `/blueprints/entity-definitions`, including references. Operations are tenant-scoped. Reading is open to every member; the five endpoints that change definitions or references require `workspace.blueprints.manage`. The API host maps these endpoints and registers Blueprints actors and storage.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

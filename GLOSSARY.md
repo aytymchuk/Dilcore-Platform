@@ -46,11 +46,15 @@ A user's membership in one tenant, including the roles they hold there. Synonym:
 
 **Owner**
 
-The tenant role given to the user who creates a tenant. Owner is the only role assigned today.
+The tenant role given to the user who creates a tenant. An owner has every permission. Owner is the only role assigned today.
+
+**Member**
+
+The tenant role for a person who uses the workspace but does not administer it. A member has no permissions beyond membership. A member cannot be assigned yet.
 
 **Access Control**
 
-**Proposed** home for membership, roles, invitations, and permissions. Today membership still lives on the user.
+**Proposed** home for membership, roles, invitations, and custom roles. Today membership still lives on the user, and roles grant fixed permissions.
 
 **Invitation**
 
@@ -58,7 +62,7 @@ The tenant role given to the user who creates a tenant. Owner is the only role a
 
 **Permission**
 
-**Proposed** named right granted through a role. Permissions are not modeled separately today.
+A named right in one tenant, granted through a role. Today the permissions are admin access, updating settings, and managing Blueprints. Every member can read Blueprints.
 
 ## Schema
 

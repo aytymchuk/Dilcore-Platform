@@ -16,5 +16,6 @@
     <ProjectReference Include="..\Blueprints.Domain\Blueprints.Domain.csproj" />
     <ProjectReference Include="..\Blueprints.Infrastructure\Blueprints.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Common\FluentResults\Results.Extensions.Api\Results.Extensions.Api.csproj" />
+    <ProjectReference Include="..\..\Common\Authentication\Authentication.Http.Extensions\Authentication.Http.Extensions.csproj" />
   </ItemGroup>
 </Project>

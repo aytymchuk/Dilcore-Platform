@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using Dilcore.Identity.Contracts.Profile;
 using Dilcore.Identity.Contracts.Register;
 using Dilcore.MultiTenant.Abstractions;
@@ -192,6 +193,56 @@ public class AuthenticationTokenTests
         tenant.ShouldNotBeNull();
     }
 
+    [Test]
+    public async Task EntityDefinitionWrite_TokenClaimsRolesAndPermissions_ReturnsForbidden()
+    {
+        // Arrange: a member whose token claims everything an owner has
+        var (subject, tenant) = (CreateSubject("claims-member"), $"claims-tenant-{Guid.CreateVersion7():N}");
+        await BaseIntegrationTest.SeedTenantAsync(_factory, tenant);
+        await BaseIntegrationTest.SeedMemberAsync(_factory, subject, tenant, "Member");
+        using var client = CreateWorkspaceClient(CreateClaimingToken(subject, tenant), tenant);
+
+        // Act
+        var response = await client.PostAsJsonAsync("/blueprints/entity-definitions", new { });
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Test]
+    public async Task EntityDefinitionRead_TokenClaimsMembership_ReturnsForbidden()
+    {
+        // Arrange: nobody stored this person as a member
+        var (subject, tenant) = (CreateSubject("claims-stranger"), $"claims-tenant-{Guid.CreateVersion7():N}");
+        await BaseIntegrationTest.SeedTenantAsync(_factory, tenant);
+        using var client = CreateWorkspaceClient(CreateClaimingToken(subject, tenant), tenant);
+
+        // Act
+        var response = await client.GetAsync("/blueprints/entity-definitions");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    private static string CreateClaimingToken(string subject, string tenant)
+    {
+        return CreateClerkToken(subject: subject, extraClaims:
+        [
+            new Claim("tenants", tenant),
+            new Claim("roles", "Owner"),
+            new Claim("role", "Owner"),
+            new Claim("permissions", "workspace.blueprints.manage"),
+            new Claim("urn:dilcore:claims-transformed", "true")
+        ]);
+    }
+
+    private HttpClient CreateWorkspaceClient(string token, string tenant)
+    {
+        var client = CreateAuthorizedClient(token);
+        client.DefaultRequestHeaders.Add(TenantConstants.HeaderName, tenant);
+        return client;
+    }
+
     private async Task<HttpResponseMessage> SendGetCurrentUserAsync(string token)
     {
         using var client = CreateAuthorizedClient(token);
@@ -265,7 +316,8 @@ public class AuthenticationTokenTests
         string? audience = TestAuthenticationConstants.ClerkAudience,
         string tokenType = TestAuthenticationConstants.AccessTokenType,
         Microsoft.IdentityModel.Tokens.SecurityKey? signingKey = null,
-        DateTime? expires = null)
+        DateTime? expires = null,
+        IReadOnlyList<Claim>? extraClaims = null)
     {
         return TestJwtTokenBuilder.Create(CreateRequest(
             TestAuthenticationConstants.ClerkIssuer,
@@ -273,7 +325,8 @@ public class AuthenticationTokenTests
             tokenType,
             signingKey ?? TestSigningKeys.Clerk,
             subject,
-            expires));
+            expires,
+            extraClaims));
     }
 
     private static string CreateAuth0Token(
@@ -294,7 +347,8 @@ public class AuthenticationTokenTests
         string tokenType,
         Microsoft.IdentityModel.Tokens.SecurityKey signingKey,
         string? subject = null,
-        DateTime? expires = null)
+        DateTime? expires = null,
+        IReadOnlyList<Claim>? extraClaims = null)
     {
         return new TestJwtTokenRequest
         {
@@ -303,6 +357,7 @@ public class AuthenticationTokenTests
             TokenType = tokenType,
             SigningKey = signingKey,
             Subject = subject ?? CreateSubject("user"),
+            ExtraClaims = extraClaims ?? [],
             Expires = expires ?? DateTime.UtcNow.AddMinutes(TestAuthenticationConstants.ValidMinutes)
         };
     }

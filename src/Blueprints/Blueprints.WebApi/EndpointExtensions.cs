@@ -1,4 +1,6 @@
 using AutoMapper;
+using Dilcore.Authentication.Abstractions;
+using Dilcore.Authentication.Http.Extensions;
 using Dilcore.Blueprints.Contracts;
 using Dilcore.Blueprints.Domain.Entities;
 using Dilcore.Blueprints.Contracts.EntityDefinitions.Create;
@@ -158,6 +160,7 @@ public static class EndpointExtensions
     {
         entities.MapPost("/", CreateAsync)
             .WithName("CreateEntityDefinition")
+            .RequirePermission(Permissions.WorkspaceBlueprintsManage)
             .Produces<EntityDefinitionDto>(StatusCodes.Status201Created)
             .AddValidationFilter<CreateEntityDefinitionDto>()
             .ProducesValidationProblem()
@@ -182,6 +185,7 @@ public static class EndpointExtensions
     {
         entities.MapPut("/{id:guid}", UpdateAsync)
         .WithName("UpdateEntityDefinition")
+        .RequirePermission(Permissions.WorkspaceBlueprintsManage)
         .Produces<EntityDefinitionDto>()
         .AddValidationFilter<UpdateEntityDefinitionDto>()
         .ProducesValidationProblem()
@@ -205,6 +209,7 @@ public static class EndpointExtensions
     {
         entities.MapDelete("/{id:guid}", DeleteAsync)
         .WithName("DeleteEntityDefinition")
+        .RequirePermission(Permissions.WorkspaceBlueprintsManage)
         .Produces(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status401Unauthorized);
@@ -223,6 +228,7 @@ public static class EndpointExtensions
     {
         entities.MapPost("/{id:guid}/references", AddReferenceAsync)
         .WithName("AddEntityDefinitionReference")
+        .RequirePermission(Permissions.WorkspaceBlueprintsManage)
         .Produces<EntityDefinitionDto>(StatusCodes.Status201Created)
         .AddValidationFilter<CreateEntityReferenceDto>()
         .ProducesValidationProblem()
@@ -248,6 +254,7 @@ public static class EndpointExtensions
     {
         entities.MapDelete("/{id:guid}/references/{schemaName}", RemoveReferenceAsync)
         .WithName("RemoveEntityDefinitionReference")
+        .RequirePermission(Permissions.WorkspaceBlueprintsManage)
         .Produces(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status401Unauthorized);

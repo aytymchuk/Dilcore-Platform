@@ -37,7 +37,7 @@ public class UserIncomingGrainCallFilterTests
         // Arrange
         var userId = "user-123";
         var email = "test@example.com";
-        OrleansUserContextAccessor.SetUserContext(new UserContext(userId, email, "Test User", [], []));
+        OrleansUserContextAccessor.SetUserContext(new UserContext(userId, email, "Test User", [], [], []));
 
         // Act
         await _filter.Invoke(_contextMock.Object);

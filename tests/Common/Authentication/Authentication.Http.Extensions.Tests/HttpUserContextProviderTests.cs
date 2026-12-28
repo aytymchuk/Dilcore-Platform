@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Dilcore.Authentication.Abstractions;
 using Microsoft.AspNetCore.Http;
 using Moq;
@@ -211,25 +211,36 @@ public class HttpUserContextProviderTests
     }
 
     [Test]
-    public void GetUserContext_CollectsRolesFromBothSources()
+    public void GetUserContext_TokenRolesClaim_IsNotRead()
     {
         // Arrange
         SetupAuthenticatedContext(
             new Claim(ClaimTypes.NameIdentifier, "user-123"),
-            new Claim(ClaimTypes.Role, "Admin"),
-            new Claim(ClaimTypes.Role, "User"),
-            new Claim(UserConstants.RolesClaimType, "Manager"),
-            new Claim(UserConstants.RolesClaimType, "User"));
+            new Claim(ClaimTypes.Role, "Owner"),
+            new Claim("roles", "Manager"));
 
         // Act
         var result = _provider.GetUserContext();
 
         // Assert
         result.ShouldNotBeNull();
-        result.Roles.Count().ShouldBe(3);
-        result.Roles.ShouldContain("Admin");
-        result.Roles.ShouldContain("User");
-        result.Roles.ShouldContain("Manager");
+        result.Roles.ShouldBe(["Owner"]);
+    }
+
+    [Test]
+    public void GetUserContext_PermissionClaims_AreCollected()
+    {
+        // Arrange
+        SetupAuthenticatedContext(
+            new Claim(ClaimTypes.NameIdentifier, "user-123"),
+            new Claim(UserConstants.PermissionsClaimType, Permissions.WorkspaceAdminAccess));
+
+        // Act
+        var result = _provider.GetUserContext();
+
+        // Assert
+        result.ShouldNotBeNull();
+        result.Permissions.ShouldBe([Permissions.WorkspaceAdminAccess]);
     }
 
     private void SetupAuthenticatedContext(params Claim[] claims)
