@@ -30,11 +30,28 @@ label{display:grid;gap:var(--space-1);font-weight:500}
 .frame.phone{max-width:390px}
 .app{height:680px;display:flex;flex-direction:column;position:relative;background:var(--background)}
 .top{display:flex;gap:var(--space-4);align-items:center;justify-content:space-between;padding:var(--space-2) var(--space-4);border-bottom:1px solid var(--border);background:var(--card)}
-.menu{display:flex;flex-direction:column;gap:var(--space-1);padding:var(--space-2);overflow:auto;background:var(--card);border-right:1px solid var(--border)}
-.menu span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-1);min-height:56px;border:1px solid transparent;border-radius:var(--radius-sm);font-size:var(--text-caption);font-weight:500;letter-spacing:.025em;white-space:nowrap}
-.menu span[aria-current]{background:var(--background);border-color:var(--border);color:var(--primary-text)}
-.menu svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.cols{flex:1;display:grid;grid-template-columns:var(--menu-width-narrow) minmax(0,1fr) var(--assistant-width);min-height:0}
+.menu{width:var(--menu-width);display:flex;flex-direction:column;gap:var(--space-1);padding:var(--space-2);overflow:auto;background:var(--card);border-right:1px solid var(--border)}
+.item{position:relative;display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:var(--control-height);padding:0 var(--space-3);border:1px solid transparent;border-radius:var(--radius-sm);background:none;color:var(--foreground);font:500 var(--text-body) var(--font-sans);letter-spacing:.025em;text-align:left;white-space:nowrap;cursor:pointer;list-style:none}
+.item::-webkit-details-marker{display:none}
+.item:hover{background:var(--accent)}
+.item[aria-current],.mini details:has([aria-current])>summary{background:var(--background);border-color:var(--border);color:var(--primary-text)}
+.item svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.item .chev{margin-left:auto}
+details[open]>summary .chev{transform:rotate(180deg)}
+.sub{display:grid;gap:var(--space-1);padding:var(--space-1) 0 0 28px}
+.sub p{display:none}
+.fold{margin-top:auto}
+.mini .menu{width:var(--menu-width-collapsed);overflow:visible}
+.mini .menu>.item,.mini summary{justify-content:center;padding:0}
+.mini .menu>.item span,.mini .chev{display:none}
+.mini summary span{display:none}
+.mini .menu>.item svg,.mini summary svg{width:20px;height:20px}
+.mini details{position:relative}
+.mini .sub{position:absolute;left:calc(100% + var(--space-2));top:0;z-index:3;width:208px;padding:var(--space-2);background:var(--popover,var(--card));border:1px solid var(--border);border-radius:var(--radius-md)}
+.mini .sub p{display:block;padding:var(--space-1) var(--space-3)}
+.mini [data-tip]:is(:hover,:focus-visible)::after{content:attr(data-tip);position:absolute;left:calc(100% + var(--space-2));z-index:4;padding:var(--space-1) var(--space-2);background:var(--popover,var(--card));border:1px solid var(--border);border-radius:var(--radius-md);color:var(--foreground);font-size:var(--text-small);font-weight:400;letter-spacing:0}
+.mini details[open]>summary::after{display:none}
+.cols{flex:1;display:grid;grid-template-columns:auto minmax(0,1fr) auto;min-height:0}
 .work{padding:var(--space-4);overflow:auto;display:grid;gap:var(--space-3);align-content:start}
 .side{border-left:1px solid var(--border);background:var(--card);display:flex;flex-direction:column;min-height:0}
 .side header{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
@@ -86,10 +103,8 @@ tr[aria-selected=true] td:first-child{box-shadow:inset 2px 0 0 var(--primary)}
 }
 @container (min-width:768px){
   .close{display:none}
+  .side{width:var(--assistant-width)}
   .solo .side{display:none}
-  .solo .cols{grid-template-columns:var(--menu-width) minmax(0,1fr)}
-  .solo .menu span{flex-direction:row;justify-content:start;gap:var(--space-3);min-height:var(--control-height);padding:0 var(--space-3);font-size:var(--text-body)}
-  .solo .menu svg{width:16px;height:16px}
 }
 .parts{display:grid;gap:var(--space-5);grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));align-items:start}
 .parts section{display:grid;gap:var(--space-3)}
@@ -112,10 +127,15 @@ tr[aria-selected=true] td:first-child{box-shadow:inset 2px 0 0 var(--primary)}
   </div>
 
   <div class="frame" id="setup">
-    <div class="app">
+    <div class="app mini">
       <div class="top"><b>Acme Studio</b><button class="btn out toggle" aria-pressed="true">Ask assistant</button></div>
       <div class="cols">
-        <nav class="menu" aria-label="Main"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>Home</span><span aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3" /> <path d="M3 5V19A9 3 0 0 0 21 19V5" /> <path d="M3 12A9 3 0 0 0 21 12" /></svg>Data setup</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18" /></svg>Data</span></nav>
+        <nav class="menu" aria-label="Main">
+          <button class="item" data-tip="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg><span>Home</span></button>
+          <button class="item" data-tip="Data setup" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3" /> <path d="M3 5V19A9 3 0 0 0 21 19V5" /> <path d="M3 12A9 3 0 0 0 21 12" /></svg><span>Data setup</span></button>
+          <details><summary class="item" data-tip="Data"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18" /></svg><span>Data</span><svg viewBox="0 0 24 24" aria-hidden="true" class="chev"><path d="m6 9 6 6 6-6" /></svg></summary><div class="sub"><p class="small muted">Data</p><button class="item">Customers</button><button class="item">Orders</button></div></details>
+          <button class="item fold" data-tip="Expand menu"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M9 3v18" /></svg><span>Collapse menu</span></button>
+        </nav>
         <main class="work">
           <div class="row between"><div><h2>Customer</h2><p class="muted">What you save about each customer</p></div><button class="btn out" id="addBtn">Add field</button></div>
           <form class="card" id="manual" hidden>
@@ -154,10 +174,15 @@ tr[aria-selected=true] td:first-child{box-shadow:inset 2px 0 0 var(--primary)}
   </div>
 
   <div class="frame" id="data" hidden>
-    <div class="app">
+    <div class="app mini">
       <div class="top"><b>Acme Studio</b><button class="btn out toggle" aria-pressed="true">Ask assistant</button></div>
       <div class="cols">
-        <nav class="menu" aria-label="Main"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>Home</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3" /> <path d="M3 5V19A9 3 0 0 0 21 19V5" /> <path d="M3 12A9 3 0 0 0 21 12" /></svg>Data setup</span><span aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18" /></svg>Data</span></nav>
+        <nav class="menu" aria-label="Main">
+          <button class="item" data-tip="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg><span>Home</span></button>
+          <button class="item" data-tip="Data setup"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3" /> <path d="M3 5V19A9 3 0 0 0 21 19V5" /> <path d="M3 12A9 3 0 0 0 21 12" /></svg><span>Data setup</span></button>
+          <details><summary class="item" data-tip="Data"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18" /></svg><span>Data</span><svg viewBox="0 0 24 24" aria-hidden="true" class="chev"><path d="m6 9 6 6 6-6" /></svg></summary><div class="sub"><p class="small muted">Data</p><button class="item" aria-current="page">Customers</button><button class="item">Orders</button></div></details>
+          <button class="item fold" data-tip="Expand menu"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M9 3v18" /></svg><span>Collapse menu</span></button>
+        </nav>
         <main class="work">
           <div class="row between"><h2>Customers</h2><button class="btn out">New customer</button></div>
           <label>Search customers<input type="text"></label>
@@ -213,7 +238,15 @@ all('#tabs button').forEach(b=>b.onclick=()=>all('#tabs button').forEach(o=>{pre
 $('dark').onclick=()=>press($('dark'),document.documentElement.classList.toggle('dark'));
 $('phone').onclick=()=>{let on;all('.frame').forEach(f=>on=f.classList.toggle('phone'));press($('phone'),on)};
 all('.open').forEach(b=>b.onclick=()=>b.closest('.app').querySelector('.side').classList.add('open'));
-all('.toggle').forEach(b=>b.onclick=()=>press(b,!b.closest('.app').classList.toggle('solo')));
+const collapse=(app,on)=>{
+  const fold=app.querySelector('.fold'), name=on?'Expand menu':'Collapse menu';
+  app.classList.toggle('mini',on); fold.dataset.tip=name; fold.setAttribute('aria-label',name);
+  app.querySelectorAll('.menu .item').forEach(i=>i.dataset.tip&&i.setAttribute('aria-label',i.dataset.tip));
+  app.querySelectorAll('.menu details').forEach(d=>d.open=!on&&!!d.querySelector('[aria-current]'));
+};
+all('.app').forEach(app=>collapse(app,true));
+all('.fold').forEach(b=>b.onclick=()=>{const app=b.closest('.app'), on=!app.classList.contains('mini');if(app.classList.contains('solo')){app.dataset.collapsed=on}collapse(app,on)});
+all('.toggle').forEach(b=>b.onclick=()=>{const app=b.closest('.app'), closed=app.classList.toggle('solo');press(b,!closed);collapse(app,closed?app.dataset.collapsed==='true':true)});
 all('.close').forEach(b=>b.onclick=()=>b.closest('.side').classList.remove('open'));
 const done=(card,text,undo,back=undo)=>{
   const app=card.closest('.app'), old=[...card.children];

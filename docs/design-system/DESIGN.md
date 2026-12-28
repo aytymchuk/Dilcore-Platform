@@ -27,7 +27,7 @@ Follow these before anything else in this file. If a request conflicts with a MU
 
 11. Design for a person who does not know what a database is.
 12. MUST NOT show diagrams, graphs of relationships, code, identifiers or schema names.
-13. At most two panels side by side: the work and the assistant. The main menu is not a panel, and it narrows while the assistant is open. Avoid two columns inside a panel.
+13. At most two panels side by side: the work and the assistant. The main menu is not a panel, and it collapses while the assistant is open. Avoid two columns inside a panel.
 14. One level of boxes. A card never holds a card.
 15. One filled button per view: the next thing the person should do.
 16. Design the phone layout for every screen, not only the desktop one.
@@ -110,7 +110,7 @@ Base unit 4px.
 | `--control-height-touch` | 44px | Buttons and inputs below 768px. |
 | `--assistant-width` | 360px | The assistant panel. |
 | `--menu-width` | 224px | The main menu. |
-| `--menu-width-narrow` | 88px | The main menu while the assistant is open. |
+| `--menu-width-collapsed` | 56px | The main menu when collapsed to icons. |
 | `--page-max-width` | 1280px | Widest page. |
 
 No pill shapes. Circles are only for status dots and illustration backgrounds.
@@ -129,12 +129,13 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 
 - Top bar: the workspace name, the switch between App and Admin, the assistant switch and the account button. No page navigation.
 - Below it, from the left: the main menu (`menu-width`), the work (flexible) and, when open, the assistant (`assistant-width`).
-- While the assistant is open, the menu narrows to `menu-width-narrow`, so the work keeps its space.
+- A button at the bottom of the menu collapses it to icons (`menu-width-collapsed`) and expands it again. The choice is remembered.
+- Opening the assistant collapses the menu, so the work keeps its space. Closing it brings back the person's choice.
 - Page width at most `page-max-width`.
 
 ### Below 768px
 
-- One column. The main menu becomes a bottom bar, with items that do not fit under "More".
+- One column. The main menu becomes a bottom bar, with items that do not fit under "More". "More" opens the whole menu, nested items included.
 - The assistant opens as a bottom sheet from an always visible "Ask assistant" bar. With a proposal pending it reads "1 change waiting for you".
 - Tables become rows: the name, then up to two details.
 - Controls are `control-height-touch` high and inputs use `input-mobile`.
@@ -159,7 +160,10 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 | Segmented control | Switches a view or filter between two to four short choices. A `card` track with `radius-md`; the current choice has `background` fill, `border` and `primary-text`. One is always selected, so never use it to answer an assistant question. |
 | Action bar | Fixed at the bottom of the assistant panel, above the input, while a proposal waits: a one-line summary of the change, then confirm, Edit and Discard. Gone when nothing waits. |
 | Tag | 12px, weight 500, `radius-sm`, 4px by 8px padding, 1px border. One word or two. Never a button. |
-| Navigation | A vertical menu on `card`, on the left. Items have an icon, a word and `radius-sm`; the current one has `background` fill, `border` and `primary-text`. Groups have a `small` heading. A long menu scrolls on its own. Narrow, each icon sits above its word in `caption`, and items that do not fit are under "More". |
+| Navigation | A vertical menu on `card`, on the left. Items have an icon, a word and `radius-sm`; the current one has `background` fill, `border` and `primary-text`. Groups have a `small` heading. A long menu scrolls on its own. |
+| Nested navigation | An item can hold other items, up to three levels. A chevron shows this, and pressing the item only opens or closes it. Nested items are indented and need no icon. The branch with the current page starts open. |
+| Collapsed navigation | Icons only, with a tooltip for each. A line replaces each group heading. An item that holds others opens them in a flyout headed by its name, and is marked as current when the current page is inside it. |
+| Tooltip | `popover` fill, `border`, `foreground` text in `small`, `radius-md`. Shows the name on hover and on keyboard focus, and Escape hides it. Only for naming an icon: never put instructions or anything else a person needs in it. |
 | Assistant panel | On `card`: header, conversation, one input. Sending a message never changes data. |
 | Question card | A card with `primary` border: status, question, choice buttons, "Something else" input, Cancel. |
 | Proposal card | A card with `primary` border: status, summary and preview on `primary-soft`. Its actions sit in the action bar. |
@@ -188,7 +192,7 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 ## Assets
 
 - **Logo:** a proposal, in [assets/Logos](assets/Logos/README.md). Agree it before using it in a product.
-- **Icons:** Lucide, in [assets/Icons](assets/Icons/README.md). `lucide-react` in code. Always beside a word.
+- **Icons:** Lucide, in [assets/Icons](assets/Icons/README.md). `lucide-react` in code. Always beside a word, except in the collapsed menu, where a tooltip and an accessible name give the word.
 - **Illustrations:** one per empty or error state, in [assets/Illustrations](assets/Illustrations/README.md).
 - No stock photos, 3D renders or decorative gradients.
 
@@ -262,7 +266,7 @@ Before delivering, check:
   --control-height-touch: 44px;
   --assistant-width: 360px;
   --menu-width: 224px;
-  --menu-width-narrow: 88px;
+  --menu-width-collapsed: 56px;
   --page-max-width: 1280px;
   --edge-highlight: none;
   --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
