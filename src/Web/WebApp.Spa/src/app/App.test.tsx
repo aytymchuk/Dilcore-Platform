@@ -147,7 +147,7 @@ test('App_WorkspaceCreated_ShowsItInTheList', async () => {
   await screen.getByLabelText('Name').fill('Gamma')
 
   // Act
-  await screen.getByRole('button', { name: 'Create', exact: true }).click()
+  await screen.getByRole('dialog').getByRole('button', { name: 'Create workspace' }).click()
 
   // Assert
   await expect.element(screen.getByRole('link', { name: /Gamma/ })).toBeVisible()
@@ -203,7 +203,7 @@ test('App_SignedOut_StartsLogin', async () => {
 
   // Assert
   await expect.poll(() => login.start.mock.calls.length).toBe(1)
-  await expect.element(screen.getByRole('status')).toBeVisible()
+  await expect.element(screen.getByText('Loading', { exact: true })).toBeInTheDocument()
 })
 
 test('App_ApiAnswers401_StartsLoginThroughTheMediator', async () => {

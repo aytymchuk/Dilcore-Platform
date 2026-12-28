@@ -10,6 +10,8 @@ Signed-in people without a Platform account are sent to `/register`. `features/i
 
 `features/tenancy/list` is the home page's list of workspaces, with cards of one size, and the header's workspace switcher. `features/tenancy/create` is the create card and its dialog, which repeats the limits of `CreateTenantDtoValidator`. `features/tenancy/workspace` shows the current tenant, and one "not available" message when the API answers that it is unknown or forbidden. `app` wraps the workspace pages in it, so the message shows once, in place of the page. `app` joins them: creating refreshes the list, and the switcher shows the current tenant's display name.
 
+The route guards and the workspace layout ask for one full-screen loader (`shared/loading`) until there is something to show. `index.html` holds a copy of it for the time before the code arrives, and `public/theme.js` sets the theme before the first paint. Forms and buttons that change data use `useSendCommand`, `LockableForm` and `LoadingButton` from `shared/forms`, as [Loading and forms](../../../.rules/loading.md) says.
+
 `app/createServices.ts` is the composition root and `app/routes.tsx` holds the routes and layouts. `shared` holds the form helpers, the typed mediator with its error toast, login, forbidden and retry behaviors, cancellation of requests, the login redirect, the API client, the `Result` type, data hooks over TanStack Query, the theme, shadcn/ui components, and the loading, error, access-denied and not-found states. A 403 is shown in place by this shared code; `app/createServices.ts` also reloads the workspace's permissions after one. [../README.md](../README.md) explains how they fit and how to add a feature.
 
 ESLint (`eslint.config.js`) enforces these boundaries, and `eslint.config.test.ts` covers them. Vitest runs `*.test.ts` in Node and `*.test.tsx` in Chromium, next to the code they test. Coverage requirements are in [Testing](../../../.rules/testing.md).
@@ -25,3 +27,4 @@ Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 - [Architecture](../../../.rules/architecture.md)
 - [Testing](../../../.rules/testing.md)
 - [React app](../../../.rules/react.md)
+- [Loading and forms](../../../.rules/loading.md)

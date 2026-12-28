@@ -1,0 +1,7 @@
+---
+description: Loading states, forms and buttons that change data in the React app
+globs: src/Web/WebApp.Spa/**
+alwaysApply: false
+---
+
+Read and follow `.rules/loading.md` in full when adding or changing a form, a button that changes data, or what shows while data loads in the React app.

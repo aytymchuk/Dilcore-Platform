@@ -45,6 +45,7 @@ HOW lives only in rules:
 - [Conditions](.rules/conditions.md)
 - [Architecture](.rules/architecture.md)
 - [Core patterns](.rules/core.md)
+- [Loading and forms](.rules/loading.md)
 - [Testing](.rules/testing.md)
 - [React app](.rules/react.md)
 

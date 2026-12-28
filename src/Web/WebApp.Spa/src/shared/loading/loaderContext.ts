@@ -1,0 +1,8 @@
+import { createContext } from 'react'
+
+export type ScreenRequest = { title?: string; onCancel?: () => void }
+
+// Returns how to withdraw the request.
+export type AskForLoader = (request: ScreenRequest) => () => void
+
+export const LoaderContext = createContext<AskForLoader | null>(null)

@@ -16,18 +16,24 @@ const silent: string[] = [ErrorCodes.cancelled, ErrorCodes.signingIn]
 const unknownOutcomeCodes: string[] = [ErrorCodes.timeout, ErrorCodes.network]
 // 502 too: the connection may have broken after the server had done the work.
 const unknownOutcomeStatuses = [408, 502, 504]
-const mayBeDone = 'Your change may still have been saved. Check before trying again.'
+export const mayBeDone = 'Your change may still have been saved. Check before trying again.'
 
-function commandMessage(error: AppError) {
+// The title and, where there is more to say, what goes below it.
+function toastText(error: AppError, type: BehaviorContext['type']): [string, string?] {
   if (isForbidden(error)) {
-    return accessDeniedTitle
+    return [accessDeniedTitle]
   }
 
   const { code, status, message } = error
   const isUnknown =
     unknownOutcomeCodes.includes(code) || unknownOutcomeStatuses.includes(status ?? 0)
 
-  return isUnknown ? `${message} ${mayBeDone}` : message
+  // Nothing says it failed, so the title must not either.
+  if (isUnknown) {
+    return [message, mayBeDone]
+  }
+
+  return type.failureTitle ? [type.failureTitle, message] : [message]
 }
 
 function isToast(error: AppError, type: BehaviorContext['type']) {
@@ -48,7 +54,7 @@ function toastsFor(result: Result<unknown>, type: BehaviorContext['type']) {
 export function errorToastBehavior(notifier: Notifier): Behavior {
   return async ({ type }, next) => {
     const result = await next()
-    toastsFor(result, type).forEach((error) => notifier.error(commandMessage(error)))
+    toastsFor(result, type).forEach((error) => notifier.error(...toastText(error, type)))
 
     return result
   }

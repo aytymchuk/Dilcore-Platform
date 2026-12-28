@@ -81,7 +81,8 @@ The BFF's own endpoints, such as `/bff/session`, use the `bff` client, not `api`
 
 The BFF and the API scale to zero when idle, so the first request can take a while.
 
-- After 4 seconds the loading state says that the server is waking up, and offers **Cancel** for a query.
+- After 4 seconds the loader and the placeholders say that the server is waking up, and offer **Cancel** for a query. The loader counts from when loading started, not from the last request.
+- While the app starts, the full-screen loader stays through the retries, so a warm-up of the API looks like one wait.
 - A query that gets no answer, or 408, 502, 503 or 504, is tried again after 1, 2, 4 and then every 8 seconds. No new attempt starts after 150 seconds.
 - A command is never repeated, because the server may have done it although the answer was lost.
 - The BFF also retries a `GET` or `HEAD` twice, within a second or so, after a lost connection, 502 or 503. It uses Polly, on each API's HTTP client. Longer waits are the app's job, where the user sees them.
@@ -97,9 +98,49 @@ Pass the handler's `signal` to the API client. Then a request ends when the user
 Moving to another screen inside the app drops a query that nothing shows any more. It does not stop a command: a form that should stop its command on leaving has to call `cancel()` itself.
 
 - `useRequestQuery` returns `cancel()`. `QueryState` uses it and then offers **Try again**.
-- `useRequestCommand` returns `cancel()` for a form's Cancel button. It resets the command and refreshes the cached data.
+- `useRequestCommand` returns `cancel()`. It resets the command and refreshes the cached data.
+- `useSendCommand` offers it to a form or button after 4 seconds, and says that the change may still have been saved.
 
 Cancel means that the app stops waiting. It does not undo what the server has already done: a cancelled "create" may still have created.
+
+## Loading and forms
+
+[Loading and forms](../../.rules/loading.md) says which to use when.
+
+A route guard shows the full-screen loader in place of the placeholders:
+
+```tsx
+<QueryState query={session} loading={renderScreenLoading} Frame={WholeScreen}>
+  {() => <Outlet />}
+</QueryState>
+```
+
+`Frame` centres an error or a cancelled state on a page that has no layout yet, and `errorTitle` says what did not open there. A command says what did not happen with `failureTitle` in `defineCommand`, and its success toast takes `successMessage` as the title and `successDetail` below it.
+
+A form sends with `useSendCommand` and locks itself while it does:
+
+```tsx
+const command = useSendCommand(saveName, { successMessage: 'Name saved.', onSuccess: close })
+
+<LockableForm
+  onSubmit={submit} // calls event.preventDefault() and command.send(input)
+  isLocked={command.isSending}
+  isSlow={command.canCancel} // says the server is waking up, and what Cancel leaves
+  ifCancelled="the name may still be saved"
+  actions={
+    <>
+      {command.canCancel && <CancelButton onClick={command.cancel} />}
+      <LoadingButton type="submit" isLoading={command.isSending} loadingLabel="Saving…">
+        Save
+      </LoadingButton>
+    </>
+  }
+>
+  {/* fields */}
+</LockableForm>
+```
+
+`features/tenancy/create` is the example for a popup, and `features/identity/register` for a page. A button outside a form, such as Delete, uses `useSendCommand` and `LoadingButton` the same way, with `onClick` calling `send`.
 
 ## Errors
 
@@ -184,6 +225,6 @@ Every service can be replaced. `renderWithServices` and `testServices` in `share
 
 Components come from [shadcn/ui](https://ui.shadcn.com). Its CLI copies their source into `shared/ui`, so you can change them. Run `npx shadcn@latest add <name>` in `WebApp.Spa` to add one, then `npm run format`. Add only what you use, because unused code counts against the coverage limits.
 
-The one local change is in `shared/ui/sonner.tsx`: it takes the theme from the app, not from `next-themes`. If you overwrite that file, make the change again and remove `next-themes`.
+There are two local changes. `shared/ui/sonner.tsx` takes the theme from the app, not from `next-themes`. `shared/ui/dialog.tsx` has `isLocked` on `DialogContent`, and dims the close button then. If you overwrite one of these files, make its change again, and remove `next-themes`.
 
 Colors are CSS variables in `shared/styles/global.css`. The app follows the system's light or dark setting until the user picks one.

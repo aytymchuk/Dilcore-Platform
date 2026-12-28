@@ -3,7 +3,7 @@ import { render } from 'vitest-browser-react'
 
 import { LoadingState } from './LoadingState'
 
-const wakingUp = 'Waking up the server, this can take a minute.'
+const wakingUp = 'The server is waking up. This can take a minute.'
 
 beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }))
 afterEach(() => void vi.useRealTimers())

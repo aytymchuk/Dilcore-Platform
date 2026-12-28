@@ -7,13 +7,13 @@ export function quietWhileLeaving(page: EventTarget, notifier: Notifier): Notifi
   page.addEventListener('pageshow', () => void (isLeaving = false))
 
   return {
-    error(message) {
+    error(...message) {
       if (isLeaving) {
         return
       }
 
-      notifier.error(message)
+      notifier.error(...message)
     },
-    success: (message) => notifier.success(message),
+    success: (...message) => notifier.success(...message),
   }
 }

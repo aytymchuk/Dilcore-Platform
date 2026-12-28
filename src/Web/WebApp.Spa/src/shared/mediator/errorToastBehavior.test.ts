@@ -8,6 +8,7 @@ import { defineCommand, defineQuery, type RequestType } from './requestType'
 
 const load = defineQuery<void, string>('test/load')
 const save = defineCommand<void, string>('test/save')
+const create = defineCommand<void, string>('test/create', { failureTitle: 'Not created' })
 const submit = defineCommand<void, string>('test/submit', { showsFieldErrors: true })
 
 async function sendThroughToasts(
@@ -88,7 +89,7 @@ test.each([
   const { notifier } = await sendThroughToasts(failure({ ...error, message: 'Failed.' }))
 
   // Assert
-  expect(notifier.error).toHaveBeenCalledWith(`Failed. ${unsure}`)
+  expect(notifier.error).toHaveBeenCalledWith('Failed.', unsure)
 })
 
 test('ErrorToast_CommandThatWasRefused_AddsNoWarning', async () => {
@@ -110,4 +111,23 @@ test('ErrorToast_RefusedCommand_SaysAccessDenied', async () => {
 
   // Assert
   expect(notifier.error.mock.calls).toEqual([['Access denied']])
+})
+
+test('ErrorToast_CommandWithAFailureTitle_ShowsTheMessageBelowIt', async () => {
+  // Act
+  const { notifier } = await sendThroughToasts(failure({ code: 'A', message: 'Taken.' }), create)
+
+  // Assert
+  expect(notifier.error.mock.calls).toEqual([['Not created', 'Taken.']])
+})
+
+test('ErrorToast_UnknownOutcomeWithAFailureTitle_DoesNotClaimItFailed', async () => {
+  // Arrange
+  const lost = failure({ code: ErrorCodes.network, message: 'Failed.' })
+
+  // Act
+  const { notifier } = await sendThroughToasts(lost, create)
+
+  // Assert
+  expect(notifier.error.mock.calls).toEqual([['Failed.', unsure]])
 })

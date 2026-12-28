@@ -47,7 +47,7 @@ test('RequireSession_SignedOut_SendsToLoginWithoutShowingThePage', async () => {
 
   // Assert
   await expect.poll(() => login.start.mock.calls.length).toBe(1)
-  await expect.element(rendered.getByRole('status')).toBeVisible()
+  await expect.element(rendered.getByText('Loading', { exact: true })).toBeInTheDocument()
   expect(rendered.getByText('Private page').query()).toBeNull()
 })
 

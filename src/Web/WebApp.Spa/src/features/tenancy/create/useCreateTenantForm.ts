@@ -1,45 +1,54 @@
 import { type FormEvent, useState } from 'react'
 
-import { useRequestCommand } from '@/shared/data/useRequest'
-import { useServices } from '@/shared/di/ServicesProvider'
 import { useFormValues } from '@/shared/forms/useFormValues'
+import { useSendCommand } from '@/shared/forms/useSendCommand'
 
 import { createTenant } from './createTenant'
 import { validateTenant } from './tenantSchema'
 
 const empty = { name: '', description: '' }
-const successMessage = 'Workspace created.'
+const successMessage = 'Workspace created'
+const successDetail = ({ name }: { name: string }) => `${name} is ready.`
 
 export function useCreateTenantForm(onSettled: () => void) {
-  const { notifier } = useServices()
-  const command = useRequestCommand(createTenant)
-  const form = useFormValues(empty, validateTenant, command.error)
   const [isOpen, setOpen] = useState(false)
+  const command = useSendCommand(createTenant, {
+    successMessage,
+    successDetail,
+    onSuccess: close,
+    onSettled,
+  })
+  const form = useFormValues(empty, validateTenant, command.error)
 
-  // Closing stops waiting and forgets what was typed.
-  function changeOpen(open: boolean) {
-    setOpen(open)
-    if (open) {
-      return
-    }
-
-    command.cancel()
+  // Closing forgets what was typed.
+  function close() {
+    setOpen(false)
+    command.reset()
     form.reset()
   }
 
-  function succeed() {
-    notifier.success(successMessage)
-    changeOpen(false)
+  // While sending, the dialog can be closed only by giving up the wait.
+  function changeOpen(open: boolean) {
+    if (open) {
+      setOpen(true)
+      return
+    }
+
+    if (command.isSending) {
+      command.cancel()
+    }
+
+    close()
   }
 
   function submit(event: FormEvent) {
     const tenant = form.submit(event)
-    // Enter submits also while the button is disabled.
-    const canSend = tenant !== undefined && !command.isPending
-    if (canSend) {
-      command.mutate(tenant, { onSuccess: succeed, onSettled })
+    if (tenant) {
+      command.send(tenant)
     }
   }
 
-  return { ...form, submit, isOpen, changeOpen, isSending: command.isPending }
+  const { isSending, canCancel } = command
+
+  return { ...form, submit, isOpen, changeOpen, isSending, canCancel }
 }
