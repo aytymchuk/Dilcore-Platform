@@ -123,7 +123,9 @@ public class TokenRefreshTests : SignInTestBase
         Host.Clerk.CodeExchange = exchange;
         var signIn = Host.ReturnFromClerkAsync(login);
         await exchange.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        await Task.WhenAny(signIn, Task.Delay(TimeSpan.FromMilliseconds(500)));
+        using var wait = new CancellationTokenSource();
+        await Task.WhenAny(signIn, Task.Delay(TimeSpan.FromMilliseconds(500), wait.Token));
+        await wait.CancelAsync();
         gate.Open();
         using var response = await signIn;
     }

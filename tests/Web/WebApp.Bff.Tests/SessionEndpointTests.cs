@@ -25,7 +25,7 @@ public class SessionEndpointTests : SignInTestBase
         using var response = await Host.GetSessionAsync();
 
         // Assert
-        var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+        var body = JsonElement.Parse(await response.Content.ReadAsStringAsync());
         body.EnumerateObject().Select(Name).ShouldBe(["name", "email"]);
         body.GetProperty("name").GetString().ShouldBe("Ada Lovelace");
         body.GetProperty("email").GetString().ShouldBe("ada@example.com");
