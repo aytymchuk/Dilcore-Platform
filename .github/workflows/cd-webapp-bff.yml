@@ -6,6 +6,12 @@ on:
     paths:
       - 'src/Web/WebApp.Bff/**'
       - 'src/Web/WebApp.Spa/**'
+      - 'src/Common/**'
+      - 'tools/Dilcore.Analyzers/**'
+      - '.editorconfig'
+      - 'Directory.Build.props'
+      - 'Directory.Packages.props'
+      - 'nuget.config'
       - '.github/workflows/cd-webapp-bff.yml'
   workflow_dispatch:
 
