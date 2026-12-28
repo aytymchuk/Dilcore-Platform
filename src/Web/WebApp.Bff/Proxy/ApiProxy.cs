@@ -1,22 +1,21 @@
 using Dilcore.Results.Abstractions;
 using Dilcore.WebApp.Bff.Access;
 using Dilcore.WebApp.Bff.Constants;
-using Dilcore.WebApp.Bff.Settings;
 using Yarp.ReverseProxy.Forwarder;
 
 namespace Dilcore.WebApp.Bff.Proxy;
 
 /// <summary>
-/// Forwards a request of the signed-in React app to the Platform API. It sends each request once,
+/// Forwards a request of the signed-in React app to one API. It sends each request once,
 /// and gives it up when the browser does.
 /// </summary>
-internal sealed class PlatformApiProxy(
+internal sealed class ApiProxy(
+    BackendApi api,
     IHttpForwarder forwarder,
-    ForwarderRequestConfig requestConfig,
-    PlatformApiSettings settings) : IDisposable
+    IHttpMessageHandlerFactory handlers,
+    ForwarderRequestConfig requestConfig)
 {
-    private readonly HttpMessageInvoker _client = new(CreateHandler());
-    private readonly PlatformApiTransformer _transformer = new();
+    private readonly ApiTransformer _transformer = new(api.PathPrefix);
 
     public Task HandleAsync(HttpContext context)
     {
@@ -36,14 +35,15 @@ internal sealed class PlatformApiProxy(
             return TypedResults.NotFound().ExecuteAsync(context);
         }
 
-        return settings.BaseUrl is { } baseUrl ? ForwardAsync(context, baseUrl) : ReportNoAddressAsync(context);
+        return api.BaseUrl is { } baseUrl ? ForwardAsync(context, baseUrl) : ReportNoAddressAsync(context);
     }
-
-    public void Dispose() => _client.Dispose();
 
     private async Task ForwardAsync(HttpContext context, Uri baseUrl)
     {
-        var error = await forwarder.SendAsync(context, baseUrl.AbsoluteUri, _client, requestConfig, _transformer);
+        // A new invoker each time, over a handler that the factory keeps and replaces.
+        var handler = handlers.CreateHandler(api.ClientName);
+        using var client = new HttpMessageInvoker(handler, disposeHandler: false);
+        var error = await forwarder.SendAsync(context, baseUrl.AbsoluteUri, client, requestConfig, _transformer);
         if (CanStillAnswer(context, error))
         {
             await ReportFailureAsync(context);
@@ -94,15 +94,4 @@ internal sealed class PlatformApiProxy(
     }
 
     private static bool IsSignedOut(HttpContext context) => context.User.Identity?.IsAuthenticated != true;
-
-    private static SocketsHttpHandler CreateHandler()
-    {
-        return new SocketsHttpHandler
-        {
-            UseProxy = false,
-            UseCookies = false,
-            AllowAutoRedirect = false,
-            ConnectTimeout = ProxyConstants.ConnectTimeout
-        };
-    }
 }

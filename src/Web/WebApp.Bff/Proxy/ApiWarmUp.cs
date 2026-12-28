@@ -1,28 +1,35 @@
 using Dilcore.WebApp.Bff.Authentication;
 using Dilcore.WebApp.Bff.Constants;
-using Dilcore.WebApp.Bff.Settings;
 
 namespace Dilcore.WebApp.Bff.Proxy;
 
 /// <summary>
-/// Starts an API that scaled to zero before the user needs it. Any answer will do, so the request
+/// Starts the APIs that scaled to zero before the user needs them. Any answer will do, so the request
 /// carries no credentials, and nobody waits for it.
 /// </summary>
-internal sealed class ApiWarmUp(IHttpClientFactory clients, PlatformApiSettings settings, ILogger<ApiWarmUp> logger)
+internal sealed class ApiWarmUp(IHttpClientFactory clients, IEnumerable<BackendApi> apis, ILogger<ApiWarmUp> logger)
 {
     public void Start()
     {
-        if (settings.BaseUrl is { } baseUrl)
+        foreach (var api in apis)
         {
-            _ = PingAsync(baseUrl);
+            Start(api);
         }
     }
 
-    private async Task PingAsync(Uri baseUrl)
+    private void Start(BackendApi api)
+    {
+        if (api.BaseUrl is { } baseUrl)
+        {
+            _ = PingAsync(api.ClientName, baseUrl);
+        }
+    }
+
+    private async Task PingAsync(string clientName, Uri baseUrl)
     {
         try
         {
-            using var client = clients.CreateClient();
+            using var client = clients.CreateClient(clientName);
             client.Timeout = ProxyConstants.ActivityTimeout;
             using var response = await client.GetAsync(baseUrl);
         }

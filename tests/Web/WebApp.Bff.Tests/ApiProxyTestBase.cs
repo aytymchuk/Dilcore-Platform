@@ -38,8 +38,10 @@ public abstract class ApiProxyTestBase
     private void Configure(BffFactory factory)
     {
         factory.Settings[BaseUrlKey] = BaseUrl;
-        factory.ConfigureServices = ShortenTimeout;
+        factory.ConfigureServices = AddServices;
     }
+
+    private protected virtual void AddServices(IServiceCollection services) => ShortenTimeout(services);
 
     private void ShortenTimeout(IServiceCollection services)
     {

@@ -7,7 +7,7 @@ using Yarp.ReverseProxy.Forwarder;
 namespace Dilcore.WebApp.Bff.Proxy;
 
 /// <summary>Swaps what the browser sent for the session's token, and keeps the API's cookies here.</summary>
-internal sealed class PlatformApiTransformer : HttpTransformer
+internal sealed class ApiTransformer(string pathPrefix) : HttpTransformer
 {
     private static readonly string[] ResponseHeadersToDrop =
     [
@@ -45,9 +45,9 @@ internal sealed class PlatformApiTransformer : HttpTransformer
         return await base.TransformResponseAsync(httpContext, proxyResponse, cancellationToken);
     }
 
-    private static Uri Destination(HttpRequest request, string destinationPrefix)
+    private Uri Destination(HttpRequest request, string destinationPrefix)
     {
-        request.Path.StartsWithSegments(ProxyConstants.ApiPrefix, out var path);
+        request.Path.StartsWithSegments(pathPrefix, out var path);
 
         return RequestUtilities.MakeDestinationAddress(destinationPrefix, path, request.QueryString);
     }
