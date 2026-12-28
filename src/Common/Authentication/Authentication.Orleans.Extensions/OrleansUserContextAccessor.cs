@@ -11,6 +11,7 @@ public static class OrleansUserContextAccessor
     private const string UserFullNameKey = "UserContext.FullName";
     private const string UserTenantsKey = "UserContext.Tenants";
     private const string UserRolesKey = "UserContext.Roles";
+    private const string UserPermissionsKey = "UserContext.Permissions";
 
     /// <summary>
     /// Sets the user context in Orleans RequestContext.
@@ -34,6 +35,7 @@ public static class OrleansUserContextAccessor
         RequestContext.Remove(UserFullNameKey);
         RequestContext.Remove(UserTenantsKey);
         RequestContext.Remove(UserRolesKey);
+        RequestContext.Remove(UserPermissionsKey);
     }
 
     private static void SetUserContextValues(IUserContext userContext)
@@ -43,6 +45,7 @@ public static class OrleansUserContextAccessor
         SetOrRemove(UserFullNameKey, userContext.FullName);
         SetOrRemoveValues(UserTenantsKey, userContext.Tenants);
         SetOrRemoveValues(UserRolesKey, userContext.Roles);
+        SetOrRemoveValues(UserPermissionsKey, userContext.Permissions);
     }
 
     private static void SetOrRemove(string key, string? value)
@@ -78,24 +81,24 @@ public static class OrleansUserContextAccessor
         var fullName = RequestContext.Get(UserFullNameKey) as string;
         var tenants = RequestContext.Get(UserTenantsKey) as string[] ?? [];
         var roles = RequestContext.Get(UserRolesKey) as string[] ?? [];
+        var permissions = RequestContext.Get(UserPermissionsKey) as string[] ?? [];
 
-        if (IsEmptyUserContext(id, email, fullName, tenants, roles))
+        if (IsEmptyUserContext(id, email, fullName, [.. tenants, .. roles, .. permissions]))
         {
             return null;
         }
 
-        return new UserContext(id ?? string.Empty, email, fullName, tenants, roles);
+        return new UserContext(id ?? string.Empty, email, fullName, tenants, roles, permissions);
     }
 
     private static bool IsEmptyUserContext(
         string? id,
         string? email,
         string? fullName,
-        string[] tenants,
-        string[] roles)
+        string[] access)
     {
         var missingIdentity = id is null && email is null && fullName is null;
-        var missingMembership = tenants.Length == 0 && roles.Length == 0;
+        var missingMembership = access.Length == 0;
         return missingIdentity && missingMembership;
     }
 }

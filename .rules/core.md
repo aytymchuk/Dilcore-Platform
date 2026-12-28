@@ -18,6 +18,10 @@ Handlers call the grain or repository and return the result. Cross-cutting check
 
 Do not put existence checks, authorization, or validation in the handler when a behavior already exists or should exist.
 
+## Request context
+
+Inject the scoped `IUserContext` and `ITenantContext` and read them from the instance. The container resolves each once per scope, while every `Resolve()` call on `IUserContextResolver` or `ITenantContextResolver` builds the context again. Do not take a resolver in a handler or behavior. Resolvers are for singletons and for code that has to cope with a missing context through `TryResolve`.
+
 ## Actor-level decisions
 
 Business invariants belong in the grain. Handlers orchestrate. State changes go through grain methods.

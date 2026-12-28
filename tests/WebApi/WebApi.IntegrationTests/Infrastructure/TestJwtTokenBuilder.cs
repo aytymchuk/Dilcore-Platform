@@ -18,7 +18,7 @@ internal static class TestJwtTokenBuilder
         return new JwtSecurityToken(
             request.Issuer,
             request.Audience,
-            [new Claim("sub", request.Subject)],
+            [new Claim("sub", request.Subject), .. request.ExtraClaims],
             expires: request.Expires,
             signingCredentials: CreateCredentials(request.SigningKey));
     }

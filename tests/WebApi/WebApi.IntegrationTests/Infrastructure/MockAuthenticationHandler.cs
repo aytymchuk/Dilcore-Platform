@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
-using Dilcore.Authentication.Abstractions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -46,11 +45,7 @@ public class MockAuthenticationHandler : AuthenticationHandler<AuthenticationSch
 
     private List<Claim> BuildClaims()
     {
-        var claims = new List<Claim>
-        {
-            new Claim(ClaimTypes.NameIdentifier, _fakeUser.UserId),
-            new Claim(UserConstants.TenantsClaimType, _fakeUser.TenantId)
-        };
+        var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, _fakeUser.UserId) };
 
         AddNameClaim(claims);
         AddEmailClaim(claims);

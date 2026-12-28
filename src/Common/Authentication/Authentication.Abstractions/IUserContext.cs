@@ -30,4 +30,9 @@ public interface IUserContext
     /// The list of roles for the CURRENT tenant context.
     /// </summary>
     IEnumerable<string> Roles { get; }
+
+    /// <summary>
+    /// The list of permissions for the CURRENT tenant context.
+    /// </summary>
+    IEnumerable<string> Permissions { get; }
 }

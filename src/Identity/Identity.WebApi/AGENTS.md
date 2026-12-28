@@ -1,6 +1,6 @@
 # Identity.WebApi
 
-Identity HTTP surface: `POST /users/register` and `GET /users/me`. The routes are excluded from tenant resolution because they describe the platform user, not a tenant workspace. The API host maps these endpoints; this library does not run as its own process.
+Identity HTTP surface: `POST /users/register`, `GET /users/me` and `GET /users/me/permissions`. The first two are excluded from tenant resolution because they describe the platform user. The permissions belong to the current tenant, so that route resolves it and returns `{ tenant, permissions }`. The API host maps these endpoints; this library does not run as its own process.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

@@ -18,7 +18,7 @@ public class TenantStoreConfigurator : ISiloConfigurator
     {
         services.AddSingleton(TimeProvider.System);
 
-        var userContext = new UserContext("test-user-id", "test@example.com", "Test User", [], []);
+        var userContext = new UserContext("test-user-id", "test@example.com", "Test User", [], [], []);
         services.AddSingleton<IUserContext>(userContext);
 
         var mockResolver = new Mock<IUserContextResolver>();

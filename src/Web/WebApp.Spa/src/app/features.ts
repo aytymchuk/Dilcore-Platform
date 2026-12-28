@@ -1,3 +1,4 @@
+import { registerPermissions } from '@/features/identity/permissions'
 import { registerProfile } from '@/features/identity/profile'
 import { registerRegistration } from '@/features/identity/register'
 import { registerSession } from '@/features/identity/session'
@@ -10,6 +11,7 @@ import type { RegisterFeature } from '@/shared/di/services'
 export const featureRegistrations: RegisterFeature[] = [
   registerSession,
   registerProfile,
+  registerPermissions,
   registerRegistration,
   registerTenantList,
   registerCreateTenant,

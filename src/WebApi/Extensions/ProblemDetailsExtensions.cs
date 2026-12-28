@@ -31,6 +31,7 @@ public static class ProblemDetailsExtensions
         SetInstanceIfMissing(context);
         SetTypeIfMissing(context.ProblemDetails);
         EnsureBadRequestErrorCode(context.ProblemDetails);
+        EnsureForbiddenErrorCode(context.ProblemDetails);
     }
 
     private static void AddTraceAndTimestamp(ProblemDetailsContext context)
@@ -82,6 +83,15 @@ public static class ProblemDetailsExtensions
         problemDetails.Extensions[OpenApiProblemDetailsFields.ErrorCode] =
             ProblemDetailsConstants.InvalidRequest;
         NormalizeBadRequestTitle(problemDetails);
+    }
+
+    // A failed authorization policy answers with an empty 403.
+    private static void EnsureForbiddenErrorCode(ProblemDetails problemDetails)
+    {
+        if (problemDetails.Status == StatusCodes.Status403Forbidden)
+        {
+            problemDetails.Extensions.TryAdd(OpenApiProblemDetailsFields.ErrorCode, ProblemDetailsConstants.Forbidden);
+        }
     }
 
     private static bool IsBadRequestMissingErrorCode(ProblemDetails problemDetails)

@@ -19,40 +19,37 @@ public class UserClaimsTransformation(
 {
     private const string TransformationMarkerClaim = "urn:dilcore:claims-transformed";
 
+    // A token's claims carry its issuer, so a token cannot forge the marker.
+    private const string TransformationIssuer = "urn:dilcore";
+
     public async Task<ClaimsPrincipal> TransformAsync(ClaimsPrincipal principal)
     {
-        if (!ShouldTransform(principal, out var userId))
+        if (IsSettled(principal))
         {
             return principal;
         }
 
-        try
-        {
-            return await EnrichPrincipalAsync(principal, userId);
-        }
-        catch (Exception ex)
-        {
-            logger.LogTransformationError(ex, userId);
-            return principal;
-        }
-    }
-
-    private static bool ShouldTransform(ClaimsPrincipal principal, out string userId)
-    {
-        userId = string.Empty;
-        if (principal.Identity?.IsAuthenticated != true)
-        {
-            return false;
-        }
-
-        userId = ResolveUserId(principal) ?? string.Empty;
+        var stripped = AccessClaims.Remove(principal);
+        var userId = ResolveUserId(stripped);
         if (string.IsNullOrEmpty(userId))
         {
-            return false;
+            return stripped;
         }
 
-        return !principal.HasClaim(claim => claim.Type == TransformationMarkerClaim);
+        return await TryEnrichAsync(stripped, userId);
     }
+
+    // Anonymous principals grant nothing, and ours already hold the stored access.
+    private static bool IsSettled(ClaimsPrincipal principal)
+    {
+        var isAnonymous = principal.Identity?.IsAuthenticated != true;
+        var isTransformed = principal.HasClaim(IsTransformationMarker);
+
+        return isAnonymous || isTransformed;
+    }
+
+    private static bool IsTransformationMarker(Claim claim) =>
+        claim is { Type: TransformationMarkerClaim, Issuer: TransformationIssuer };
 
     private static string? ResolveUserId(ClaimsPrincipal principal)
     {
@@ -61,19 +58,34 @@ public class UserClaimsTransformation(
             ?? principal.FindFirst(UserConstants.UserIdClaimType)?.Value;
     }
 
-    private async Task<ClaimsPrincipal> EnrichPrincipalAsync(ClaimsPrincipal principal, string userId)
+    // If loading fails, the caller keeps an identity without any access.
+    private async Task<ClaimsPrincipal> TryEnrichAsync(ClaimsPrincipal stripped, string userId)
     {
-        var clonedPrincipal = principal.Clone();
-        var clonedIdentity = clonedPrincipal.Identity as ClaimsIdentity;
-        if (clonedIdentity == null)
+        try
         {
-            return principal;
+            return await EnrichPrincipalAsync(stripped, userId);
+        }
+        catch (Exception ex)
+        {
+            logger.LogTransformationError(ex, userId);
+            return stripped;
+        }
+    }
+
+    private async Task<ClaimsPrincipal> EnrichPrincipalAsync(ClaimsPrincipal stripped, string userId)
+    {
+        var enriched = new ClaimsPrincipal(stripped.Identities.Select(CloneIdentity));
+        if (enriched.Identity is not ClaimsIdentity identity)
+        {
+            return stripped;
         }
 
-        clonedIdentity.AddClaim(new Claim(TransformationMarkerClaim, "true"));
-        await AddGrainClaimsAsync(clonedIdentity, userId);
-        return clonedPrincipal;
+        identity.AddClaim(new Claim(TransformationMarkerClaim, "true", ClaimValueTypes.Boolean, TransformationIssuer));
+        await AddGrainClaimsAsync(identity, userId);
+        return enriched;
     }
+
+    private static ClaimsIdentity CloneIdentity(ClaimsIdentity identity) => identity.Clone();
 
     private async Task AddGrainClaimsAsync(ClaimsIdentity clonedIdentity, string userId)
     {
@@ -218,6 +230,7 @@ public class UserClaimsTransformation(
         }
 
         AddRoleClaims(identity, currentTenantAccess.Roles);
+        AddPermissionClaims(identity, currentTenantAccess.Roles);
         logger.LogRolesAdded(userId, tenantName, currentTenantAccess.Roles.Count);
     }
 
@@ -228,6 +241,14 @@ public class UserClaimsTransformation(
         foreach (var role in roles)
         {
             identity.AddClaim(new Claim(ClaimTypes.Role, role));
+        }
+    }
+
+    private static void AddPermissionClaims(ClaimsIdentity identity, IEnumerable<string> roles)
+    {
+        foreach (var permission in RolePermissions.For(roles))
+        {
+            identity.AddClaim(new Claim(UserConstants.PermissionsClaimType, permission));
         }
     }
 }

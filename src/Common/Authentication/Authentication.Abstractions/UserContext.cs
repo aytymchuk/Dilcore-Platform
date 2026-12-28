@@ -8,10 +8,11 @@ public sealed record UserContext(
     string? Email,
     string? FullName,
     IEnumerable<string> Tenants,
-    IEnumerable<string> Roles) : IUserContext
+    IEnumerable<string> Roles,
+    IEnumerable<string> Permissions) : IUserContext
 {
     /// <summary>
     /// Represents a null/empty user context (no user resolved).
     /// </summary>
-    public static readonly UserContext Empty = new(string.Empty, null, null, [], []);
+    public static readonly UserContext Empty = new(string.Empty, null, null, [], [], []);
 }
