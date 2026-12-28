@@ -169,6 +169,9 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 | Proposal card | A card with `primary` border: status, summary and preview on `primary-soft`. Its actions sit in the action bar. |
 | Receipt | A card: outcome status, one sentence, Undo or Try again. |
 | Empty state | One illustration, one sentence, one button. |
+| Error state | A title, what went wrong and "Try again", where the data would be. For a load that failed and may work next time. |
+| Access denied state | "Access denied" and "You do not have permission for this. Ask a workspace owner.", announced as an alert. No button and no illustration. It takes the place of what was refused: the content area for a page, only the component otherwise. |
+| Toast | For the result of saving or an action. For a refused save or action, the form or popup stays as it was, with everything typed. |
 
 ### Proposal states
 
@@ -180,6 +183,13 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 | Applying | Saving | None |
 | Done | Saved | Undo |
 | Failed | Not saved | Try again, Discard |
+
+### Refused access
+
+- A refused load shows the access denied state where the content would be. Never redirect, open another page or change the address. The top bar and menu stay.
+- A refused save or action shows a toast that says "Access denied".
+- Data loaded before the refusal is removed.
+- A workspace that does not exist and one the person does not belong to show the same message, once, in the content area.
 
 ## Content
 

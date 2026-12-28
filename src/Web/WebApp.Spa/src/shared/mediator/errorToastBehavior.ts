@@ -1,5 +1,11 @@
 import type { Notifier } from '@/shared/notifications/notifier'
-import { type AppError, ErrorCodes, type Result } from '@/shared/result/result'
+import {
+  accessDeniedTitle,
+  type AppError,
+  ErrorCodes,
+  isForbidden,
+  type Result,
+} from '@/shared/result/result'
 
 import type { Behavior, BehaviorContext } from './mediator'
 
@@ -12,7 +18,12 @@ const unknownOutcomeCodes: string[] = [ErrorCodes.timeout, ErrorCodes.network]
 const unknownOutcomeStatuses = [408, 502, 504]
 const mayBeDone = 'Your change may still have been saved. Check before trying again.'
 
-function commandMessage({ code, status, message }: AppError) {
+function commandMessage(error: AppError) {
+  if (isForbidden(error)) {
+    return accessDeniedTitle
+  }
+
+  const { code, status, message } = error
   const isUnknown =
     unknownOutcomeCodes.includes(code) || unknownOutcomeStatuses.includes(status ?? 0)
 

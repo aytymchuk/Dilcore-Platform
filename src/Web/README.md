@@ -108,6 +108,8 @@ Cancel means that the app stops waiting. It does not undo what the server has al
 | A query | The message where the data would be, with **Try again**. No toast |
 | A command | A toast for each error |
 | Field errors of a command defined with `showsFieldErrors` | Nothing from the toast; the form shows them next to its fields |
+| 403 for a query | **Access denied** where the data would be, with no button. No toast |
+| 403 for a command | A toast that says "Access denied". The form stays as it was |
 | 401 | A sign-in |
 | 500 and other server faults | A fixed message with the `traceId` as a reference |
 | 408, 504, or no answer within 130 seconds | "The server took too long to answer." |
@@ -115,6 +117,8 @@ Cancel means that the app stops waiting. It does not undo what the server has al
 | No connection | "The connection was lost. Check your network." |
 | A command with a timeout or a lost connection | The message above, then "Your change may still have been saved. Check before trying again." |
 | Cancelled | Nothing |
+
+Features do not handle 403. In a workspace, a 403 also marks the user's permissions for reload, so that menus and buttons match what is allowed. Code that shows a query without `QueryState` checks `isRefused` from `shared/data/RequestError` first. See the [React app rules](../../.rules/react.md).
 
 A command that sets `showsFieldErrors` must show every field error it gets, also one for a field it has no input for. A query shown without `QueryState` has to show its own errors.
 

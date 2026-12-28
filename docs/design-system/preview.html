@@ -225,6 +225,10 @@ tr[aria-selected=true] td:first-child{box-shadow:inset 2px 0 0 var(--primary)}
         <div class="card"><div class="status" style="color:var(--destructive-text)">Not saved</div><p>Nothing changed. The connection dropped.</p><div class="row"><button class="btn">Try again</button><button class="btn text">Discard</button></div></div>
         <div class="card waiting"><div class="status">Nothing has changed yet</div><p>This removes 12 customers and their details.</p><label class="row" style="font-weight:400"><input type="checkbox" id="sure">I understand this cannot be undone</label><button class="btn danger" id="del" disabled>Delete 12 customers</button></div>
         <h2>Empty</h2><div class="card" style="justify-items:center;text-align:center"><p>No orders yet.</p><button class="btn">Add your first order</button></div></section>
+      <section><h2>Failed and refused</h2>
+        <p class="small muted">A load that failed: offer to try again.</p><div class="card" style="justify-items:center;text-align:center"><h3>Something did not work</h3><p class="muted">The connection was lost. Check your network.</p><button class="btn">Try again</button></div>
+        <p class="small muted">A refused page or component: no button, in place.</p><div class="card" role="alert" style="justify-items:center;text-align:center"><h3>Access denied</h3><p class="muted">You do not have permission for this. Ask a workspace owner.</p></div>
+        <p class="small muted">A refused save or action: a toast, the form stays.</p><div class="card">Access denied</div></section>
     </div>
   </div>
 </div>

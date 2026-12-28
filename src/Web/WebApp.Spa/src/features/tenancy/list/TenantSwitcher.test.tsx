@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 
 import '@/shared/styles/global.css'
 import { renderSlice, tenantBody } from '@/shared/testing/tenancy'
@@ -88,4 +88,31 @@ test('TenantSwitcher_LongName_IsCutToOneLineWithTheNameOnHover', async () => {
   const name = screen.getByText(label)
   await expect.element(name).toHaveAttribute('title', label)
   expect(name.element().scrollWidth).toBeGreaterThan(name.element().clientWidth)
+})
+
+test('TenantSwitcher_Refused_SaysAccessDeniedWithoutRetry', async () => {
+  // Act
+  const { screen } = await openSwitcher(() => Response.json({}, { status: 403 }))
+
+  // Assert
+  await expect.element(screen.getByRole('alert')).toHaveTextContent('Access denied')
+  expect(screen.getByRole('menuitem', { name: 'Try again' }).query()).toBeNull()
+  await expect.element(screen.getByRole('menuitem', { name: 'All workspaces' })).toBeVisible()
+})
+
+test('TenantSwitcher_RefusedAfterLoading_DropsTheList', async () => {
+  // Arrange
+  let calls = 0
+  const { screen } = await openSwitcher(() =>
+    ++calls === 1 ? listed() : Response.json({}, { status: 403 }),
+  )
+  await expect.element(screen.getByRole('menuitem', { name: 'Beta Labs' })).toBeVisible()
+  await userEvent.keyboard('{Escape}')
+
+  // Act
+  await screen.getByRole('button', { name: /switch workspace/ }).click()
+
+  // Assert
+  await expect.element(screen.getByRole('alert')).toHaveTextContent('Access denied')
+  expect(screen.getByRole('menuitem', { name: 'Beta Labs' }).query()).toBeNull()
 })

@@ -119,3 +119,18 @@ test('CreateTenant_ClosedWhileSending_CancelsAndOpensEmptyAgain', async () => {
     .element(form.screen.getByRole('button', { name: 'Create', exact: true }))
     .toBeEnabled()
 })
+
+test('CreateTenant_Refused_ShowsAccessDeniedAndKeepsTheForm', async () => {
+  // Arrange
+  const form = await openForm(() => Response.json({ errorCode: 'FORBIDDEN' }, { status: 403 }))
+  await form.name.fill('Acme')
+
+  // Act
+  await form.submit()
+
+  // Assert
+  await expect.poll(() => form.onSettled.mock.calls.length).toBe(1)
+  expect(form.notifier.error).toHaveBeenCalledWith('Access denied')
+  await expect.element(form.screen.getByRole('dialog')).toBeVisible()
+  await expect.element(form.name).toHaveValue('Acme')
+})
