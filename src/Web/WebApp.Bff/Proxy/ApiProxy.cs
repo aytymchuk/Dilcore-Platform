@@ -6,8 +6,8 @@ using Yarp.ReverseProxy.Forwarder;
 namespace Dilcore.WebApp.Bff.Proxy;
 
 /// <summary>
-/// Forwards a request of the signed-in React app to one API. It sends each request once,
-/// and gives it up when the browser does.
+/// Forwards a request of the signed-in React app to one API, and gives it up when the browser does.
+/// Only the client's handlers repeat anything.
 /// </summary>
 internal sealed class ApiProxy(
     BackendApi api,

@@ -74,3 +74,28 @@ test.each([
   // Assert
   expect(notifier.error).toHaveBeenCalledTimes(toasts)
 })
+
+const unsure = 'Your change may still have been saved. Check before trying again.'
+
+test.each([
+  ['ClientTimeout', { code: ErrorCodes.timeout }],
+  ['RequestTimeout', { code: 'X', status: 408 }],
+  ['GatewayTimeout', { code: 'X', status: 504 }],
+  ['LostConnection', { code: ErrorCodes.network }],
+])('ErrorToast_CommandWith%s_WarnsThatItMayHaveBeenDone', async (_, error) => {
+  // Act
+  const { notifier } = await sendThroughToasts(failure({ ...error, message: 'Failed.' }))
+
+  // Assert
+  expect(notifier.error).toHaveBeenCalledWith(`Failed. ${unsure}`)
+})
+
+test('ErrorToast_CommandThatWasRefused_AddsNoWarning', async () => {
+  // Act
+  const { notifier } = await sendThroughToasts(
+    failure({ code: 'X', message: 'Failed.', status: 503 }),
+  )
+
+  // Assert
+  expect(notifier.error).toHaveBeenCalledWith('Failed.')
+})

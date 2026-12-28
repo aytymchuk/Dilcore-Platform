@@ -80,6 +80,7 @@ The BFF and the API scale to zero when idle, so the first request can take a whi
 - After 4 seconds the loading state says that the server is waking up, and offers **Cancel** for a query.
 - A query that gets no answer, or 408, 502, 503 or 504, is tried again after 1, 2, 4 and then every 8 seconds. No new attempt starts after 150 seconds.
 - A command is never repeated, because the server may have done it although the answer was lost.
+- The BFF also retries a `GET` or `HEAD` twice, within a second or so, after a lost connection, 502 or 503. It uses Polly, on each API's HTTP client. Longer waits are the app's job, where the user sees them.
 - One attempt may take 130 seconds. The BFF gives up on a silent API after 120 seconds.
 - `/bff/session`, the app's first call, makes the BFF wake the API.
 
@@ -103,7 +104,10 @@ Cancel means that the app stops waiting. It does not undo what the server has al
 | Field errors of a command defined with `showsFieldErrors` | Nothing from the toast; the form shows them next to its fields |
 | 401 | A sign-in |
 | 500 and other server faults | A fixed message with the `traceId` as a reference |
-| No answer, 408, 502, 503, 504 | "The server didn't respond. Try again." |
+| 408, 504, or no answer within 130 seconds | "The server took too long to answer." |
+| 502, 503 | "The server is unavailable. Try again in a moment." |
+| No connection | "The connection was lost. Check your network." |
+| A command with a timeout or a lost connection | The message above, then "Your change may still have been saved. Check before trying again." |
 | Cancelled | Nothing |
 
 A command that sets `showsFieldErrors` must show every field error it gets, also one for a field it has no input for. A query shown without `QueryState` has to show its own errors.

@@ -6,6 +6,18 @@ import type { Behavior, BehaviorContext } from './mediator'
 // Neither of these is a failure the user has to read about.
 const silent: string[] = [ErrorCodes.cancelled, ErrorCodes.signingIn]
 
+// The request may have reached the server, so nobody knows whether it was done.
+const unknownOutcomeCodes: string[] = [ErrorCodes.timeout, ErrorCodes.network]
+const unknownOutcomeStatuses = [408, 504]
+const mayBeDone = 'Your change may still have been saved. Check before trying again.'
+
+function commandMessage({ code, status, message }: AppError) {
+  const isUnknown =
+    unknownOutcomeCodes.includes(code) || unknownOutcomeStatuses.includes(status ?? 0)
+
+  return isUnknown ? `${message} ${mayBeDone}` : message
+}
+
 function isToast(error: AppError, type: BehaviorContext['type']) {
   const isShownByForm = type.showsFieldErrors === true && error.fieldErrors !== undefined
 
@@ -24,7 +36,7 @@ function toastsFor(result: Result<unknown>, type: BehaviorContext['type']) {
 export function errorToastBehavior(notifier: Notifier): Behavior {
   return async ({ type }, next) => {
     const result = await next()
-    toastsFor(result, type).forEach((error) => notifier.error(error.message))
+    toastsFor(result, type).forEach((error) => notifier.error(commandMessage(error)))
 
     return result
   }

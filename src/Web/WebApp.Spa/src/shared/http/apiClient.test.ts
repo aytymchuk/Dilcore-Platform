@@ -209,10 +209,15 @@ test.each([
   [
     'HtmlBadGateway',
     new Response('<h1>', { status: 502 }),
-    "The server didn't respond. Try again.",
+    'The server is unavailable. Try again in a moment.',
   ],
-  ['Timeout408', problem({ detail: 'x' }, 408), "The server didn't respond. Try again."],
-  ['GatewayTimeout', problem({ detail: 'x' }, 504), "The server didn't respond. Try again."],
+  [
+    'Unavailable',
+    problem({ detail: 'x' }, 503),
+    'The server is unavailable. Try again in a moment.',
+  ],
+  ['Timeout408', problem({ detail: 'x' }, 408), 'The server took too long to answer.'],
+  ['GatewayTimeout', problem({ detail: 'x' }, 504), 'The server took too long to answer.'],
   ['EmptyErrorList', problem({ detail: 'Nope', errors: [] }, 400), 'Nope'],
 ])('Get_%s_FailsWithReadableMessage', async (_, response, message) => {
   // Act
@@ -270,4 +275,19 @@ test('Get_CancelledByTheCaller_FailsAsCancelled', async () => {
 
   // Assert
   expect(result).toMatchObject({ errors: [{ code: ErrorCodes.cancelled }] })
+})
+
+test.each([
+  ['Timeout', 'TimeoutError', 'The server took too long to answer.'],
+  ['LostConnection', 'NetworkError', 'The connection was lost. Check your network.'],
+])('Get_%s_SaysWhatHappened', async (_, name, message) => {
+  // Arrange
+  const fetch = vi.fn<typeof globalThis.fetch>().mockRejectedValue(new DOMException('x', name))
+  const api = createApiClient({ fetch, getTenant: () => undefined })
+
+  // Act
+  const result = await api.get('/users/me', userSchema)
+
+  // Assert
+  expect(result).toMatchObject({ errors: [{ message }] })
 })

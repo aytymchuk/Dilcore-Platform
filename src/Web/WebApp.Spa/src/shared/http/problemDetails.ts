@@ -15,10 +15,17 @@ const problemSchema = z.object({
 
 type Problem = z.infer<typeof problemSchema>
 
-export const noAnswerMessage = "The server didn't respond. Try again."
+export const timeoutMessage = 'The server took too long to answer.'
+export const unavailableMessage = 'The server is unavailable. Try again in a moment.'
+export const connectionLostMessage = 'The connection was lost. Check your network.'
 
-// The server or the gateway gave up waiting, so their texts say nothing the user can act on.
-const noAnswerStatuses = [408, 502, 503, 504]
+// The server or the gateway gave up, so their texts say nothing the user can act on.
+const noAnswerMessages: Record<number, string> = {
+  408: timeoutMessage,
+  502: unavailableMessage,
+  503: unavailableMessage,
+  504: timeoutMessage,
+}
 
 // The text of a server fault is for developers. The reference finds it in the logs.
 function serverFaultMessage({ traceId }: Problem) {
@@ -34,8 +41,9 @@ function defaultMessage(status: number) {
 function toErrors(problem: Problem, status: number): AppError[] {
   const { errors } = problem
   const code = problem.errorCode ?? ErrorCodes.unexpected
-  if (noAnswerStatuses.includes(status)) {
-    return [{ code, message: noAnswerMessage, status }]
+  const noAnswer = noAnswerMessages[status]
+  if (noAnswer) {
+    return [{ code, message: noAnswer, status }]
   }
 
   if (status >= 500) {

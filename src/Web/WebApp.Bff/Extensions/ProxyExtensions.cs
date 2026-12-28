@@ -25,6 +25,7 @@ internal static class ProxyExtensions
         client.ConfigurePrimaryHttpMessageHandler(CreateHandler);
         // The forwarder logs each proxied request itself.
         client.RemoveAllLoggers();
+        client.AddTransientFailureRetry();
 
         return services;
     }

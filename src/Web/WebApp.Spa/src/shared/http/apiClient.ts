@@ -2,7 +2,7 @@ import type { z } from 'zod'
 
 import { ErrorCodes, failure, type Result, success } from '@/shared/result/result'
 
-import { noAnswerMessage, problemErrors } from './problemDetails'
+import { connectionLostMessage, problemErrors, timeoutMessage } from './problemDetails'
 
 // Longer than the BFF waits for the API, so that its answer arrives first.
 const answerTimeout = 130_000
@@ -89,9 +89,11 @@ function transportError(error: unknown) {
     return { code: ErrorCodes.cancelled, message: 'The request was cancelled.' }
   }
 
-  const code = reason === 'TimeoutError' ? ErrorCodes.timeout : ErrorCodes.network
+  if (reason === 'TimeoutError') {
+    return { code: ErrorCodes.timeout, message: timeoutMessage }
+  }
 
-  return { code, message: noAnswerMessage }
+  return { code: ErrorCodes.network, message: connectionLostMessage }
 }
 
 // Ends when the caller gives up or the server takes too long, whichever comes first.
