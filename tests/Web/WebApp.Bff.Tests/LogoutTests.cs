@@ -6,10 +6,10 @@ namespace Dilcore.WebApp.Bff.Tests;
 public class LogoutTests : SignInTestBase
 {
     [Test]
-    public async Task Logout_EndsBffSessionAndSendsClerkTheClient()
+    public async Task Logout_SignedIn_EndsBffSessionAndSendsClerkNoIdToken()
     {
         // Arrange
-        using var signIn = await Host.SignInAsync();
+        await SignInAndConfirmAsync();
 
         // Act
         using var response = await Host.SendAsync("/bff/logout");
@@ -19,7 +19,7 @@ public class LogoutTests : SignInTestBase
         var location = response.Headers.Location!;
         location.GetLeftPart(UriPartial.Path).ShouldBe(FakeClerk.EndSessionEndpoint);
         var query = QueryHelpers.ParseQuery(location.Query);
-        query["id_token_hint"].ToString().ShouldNotBeEmpty();
+        query.ShouldNotContainKey("id_token_hint");
         query["client_id"].ToString().ShouldBe(ClerkTestSettings.ClientId);
         query["post_logout_redirect_uri"].ToString().ShouldBe("https://localhost/signout-callback-oidc");
         session.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
@@ -40,5 +40,40 @@ public class LogoutTests : SignInTestBase
 
         // Assert
         response.Headers.Location!.ToString().ShouldBe("/");
+    }
+
+    [TestCase("/signout-callback-oidc")]
+    [TestCase("/signout-callback-oidc?state=unreadable")]
+    public async Task SignOutCallback_WithoutReadableState_ReturnsToTheApp(string path)
+    {
+        // Act
+        using var response = await Host.SendAsync(path, "cross-site");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        response.Headers.Location!.ToString().ShouldBe("/");
+    }
+
+    [Test]
+    public async Task Logout_WithoutSession_StillSendsClerkTheClient()
+    {
+        // Act
+        using var response = await Host.SendAsync("/bff/logout");
+
+        // Assert
+        var location = response.Headers.Location!;
+        location.GetLeftPart(UriPartial.Path).ShouldBe(FakeClerk.EndSessionEndpoint);
+        var query = QueryHelpers.ParseQuery(location.Query);
+        query["client_id"].ToString().ShouldBe(ClerkTestSettings.ClientId);
+        query.ShouldNotContainKey("id_token_hint");
+    }
+
+    // Without this, a failed sign-in would also leave no ID token to send.
+    private async Task SignInAndConfirmAsync()
+    {
+        using var signIn = await Host.SignInAsync();
+        using var session = await Host.GetSessionAsync();
+
+        session.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 }

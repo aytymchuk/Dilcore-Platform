@@ -7,10 +7,10 @@ It signs users in through Clerk and keeps their tokens on the server. It forward
 | Path | What it does |
 |---|---|
 | `/bff/login` | Signs in with authorization code and PKCE, then returns to a local `returnUrl` |
-| `/bff/logout` | Ends the BFF session and the Clerk session |
+| `/bff/logout` | Ends the BFF session and the Clerk session. Clerk gets the client ID, never the ID token |
 | `/bff/session` | Returns the user's name, email, first name and last name from the claims, never a token |
 | `/api/users/**`, `/api/tenants/**` | Forwarded to the Platform API with the session's access token |
-| `/signin-oidc`, `/signout-callback-oidc` | Clerk redirects here |
+| `/signin-oidc`, `/signout-callback-oidc` | Clerk redirects here. The sign-out callback always returns to `/`, with or without `state` |
 | `/health` | Health check |
 
 `Features/Identity/<Operation>` holds the endpoints. `Authentication` holds the session cookie, the encrypted ticket store, the token refresh and the Clerk options. `Access` decides which requests the React app could have sent: `/bff/session` and the proxied API need `Sec-Fetch-Site: same-origin` and `X-CSRF`, and sign-in and sign-out are refused from other sites.

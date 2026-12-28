@@ -35,7 +35,8 @@ internal static class ClerkOpenIdConnectSetup
     private static void AddEvents(OpenIdConnectEvents events)
     {
         events.OnRemoteFailure = ShowFailurePageAsync;
-        events.OnRedirectToIdentityProviderForSignOut = SendClientIdAsync;
+        events.OnRedirectToIdentityProviderForSignOut = PrepareSignOutAsync;
+        events.OnSignedOutCallbackRedirect = ReturnToAppAsync;
     }
 
     // Covers a cancelled sign-in as well as a failed one.
@@ -47,10 +48,21 @@ internal static class ClerkOpenIdConnectSetup
         return Task.CompletedTask;
     }
 
-    // Clerk refuses a post-logout address without the client it belongs to.
-    private static Task SendClientIdAsync(RedirectContext context)
+    // Clerk refuses a post-logout address without the client it belongs to. The ID token holds the
+    // user's name and email, so it stays out of the browser's address.
+    private static Task PrepareSignOutAsync(RedirectContext context)
     {
         context.ProtocolMessage.ClientId = context.Options.ClientId;
+        context.ProtocolMessage.IdTokenHint = null;
+        return Task.CompletedTask;
+    }
+
+    // The handler's own return address is in the state, and without it the answer is an empty 200.
+    private static Task ReturnToAppAsync(RemoteSignOutContext context)
+    {
+        context.Response.Redirect(RouteConstants.Home);
+        context.HandleResponse();
+
         return Task.CompletedTask;
     }
 }
