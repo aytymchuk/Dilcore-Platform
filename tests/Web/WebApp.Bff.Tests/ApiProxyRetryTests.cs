@@ -92,6 +92,22 @@ public class ApiProxyRetryTests : ApiProxyTestBase
     }
 
     [Test]
+    public async Task Get_WithAnEmptyBody_IsStillTriedAgain()
+    {
+        // Arrange
+        _status = StatusCodes.Status503ServiceUnavailable;
+        Api.Respond = FailingAsync;
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/users/me");
+        request.Content = new ByteArrayContent([]);
+
+        // Act
+        using var response = await Spa.SendAsync(request);
+
+        // Assert
+        Api.Requests.Count.ShouldBe(AllAttempts);
+    }
+
+    [Test]
     public async Task Get_ApiAskingForALongPause_DoesNotHoldTheBrowser()
     {
         // Arrange

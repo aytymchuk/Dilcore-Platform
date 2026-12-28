@@ -52,6 +52,11 @@ export function retryBehavior({ wait = pause, now = Date.now }: RetryOptions = {
         return cancelled()
       }
 
+      // The wait can take far longer than asked, in a tab in the background for one.
+      if (now() > deadline) {
+        return result
+      }
+
       delay = Math.min(delay * 2, longestDelay)
       result = await next()
     }

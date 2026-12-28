@@ -19,7 +19,7 @@ internal sealed class ApiProxy(
 
     public Task HandleAsync(HttpContext context)
     {
-        context.Response.Headers.CacheControl = CacheConstants.NoStore;
+        context.Response.OnStarting(ForbidStoringAsync, context);
         if (SpaRequestRules.IsNotAppFetch(context.Request))
         {
             return RefuseAsync(context);
@@ -61,15 +61,36 @@ internal sealed class ApiProxy(
 
     private static Task ReportFailureAsync(HttpContext context)
     {
-        var status = context.Response.StatusCode;
-        if (status == StatusCodes.Status504GatewayTimeout)
+        if (IsTimeout(context))
         {
             return BffProblems.WriteAsync(
-                context, status, ProblemDetailsConstants.Timeout, "The server took too long to answer.");
+                context,
+                StatusCodes.Status504GatewayTimeout,
+                ProblemDetailsConstants.Timeout,
+                "The server took too long to answer.");
         }
 
         return BffProblems.WriteAsync(
-            context, status, ProblemDetailsConstants.ServiceUnavailable, "The server could not be reached.");
+            context,
+            context.Response.StatusCode,
+            ProblemDetailsConstants.ServiceUnavailable,
+            "The server could not be reached.");
+    }
+
+    // A body that stalls is given up by the same timer, but the forwarder answers 502 for it.
+    private static bool IsTimeout(HttpContext context)
+    {
+        var isGatewayTimeout = context.Response.StatusCode == StatusCodes.Status504GatewayTimeout;
+        var cause = context.GetForwarderErrorFeature()?.Exception;
+
+        return isGatewayTimeout || cause is OperationCanceledException;
+    }
+
+    private static Task ForbidStoringAsync(object state)
+    {
+        ((HttpContext)state).Response.Headers.CacheControl = CacheConstants.NoStore;
+
+        return Task.CompletedTask;
     }
 
     private static Task RefuseAsync(HttpContext context) => BffProblems.WriteAsync(

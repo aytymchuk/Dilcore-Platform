@@ -85,8 +85,35 @@ public class ApiProxyRetryLoggingTests : ApiProxyTestBase
         Logs(Attempt)[0].ShouldContain("failed with HttpRequestException: ");
     }
 
+    [TestCase(2, 3)]
+    [TestCase(1, 2)]
+    public async Task Get_FailureThatIsNotRepeated_LogsHowItEnded(int unavailable, int attempts)
+    {
+        // Arrange
+        _failures = unavailable;
+        Api.Respond = FailingThenBreakingAsync;
+
+        // Act
+        using var response = await Spa.GetAsync("/api/users/me");
+
+        // Assert
+        Api.Requests.Count.ShouldBe(attempts);
+        Logs(GaveUp).ShouldHaveSingleItem()
+            .ShouldEndWith($"after {attempts} attempts, the last failed with status 500.");
+    }
+
     private List<string> Logs(string start) =>
         _logger.Logs.Where(log => log.StartsWith(start, StringComparison.Ordinal)).ToList();
+
+    private Task FailingThenBreakingAsync(HttpContext context)
+    {
+        var isUnavailable = Api.Requests.Count <= _failures;
+        context.Response.StatusCode = isUnavailable
+            ? StatusCodes.Status503ServiceUnavailable
+            : StatusCodes.Status500InternalServerError;
+
+        return Task.CompletedTask;
+    }
 
     private Task FailingAsync(HttpContext context)
     {

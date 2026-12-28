@@ -14,8 +14,11 @@ internal sealed class RetryHandling(RetryLog log)
         var isWorthRepeating = canRepeat && TransientFailures.IsPassing(attempt.Outcome);
 
         // Polly asks about the last attempt too, although none can follow it.
-        var isLast = attempt.AttemptNumber == ProxyConstants.RetryAttempts;
-        if (isWorthRepeating && isLast)
+        var isRepeated = isWorthRepeating && attempt.AttemptNumber < ProxyConstants.RetryAttempts;
+        var endsInFailure = !isRepeated && TransientFailures.IsFailure(attempt.Outcome);
+        var wasRetried = attempt.AttemptNumber > 0;
+        var hasGivenUp = canRepeat && endsInFailure && (wasRetried || isWorthRepeating);
+        if (hasGivenUp)
         {
             log.GaveUp(attempt);
         }

@@ -31,7 +31,11 @@ internal sealed class RetryLog(ILogger logger)
         var request = attempt.Context.GetRequestMessage();
 
         logger.LogApiRetriesExhausted(
-            attempt.Outcome.Exception, request?.Method, UrlOf(request), Attempts, Describe(attempt.Outcome));
+            attempt.Outcome.Exception,
+            request?.Method,
+            UrlOf(request),
+            attempt.AttemptNumber + 1,
+            Describe(attempt.Outcome));
     }
 
     private static string? UrlOf(HttpRequestMessage? request) => request?.RequestUri?.GetLeftPart(UriPartial.Path);

@@ -92,6 +92,23 @@ test('Retry_AttemptThatUsedUpTheTime_IsNotRepeated', async () => {
   expect(handler).toHaveBeenCalledTimes(1)
 })
 
+test('Retry_WaitThatOutlastedTheTime_StartsNoNewAttempt', async () => {
+  // Arrange
+  let clock = 0
+  const handler = vi.fn(async () => asleep)
+  // A browser may hold back the timers of a tab in the background.
+  const wait = async () => void (clock += 200_000)
+  const mediator = new Mediator([retryBehavior({ wait, now: () => clock })])
+  mediator.register(load, handler)
+
+  // Act
+  const result = await mediator.send(load, undefined)
+
+  // Assert
+  expect(result).toBe(asleep)
+  expect(handler).toHaveBeenCalledTimes(1)
+})
+
 test('Retry_CancelledWhileWaiting_StopsAtOnce', async () => {
   // Arrange
   const controller = new AbortController()

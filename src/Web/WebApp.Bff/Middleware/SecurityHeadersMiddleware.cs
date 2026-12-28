@@ -6,11 +6,19 @@ internal static class SecurityHeadersMiddleware
 {
     public static Task ApplyAsync(HttpContext context, RequestDelegate next)
     {
-        var headers = context.Response.Headers;
+        // Added as the response starts, so that they survive a response that is cleared and rewritten.
+        context.Response.OnStarting(AddHeadersAsync, context);
+
+        return next(context);
+    }
+
+    private static Task AddHeadersAsync(object state)
+    {
+        var headers = ((HttpContext)state).Response.Headers;
         headers.ContentSecurityPolicy = SecurityHeaderConstants.ContentSecurityPolicy;
         headers.XContentTypeOptions = SecurityHeaderConstants.NoSniff;
         headers[SecurityHeaderConstants.ReferrerPolicyHeader] = SecurityHeaderConstants.ReferrerPolicy;
 
-        return next(context);
+        return Task.CompletedTask;
     }
 }

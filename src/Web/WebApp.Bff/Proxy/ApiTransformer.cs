@@ -27,6 +27,8 @@ internal sealed class ApiTransformer(string pathPrefix) : HttpTransformer
     {
         await base.TransformRequestAsync(httpContext, proxyRequest, destinationPrefix, cancellationToken);
 
+        // Before the token is added, so that the browser cannot have it removed.
+        RemoveHopHeaders(proxyRequest.Headers, httpContext.Request.Headers.Connection);
         RemoveBrowserHeaders(proxyRequest.Headers);
         await AddTokenAsync(httpContext, proxyRequest.Headers);
 
@@ -41,8 +43,10 @@ internal sealed class ApiTransformer(string pathPrefix) : HttpTransformer
         CancellationToken cancellationToken)
     {
         RemoveResponseHeaders(proxyResponse);
+        var shouldCopyBody = await base.TransformResponseAsync(httpContext, proxyResponse, cancellationToken);
+        RemoveHopHeaders(httpContext.Response.Headers, proxyResponse);
 
-        return await base.TransformResponseAsync(httpContext, proxyResponse, cancellationToken);
+        return shouldCopyBody;
     }
 
     private Uri Destination(HttpRequest request, string destinationPrefix)
@@ -64,6 +68,36 @@ internal sealed class ApiTransformer(string pathPrefix) : HttpTransformer
             headers.Remove(name);
         }
     }
+
+    // What Connection names belongs to one hop, and the forwarder only knows the standard names.
+    private static void RemoveHopHeaders(HttpRequestHeaders headers, IEnumerable<string?> connection)
+    {
+        foreach (var name in HopHeaderNames(connection))
+        {
+            headers.Remove(name);
+        }
+    }
+
+    private static void RemoveHopHeaders(IHeaderDictionary headers, HttpResponseMessage? response)
+    {
+        foreach (var name in HopHeaderNames(response?.Headers.Connection ?? Enumerable.Empty<string>()))
+        {
+            headers.Remove(name);
+        }
+    }
+
+    private static IEnumerable<string> HopHeaderNames(IEnumerable<string?> connection)
+    {
+        var names = string.Join(',', connection);
+
+        return names.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Where(IsHeaderName);
+    }
+
+    // Anything else would make the header collections throw.
+    private static bool IsHeaderName(string name) => name.All(IsNameCharacter);
+
+    private static bool IsNameCharacter(char character) => char.IsAsciiLetterOrDigit(character) || character == '-';
 
     private static async Task AddTokenAsync(HttpContext context, HttpRequestHeaders headers)
     {

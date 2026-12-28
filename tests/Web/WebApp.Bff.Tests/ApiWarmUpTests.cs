@@ -11,7 +11,7 @@ public class ApiWarmUpTests : ApiProxyTestBase
     private readonly TaskCompletionSource<HttpContext> _ping = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     [Test]
-    public async Task GetSession_WakesTheApiWithoutTheUsersCredentials()
+    public async Task GetSession_WhenTheApiIsConfigured_WakesItWithoutUserCredentials()
     {
         // Arrange
         Api.Respond = ReceiveAsync;

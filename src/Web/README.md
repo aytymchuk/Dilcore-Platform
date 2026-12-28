@@ -88,7 +88,9 @@ A sleeping BFF only makes the first page load slow: there is no app yet to say w
 
 ## Cancel
 
-Pass the handler's `signal` to the API client. Then a request ends when the user leaves the page, reloads or closes the tab, and the BFF cancels its call to the API.
+Pass the handler's `signal` to the API client. Then a request ends when the user reloads, closes the tab or leaves for another site, and the BFF cancels its call to the API.
+
+Moving to another screen inside the app drops a query that nothing shows any more. It does not stop a command: a form that should stop its command on leaving has to call `cancel()` itself.
 
 - `useRequestQuery` returns `cancel()`. `QueryState` uses it and then offers **Try again**.
 - `useRequestCommand` returns `cancel()` for a form's Cancel button. It resets the command and refreshes the cached data.

@@ -13,8 +13,20 @@ internal static class TransientFailures
     {
         var isRead = request.Method == HttpMethod.Get || request.Method == HttpMethod.Head;
 
-        // A body is streamed from the browser, so it can be sent only once.
-        return isRead && request.Content is null;
+        // A body is streamed from the browser, so it can be sent only once. An empty one is no body.
+        var hasBody = request.Content is { Headers.ContentLength: not 0 };
+
+        return isRead && !hasBody;
+    }
+
+    public static bool IsFailure(Outcome<HttpResponseMessage> outcome)
+    {
+        if (outcome.Exception is { } exception)
+        {
+            return exception is HttpRequestException;
+        }
+
+        return outcome.Result?.StatusCode >= HttpStatusCode.InternalServerError;
     }
 
     // 408 and 504 are left out: by then the API has been waited for long enough.

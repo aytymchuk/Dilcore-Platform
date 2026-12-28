@@ -8,7 +8,8 @@ const silent: string[] = [ErrorCodes.cancelled, ErrorCodes.signingIn]
 
 // The request may have reached the server, so nobody knows whether it was done.
 const unknownOutcomeCodes: string[] = [ErrorCodes.timeout, ErrorCodes.network]
-const unknownOutcomeStatuses = [408, 504]
+// 502 too: the connection may have broken after the server had done the work.
+const unknownOutcomeStatuses = [408, 502, 504]
 const mayBeDone = 'Your change may still have been saved. Check before trying again.'
 
 function commandMessage({ code, status, message }: AppError) {

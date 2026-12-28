@@ -81,6 +81,7 @@ test.each([
   ['ClientTimeout', { code: ErrorCodes.timeout }],
   ['RequestTimeout', { code: 'X', status: 408 }],
   ['GatewayTimeout', { code: 'X', status: 504 }],
+  ['BadGateway', { code: 'X', status: 502 }],
   ['LostConnection', { code: ErrorCodes.network }],
 ])('ErrorToast_CommandWith%s_WarnsThatItMayHaveBeenDone', async (_, error) => {
   // Act
