@@ -8,6 +8,10 @@ on:
       - '.github/workflows/cd-webapi-client.yml'
   workflow_dispatch:
 
+permissions:
+  contents: write
+  packages: write
+
 jobs:
   publish:
     uses: ./.github/workflows/nuget-publish-template.yml
