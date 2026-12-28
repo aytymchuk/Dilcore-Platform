@@ -1,8 +1,12 @@
+import type { QueryClient } from '@tanstack/react-query'
+
+import { getPermissions } from '@/features/identity/permissions'
 import { createLoginRedirect } from '@/shared/auth/loginRedirect'
 import { createQueryClient } from '@/shared/data/queryClient'
 import type { RegisterFeature, Services } from '@/shared/di/services'
 import { createApiClient } from '@/shared/http/apiClient'
 import { errorToastBehavior } from '@/shared/mediator/errorToastBehavior'
+import { forbiddenBehavior } from '@/shared/mediator/forbiddenBehavior'
 import { loginBehavior } from '@/shared/mediator/loginBehavior'
 import { Mediator } from '@/shared/mediator/mediator'
 import { retryBehavior } from '@/shared/mediator/retryBehavior'
@@ -29,6 +33,14 @@ function browserLogin() {
   })
 }
 
+function permissionsReload(queryClient: QueryClient, getTenant: Services['getTenant']) {
+  // The query key starts with the request's name and the workspace.
+  const reload = (tenant: string) =>
+    void queryClient.invalidateQueries({ queryKey: [getPermissions.name, tenant] })
+
+  return forbiddenBehavior({ permissions: getPermissions, getTenant, reload })
+}
+
 // The composition root: every service is created here, and tests replace the ones they need.
 export function createServices(overrides: ServiceOverrides = {}): Services {
   const {
@@ -43,11 +55,17 @@ export function createServices(overrides: ServiceOverrides = {}): Services {
   const bff = createApiClient({ fetch, getTenant: () => undefined, basePath: '/bff' })
   const notifier = overrides.notifier ?? quietWhileLeaving(window, toastNotifier)
   const login = overrides.login ?? browserLogin()
+  const queryClient = overrides.queryClient ?? createQueryClient()
   // The login behavior runs inside the toast one, so a redirect shows no error. Retries are
   // innermost, so that only the last attempt is reported.
   const mediator =
     overrides.mediator ??
-    new Mediator([errorToastBehavior(notifier), loginBehavior(login), retryBehavior()])
+    new Mediator([
+      errorToastBehavior(notifier),
+      loginBehavior(login),
+      permissionsReload(queryClient, getTenant),
+      retryBehavior(),
+    ])
 
   features.forEach((register) => register(mediator, { api, bff }))
 
@@ -57,7 +75,7 @@ export function createServices(overrides: ServiceOverrides = {}): Services {
     notifier,
     login,
     getTenant,
-    queryClient: overrides.queryClient ?? createQueryClient(),
+    queryClient,
     themeStore: overrides.themeStore ?? createThemeStore(() => window.localStorage),
     systemTheme: overrides.systemTheme ?? createSystemTheme((query) => window.matchMedia(query)),
   }

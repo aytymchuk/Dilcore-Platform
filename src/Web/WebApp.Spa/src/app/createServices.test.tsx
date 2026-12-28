@@ -82,3 +82,24 @@ test('CreateServices_QueryWhileTheServerWakes_TriesAgain', async () => {
   expect(result).toEqual({ ok: true, value: 'pong' })
   expect(fetch).toHaveBeenCalledTimes(2)
 })
+
+test('CreateServices_RefusedInAWorkspace_MarksItsPermissionsForReload', async () => {
+  // Arrange
+  const fetch = vi.fn(async () => new Response(null, { status: 403 }))
+  const services = createServices({
+    fetch,
+    getPath: () => '/workspaces/acme',
+    features: [(mediator, { api }) => mediator.register(ping, () => api.get('/ping', z.string()))],
+  })
+  const acme = ['identity/getPermissions', 'acme', 'acme']
+  const beta = ['identity/getPermissions', 'beta', 'beta']
+  services.queryClient.setQueryData(acme, [])
+  services.queryClient.setQueryData(beta, [])
+
+  // Act
+  await services.mediator.send(ping, undefined)
+
+  // Assert
+  expect(services.queryClient.getQueryState(acme)?.isInvalidated).toBe(true)
+  expect(services.queryClient.getQueryState(beta)?.isInvalidated).toBe(false)
+})

@@ -1,4 +1,6 @@
-import { Link, useParams } from 'react-router'
+import { Link, Outlet, useParams } from 'react-router'
+
+import { AvailableWorkspace } from '@/features/tenancy/workspace'
 
 import { WorkspaceSwitcher } from '../WorkspaceSwitcher'
 import { AppShell } from './AppShell'
@@ -18,6 +20,10 @@ export function WorkspaceLayout() {
           <WorkspaceSwitcher tenant={tenant} />
         </nav>
       }
-    />
+    >
+      <AvailableWorkspace tenant={tenant}>
+        <Outlet />
+      </AvailableWorkspace>
+    </AppShell>
   )
 }

@@ -1,2 +1,2 @@
-export { registerPermissions } from './getPermissions'
+export { getPermissions, registerPermissions } from './getPermissions'
 export { usePermissions } from './usePermissions'

@@ -1,9 +1,10 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 
-import { genericErrorMessage, RequestError } from '@/shared/data/RequestError'
+import { genericErrorMessage, isRefused, RequestError } from '@/shared/data/RequestError'
 import { ErrorCodes } from '@/shared/result/result'
 
+import { AccessDeniedState } from './AccessDeniedState'
 import { CancelledState } from './CancelledState'
 import { ErrorState } from './ErrorState'
 import { LoadingState } from './LoadingState'
@@ -37,6 +38,10 @@ export function QueryState<T>({
 
   if (isSigningIn(query.error)) {
     return <LoadingState />
+  }
+
+  if (isRefused(query.error)) {
+    return <AccessDeniedState />
   }
 
   if (query.isError) {

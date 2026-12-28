@@ -23,3 +23,10 @@ export function success<T>(value: T): Result<T> {
 export function failure(...errors: AppError[]): Result<never> {
   return { ok: false, errors }
 }
+
+export const accessDeniedTitle = 'Access denied'
+
+// The person may not do this. Signing in again would change nothing.
+export function isForbidden({ status }: AppError) {
+  return status === 403
+}

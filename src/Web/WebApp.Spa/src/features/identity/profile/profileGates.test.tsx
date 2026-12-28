@@ -26,12 +26,10 @@ async function renderGate(path: string, respond: () => Response) {
     ],
     { initialEntries: [path] },
   )
-  const screen = await renderWithServices(
-    <RouterProvider router={router} />,
-    testServices({ mediator }),
-  )
+  const services = testServices({ mediator })
+  const screen = await renderWithServices(<RouterProvider router={router} />, services)
 
-  return { screen, router, fetch }
+  return { screen, router, fetch, services }
 }
 
 test('RequireProfile_RegisteredUser_ShowsThePage', async () => {
@@ -80,3 +78,25 @@ test('RequireNoProfile_UnregisteredUser_ShowsTheForm', async () => {
   // Assert
   await expect.element(screen.getByText('Form')).toBeVisible()
 })
+
+test.each(['/', '/register'])(
+  'ProfileGate_RefusedAfterAKnownAnswer_HidesThePageAt%s',
+  async (path) => {
+    // Arrange
+    let isRefused = false
+    const known = path === '/' ? registered : unregistered
+    const { screen, services } = await renderGate(path, () =>
+      isRefused ? new Response(null, { status: 403 }) : known(),
+    )
+    const content = screen.getByText(path === '/' ? 'Private page' : 'Form')
+    await expect.element(content).toBeVisible()
+    isRefused = true
+
+    // Act
+    await services.queryClient.invalidateQueries()
+
+    // Assert
+    await expect.element(screen.getByRole('heading', { name: 'Access denied' })).toBeVisible()
+    expect(content.query()).toBeNull()
+  },
+)

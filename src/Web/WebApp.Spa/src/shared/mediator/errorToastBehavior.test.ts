@@ -100,3 +100,14 @@ test('ErrorToast_CommandThatWasRefused_AddsNoWarning', async () => {
   // Assert
   expect(notifier.error).toHaveBeenCalledWith('Failed.')
 })
+
+test('ErrorToast_RefusedCommand_SaysAccessDenied', async () => {
+  // Arrange
+  const refused = failure({ code: 'FORBIDDEN', message: 'The request failed.', status: 403 })
+
+  // Act
+  const { notifier } = await sendThroughToasts(refused)
+
+  // Assert
+  expect(notifier.error.mock.calls).toEqual([['Access denied']])
+})
