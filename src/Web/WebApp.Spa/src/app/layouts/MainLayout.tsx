@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { Link, Outlet } from 'react-router'
 
 import { AppShell } from './AppShell'
 
@@ -10,6 +10,8 @@ export function MainLayout() {
           Dilcore
         </Link>
       }
-    />
+    >
+      <Outlet />
+    </AppShell>
   )
 }

@@ -37,16 +37,15 @@ test.each([
   [400, 'TENANT_NOT_RESOLVED'],
   [403, 'FORBIDDEN'],
   [404, 'NOT_FOUND'],
-])('WorkspacePage_Answer%i%s_ShowsUnavailableWithAWayBack', async (status, errorCode) => {
+])('WorkspacePage_Answer%i%s_ShowsUnavailableWithoutButtons', async (status, errorCode) => {
   // Act
   const { screen } = await renderPage(() => Response.json({ errorCode }, { status }))
 
   // Assert
-  await expect.element(screen.getByRole('heading', { name: unavailable })).toBeVisible()
-  await expect
-    .element(screen.getByRole('link', { name: 'Back to workspaces' }))
-    .toHaveAttribute('href', '/')
-  expect(screen.getByRole('button', { name: 'Try again' }).query()).toBeNull()
+  const message = screen.getByRole('alert')
+  await expect.element(message.getByRole('heading', { name: unavailable })).toBeVisible()
+  expect(screen.getByRole('link').query()).toBeNull()
+  expect(screen.getByRole('button').query()).toBeNull()
 })
 
 test('WorkspacePage_AnotherTenantAnswers_ShowsUnavailable', async () => {

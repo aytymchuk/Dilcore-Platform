@@ -1,7 +1,8 @@
 import { Link, Outlet, useParams } from 'react-router'
 
+import { useReloadPermissions } from '@/features/identity/permissions'
 import { useKnownTenantName } from '@/features/tenancy/list'
-import { useCurrentTenant } from '@/features/tenancy/workspace'
+import { AvailableWorkspace, useCurrentTenant } from '@/features/tenancy/workspace'
 import { renderScreenLoading } from '@/shared/loading/renderScreenLoading'
 import { QueryState } from '@/shared/states/QueryState'
 
@@ -10,6 +11,7 @@ import { AppShell } from './AppShell'
 
 // The pages are shown once the workspace is known. Until then the loader covers the screen.
 function WorkspaceContent({ tenant }: { tenant: string }) {
+  const reloadPermissions = useReloadPermissions()
   const current = useCurrentTenant(tenant)
   const name = useKnownTenantName(tenant)
 
@@ -21,7 +23,11 @@ function WorkspaceContent({ tenant }: { tenant: string }) {
     )
   }
 
-  return <Outlet />
+  return (
+    <AvailableWorkspace tenant={tenant} onUnavailable={reloadPermissions}>
+      <Outlet />
+    </AvailableWorkspace>
+  )
 }
 
 export function WorkspaceLayout() {

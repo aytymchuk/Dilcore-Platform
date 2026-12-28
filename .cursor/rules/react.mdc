@@ -1,0 +1,7 @@
+---
+description: React app rules, including how a refused request is shown
+globs: src/Web/WebApp.Spa/**
+alwaysApply: false
+---
+
+Read and follow `.rules/react.md` in full when changing the React app. That file is the canonical HOW for how the app shows a refused request.

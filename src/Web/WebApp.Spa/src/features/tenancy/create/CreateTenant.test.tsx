@@ -150,3 +150,18 @@ test('CreateTenant_ClosedWithoutSending_OpensEmptyAndSaysNothing', async () => {
   await expect.element(form.name).toHaveValue('')
   expect(form.notifier.error).not.toHaveBeenCalled()
 })
+
+test('CreateTenant_Refused_ShowsAccessDeniedAndKeepsTheForm', async () => {
+  // Arrange
+  const form = await openForm(() => Response.json({ errorCode: 'FORBIDDEN' }, { status: 403 }))
+  await form.name.fill('Acme')
+
+  // Act
+  await form.submit()
+
+  // Assert
+  await expect.poll(() => form.onSettled.mock.calls.length).toBe(1)
+  expect(form.notifier.error).toHaveBeenCalledWith('Access denied')
+  await expect.element(form.screen.getByRole('dialog')).toBeVisible()
+  await expect.element(form.name).toHaveValue('Acme')
+})

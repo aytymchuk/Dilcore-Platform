@@ -1,7 +1,8 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 
-import { defineCommand, defineQuery } from '@/shared/mediator/requestType'
+import { errorToastBehavior } from '@/shared/mediator/errorToastBehavior'
 import { Mediator } from '@/shared/mediator/mediator'
+import { defineCommand, defineQuery } from '@/shared/mediator/requestType'
 import { failure, success } from '@/shared/result/result'
 import { QueryState } from '@/shared/states/QueryState'
 import { renderWithServices, testServices } from '@/shared/testing/services'
@@ -101,4 +102,19 @@ test.each([
 
   // Assert
   await expect.element(screen.getByText(text, { exact: true })).toBeVisible()
+})
+
+test('RequestCommand_RefusedAction_ToastsAccessDeniedAndStaysInPlace', async () => {
+  // Arrange
+  const notifier = { error: vi.fn(), success: vi.fn() }
+  const mediator = new Mediator([errorToastBehavior(notifier)])
+  mediator.register(rename, async () => failure({ code: 'X', message: 'No.', status: 403 }))
+  const screen = await renderWithServices(<Rename />, testServices({ mediator }))
+
+  // Act
+  await screen.getByRole('button', { name: 'Rename' }).click()
+
+  // Assert
+  await expect.poll(() => notifier.error.mock.calls).toEqual([['Access denied']])
+  await expect.element(screen.getByRole('button', { name: 'Rename' })).toBeVisible()
 })
