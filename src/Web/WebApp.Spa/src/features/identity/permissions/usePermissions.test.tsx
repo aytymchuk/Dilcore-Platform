@@ -11,7 +11,7 @@ type Respond = (tenant: string | null) => Response | Promise<Response>
 
 function Probe({ onSwitch }: { onSwitch: () => void }) {
   const [, setSwitches] = useState(0)
-  const { data } = usePermissions()
+  const { data, isError } = usePermissions()
 
   function switchWorkspace() {
     onSwitch()
@@ -22,6 +22,7 @@ function Probe({ onSwitch }: { onSwitch: () => void }) {
     <>
       <button onClick={switchWorkspace}>Switch</button>
       <p>{data ? data.join(' ') || 'none' : 'unknown'}</p>
+      {isError && <p>failed</p>}
     </>
   )
 }
@@ -74,10 +75,10 @@ test.each([
 
 test('usePermissions_OtherFailure_ReturnsNothing', async () => {
   // Act
-  const { screen, fetch } = await renderProbe(() => Response.json({}, { status: 500 }))
+  const { screen } = await renderProbe(() => Response.json({}, { status: 500 }))
 
   // Assert
-  await expect.poll(() => fetch.mock.calls.length).toBeGreaterThan(0)
+  await expect.element(screen.getByText('failed')).toBeVisible()
   await expect.element(screen.getByText('unknown')).toBeVisible()
 })
 

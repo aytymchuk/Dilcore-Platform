@@ -1,3 +1,4 @@
+using Dilcore.Identity.Contracts.Permissions;
 namespace Dilcore.WebApi.Client.Tests;
 
 [TestFixture]
@@ -176,7 +177,7 @@ public class IdentityClientSafeExtensionsTests
     public async Task SafeGetCurrentUserPermissionsAsync_ShouldReturnTheAnswer_WhenApiReturnsOk()
     {
         // Arrange
-        RespondJson(HttpMethod.Get, "/users/me/permissions", new { tenant = "acme", permissions = new[] { "a.b" } });
+        RespondJson(HttpMethod.Get, "/users/me/permissions", new UserPermissionsDto { Tenant = "acme", Permissions = ["a.b"] });
 
         // Act
         var result = await _client.SafeGetCurrentUserPermissionsAsync();
@@ -184,7 +185,8 @@ public class IdentityClientSafeExtensionsTests
         // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.Tenant.ShouldBe("acme");
-        result.Value.Permissions.ShouldBe(["a.b"]);
+        result.Value.Permissions.ShouldContain("a.b");
+        result.Value.Permissions.Count.ShouldBe(1);
     }
 
     #endregion

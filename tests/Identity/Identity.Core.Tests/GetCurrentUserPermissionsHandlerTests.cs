@@ -11,7 +11,7 @@ public class GetCurrentUserPermissionsHandlerTests
     {
         // Arrange
         var userContext = new UserContext("user", null, null, ["acme"], [], [Permissions.WorkspaceAdminAccess]);
-        var sut = new GetCurrentUserPermissionsHandler(ResolveUser(userContext), ResolveTenant("acme"));
+        var sut = new GetCurrentUserPermissionsHandler(userContext, Tenant("acme"));
 
         // Act
         var result = await sut.Handle(new GetCurrentUserPermissionsQuery(), CancellationToken.None);
@@ -22,21 +22,11 @@ public class GetCurrentUserPermissionsHandlerTests
         result.Value.Permissions.ShouldBe([Permissions.WorkspaceAdminAccess]);
     }
 
-    private static IUserContextResolver ResolveUser(IUserContext userContext)
-    {
-        var resolver = new Mock<IUserContextResolver>();
-        resolver.Setup(x => x.Resolve()).Returns(userContext);
-
-        return resolver.Object;
-    }
-
-    private static ITenantContextResolver ResolveTenant(string name)
+    private static ITenantContext Tenant(string name)
     {
         var tenantContext = new Mock<ITenantContext>();
         tenantContext.Setup(x => x.Name).Returns(name);
-        var resolver = new Mock<ITenantContextResolver>();
-        resolver.Setup(x => x.Resolve()).Returns(tenantContext.Object);
 
-        return resolver.Object;
+        return tenantContext.Object;
     }
 }

@@ -1,4 +1,4 @@
-﻿using Dilcore.Identity.Actors.Abstractions;
+using Dilcore.Identity.Actors.Abstractions;
 using Dilcore.WebApi.Authentication;
 
 namespace Dilcore.WebApi.Tests.Authentication;
@@ -88,6 +88,25 @@ public class UserClaimsTransformationTests
 
         // Assert
         AssertNoAccessClaims(result);
+        VerifyTransformationErrorLogged();
+    }
+
+    [Test]
+    public async Task TransformAsync_WhenLoadFailsHalfway_KeepsNoAccessClaimsOrMarker()
+    {
+        // Arrange: the tenant resolver runs after the tenant claims are added
+        var principal = CreateClaimingPrincipal();
+        SetupTenants(new TenantAccess { TenantId = "active-tenant", Roles = [Roles.Owner] });
+        ITenantContext? tenantContext = null;
+        _tenantContextResolverMock.Setup(x => x.TryResolve(out tenantContext))
+            .Throws(new InvalidOperationException("Tenant error"));
+
+        // Act
+        var result = await _sut.TransformAsync(principal);
+
+        // Assert
+        AssertNoAccessClaims(result);
+        result.HasClaim(claim => claim.Type == "urn:dilcore:claims-transformed").ShouldBeFalse();
         VerifyTransformationErrorLogged();
     }
 

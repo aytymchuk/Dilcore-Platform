@@ -9,24 +9,22 @@ namespace Dilcore.Identity.Core.Features.GetPermissions;
 public sealed class GetCurrentUserPermissionsHandler
     : IQueryHandler<GetCurrentUserPermissionsQuery, CurrentUserPermissions>
 {
-    private readonly IUserContextResolver _userContextResolver;
-    private readonly ITenantContextResolver _tenantContextResolver;
+    private readonly IUserContext _userContext;
+    private readonly ITenantContext _tenantContext;
 
-    public GetCurrentUserPermissionsHandler(
-        IUserContextResolver userContextResolver,
-        ITenantContextResolver tenantContextResolver)
+    public GetCurrentUserPermissionsHandler(IUserContext userContext, ITenantContext tenantContext)
     {
-        _userContextResolver = userContextResolver;
-        _tenantContextResolver = tenantContextResolver;
+        _userContext = userContext;
+        _tenantContext = tenantContext;
     }
 
     public Task<Result<CurrentUserPermissions>> Handle(
         GetCurrentUserPermissionsQuery request,
         CancellationToken cancellationToken)
     {
-        var tenant = _tenantContextResolver.Resolve().Name;
-        var permissions = _userContextResolver.Resolve().Permissions.ToArray();
-        var answer = new CurrentUserPermissions(tenant ?? string.Empty, permissions);
+        var tenant = _tenantContext.Name ?? string.Empty;
+        var permissions = _userContext.Permissions.ToArray();
+        var answer = new CurrentUserPermissions(tenant, permissions);
 
         return Task.FromResult(Result.Ok(answer));
     }
