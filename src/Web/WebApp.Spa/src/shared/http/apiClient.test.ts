@@ -89,7 +89,7 @@ test('Post_WithBody_SendsJsonAndSignal', async () => {
 
   // Assert
   const { init, headers } = sentRequest(fetch)
-  expect(init).toMatchObject({ method: 'POST', body: '{"name":"Ada"}', signal })
+  expect(init).toMatchObject({ method: 'POST', body: '{"name":"Ada"}' })
   expect(headers.get('Content-Type')).toBe('application/json')
 })
 
@@ -199,8 +199,20 @@ test('Get_ValidationProblem_ReturnsFieldErrors', async () => {
 test.each([
   ['TitleOnly', problem({ title: 'Forbidden here' }, 403), 'Forbidden here'],
   ['EmptyUnauthorized', new Response(null, { status: 401 }), 'You are not signed in.'],
-  ['HtmlServerError', new Response('<h1>', { status: 502 }), 'The request failed (HTTP 502).'],
-  ['UnknownShape', problem({ detail: 5 }, 500), 'The request failed (HTTP 500).'],
+  ['UnknownShape', problem({ detail: 5 }, 400), 'The request failed (HTTP 400).'],
+  ['ServerFault', problem({ detail: 'secret' }, 500), 'Something went wrong on the server.'],
+  [
+    'ServerFaultWithTrace',
+    problem({ detail: 'secret', traceId: 'abc' }, 500),
+    'Something went wrong on the server. Reference: abc',
+  ],
+  [
+    'HtmlBadGateway',
+    new Response('<h1>', { status: 502 }),
+    "The server didn't respond. Try again.",
+  ],
+  ['Timeout408', problem({ detail: 'x' }, 408), "The server didn't respond. Try again."],
+  ['GatewayTimeout', problem({ detail: 'x' }, 504), "The server didn't respond. Try again."],
   ['EmptyErrorList', problem({ detail: 'Nope', errors: [] }, 400), 'Nope'],
 ])('Get_%s_FailsWithReadableMessage', async (_, response, message) => {
   // Act
@@ -213,10 +225,49 @@ test.each([
 test.each([
   ['NetworkFailure', new TypeError('fetch failed'), ErrorCodes.network],
   ['Abort', new DOMException('aborted', 'AbortError'), ErrorCodes.cancelled],
+  ['Timeout', new DOMException('late', 'TimeoutError'), ErrorCodes.timeout],
 ])('Get_%s_ReturnsFailedResult', async (_, thrown, code) => {
   // Act
   const errors = await errorsFor(thrown)
 
   // Assert
   expect(errors).toMatchObject([{ code }])
+})
+
+function neverAnswering() {
+  return vi.fn<typeof globalThis.fetch>(
+    (_, init) =>
+      new Promise((_resolve, reject) => {
+        init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason))
+      }),
+  )
+}
+
+test('Get_NoAnswerInTime_FailsAsTimeout', async () => {
+  // Arrange
+  const api = createApiClient({
+    fetch: neverAnswering(),
+    getTenant: () => undefined,
+    timeoutMs: 20,
+  })
+
+  // Act
+  const result = await api.get('/users/me', userSchema)
+
+  // Assert
+  expect(result).toMatchObject({ errors: [{ code: ErrorCodes.timeout }] })
+})
+
+test('Get_CancelledByTheCaller_FailsAsCancelled', async () => {
+  // Arrange
+  const api = createApiClient({ fetch: neverAnswering(), getTenant: () => undefined })
+  const controller = new AbortController()
+
+  // Act
+  const pending = api.get('/users/me', userSchema, controller.signal)
+  controller.abort()
+  const result = await pending
+
+  // Assert
+  expect(result).toMatchObject({ errors: [{ code: ErrorCodes.cancelled }] })
 })

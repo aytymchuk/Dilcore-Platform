@@ -65,13 +65,48 @@ WebApp.Spa/src/
 1. A component calls `useRequestQuery` (read) or `useRequestCommand` (change).
 2. The mediator runs the behaviors and then the handler.
 3. The handler calls the API client, which adds the `X-CSRF` and `x-tenant` headers and checks the response against a `zod` schema.
-4. The handler returns a `Result`. The error toast behavior shows each error of a failed one.
+4. The handler returns a `Result`. The error toast behavior shows each error of a failed command.
 
 A 401 response starts a sign-in: the login behavior goes to `/bff/login`, which returns to the same page. If a 401 comes back right after that, the page shows the error instead of looping.
 
 The BFF's own endpoints, such as `/bff/session`, use the `bff` client, not `api`.
 
-[TanStack Query](https://tanstack.com/query) keeps the result of a query, so that components can share it. It keeps each tenant's results apart. It does not retry by itself.
+[TanStack Query](https://tanstack.com/query) keeps the result of a query, so that components can share it. It keeps each tenant's results apart. It does not retry by itself; the retry behavior does.
+
+## Slow starts and retries
+
+The BFF and the API scale to zero when idle, so the first request can take a while.
+
+- After 4 seconds the loading state says that the server is waking up, and offers **Cancel** for a query.
+- A query that gets no answer, or 408, 502, 503 or 504, is tried again after 1, 2, 4 and then every 8 seconds. No new attempt starts after 150 seconds.
+- A command is never repeated, because the server may have done it although the answer was lost.
+- One attempt may take 130 seconds. The BFF gives up on a silent API after 120 seconds.
+- `/bff/session`, the app's first call, makes the BFF wake the API.
+
+A sleeping BFF only makes the first page load slow: there is no app yet to say why.
+
+## Cancel
+
+Pass the handler's `signal` to the API client. Then a request ends when the user leaves the page, reloads or closes the tab, and the BFF cancels its call to the API.
+
+- `useRequestQuery` returns `cancel()`. `QueryState` uses it and then offers **Try again**.
+- `useRequestCommand` returns `cancel()` for a form's Cancel button. It resets the command and refreshes the cached data.
+
+Cancel means that the app stops waiting. It does not undo what the server has already done: a cancelled "create" may still have created.
+
+## Errors
+
+| Failure | What the user sees |
+|---|---|
+| A query | The message where the data would be, with **Try again**. No toast |
+| A command | A toast for each error |
+| Field errors of a command defined with `showsFieldErrors` | Nothing from the toast; the form shows them next to its fields |
+| 401 | A sign-in |
+| 500 and other server faults | A fixed message with the `traceId` as a reference |
+| No answer, 408, 502, 503, 504 | "The server didn't respond. Try again." |
+| Cancelled | Nothing |
+
+A command that sets `showsFieldErrors` must show every field error it gets, also one for a field it has no input for. A query shown without `QueryState` has to show its own errors.
 
 ## Add a feature
 

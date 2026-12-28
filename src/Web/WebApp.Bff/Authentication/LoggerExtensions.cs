@@ -16,4 +16,7 @@ internal static partial class LoggerExtensions
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The API proxy is off: ApiSettings:BaseUrl is not set.")]
     public static partial void LogApiProxyDisabled(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The API did not answer the wake-up request.")]
+    public static partial void LogApiWarmUpError(this ILogger logger, Exception exception);
 }

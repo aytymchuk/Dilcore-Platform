@@ -3,6 +3,7 @@ export const ErrorCodes = {
   invalidResponse: 'INVALID_RESPONSE',
   network: 'NETWORK_ERROR',
   signingIn: 'SIGNING_IN',
+  timeout: 'TIMEOUT',
   unexpected: 'UNEXPECTED_ERROR',
 } as const
 

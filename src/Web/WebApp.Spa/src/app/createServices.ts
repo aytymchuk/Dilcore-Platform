@@ -5,6 +5,8 @@ import { createApiClient } from '@/shared/http/apiClient'
 import { errorToastBehavior } from '@/shared/mediator/errorToastBehavior'
 import { loginBehavior } from '@/shared/mediator/loginBehavior'
 import { Mediator } from '@/shared/mediator/mediator'
+import { retryBehavior } from '@/shared/mediator/retryBehavior'
+import { quietWhileLeaving } from '@/shared/notifications/quietWhileLeaving'
 import { toastNotifier } from '@/shared/notifications/toastNotifier'
 import { tenantFromPath } from '@/shared/tenancy/tenantFromPath'
 import { createSystemTheme } from '@/shared/theme/systemTheme'
@@ -39,11 +41,13 @@ export function createServices(overrides: ServiceOverrides = {}): Services {
   const api = overrides.api ?? createApiClient({ fetch, getTenant })
   // The BFF's own endpoints belong to no tenant.
   const bff = createApiClient({ fetch, getTenant: () => undefined, basePath: '/bff' })
-  const notifier = overrides.notifier ?? toastNotifier
+  const notifier = overrides.notifier ?? quietWhileLeaving(window, toastNotifier)
   const login = overrides.login ?? browserLogin()
-  // The login behavior runs inside the toast one, so a redirect shows no error.
+  // The login behavior runs inside the toast one, so a redirect shows no error. Retries are
+  // innermost, so that only the last attempt is reported.
   const mediator =
-    overrides.mediator ?? new Mediator([errorToastBehavior(notifier), loginBehavior(login)])
+    overrides.mediator ??
+    new Mediator([errorToastBehavior(notifier), loginBehavior(login), retryBehavior()])
 
   features.forEach((register) => register(mediator, { api, bff }))
 

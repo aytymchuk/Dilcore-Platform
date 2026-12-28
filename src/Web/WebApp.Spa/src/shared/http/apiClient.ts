@@ -2,12 +2,16 @@ import type { z } from 'zod'
 
 import { ErrorCodes, failure, type Result, success } from '@/shared/result/result'
 
-import { problemErrors } from './problemDetails'
+import { noAnswerMessage, problemErrors } from './problemDetails'
+
+// Longer than the BFF waits for the API, so that its answer arrives first.
+const answerTimeout = 130_000
 
 export type ApiClientOptions = {
   fetch: typeof fetch
   getTenant: () => string | undefined
   basePath?: string
+  timeoutMs?: number
 }
 
 export type ApiClient = {
@@ -79,21 +83,33 @@ async function toResult<T>(response: Response, schema: z.ZodType<T>): Promise<Re
 }
 
 function transportError(error: unknown) {
-  if (error instanceof DOMException && error.name === 'AbortError') {
+  const reason = error instanceof DOMException ? error.name : undefined
+
+  if (reason === 'AbortError') {
     return { code: ErrorCodes.cancelled, message: 'The request was cancelled.' }
   }
 
-  return { code: ErrorCodes.network, message: 'The server could not be reached.' }
+  const code = reason === 'TimeoutError' ? ErrorCodes.timeout : ErrorCodes.network
+
+  return { code, message: noAnswerMessage }
+}
+
+// Ends when the caller gives up or the server takes too long, whichever comes first.
+function limited(signal: AbortSignal | null | undefined, timeoutMs: number) {
+  const timeout = AbortSignal.timeout(timeoutMs)
+
+  return signal ? AbortSignal.any([signal, timeout]) : timeout
 }
 
 export function createApiClient(options: ApiClientOptions): ApiClient {
-  const { fetch, getTenant, basePath = '/api' } = options
+  const { fetch, getTenant, basePath = '/api', timeoutMs = answerTimeout } = options
 
   async function send<T>(path: string, schema: z.ZodType<T>, init: RequestInit) {
     const headers = requestHeaders(getTenant(), init.body !== undefined)
 
     try {
-      const response = await fetch(`${basePath}${path}`, { ...init, headers })
+      const signal = limited(init.signal, timeoutMs)
+      const response = await fetch(`${basePath}${path}`, { ...init, headers, signal })
 
       return await toResult(response, schema)
     } catch (error) {

@@ -15,6 +15,8 @@ internal static class ProxyExtensions
         services.AddHttpForwarder();
         services.AddSingleton(new ForwarderRequestConfig { ActivityTimeout = ProxyConstants.ActivityTimeout });
         services.AddSingleton<PlatformApiProxy>();
+        services.AddHttpClient();
+        services.AddSingleton<ApiWarmUp>();
 
         return services;
     }
