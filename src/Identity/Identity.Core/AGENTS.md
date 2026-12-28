@@ -1,6 +1,6 @@
 # Identity.Core
 
-Identity use cases: `RegisterUserCommand` and `GetCurrentUserQuery`, their handlers, and `ValidateUserEmailBehavior`. `IUserRepository` is the persistence abstraction implemented by Store.
+Identity use cases: `RegisterUserCommand`, `GetCurrentUserQuery` and `GetCurrentUserPermissionsQuery`, their handlers, and `ValidateUserEmailBehavior`. `IUserRepository` is the persistence abstraction implemented by Store.
 
 Core orchestrates registration and current-user reads through `IUserGrain`. It does not own HTTP DTOs or Mongo documents.
 

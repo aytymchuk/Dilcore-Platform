@@ -170,6 +170,25 @@ public class IdentityClientSafeExtensionsTests
 
     #endregion
 
+    #region SafeGetCurrentUserPermissionsAsync Tests
+
+    [Test]
+    public async Task SafeGetCurrentUserPermissionsAsync_ShouldReturnTheAnswer_WhenApiReturnsOk()
+    {
+        // Arrange
+        RespondJson(HttpMethod.Get, "/users/me/permissions", new { tenant = "acme", permissions = new[] { "a.b" } });
+
+        // Act
+        var result = await _client.SafeGetCurrentUserPermissionsAsync();
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Tenant.ShouldBe("acme");
+        result.Value.Permissions.ShouldBe(["a.b"]);
+    }
+
+    #endregion
+
     #region Network Error Tests
 
     [Test]
