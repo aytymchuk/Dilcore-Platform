@@ -1,0 +1,3 @@
+export { registerCurrentTenant } from './getCurrentTenant'
+export { useCurrentTenant } from './useCurrentTenant'
+export { WorkspacePage } from './WorkspacePage'

@@ -180,18 +180,18 @@ public class TenantEndpointTests
     }
 
     [Test]
-    public async Task GetTenant_ShouldReturnBadRequest_WhenTenantCannotBeResolved()
+    public async Task GetTenant_ShouldReturnForbidden_WhenTenantDoesNotExist()
     {
         // Arrange
         using var tenantClientWrapper = _factory.CreateTypedClient<ITenancyClient>("nonexistent-tenant");
 
         // Act
-        var exception = await Should.ThrowAsync<ApiException>(GetUnresolvedTenantAsync);
+        var exception = await Should.ThrowAsync<ApiException>(GetUnknownTenantAsync);
 
         // Assert
-        exception.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        exception.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
 
-        Task<TenantDto> GetUnresolvedTenantAsync() => tenantClientWrapper.Client.GetTenantAsync();
+        Task<TenantDto> GetUnknownTenantAsync() => tenantClientWrapper.Client.GetTenantAsync();
     }
 
     [Test]

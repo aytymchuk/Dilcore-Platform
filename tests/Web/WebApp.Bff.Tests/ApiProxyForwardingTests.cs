@@ -85,6 +85,23 @@ public class ApiProxyForwardingTests : ApiProxyTestBase
         response.Headers.GetValues("Content-Security-Policy").ShouldHaveSingleItem().ShouldNotBe(ApiCsp);
     }
 
+    [TestCase("Location", "https://platform-api.internal/tenants/current")]
+    [TestCase("Server", "platform-api")]
+    [TestCase("X-Powered-By", "ASP.NET")]
+    [TestCase("Access-Control-Allow-Origin", "*")]
+    [TestCase("Access-Control-Allow-Credentials", "true")]
+    public async Task Get_WhenTheApiDescribesItself_DoesNotReturnTheHeader(string name, string value)
+    {
+        // Arrange
+        Api.Respond = new HeaderAnswer(name, value).WriteAsync;
+
+        // Act
+        using var response = await Spa.GetAsync("/api/users/me");
+
+        // Assert
+        response.Headers.Contains(name).ShouldBeFalse();
+    }
+
     [TestCase(400)]
     [TestCase(401)]
     [TestCase(403)]
