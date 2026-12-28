@@ -16,7 +16,12 @@ internal sealed class ApiTransformer(string pathPrefix) : HttpTransformer
         HeaderNames.ContentSecurityPolicy,
         HeaderNames.StrictTransportSecurity,
         HeaderNames.XContentTypeOptions,
-        SecurityHeaderConstants.ReferrerPolicyHeader
+        SecurityHeaderConstants.ReferrerPolicyHeader,
+
+        // These describe the API, which the browser is not told about.
+        HeaderNames.Location,
+        HeaderNames.Server,
+        HeaderNames.XPoweredBy
     ];
 
     public override async ValueTask TransformRequestAsync(
@@ -120,11 +125,15 @@ internal sealed class ApiTransformer(string pathPrefix) : HttpTransformer
             return;
         }
 
-        foreach (var name in ResponseHeadersToDrop)
+        var crossOrigin = response.Headers.Select(Name).Where(IsCrossOriginHeader);
+        foreach (var name in ResponseHeadersToDrop.Concat(crossOrigin).ToArray())
         {
             response.Headers.Remove(name);
         }
     }
+
+    private static bool IsCrossOriginHeader(string name) =>
+        name.StartsWith(ProxyConstants.CrossOriginHeaderPrefix, StringComparison.OrdinalIgnoreCase);
 
     private static string Name(KeyValuePair<string, IEnumerable<string>> header) => header.Key;
 

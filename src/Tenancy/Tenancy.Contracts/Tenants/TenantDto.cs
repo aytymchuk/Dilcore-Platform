@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Dilcore.Tenancy.Contracts.Tenants;
 
 /// <summary>
@@ -28,6 +30,8 @@ public class TenantDto
     /// <summary>
     /// Gets or sets the unique identifier for the tenant's storage.
     /// </summary>
+    /// <remarks>Internal to the platform, so it is never sent to a caller.</remarks>
+    [JsonIgnore]
     public string StorageIdentifier { get; set; } = string.Empty;
 
     /// <summary>

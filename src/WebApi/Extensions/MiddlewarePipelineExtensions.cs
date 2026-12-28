@@ -21,9 +21,11 @@ public static class MiddlewarePipelineExtensions
         app.UseCorrelationId();
         app.UseMultiTenant();
         app.UseAuthentication();
-        app.UseMultiTenantEnforcement();
         app.UseMiddleware<UserTenantAuthorizeMiddleware>();
         app.UseAuthorization();
+
+        // Last, so that only a signed-in caller who may ask is told that a tenant is missing.
+        app.UseMultiTenantEnforcement();
 
         return app;
     }

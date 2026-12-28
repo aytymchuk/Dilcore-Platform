@@ -7,6 +7,7 @@ internal static class ProxyConstants
     public const string ApiPrefix = "/api";
     public const string ForwardedHeader = "Forwarded";
     public const string ForwardedHeaderPrefix = "X-Forwarded-";
+    public const string CrossOriginHeaderPrefix = "Access-Control-";
     public const string BearerScheme = "Bearer";
 
     /// <summary>

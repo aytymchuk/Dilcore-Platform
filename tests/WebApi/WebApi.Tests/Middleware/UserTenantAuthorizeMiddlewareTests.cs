@@ -81,6 +81,22 @@ public class UserTenantAuthorizeMiddlewareTests
         _nextMock.Verify(x => x(context), Times.Never);
     }
 
+    [Test]
+    public async Task InvokeAsync_ShouldReturnForbidden_WhenRequestedTenantDoesNotExist()
+    {
+        // Arrange
+        var context = CreateContext(CreateUser("tenant1", UserConstants.TenantsClaimType));
+        context.Request.Headers[TenantConstants.HeaderName] = "no-such-tenant";
+        ResolveMissingTenant();
+
+        // Act
+        await Should.ThrowAsync<ForbiddenException>(InvokeUnknownAsync);
+        Task InvokeUnknownAsync() => _sut.InvokeAsync(context, _nextMock.Object);
+
+        // Assert
+        _nextMock.Verify(x => x(context), Times.Never);
+    }
+
     private static DefaultHttpContext CreateContext(ClaimsPrincipal? user = null)
     {
         var context = new DefaultHttpContext();

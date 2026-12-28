@@ -1,9 +1,11 @@
 import { Link, useParams } from 'react-router'
 
+import { WorkspaceSwitcher } from '../WorkspaceSwitcher'
 import { AppShell } from './AppShell'
 
 export function WorkspaceLayout() {
-  const { tenant } = useParams()
+  // The route has the parameter, so it is always there.
+  const { tenant = '' } = useParams()
 
   return (
     <AppShell
@@ -13,9 +15,7 @@ export function WorkspaceLayout() {
             Dilcore
           </Link>
           <span className="text-muted-foreground">/</span>
-          <span className="truncate" title={tenant}>
-            {tenant}
-          </span>
+          <WorkspaceSwitcher tenant={tenant} />
         </nav>
       }
     />

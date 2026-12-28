@@ -1,0 +1,42 @@
+import type { FieldErrors } from '@/shared/forms/fieldErrors'
+import { Field } from '@/shared/forms/Field'
+import { UnplacedErrors } from '@/shared/forms/UnplacedErrors'
+import { Input } from '@/shared/ui/input'
+import { Textarea } from '@/shared/ui/textarea'
+
+import type { NewTenant } from './tenantSchema'
+
+type Props = {
+  values: NewTenant
+  errors: FieldErrors
+  change: (field: keyof NewTenant, value: string) => void
+}
+
+export function CreateTenantFields({ values, errors, change }: Props) {
+  return (
+    <>
+      <Field id="name" label="Name" errors={errors.name}>
+        {(control) => (
+          <Input
+            {...control}
+            required
+            autoComplete="off"
+            value={values.name}
+            onChange={(event) => change('name', event.target.value)}
+          />
+        )}
+      </Field>
+      <Field id="description" label="Description" errors={errors.description}>
+        {(control) => (
+          <Textarea
+            {...control}
+            rows={3}
+            value={values.description}
+            onChange={(event) => change('description', event.target.value)}
+          />
+        )}
+      </Field>
+      <UnplacedErrors errors={errors} placed={['name', 'description']} />
+    </>
+  )
+}

@@ -62,6 +62,8 @@ WebApp.Spa/src/
 
 `app` may import `features` and `shared`, `features` may import `shared`, and nothing imports upward. A slice does not import another slice, and `app` imports a slice only through its `index.ts`. `make lint` enforces this. `@/` stands for `src/`.
 
+When a screen needs two slices, `app` joins them: it passes one slice's result or component to the other, as `app/HomeRoute.tsx` does. `shared/forms` has what forms have in common: `useFormValues`, `Field` and the API's field errors.
+
 ## How a request flows
 
 1. A component calls `useRequestQuery` (read) or `useRequestCommand` (change).

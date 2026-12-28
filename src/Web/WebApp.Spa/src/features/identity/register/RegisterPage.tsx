@@ -1,7 +1,9 @@
+import { Field } from '@/shared/forms/Field'
+import { UnplacedErrors } from '@/shared/forms/UnplacedErrors'
 import { Button } from '@/shared/ui/button'
+import { Input } from '@/shared/ui/input'
 
 import type { Registration } from './registrationSchema'
-import { RegistrationField } from './RegistrationField'
 import { useRegistrationForm } from './useRegistrationForm'
 
 const fields = [
@@ -16,11 +18,6 @@ type Props = { defaults: Registration; onSettled: () => void }
 
 export function RegisterPage({ defaults, onSettled }: Props) {
   const form = useRegistrationForm(defaults, onSettled)
-  // An error for a field without an input still has to be read.
-  const otherErrors = Object.entries(form.errors)
-    .filter(([field]) => !fieldNames.includes(field))
-    .flatMap(([, messages]) => messages ?? [])
-
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center gap-6 px-4 py-8">
       <div className="text-center">
@@ -29,21 +26,19 @@ export function RegisterPage({ defaults, onSettled }: Props) {
       </div>
       <form noValidate onSubmit={form.submit} className="grid gap-4 rounded-xl border bg-card p-6">
         {fields.map(({ field, label, ...input }) => (
-          <RegistrationField
-            key={field}
-            {...input}
-            id={field}
-            label={label}
-            value={form.values[field]}
-            errors={form.errors[field]}
-            onChange={(event) => form.change(field, event.target.value)}
-          />
+          <Field key={field} id={field} label={label} errors={form.errors[field]}>
+            {(control) => (
+              <Input
+                {...control}
+                {...input}
+                required
+                value={form.values[field]}
+                onChange={(event) => form.change(field, event.target.value)}
+              />
+            )}
+          </Field>
         ))}
-        {otherErrors.length > 0 && (
-          <p role="alert" className="text-sm text-destructive">
-            {otherErrors.join(' ')}
-          </p>
-        )}
+        <UnplacedErrors errors={form.errors} placed={fieldNames} />
         <Button type="submit" disabled={form.isSending}>
           {form.isSending ? 'Registering…' : 'Complete registration'}
         </Button>

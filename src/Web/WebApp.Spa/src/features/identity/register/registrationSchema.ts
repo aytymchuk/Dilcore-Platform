@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { validate } from '@/shared/forms/fieldErrors'
+
 // The limits and rules of RegisterUserDtoValidator in Identity.Contracts.
 const maxEmailLength = 100
 const maxNameLength = 50
@@ -29,12 +31,6 @@ const registrationSchema = z.object({
 
 export type Registration = z.infer<typeof registrationSchema>
 
-export type FieldErrors = Partial<Record<string, string[]>>
-
-// The value is what to send; the errors are empty when it may be sent.
 export function validateRegistration(input: Registration) {
-  const parsed = registrationSchema.safeParse(input)
-  const errors: FieldErrors = parsed.success ? {} : z.flattenError(parsed.error).fieldErrors
-
-  return { value: parsed.data ?? input, errors }
+  return validate(registrationSchema, input)
 }
