@@ -26,53 +26,59 @@ public sealed class UserTenantAuthorizeMiddleware : IMiddleware
 
     public async Task InvokeAsync(HttpContext context, RequestDelegate next)
     {
-        if (ShouldSkipAuthorization(context, out var tenantContext))
+        if (ShouldSkipAuthorization(context))
         {
             await next(context);
             return;
         }
 
-        if (HasTenantAccess(context.User, tenantContext))
+        var tenantName = RequestedTenant(context);
+        if (IsAllowed(context.User, tenantName))
         {
             await next(context);
             return;
         }
 
-        throw CreateForbiddenException(context, tenantContext);
+        throw CreateForbiddenException(context, tenantName);
     }
 
-    private bool ShouldSkipAuthorization(HttpContext context, out ITenantContext? tenantContext)
+    private static bool ShouldSkipAuthorization(HttpContext context)
     {
-        tenantContext = null;
-        if (context.IsExcludedFromMultiTenant())
+        var isAnonymous = context.User.Identity?.IsAuthenticated != true;
+
+        return context.IsExcludedFromMultiTenant() || isAnonymous;
+    }
+
+    // A tenant that does not resolve is still a requested one, and must answer like a forbidden one.
+    private string? RequestedTenant(HttpContext context)
+    {
+        if (_tenantContextResolver.TryResolve(out var tenantContext))
+        {
+            return tenantContext!.Name ?? string.Empty;
+        }
+
+        return context.Request.Headers[TenantConstants.HeaderName];
+    }
+
+    // Without a requested tenant there is nothing to protect; enforcement reports that it is missing.
+    private static bool IsAllowed(ClaimsPrincipal user, string? tenantName)
+    {
+        if (tenantName is null)
         {
             return true;
         }
 
-        if (!_tenantContextResolver.TryResolve(out tenantContext))
-        {
-            return true;
-        }
-
-        return context.User.Identity?.IsAuthenticated != true;
-    }
-
-    private static bool HasTenantAccess(ClaimsPrincipal user, ITenantContext? tenantContext)
-    {
         var userTenants = user.FindAll(UserConstants.TenantsClaimType)
             .Select(GetClaimValue)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var tenantName = tenantContext?.Name;
-        var hasTenantName = !string.IsNullOrWhiteSpace(tenantName);
 
-        return hasTenantName && userTenants.Contains(tenantName!);
+        return userTenants.Contains(tenantName);
     }
 
-    private ForbiddenException CreateForbiddenException(HttpContext context, ITenantContext? tenantContext)
+    private ForbiddenException CreateForbiddenException(HttpContext context, string? tenantName)
     {
         var userId = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "unknown";
-        var tenantName = tenantContext?.Name ?? "unknown";
-        _logger.LogTenantAccessForbidden(userId, tenantName);
+        _logger.LogTenantAccessForbidden(userId, tenantName ?? "unknown");
 
         return new ForbiddenException("Access to tenant is forbidden.");
     }

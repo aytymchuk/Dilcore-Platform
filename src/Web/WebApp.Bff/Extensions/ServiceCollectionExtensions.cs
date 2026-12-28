@@ -1,5 +1,6 @@
 using Dilcore.MediatR.Extensions;
 using Dilcore.Telemetry.Extensions.OpenTelemetry;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 
 namespace Dilcore.WebApp.Bff.Extensions;
 
@@ -12,10 +13,13 @@ internal static class ServiceCollectionExtensions
     {
         services.AddTelemetry(configuration, environment);
         services.AddHealthChecks();
+        services.Configure<KestrelServerOptions>(HideServerName);
         services.AddApiProxy(configuration);
         services.AddBffAuthentication(configuration);
         services.AddMediatRInfrastructure(typeof(ServiceCollectionExtensions).Assembly);
 
         return services;
     }
+
+    private static void HideServerName(KestrelServerOptions options) => options.AddServerHeader = false;
 }
