@@ -28,13 +28,16 @@ internal sealed class GetSessionQueryHandler(IHttpContextAccessor accessor)
     {
         var email = user.FindFirstValue(EmailClaim) ?? string.Empty;
 
-        return new SessionResponse(DisplayName(user, email), email);
+        var firstName = user.FindFirstValue(GivenNameClaim) ?? string.Empty;
+        var lastName = user.FindFirstValue(FamilyNameClaim) ?? string.Empty;
+
+        return new SessionResponse(DisplayName(user, firstName, lastName, email), email, firstName, lastName);
     }
 
     // Clerk does not require a first or last name.
-    private static string DisplayName(ClaimsPrincipal user, string email)
+    private static string DisplayName(ClaimsPrincipal user, string firstName, string lastName, string email)
     {
-        string?[] parts = [user.FindFirstValue(GivenNameClaim), user.FindFirstValue(FamilyNameClaim)];
+        string[] parts = [firstName, lastName];
         var fullName = string.Join(' ', parts.Where(HasText));
         if (HasText(fullName))
         {
@@ -44,5 +47,5 @@ internal sealed class GetSessionQueryHandler(IHttpContextAccessor accessor)
         return user.FindFirstValue(NameClaim) ?? email;
     }
 
-    private static bool HasText(string? value) => !string.IsNullOrWhiteSpace(value);
+    private static bool HasText(string value) => !string.IsNullOrWhiteSpace(value);
 }

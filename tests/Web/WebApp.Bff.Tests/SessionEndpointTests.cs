@@ -16,7 +16,7 @@ public class SessionEndpointTests : SignInTestBase
     }
 
     [Test]
-    public async Task GetSession_SignedIn_ReturnsOnlyNameAndEmail()
+    public async Task GetSession_SignedIn_ReturnsOnlyProfileClaims()
     {
         // Arrange
         using var signIn = await Host.SignInAsync();
@@ -26,9 +26,11 @@ public class SessionEndpointTests : SignInTestBase
 
         // Assert
         var body = JsonElement.Parse(await response.Content.ReadAsStringAsync());
-        body.EnumerateObject().Select(Name).ShouldBe(["name", "email"]);
+        body.EnumerateObject().Select(Name).ShouldBe(["name", "email", "firstName", "lastName"]);
         body.GetProperty("name").GetString().ShouldBe("Ada Lovelace");
         body.GetProperty("email").GetString().ShouldBe("ada@example.com");
+        body.GetProperty("firstName").GetString().ShouldBe("Ada");
+        body.GetProperty("lastName").GetString().ShouldBe("Lovelace");
         response.Headers.CacheControl!.NoStore.ShouldBeTrue();
     }
 

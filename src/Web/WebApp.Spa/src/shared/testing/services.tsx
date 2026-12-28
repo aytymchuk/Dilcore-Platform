@@ -33,7 +33,7 @@ export function testServices(overrides: Partial<Services> = {}): Services {
   return {
     api: createApiClient({ fetch: vi.fn(), getTenant: () => undefined }),
     mediator: new Mediator(),
-    notifier: { error: vi.fn() },
+    notifier: { error: vi.fn(), success: vi.fn() },
     login: { start: vi.fn(() => true) },
     queryClient: createQueryClient(),
     getTenant: () => undefined,

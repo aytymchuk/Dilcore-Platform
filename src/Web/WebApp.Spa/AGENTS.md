@@ -2,7 +2,9 @@
 
 React and TypeScript single-page app built with Vite. It is served to the browser by `WebApp.Bff`. It is not a .NET project and is not part of the solution.
 
-Code is split into `app` (composition root), `features/<domain>/<operation>` (slices with a public `index.ts`), and `shared`. Dependencies point from app to features to shared. A slice does not import another slice. No feature calls the Platform API yet: the home and workspace pages are placeholders. `features/identity/session` guards every page except `/login-failed`, and the login behavior in `shared/mediator` turns a 401 into a visit to `/bff/login` (`shared/auth`). A page restored from the back/forward cache is reloaded, so that it does not keep waiting for a sign-in.
+Code is split into `app` (composition root), `features/<domain>/<operation>` (slices with a public `index.ts`), and `shared`. Dependencies point from app to features to shared. A slice does not import another slice. The home and workspace pages are placeholders. `features/identity/session` guards every page except `/login-failed`, and the login behavior in `shared/mediator` turns a 401 into a visit to `/bff/login` (`shared/auth`).
+
+Signed-in people without a Platform account are sent to `/register`. `features/identity/profile` asks `/api/users/me` and holds the two route guards, `features/identity/register` is the form, which repeats the limits of `RegisterUserDtoValidator`, and `features/identity/user-menu` shows the name, the email and sign-out. `app` joins them: the claims from `features/identity/session` prefill the form, and registering refreshes the profile. A page restored from the back/forward cache is reloaded, so that it does not keep waiting for a sign-in.
 
 `app/createServices.ts` is the composition root and `app/routes.tsx` holds the routes and layouts. `shared` holds the typed mediator with its error toast, login and retry behaviors, cancellation of requests, the login redirect, the API client, the `Result` type, data hooks over TanStack Query, the theme, shadcn/ui components, and the loading, error and not-found states. [../README.md](../README.md) explains how they fit and how to add a feature.
 

@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { useRequestQuery } from '@/shared/data/useRequest'
 import { defineQuery } from '@/shared/mediator/requestType'
 import { QueryState } from '@/shared/states/QueryState'
-import { signedInFetch } from '@/shared/testing/session'
+import { profileBody, sessionBody, signedInFetch } from '@/shared/testing/session'
 
 import { App } from './App'
 import { createServices } from './createServices'
@@ -103,7 +103,7 @@ test('App_ApiAnswers401_StartsLoginThroughTheMediator', async () => {
     return <QueryState query={query}>{(name) => <p>{name}</p>}</QueryState>
   }
   const login = { start: vi.fn(() => true) }
-  const notifier = { error: vi.fn() }
+  const notifier = { error: vi.fn(), success: vi.fn() }
   const services = createServices({
     login,
     notifier,
@@ -130,4 +130,33 @@ test('App_AtLoginFailed_ShowsRetryWithoutAskingForASession', async () => {
   // Assert
   await expect.element(screen.getByRole('link', { name: 'Try again' })).toBeVisible()
   expect(fetch).not.toHaveBeenCalled()
+})
+
+test('App_UnregisteredUser_RegistersAndArrivesHome', async () => {
+  // Arrange
+  let registered = false
+  const fetch: typeof globalThis.fetch = async (input) => {
+    const path = String(input)
+    if (path === '/bff/session') {
+      return Response.json(sessionBody)
+    }
+
+    registered ||= path === '/api/users/register'
+
+    return registered
+      ? Response.json(profileBody)
+      : Response.json({ errorCode: 'NOT_FOUND' }, { status: 404 })
+  }
+  const { router, rendered } = renderApp('/', routes, createServices({ fetch }))
+  const screen = await rendered
+  await expect.element(screen.getByLabelText('First name')).toHaveValue('Ada')
+  expect(router.state.location.pathname).toBe('/register')
+
+  // Act
+  await screen.getByRole('button', { name: 'Complete registration' }).click()
+
+  // Assert
+  await expect.element(screen.getByRole('heading', { name: 'Dilcore Platform' })).toBeVisible()
+  await expect.element(screen.getByRole('button', { name: 'User menu' })).toBeVisible()
+  expect(router.state.location.pathname).toBe('/')
 })

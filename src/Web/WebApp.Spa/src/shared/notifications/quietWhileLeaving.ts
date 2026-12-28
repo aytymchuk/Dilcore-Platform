@@ -14,5 +14,6 @@ export function quietWhileLeaving(page: EventTarget, notifier: Notifier): Notifi
 
       notifier.error(message)
     },
+    success: (message) => notifier.success(message),
   }
 }

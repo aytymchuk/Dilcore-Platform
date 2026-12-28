@@ -14,7 +14,7 @@ async function sendThroughToasts(
   result: ReturnType<typeof failure> | ReturnType<typeof success>,
   type: RequestType<void, string> = save,
 ) {
-  const notifier = { error: vi.fn() }
+  const notifier = { error: vi.fn(), success: vi.fn() }
   const mediator = new Mediator([errorToastBehavior(notifier)])
   mediator.register(type, async () => result as never)
 

@@ -6,6 +6,7 @@ import { createApiClient } from '@/shared/http/apiClient'
 import { loginBehavior } from '@/shared/mediator/loginBehavior'
 import { Mediator } from '@/shared/mediator/mediator'
 import { renderWithServices, testServices } from '@/shared/testing/services'
+import { sessionBody } from '@/shared/testing/session'
 
 import { registerSession, RequireSession } from '.'
 
@@ -27,7 +28,7 @@ function renderGuard(respond: () => Response, redirects = true) {
   return { screen, fetch, login }
 }
 
-const signedIn = () => Response.json({ name: 'Ada Lovelace', email: 'ada@example.com' })
+const signedIn = () => Response.json(sessionBody)
 const signedOut = () => new Response(null, { status: 401 })
 
 test('RequireSession_SignedIn_ShowsThePage', async () => {

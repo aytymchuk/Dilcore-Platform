@@ -32,7 +32,7 @@ test('CreateServices_WithFeature_RegistersHandlersOverReplacedFetch', async () =
 
 test('CreateServices_FailedRequest_NotifiesThroughReplacedNotifier', async () => {
   // Arrange
-  const notifier = { error: vi.fn() }
+  const notifier = { error: vi.fn(), success: vi.fn() }
   const services = createServices({
     notifier,
     features: [
