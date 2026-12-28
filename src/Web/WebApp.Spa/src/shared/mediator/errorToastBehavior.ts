@@ -10,7 +10,7 @@ const silent: string[] = [ErrorCodes.cancelled, ErrorCodes.signingIn]
 const unknownOutcomeCodes: string[] = [ErrorCodes.timeout, ErrorCodes.network]
 // 502 too: the connection may have broken after the server had done the work.
 const unknownOutcomeStatuses = [408, 502, 504]
-const mayBeDone = 'Your change may still have been saved. Check before trying again.'
+export const mayBeDone = 'Your change may still have been saved. Check before trying again.'
 
 function commandMessage({ code, status, message }: AppError) {
   const isUnknown =

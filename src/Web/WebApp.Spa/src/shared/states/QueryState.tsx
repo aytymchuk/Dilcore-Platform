@@ -22,15 +22,19 @@ type Props<T> = {
   query: UseQueryResult<T> & { cancel?: () => void }
   children: (data: T) => ReactNode
   // What shows while the answer is on its way.
-  Loading?: ComponentType<{ onCancel?: () => void }>
+  loading?: (onCancel?: () => void) => ReactNode
   // What surrounds a message that takes the data's place.
   Frame?: ComponentType<{ children: ReactNode }>
+}
+
+function placeholders(onCancel?: () => void) {
+  return <LoadingState onCancel={onCancel} />
 }
 
 export function QueryState<T>({
   query,
   children,
-  Loading = LoadingState,
+  loading = placeholders,
   Frame = Fragment,
 }: Props<T>) {
   // Cancelling leaves a query with no data and nothing under way.
@@ -44,11 +48,11 @@ export function QueryState<T>({
   }
 
   if (query.isPending) {
-    return <Loading onCancel={query.cancel} />
+    return loading(query.cancel)
   }
 
   if (isSigningIn(query.error)) {
-    return <Loading />
+    return loading()
   }
 
   if (query.isError) {

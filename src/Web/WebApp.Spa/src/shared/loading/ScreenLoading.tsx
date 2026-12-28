@@ -5,7 +5,7 @@ import { LoaderContext, type ScreenRequest } from './loaderContext'
 function useAskForLoader() {
   const ask = useContext(LoaderContext)
 
-  if (!ask) {
+  if (ask === null) {
     throw new Error('ScreenLoading needs a LoaderProvider around it.')
   }
 

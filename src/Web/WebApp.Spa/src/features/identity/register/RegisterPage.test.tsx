@@ -139,15 +139,36 @@ test('RegisterPage_ConnectionLost_WarnsThatItMayHaveBeenSaved', async () => {
   expect(notifier.error).toHaveBeenCalledWith(expect.stringMatching(/may still have been saved/))
 })
 
-test('RegisterPage_WhileSending_CannotBeSentAgain', async () => {
+test('RegisterPage_WhileSending_LocksTheForm', async () => {
   // Arrange
-  const { screen, submit } = await renderPage(() => new Promise<Response>(() => {}))
+  const { screen, fetch, submit } = await renderPage(() => new Promise<Response>(() => {}))
 
   // Act
   await submit()
+  await screen.getByRole('button', { name: 'Registering…' }).click({ force: true })
 
   // Assert
-  await expect.element(screen.getByRole('button', { name: 'Registering…' })).toBeDisabled()
+  await expect.element(screen.getByLabelText('First name')).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Cancel' }).query()).toBeNull()
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+test('RegisterPage_CancelledAfterFourSeconds_UnlocksAndKeepsTheInput', async () => {
+  // Arrange
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  const { screen, notifier, submit } = await renderPage(() => new Promise<Response>(() => {}))
+  await submit()
+  await vi.advanceTimersByTimeAsync(4000)
+
+  // Act
+  await screen.getByRole('button', { name: 'Cancel' }).click()
+  await vi.advanceTimersByTimeAsync(0)
+
+  // Assert
+  await expect.element(screen.getByLabelText('First name')).toBeEnabled()
+  await expect.element(screen.getByLabelText('First name')).toHaveValue('Ada')
+  expect(notifier.error).toHaveBeenCalledWith(expect.stringMatching(/may still have been saved/))
+  vi.useRealTimers()
 })
 
 test('RegisterPage_CorrectedAfterApiError_RemovesOnlyThatMessage', async () => {

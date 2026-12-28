@@ -1,6 +1,6 @@
 import { Outlet } from 'react-router'
 
-import { ScreenLoading } from '@/shared/loading/ScreenLoading'
+import { renderScreenLoading } from '@/shared/loading/renderScreenLoading'
 import { QueryState } from '@/shared/states/QueryState'
 import { WholeScreen } from '@/shared/states/WholeScreen'
 
@@ -11,7 +11,7 @@ export function RequireSession() {
   const session = useSession()
 
   return (
-    <QueryState query={session} Loading={ScreenLoading} Frame={WholeScreen}>
+    <QueryState query={session} loading={renderScreenLoading} Frame={WholeScreen}>
       {() => <Outlet />}
     </QueryState>
   )

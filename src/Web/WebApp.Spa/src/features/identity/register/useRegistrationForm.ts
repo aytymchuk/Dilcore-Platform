@@ -1,8 +1,7 @@
 import type { FormEvent } from 'react'
 
-import { useRequestCommand } from '@/shared/data/useRequest'
-import { useServices } from '@/shared/di/ServicesProvider'
 import { useFormValues } from '@/shared/forms/useFormValues'
+import { useSendCommand } from '@/shared/forms/useSendCommand'
 
 import { registerUser } from './registerUser'
 import { type Registration, validateRegistration } from './registrationSchema'
@@ -10,20 +9,18 @@ import { type Registration, validateRegistration } from './registrationSchema'
 const successMessage = 'Registration successful. Welcome!'
 
 export function useRegistrationForm(defaults: Registration, onSettled: () => void) {
-  const { notifier } = useServices()
-  const command = useRequestCommand(registerUser)
+  // Settled, not only succeeded: a lost answer may still have registered the user.
+  const command = useSendCommand(registerUser, { successMessage, onSettled })
   const form = useFormValues(defaults, validateRegistration, command.error)
 
   function submit(event: FormEvent) {
     const registration = form.submit(event)
     if (registration) {
-      // Settled, not only succeeded: a lost answer may still have registered the user.
-      command.mutate(registration, {
-        onSuccess: () => notifier.success(successMessage),
-        onSettled,
-      })
+      command.send(registration)
     }
   }
 
-  return { ...form, submit, isSending: command.isPending }
+  const { isSending, canCancel, cancel } = command
+
+  return { ...form, submit, isSending, canCancel, cancel }
 }

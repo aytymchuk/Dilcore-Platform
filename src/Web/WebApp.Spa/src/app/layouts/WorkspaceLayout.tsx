@@ -2,7 +2,7 @@ import { Link, Outlet, useParams } from 'react-router'
 
 import { useKnownTenantName } from '@/features/tenancy/list'
 import { useCurrentTenant } from '@/features/tenancy/workspace'
-import { ScreenLoading } from '@/shared/loading/ScreenLoading'
+import { renderScreenLoading } from '@/shared/loading/renderScreenLoading'
 import { QueryState } from '@/shared/states/QueryState'
 
 import { WorkspaceSwitcher } from '../WorkspaceSwitcher'
@@ -15,10 +15,7 @@ function WorkspaceContent({ tenant }: { tenant: string }) {
 
   if (current.data === undefined) {
     return (
-      <QueryState
-        query={current}
-        Loading={({ onCancel }) => <ScreenLoading title={name} onCancel={onCancel} />}
-      >
+      <QueryState query={current} loading={(cancel) => renderScreenLoading(cancel, name)}>
         {() => null}
       </QueryState>
     )

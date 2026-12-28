@@ -1,6 +1,8 @@
 import { Plus } from 'lucide-react'
 
-import { Button } from '@/shared/ui/button'
+import { CancelButton } from '@/shared/forms/CancelButton'
+import { LoadingButton } from '@/shared/forms/LoadingButton'
+import { LockableForm } from '@/shared/forms/LockableForm'
 import {
   Dialog,
   DialogClose,
@@ -15,6 +17,22 @@ import {
 import { CreateTenantFields } from './CreateTenantFields'
 import { useCreateTenantForm } from './useCreateTenantForm'
 
+function CreateTenantActions({ isSending, canCancel }: { isSending: boolean; canCancel: boolean }) {
+  // Cancel is locked with the form, until the server has taken too long.
+  const isCancelLocked = isSending && !canCancel
+
+  return (
+    <DialogFooter>
+      <DialogClose asChild>
+        <CancelButton disabled={isCancelLocked} />
+      </DialogClose>
+      <LoadingButton type="submit" isLoading={isSending} loadingLabel="Creating…">
+        Create
+      </LoadingButton>
+    </DialogFooter>
+  )
+}
+
 // A card that opens the form. It fills the space it is given.
 export function CreateTenant({ onSettled }: { onSettled: () => void }) {
   const form = useCreateTenantForm(onSettled)
@@ -25,26 +43,21 @@ export function CreateTenant({ onSettled }: { onSettled: () => void }) {
         <Plus />
         Create workspace
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent isLocked={form.isSending}>
         <DialogHeader>
           <DialogTitle>Create workspace</DialogTitle>
           <DialogDescription>
             The system name is made from the name and has to be unique.
           </DialogDescription>
         </DialogHeader>
-        <form noValidate onSubmit={form.submit} className="grid gap-4">
+        <LockableForm
+          className="grid gap-4"
+          onSubmit={form.submit}
+          isLocked={form.isSending}
+          actions={<CreateTenantActions isSending={form.isSending} canCancel={form.canCancel} />}
+        >
           <CreateTenantFields values={form.values} errors={form.errors} change={form.change} />
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="outline">
-                Cancel
-              </Button>
-            </DialogClose>
-            <Button type="submit" disabled={form.isSending}>
-              {form.isSending ? 'Creating…' : 'Create'}
-            </Button>
-          </DialogFooter>
-        </form>
+        </LockableForm>
       </DialogContent>
     </Dialog>
   )

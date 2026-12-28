@@ -86,36 +86,67 @@ test('CreateTenant_NameTaken_ShowsAToastAndKeepsTheInput', async () => {
   await expect.element(form.name).toHaveValue('Acme')
 })
 
-test('CreateTenant_WhileSending_CannotBeSentAgain', async () => {
-  // Arrange
-  const form = await openForm(() => new Promise<Response>(() => {}))
-  await form.name.fill('Acme')
-  await form.submit()
-  await expect.element(form.screen.getByRole('button', { name: 'Creating…' })).toBeDisabled()
+const never = () => new Promise<Response>(() => {})
 
-  // Act
-  await form.name.click()
-  await userEvent.keyboard('{Enter}')
-
-  // Assert
-  expect(form.fetch).toHaveBeenCalledTimes(1)
-})
-
-test('CreateTenant_ClosedWhileSending_CancelsAndOpensEmptyAgain', async () => {
-  // Arrange
-  const form = await openForm(() => new Promise<Response>(() => {}))
+async function sendSlowly() {
+  const form = await openForm(never)
   await form.name.fill('Acme')
   await form.submit()
   await expect.poll(() => form.fetch.mock.calls.length).toBe(1)
+
+  return form
+}
+
+test('CreateTenant_WhileSending_LocksTheWholeForm', async () => {
+  // Arrange
+  const form = await sendSlowly()
+
+  // Act
+  await userEvent.keyboard('{Enter}')
+  await userEvent.keyboard('{Escape}')
+  await userEvent.click(document.body, { position: { x: 5, y: 5 }, force: true })
+
+  // Assert
+  await expect.element(form.screen.getByRole('dialog')).toBeVisible()
+  await expect.element(form.name).toBeDisabled()
+  await expect.element(form.description).toBeDisabled()
+  await expect.element(form.screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  await expect.element(form.screen.getByRole('button', { name: 'Close' })).toBeDisabled()
+  await expect
+    .element(form.screen.getByRole('button', { name: 'Creating…' }))
+    .toHaveAttribute('aria-disabled', 'true')
+  expect(form.fetch).toHaveBeenCalledTimes(1)
+})
+
+test('CreateTenant_CancelledAfterFourSeconds_ClosesAndWarnsItMayHaveBeenSaved', async () => {
+  // Arrange
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  const form = await sendSlowly()
+  await vi.advanceTimersByTimeAsync(4000)
+
+  // Act
+  await form.screen.getByRole('button', { name: 'Cancel' }).click()
+  await vi.advanceTimersByTimeAsync(500)
+  vi.useRealTimers()
+  await form.open()
+
+  // Assert
+  expect(form.fetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
+  expect(form.notifier.error).toHaveBeenCalledWith(expect.stringMatching(/may still have been/))
+  await expect.element(form.name).toHaveValue('')
+  await expect.element(form.name).toBeEnabled()
+})
+
+test('CreateTenant_ClosedWithoutSending_OpensEmptyAndSaysNothing', async () => {
+  // Arrange
+  const form = await openForm(created)
+  await form.name.fill('Acme')
 
   // Act
   await form.screen.getByRole('button', { name: 'Cancel' }).click()
   await form.open()
 
   // Assert
-  expect(form.fetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
   await expect.element(form.name).toHaveValue('')
-  await expect
-    .element(form.screen.getByRole('button', { name: 'Create', exact: true }))
-    .toBeEnabled()
+  expect(form.notifier.error).not.toHaveBeenCalled()
 })

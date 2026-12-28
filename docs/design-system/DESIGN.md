@@ -181,6 +181,19 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 | Done | Saved | Undo |
 | Failed | Not saved | Try again, Discard |
 
+## Loading and saving
+
+| Waiting for | Show |
+|---|---|
+| The app or a workspace, before any page can be shown | Full-screen loader: the product or workspace name above a thin moving line |
+| Content inside a page | Gray placeholders where the content will be. The menu and top bar stay |
+| A change the person asked for | A spinning circle beside the button's text |
+
+- The full-screen loader appears only after 200ms and then stays at least 400ms. After 4 seconds it says that the server is waking up and offers Cancel.
+- While a change is being saved, the whole form or popup is locked, and the button keeps its width. After 4 seconds Cancel becomes available again, and says the change may still have been saved.
+- On success a toast confirms it and the form closes; a form that is a page of its own stays. On failure a toast says why and everything typed stays. An error about one field is shown next to it instead.
+- With reduced motion nothing moves, and the words still say what is happening.
+
 ## Content
 
 - Short sentences. "You" is the person, "I" is the assistant.

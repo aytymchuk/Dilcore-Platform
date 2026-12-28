@@ -8,7 +8,7 @@ export type LoaderTimes = { since?: number; shownAt?: number }
 // index.html has a copy of the loader for the time before the code arrives. It has been waiting
 // since the page was opened, `elapsed` milliseconds ago, so the delay is not started again.
 export function bootLoaderTimes(page: Document, elapsed = performance.now()): LoaderTimes {
-  if (!page.getElementById(bootLoaderId)) {
+  if (page.getElementById(bootLoaderId) === null) {
     return {}
   }
 
