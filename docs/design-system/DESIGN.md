@@ -171,7 +171,7 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 | Empty state | One illustration, one sentence, one button. |
 | Error state | A title, what went wrong and "Try again", where the data would be. For a load that failed and may work next time. |
 | Access denied state | "Access denied" and "You do not have permission for this. Ask a workspace owner.", announced as an alert. No button and no illustration. It takes the place of what was refused: the content area for a page, only the component otherwise. |
-| Toast | For the result of saving or an action. The form or popup stays as it was, with everything typed. |
+| Toast | For the result of saving or an action. For a refused save or action, the form or popup stays as it was, with everything typed. |
 
 ### Proposal states
 

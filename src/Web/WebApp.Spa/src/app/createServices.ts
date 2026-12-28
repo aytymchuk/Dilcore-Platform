@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
 
-import { getPermissions } from '@/features/identity/permissions'
+import { getPermissions, reloadPermissions } from '@/features/identity/permissions'
 import { createLoginRedirect } from '@/shared/auth/loginRedirect'
 import { createQueryClient } from '@/shared/data/queryClient'
 import type { RegisterFeature, Services } from '@/shared/di/services'
@@ -34,9 +34,7 @@ function browserLogin() {
 }
 
 function permissionsReload(queryClient: QueryClient, getTenant: Services['getTenant']) {
-  // The query key starts with the request's name and the workspace.
-  const reload = (tenant: string) =>
-    void queryClient.invalidateQueries({ queryKey: [getPermissions.name, tenant] })
+  const reload = (tenant: string) => reloadPermissions(queryClient, tenant)
 
   return forbiddenBehavior({ permissions: getPermissions, getTenant, reload })
 }

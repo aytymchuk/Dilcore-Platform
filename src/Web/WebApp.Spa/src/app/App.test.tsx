@@ -61,6 +61,23 @@ test('App_AtUnknownWorkspace_SaysSoOnceAndKeepsTheSwitcher', async () => {
   await expect.poll(() => router.state.location.pathname).toBe('/workspaces/beta')
 })
 
+test('App_AtRefusedWorkspace_MarksItsPermissionsForReload', async () => {
+  // Arrange
+  const fetch: typeof globalThis.fetch = async (input, init) =>
+    String(input) === '/api/tenants/current'
+      ? Response.json({ errorCode: 'FORBIDDEN' }, { status: 403 })
+      : signedInFetch(input, init)
+  const services = createServices({ fetch, getPath: () => '/workspaces/acme' })
+  const permissions = ['identity/getPermissions', 'acme', 'acme']
+  services.queryClient.setQueryData(permissions, ['workspace.admin.access'])
+
+  // Act
+  await renderApp('/workspaces/acme', routes, services).rendered
+
+  // Assert
+  await expect.poll(() => services.queryClient.getQueryState(permissions)?.isInvalidated).toBe(true)
+})
+
 // A refusal that says nothing about the workspace, so the page shows it.
 const refusingFetch: typeof fetch = async (input, init) =>
   String(input) === '/api/tenants/current'

@@ -1,5 +1,6 @@
 import { Link, Outlet, useParams } from 'react-router'
 
+import { useReloadPermissions } from '@/features/identity/permissions'
 import { AvailableWorkspace } from '@/features/tenancy/workspace'
 
 import { WorkspaceSwitcher } from '../WorkspaceSwitcher'
@@ -8,6 +9,7 @@ import { AppShell } from './AppShell'
 export function WorkspaceLayout() {
   // The route has the parameter, so it is always there.
   const { tenant = '' } = useParams()
+  const reloadPermissions = useReloadPermissions()
 
   return (
     <AppShell
@@ -21,7 +23,7 @@ export function WorkspaceLayout() {
         </nav>
       }
     >
-      <AvailableWorkspace tenant={tenant}>
+      <AvailableWorkspace tenant={tenant} onUnavailable={reloadPermissions}>
         <Outlet />
       </AvailableWorkspace>
     </AppShell>
