@@ -27,7 +27,7 @@ Follow these before anything else in this file. If a request conflicts with a MU
 
 11. Design for a person who does not know what a database is.
 12. MUST NOT show diagrams, graphs of relationships, code, identifiers or schema names.
-13. At most two panels side by side. Avoid two columns inside a panel.
+13. At most two panels side by side: the work and the assistant. The main menu is not a panel, and it narrows while the assistant is open. Avoid two columns inside a panel.
 14. One level of boxes. A card never holds a card.
 15. One filled button per view: the next thing the person should do.
 16. Design the phone layout for every screen, not only the desktop one.
@@ -49,7 +49,7 @@ The palette comes from `FutureSlateTheme.cs` and the React app. Tokens marked "P
 |---|---|---|---|
 | `--background` | `#ffffff` | `#09090b` | Page and input background. |
 | `--foreground` | `#0f172a` | `#fafafa` | Main text on background, card, accent and primary-soft. |
-| `--card` | `#f9fafb` | `#18181b` | Top bar, assistant panel and other raised surfaces. |
+| `--card` | `#f9fafb` | `#18181b` | Main menu, top bar, assistant panel and other raised surfaces. |
 | `--popover` | `#f9fafb` | `#18181b` | Menus and toasts. |
 | `--muted-foreground` | `#64748b` | `#a1a1aa` | Secondary text on background and card. Too light for primary-soft in the light theme. |
 | `--border` | `#e4e4e7` | `#27272a` | Divider lines and panel edges. Also the source input border, which is below 3:1, so every input needs a visible label. |
@@ -109,6 +109,8 @@ Base unit 4px.
 | `--control-height` | 36px | Buttons and inputs. |
 | `--control-height-touch` | 44px | Buttons and inputs below 768px. |
 | `--assistant-width` | 360px | The assistant panel. |
+| `--menu-width` | 224px | The main menu. |
+| `--menu-width-narrow` | 88px | The main menu while the assistant is open. |
 | `--page-max-width` | 1280px | Widest page. |
 
 No pill shapes. Circles are only for status dots and illustration backgrounds.
@@ -118,20 +120,21 @@ No pill shapes. Circles are only for status dots and illustration backgrounds.
 | Level | Token | Use |
 |---|---|---|
 | 0 | `background` | Page, work area, inputs, cards |
-| 1 | `card` | Top bar, assistant panel, card header strip, table header |
+| 1 | `card` | Main menu, top bar, assistant panel, card header strip, table header |
 | 2 | `primary-soft` | Whatever is waiting for the person |
 
 Separate things with 1px `border` lines. No drop shadows. In the dark theme, cards and panels add `edge-highlight`. The only dimming is the backdrop behind the phone sheet.
 
 ## Layout
 
-- Top bar for navigation, so it never becomes a third column.
-- Below it: the work (flexible) and the assistant (`assistant-width`).
+- Top bar: the workspace name, the switch between App and Admin, the assistant switch and the account button. No page navigation.
+- Below it, from the left: the main menu (`menu-width`), the work (flexible) and, when open, the assistant (`assistant-width`).
+- While the assistant is open, the menu narrows to `menu-width-narrow`, so the work keeps its space.
 - Page width at most `page-max-width`.
 
 ### Below 768px
 
-- One column. Navigation moves to a bottom bar.
+- One column. The main menu becomes a bottom bar, with items that do not fit under "More".
 - The assistant opens as a bottom sheet from an always visible "Ask assistant" bar. With a proposal pending it reads "1 change waiting for you".
 - Tables become rows: the name, then up to two details.
 - Controls are `control-height-touch` high and inputs use `input-mobile`.
@@ -156,7 +159,7 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 | Segmented control | Switches a view or filter between two to four short choices. A `card` track with `radius-md`; the current choice has `background` fill, `border` and `primary-text`. One is always selected, so never use it to answer an assistant question. |
 | Action bar | Fixed at the bottom of the assistant panel, above the input, while a proposal waits: a one-line summary of the change, then confirm, Edit and Discard. Gone when nothing waits. |
 | Tag | 12px, weight 500, `radius-sm`, 4px by 8px padding, 1px border. One word or two. Never a button. |
-| Navigation | Items with `radius-sm`; the current one has `background` fill, `border` and `primary-text`. |
+| Navigation | A vertical menu on `card`, on the left. Items have an icon, a word and `radius-sm`; the current one has `background` fill, `border` and `primary-text`. Groups have a `small` heading. A long menu scrolls on its own. Narrow, each icon sits above its word in `caption`, and items that do not fit are under "More". |
 | Assistant panel | On `card`: header, conversation, one input. Sending a message never changes data. |
 | Question card | A card with `primary` border: status, question, choice buttons, "Something else" input, Cancel. |
 | Proposal card | A card with `primary` border: status, summary and preview on `primary-soft`. Its actions sit in the action bar. |
@@ -206,7 +209,7 @@ Use these as starting prompts.
 
 1. **Data setup screen:** "A record type called Customer as a list of field rows, with an 'Add field' outlined button and the assistant panel at the right. The assistant shows a question card with no choice selected."
 2. **Data screen:** "A customer table with search. The assistant shows a proposal to update two customers, both rows highlighted on primary-soft, and an 'Update 2 customers' button."
-3. **Phone:** "The same screen at 390px: rows instead of a table, the assistant as a bottom sheet, and a bottom navigation bar."
+3. **Phone:** "The same screen at 390px: rows instead of a table, the assistant as a bottom sheet, and the main menu as a bottom bar."
 
 Before delivering, check:
 
@@ -258,6 +261,8 @@ Before delivering, check:
   --control-height: 36px;
   --control-height-touch: 44px;
   --assistant-width: 360px;
+  --menu-width: 224px;
+  --menu-width-narrow: 88px;
   --page-max-width: 1280px;
   --edge-highlight: none;
   --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;

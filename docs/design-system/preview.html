@@ -29,11 +29,12 @@ label{display:grid;gap:var(--space-1);font-weight:500}
 .frame{container-type:inline-size;border:1px solid var(--border);border-radius:var(--radius-md);overflow:hidden;width:100%;margin:0 auto}
 .frame.phone{max-width:390px}
 .app{height:680px;display:flex;flex-direction:column;position:relative;background:var(--background)}
-.top{display:flex;gap:var(--space-4);align-items:center;padding:var(--space-2) var(--space-4);border-bottom:1px solid var(--border);background:var(--card)}
-.top span{color:var(--muted-foreground);white-space:nowrap}
-.top span{padding:var(--space-1) var(--space-2);border:1px solid transparent;border-radius:var(--radius-sm)}
-.top span.on{background:var(--background);border-color:var(--border);color:var(--primary-text);font-weight:600}
-.cols{flex:1;display:grid;grid-template-columns:minmax(0,1fr) var(--assistant-width);min-height:0}
+.top{display:flex;gap:var(--space-4);align-items:center;justify-content:space-between;padding:var(--space-2) var(--space-4);border-bottom:1px solid var(--border);background:var(--card)}
+.menu{display:flex;flex-direction:column;gap:var(--space-1);padding:var(--space-2);overflow:auto;background:var(--card);border-right:1px solid var(--border)}
+.menu span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-1);min-height:56px;border:1px solid transparent;border-radius:var(--radius-sm);font-size:var(--text-caption);font-weight:500;letter-spacing:.025em;white-space:nowrap}
+.menu span[aria-current]{background:var(--background);border-color:var(--border);color:var(--primary-text)}
+.menu svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cols{flex:1;display:grid;grid-template-columns:var(--menu-width-narrow) minmax(0,1fr) var(--assistant-width);min-height:0}
 .work{padding:var(--space-4);overflow:auto;display:grid;gap:var(--space-3);align-content:start}
 .side{border-left:1px solid var(--border);background:var(--card);display:flex;flex-direction:column;min-height:0}
 .side header{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
@@ -70,7 +71,7 @@ tr[aria-selected=true] td:first-child{box-shadow:inset 2px 0 0 var(--primary)}
   .btn,input[type=text],select{height:var(--control-height-touch)}
   input[type=text],select{font-size:var(--text-input-mobile)}
   .cols{grid-template-columns:minmax(0,1fr)}
-  .top .nav{display:none}
+  .menu,.toggle{display:none}
   .side{display:none;position:absolute;inset:auto 0 0 0;max-height:85%;border:0;border-top:1px solid var(--border);border-radius:var(--radius-lg) var(--radius-lg) 0 0;box-shadow:0 0 0 100vmax #0006;z-index:2}
   .side.open{display:flex}
   .bar{display:block;padding:var(--space-2) var(--space-3);border-top:1px solid var(--border)}
@@ -83,7 +84,13 @@ tr[aria-selected=true] td:first-child{box-shadow:inset 2px 0 0 var(--primary)}
   td{border:0;padding:0 var(--space-2)}
   td:first-child{grid-column:1/-1;font-weight:600}
 }
-@container (min-width:768px){ .close{display:none} }
+@container (min-width:768px){
+  .close{display:none}
+  .solo .side{display:none}
+  .solo .cols{grid-template-columns:var(--menu-width) minmax(0,1fr)}
+  .solo .menu span{flex-direction:row;justify-content:start;gap:var(--space-3);min-height:var(--control-height);padding:0 var(--space-3);font-size:var(--text-body)}
+  .solo .menu svg{width:16px;height:16px}
+}
 .parts{display:grid;gap:var(--space-5);grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));align-items:start}
 .parts section{display:grid;gap:var(--space-3)}
 .swatch{width:88px;font-size:var(--text-caption)} .swatch i{display:block;height:40px;border-radius:var(--radius-sm);border:1px solid var(--border)}
@@ -106,8 +113,9 @@ tr[aria-selected=true] td:first-child{box-shadow:inset 2px 0 0 var(--primary)}
 
   <div class="frame" id="setup">
     <div class="app">
-      <div class="top"><b>Acme Studio</b><div class="row nav"><span>Home</span><span class="on">Data setup</span><span>Data</span></div></div>
+      <div class="top"><b>Acme Studio</b><button class="btn out toggle" aria-pressed="true">Ask assistant</button></div>
       <div class="cols">
+        <nav class="menu" aria-label="Main"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>Home</span><span aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3" /> <path d="M3 5V19A9 3 0 0 0 21 19V5" /> <path d="M3 12A9 3 0 0 0 21 12" /></svg>Data setup</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18" /></svg>Data</span></nav>
         <main class="work">
           <div class="row between"><div><h2>Customer</h2><p class="muted">What you save about each customer</p></div><button class="btn out" id="addBtn">Add field</button></div>
           <form class="card" id="manual" hidden>
@@ -147,8 +155,9 @@ tr[aria-selected=true] td:first-child{box-shadow:inset 2px 0 0 var(--primary)}
 
   <div class="frame" id="data" hidden>
     <div class="app">
-      <div class="top"><b>Acme Studio</b><div class="row nav"><span>Home</span><span>Data setup</span><span class="on">Data</span></div></div>
+      <div class="top"><b>Acme Studio</b><button class="btn out toggle" aria-pressed="true">Ask assistant</button></div>
       <div class="cols">
+        <nav class="menu" aria-label="Main"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>Home</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3" /> <path d="M3 5V19A9 3 0 0 0 21 19V5" /> <path d="M3 12A9 3 0 0 0 21 12" /></svg>Data setup</span><span aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18" /></svg>Data</span></nav>
         <main class="work">
           <div class="row between"><h2>Customers</h2><button class="btn out">New customer</button></div>
           <label>Search customers<input type="text"></label>
@@ -204,6 +213,7 @@ all('#tabs button').forEach(b=>b.onclick=()=>all('#tabs button').forEach(o=>{pre
 $('dark').onclick=()=>press($('dark'),document.documentElement.classList.toggle('dark'));
 $('phone').onclick=()=>{let on;all('.frame').forEach(f=>on=f.classList.toggle('phone'));press($('phone'),on)};
 all('.open').forEach(b=>b.onclick=()=>b.closest('.app').querySelector('.side').classList.add('open'));
+all('.toggle').forEach(b=>b.onclick=()=>press(b,!b.closest('.app').classList.toggle('solo')));
 all('.close').forEach(b=>b.onclick=()=>b.closest('.side').classList.remove('open'));
 const done=(card,text,undo,back=undo)=>{
   const app=card.closest('.app'), old=[...card.children];

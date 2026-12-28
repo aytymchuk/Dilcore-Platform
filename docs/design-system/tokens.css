@@ -44,6 +44,8 @@
   --control-height: 36px;
   --control-height-touch: 44px;
   --assistant-width: 360px;
+  --menu-width: 224px;
+  --menu-width-narrow: 88px;
   --page-max-width: 1280px;
   color-scheme: light;
 }
