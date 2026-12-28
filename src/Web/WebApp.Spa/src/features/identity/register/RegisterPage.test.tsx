@@ -149,3 +149,34 @@ test('RegisterPage_WhileSending_CannotBeSentAgain', async () => {
   // Assert
   await expect.element(screen.getByRole('button', { name: 'Registering…' })).toBeDisabled()
 })
+
+test('RegisterPage_CorrectedAfterApiError_RemovesOnlyThatMessage', async () => {
+  // Arrange
+  const errors = { email: ['Email is taken.'], lastName: ['Too odd.'] }
+  const { screen, submit } = await renderPage(problem(400, { errors }))
+  await submit()
+  await expect.element(screen.getByText('Email is taken.')).toBeVisible()
+
+  // Act
+  await screen.getByLabelText('Email').fill('grace@example.com')
+
+  // Assert
+  await expect.element(screen.getByText('Email is taken.')).not.toBeInTheDocument()
+  await expect.element(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'false')
+  await expect.element(screen.getByText('Too odd.')).toBeVisible()
+})
+
+test('RegisterPage_SentAgainAfterAnEdit_ShowsTheApiErrorAgain', async () => {
+  // Arrange
+  const errors = { email: ['Email is taken.'] }
+  const { screen, submit } = await renderPage(problem(400, { errors }))
+  await submit()
+  await screen.getByLabelText('Email').fill('grace@example.com')
+  await expect.element(screen.getByText('Email is taken.')).not.toBeInTheDocument()
+
+  // Act
+  await submit()
+
+  // Assert
+  await expect.element(screen.getByText('Email is taken.')).toBeVisible()
+})

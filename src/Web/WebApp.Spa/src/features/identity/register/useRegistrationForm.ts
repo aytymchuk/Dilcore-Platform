@@ -9,10 +9,14 @@ import { type FieldErrors, type Registration, validateRegistration } from './reg
 
 const successMessage = 'Registration successful. Welcome!'
 
-function apiErrors(error: Error | null): FieldErrors {
+// The API's message for a field is out of date once the field is edited.
+function apiErrors(error: Error | null, edited: string[]): FieldErrors {
   const errors = error instanceof RequestError ? error.errors : []
+  const fieldErrors: FieldErrors = Object.assign({}, ...errors.map((e) => e.fieldErrors))
 
-  return Object.assign({}, ...errors.map((e) => e.fieldErrors))
+  return Object.fromEntries(
+    Object.entries(fieldErrors).filter(([field]) => !edited.includes(field)),
+  )
 }
 
 export function useRegistrationForm(defaults: Registration, onSettled: () => void) {
@@ -20,6 +24,7 @@ export function useRegistrationForm(defaults: Registration, onSettled: () => voi
   const command = useRequestCommand(registerUser)
   const [values, setValues] = useState(defaults)
   const [isSubmitted, setSubmitted] = useState(false)
+  const [edited, setEdited] = useState<string[]>([])
   const checked = validateRegistration(values)
   const isValid = Object.keys(checked.errors).length === 0
   const showsOwnErrors = isSubmitted && !isValid
@@ -27,6 +32,7 @@ export function useRegistrationForm(defaults: Registration, onSettled: () => voi
   function submit(event: FormEvent) {
     event.preventDefault()
     setSubmitted(true)
+    setEdited([])
     if (isValid) {
       // Settled, not only succeeded: a lost answer may still have registered the user.
       command.mutate(checked.value, {
@@ -36,12 +42,16 @@ export function useRegistrationForm(defaults: Registration, onSettled: () => voi
     }
   }
 
+  function change(field: keyof Registration, value: string) {
+    setValues((current) => ({ ...current, [field]: value }))
+    setEdited((current) => [...current, field])
+  }
+
   return {
     values,
-    change: (field: keyof Registration, value: string) =>
-      setValues((current) => ({ ...current, [field]: value })),
+    change,
     submit,
-    errors: showsOwnErrors ? checked.errors : apiErrors(command.error),
+    errors: showsOwnErrors ? checked.errors : apiErrors(command.error, edited),
     isSending: command.isPending,
   }
 }

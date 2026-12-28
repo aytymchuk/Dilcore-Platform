@@ -1,4 +1,6 @@
 using System.Net;
+using System.Text.Json;
+using Dilcore.Results.Abstractions;
 using Dilcore.Identity.Contracts.Profile;
 using Dilcore.Identity.Contracts.Register;
 using Dilcore.WebApi.Client.Clients;
@@ -180,6 +182,9 @@ public class UserEndpointTests : BaseIntegrationTest
         // Act & Assert
         var exception = await Should.ThrowAsync<ApiException>(GetMissingCurrentUserAsync);
         exception.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        // The React app sends a user to registration only for this code.
+        var problem = JsonElement.Parse(exception.Content!);
+        problem.GetProperty("errorCode").GetString().ShouldBe(ProblemDetailsConstants.NotFound);
 
         Task<UserDto> GetMissingCurrentUserAsync() => _identityClient.Client.GetCurrentUserAsync();
     }

@@ -19,3 +19,12 @@ test('UserMenu_Opened_ShowsNameEmailAndSignOut', async () => {
     .element(screen.getByRole('menuitem', { name: 'Sign out' }))
     .toHaveAttribute('href', '/bff/logout')
 })
+
+test('UserMenu_NameWithLeadingSpace_StillShowsTheInitial', async () => {
+  // Act
+  const screen = await render(<UserMenu name=" ada Lovelace" email="ada@example.com" />)
+
+  // Assert
+  await expect.element(screen.getByRole('button', { name: 'User menu' })).toHaveTextContent('A')
+  expect(screen.getByRole('button', { name: 'User menu' }).element().textContent).toBe('A')
+})

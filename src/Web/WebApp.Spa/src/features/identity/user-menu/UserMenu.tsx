@@ -15,7 +15,7 @@ export function UserMenu({ name, email }: { name: string; email: string }) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button size="icon" className="rounded-full" aria-label="User menu">
-          {name.charAt(0).toUpperCase()}
+          {name.trim().charAt(0).toUpperCase()}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-w-72">

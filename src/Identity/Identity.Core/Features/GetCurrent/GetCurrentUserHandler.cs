@@ -31,7 +31,7 @@ public sealed class GetCurrentUserHandler : IQueryHandler<GetCurrentUserQuery, U
 
         if (result is null)
         {
-            return Result.Fail<UserResponse?>(new NotFoundError("User", userContext.Id!));
+            return Result.Fail<UserResponse?>(new NotFoundError("User is not registered."));
         }
 
         return Result.Ok<UserResponse?>(result);
