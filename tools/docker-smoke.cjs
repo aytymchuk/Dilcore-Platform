@@ -101,7 +101,7 @@ async function checkBrowser() {
       await page.locator('h1').waitFor()
       assert.deepEqual(problems, [])
     } catch (error) {
-      await report(page, events)
+      await report(page, events).catch((reason) => console.error(reason))
       throw error
     }
   } finally {
