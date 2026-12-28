@@ -2,7 +2,6 @@ using Dilcore.WebApp.Bff.Constants;
 using Dilcore.WebApp.Bff.Proxy;
 using Microsoft.Extensions.Http.Resilience;
 using Polly;
-using Polly.Retry;
 
 namespace Dilcore.WebApp.Bff.Extensions;
 
@@ -17,9 +16,21 @@ internal static class ResilienceExtensions
         client.AddResilienceHandler(ProxyConstants.RetryPipelineName, Configure);
     }
 
-    private static void Configure(ResiliencePipelineBuilder<HttpResponseMessage> pipeline)
+    private static void Configure(
+        ResiliencePipelineBuilder<HttpResponseMessage> pipeline,
+        ResilienceHandlerContext context)
     {
-        var options = new HttpRetryStrategyOptions
+        var loggers = context.ServiceProvider.GetRequiredService<ILoggerFactory>();
+        var log = new RetryLog(loggers.CreateLogger(typeof(ResilienceExtensions)));
+
+        pipeline.AddRetry(Options(log));
+    }
+
+    private static HttpRetryStrategyOptions Options(RetryLog log)
+    {
+        var handling = new RetryHandling(log);
+
+        return new HttpRetryStrategyOptions
         {
             MaxRetryAttempts = ProxyConstants.RetryAttempts,
             Delay = ProxyConstants.RetryDelay,
@@ -27,17 +38,8 @@ internal static class ResilienceExtensions
             UseJitter = true,
             // An API asking for a long pause would hold the browser's request open.
             ShouldRetryAfterHeader = false,
-            ShouldHandle = ShouldRetryAsync
+            ShouldHandle = handling.ShouldRetryAsync,
+            OnRetry = log.AttemptFailedAsync
         };
-
-        pipeline.AddRetry(options);
-    }
-
-    private static ValueTask<bool> ShouldRetryAsync(RetryPredicateArguments<HttpResponseMessage> attempt)
-    {
-        var request = attempt.Context.GetRequestMessage();
-        var canRepeat = request is not null && TransientFailures.CanRepeat(request);
-
-        return ValueTask.FromResult(canRepeat && TransientFailures.IsPassing(attempt.Outcome));
     }
 }

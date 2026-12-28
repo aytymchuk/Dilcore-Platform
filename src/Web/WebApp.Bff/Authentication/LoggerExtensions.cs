@@ -19,4 +19,29 @@ internal static partial class LoggerExtensions
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The API did not answer the wake-up request.")]
     public static partial void LogApiWarmUpError(this ILogger logger, Exception exception);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Attempt {Attempt} of {Attempts} of {Method} {Url} failed with {Failure}. " +
+            "Trying again in {DelayMs} ms.")]
+    public static partial void LogApiAttemptFailed(
+        this ILogger logger,
+        Exception? exception,
+        int attempt,
+        int attempts,
+        HttpMethod? method,
+        string? url,
+        string failure,
+        int delayMs);
+
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Gave up on {Method} {Url} after {Attempts} attempts, the last failed with {Failure}.")]
+    public static partial void LogApiRetriesExhausted(
+        this ILogger logger,
+        Exception? exception,
+        HttpMethod? method,
+        string? url,
+        int attempts,
+        string failure);
 }
