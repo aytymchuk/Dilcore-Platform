@@ -161,8 +161,8 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 | Action bar | Fixed at the bottom of the assistant panel, above the input, while a proposal waits: a one-line summary of the change, then confirm, Edit and Discard. Gone when nothing waits. |
 | Tag | 12px, weight 500, `radius-sm`, 4px by 8px padding, 1px border. One word or two. Never a button. |
 | Navigation | A vertical menu on `card`, on the left. Items have an icon, a word and `radius-sm`; the current one has `background` fill, `border` and `primary-text`. Groups have a `small` heading. A long menu scrolls on its own. |
-| Nested navigation | An item can hold other items, up to three levels. A chevron shows this, and pressing the item only opens or closes it. Nested items are indented and need no icon. The branch with the current page starts open. |
-| Collapsed navigation | Icons only, with a tooltip for each. A line replaces each group heading. An item that holds others opens them in a flyout headed by its name, and is marked as current when the current page is inside it. |
+| Nested navigation | An item can hold other items, up to three levels, and can be a page itself. Pressing its name opens its page and its branch; a separate chevron button only opens or closes the branch. If it has no page, the whole row opens and closes it. Nested items are indented and need no icon. The branch with the current page starts open. |
+| Collapsed navigation | Icons only, with a tooltip for each. A line replaces each group heading. An item that holds others opens a flyout: its own page first, or its name as a heading if it has no page, then its items. It is marked as current when the current page is inside it. |
 | Tooltip | `popover` fill, `border`, `foreground` text in `small`, `radius-md`. Shows the name on hover and on keyboard focus, and Escape hides it. Only for naming an icon: never put instructions or anything else a person needs in it. |
 | Assistant panel | On `card`: header, conversation, one input. Sending a message never changes data. |
 | Question card | A card with `primary` border: status, question, choice buttons, "Something else" input, Cancel. |
