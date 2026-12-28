@@ -41,4 +41,30 @@ public class LogoutTests : SignInTestBase
         // Assert
         response.Headers.Location!.ToString().ShouldBe("/");
     }
+
+    [TestCase("/signout-callback-oidc")]
+    [TestCase("/signout-callback-oidc?state=unreadable")]
+    public async Task SignOutCallback_WithoutReadableState_ReturnsToTheApp(string path)
+    {
+        // Act
+        using var response = await Host.SendAsync(path, "cross-site");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        response.Headers.Location!.ToString().ShouldBe("/");
+    }
+
+    [Test]
+    public async Task Logout_WithoutSession_StillSendsClerkTheClient()
+    {
+        // Act
+        using var response = await Host.SendAsync("/bff/logout");
+
+        // Assert
+        var location = response.Headers.Location!;
+        location.GetLeftPart(UriPartial.Path).ShouldBe(FakeClerk.EndSessionEndpoint);
+        var query = QueryHelpers.ParseQuery(location.Query);
+        query["client_id"].ToString().ShouldBe(ClerkTestSettings.ClientId);
+        query.ShouldNotContainKey("id_token_hint");
+    }
 }

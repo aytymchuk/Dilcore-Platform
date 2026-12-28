@@ -36,6 +36,7 @@ internal static class ClerkOpenIdConnectSetup
     {
         events.OnRemoteFailure = ShowFailurePageAsync;
         events.OnRedirectToIdentityProviderForSignOut = SendClientIdAsync;
+        events.OnSignedOutCallbackRedirect = ReturnToAppAsync;
     }
 
     // Covers a cancelled sign-in as well as a failed one.
@@ -51,6 +52,15 @@ internal static class ClerkOpenIdConnectSetup
     private static Task SendClientIdAsync(RedirectContext context)
     {
         context.ProtocolMessage.ClientId = context.Options.ClientId;
+        return Task.CompletedTask;
+    }
+
+    // The handler's own return address is in the state, and without it the answer is an empty 200.
+    private static Task ReturnToAppAsync(RemoteSignOutContext context)
+    {
+        context.Response.Redirect(RouteConstants.Home);
+        context.HandleResponse();
+
         return Task.CompletedTask;
     }
 }
