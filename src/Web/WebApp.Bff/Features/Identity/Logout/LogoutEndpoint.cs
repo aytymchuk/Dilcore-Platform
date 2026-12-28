@@ -13,7 +13,7 @@ internal static class LogoutEndpoint
         if (settings.LacksClient)
         {
             await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-            return Results.Redirect(RouteConstants.Home);
+            return TypedResults.Redirect(RouteConstants.Home);
         }
 
         var properties = new AuthenticationProperties { RedirectUri = RouteConstants.Home };
@@ -23,6 +23,6 @@ internal static class LogoutEndpoint
             OpenIdConnectDefaults.AuthenticationScheme
         ];
 
-        return Results.SignOut(properties, schemes);
+        return TypedResults.SignOut(properties, schemes);
     }
 }

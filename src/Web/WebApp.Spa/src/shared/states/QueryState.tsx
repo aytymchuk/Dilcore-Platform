@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { genericErrorMessage, RequestError } from '@/shared/data/RequestError'
 import { ErrorCodes } from '@/shared/result/result'
 
+import { CancelledState } from './CancelledState'
 import { ErrorState } from './ErrorState'
 import { LoadingState } from './LoadingState'
 
@@ -21,10 +22,20 @@ export function QueryState<T>({
   query,
   children,
 }: {
-  query: UseQueryResult<T>
+  query: UseQueryResult<T> & { cancel?: () => void }
   children: (data: T) => ReactNode
 }) {
-  if (query.isPending || isSigningIn(query.error)) {
+  // Cancelling leaves a query with no data and nothing under way.
+  const isCancelled = query.isPending && query.fetchStatus === 'idle'
+  if (isCancelled) {
+    return <CancelledState onRetry={() => void query.refetch()} />
+  }
+
+  if (query.isPending) {
+    return <LoadingState onCancel={query.cancel} />
+  }
+
+  if (isSigningIn(query.error)) {
     return <LoadingState />
   }
 

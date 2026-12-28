@@ -1,11 +1,12 @@
 import { expect, test, vi } from 'vitest'
 import { z } from 'zod'
 
-import { defineQuery } from '@/shared/mediator/requestType'
+import { defineCommand, defineQuery } from '@/shared/mediator/requestType'
 
 import { createServices } from './createServices'
 
 const ping = defineQuery<void, string>('test/ping')
+const poke = defineCommand<void, string>('test/poke')
 
 function jsonResponse(body: unknown) {
   return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
@@ -36,7 +37,7 @@ test('CreateServices_FailedRequest_NotifiesThroughReplacedNotifier', async () =>
     notifier,
     features: [
       (mediator) =>
-        mediator.register(ping, async () => ({
+        mediator.register(poke, async () => ({
           ok: false,
           errors: [{ code: 'X', message: 'Broken' }],
         })),
@@ -44,7 +45,7 @@ test('CreateServices_FailedRequest_NotifiesThroughReplacedNotifier', async () =>
   })
 
   // Act
-  await services.mediator.send(ping, undefined)
+  await services.mediator.send(poke, undefined)
 
   // Assert
   expect(notifier.error).toHaveBeenCalledWith('Broken')
@@ -63,4 +64,21 @@ test('CreateServices_ByDefault_UsesTheBrowser', async () => {
   expect(services.getTenant()).toBeUndefined()
   expect(['light', 'dark']).toContain(services.systemTheme.current())
   fetch.mockRestore()
+})
+
+test('CreateServices_QueryWhileTheServerWakes_TriesAgain', async () => {
+  // Arrange
+  const fetch = vi.fn(async () => jsonResponse('pong'))
+  fetch.mockResolvedValueOnce(new Response(null, { status: 503 }))
+  const services = createServices({
+    fetch,
+    features: [(mediator, { api }) => mediator.register(ping, () => api.get('/ping', z.string()))],
+  })
+
+  // Act
+  const result = await services.mediator.send(ping, undefined)
+
+  // Assert
+  expect(result).toEqual({ ok: true, value: 'pong' })
+  expect(fetch).toHaveBeenCalledTimes(2)
 })

@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 
 import { useServices } from '@/shared/di/ServicesProvider'
 import type { RequestType } from '@/shared/mediator/requestType'
@@ -20,20 +21,43 @@ export function useRequestQuery<TInput, TOutput>(
   input: TInput,
   { sharedByTenants = false } = {},
 ) {
-  const { mediator, getTenant } = useServices()
+  const { mediator, getTenant, queryClient } = useServices()
   const tenant = sharedByTenants ? null : (getTenant() ?? null)
+  // The tenant is part of the key, so that one workspace never shows another's data.
+  const queryKey = [type.name, tenant, input]
 
-  return useQuery({
-    // The tenant is part of the key, so that one workspace never shows another's data.
-    queryKey: [type.name, tenant, input],
+  const query = useQuery({
+    queryKey,
     queryFn: async ({ signal }) => unwrap(await mediator.send(type, input, signal)),
   })
+  const cancel = () => void queryClient.cancelQueries({ queryKey, exact: true })
+
+  return Object.assign(query, { cancel })
 }
 
 export function useRequestCommand<TInput, TOutput>(type: RequestType<TInput, TOutput>) {
-  const { mediator } = useServices()
+  const { mediator, queryClient } = useServices()
+  const [running] = useState(() => new Set<AbortController>())
 
-  return useMutation({
-    mutationFn: async (input: TInput) => unwrap(await mediator.send(type, input)),
-  })
+  async function send(input: TInput) {
+    const controller = new AbortController()
+    running.add(controller)
+    const result = await mediator.send(type, input, controller.signal)
+    running.delete(controller)
+    // The server may have done it before it heard of the cancel.
+    if (controller.signal.aborted) {
+      void queryClient.invalidateQueries()
+    }
+
+    return unwrap(result)
+  }
+
+  const command = useMutation({ mutationFn: send })
+  // Stops waiting. It does not undo what the server has already done.
+  const cancel = () => {
+    running.forEach((controller) => controller.abort())
+    command.reset()
+  }
+
+  return Object.assign(command, { cancel })
 }

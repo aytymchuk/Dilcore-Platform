@@ -52,12 +52,32 @@ async function checkResponses(http) {
   assert.equal(asset.status(), 200)
   assert.match(asset.headers()['cache-control'], /immutable/)
 
-  assert.equal((await http.get('/api/users/me')).status(), 404)
+  assert.equal((await http.get('/api/unknown')).status(), 404)
 }
 
-async function checkSession(http) {
-  assert.equal((await http.get('/bff/session')).status(), 403)
-  assert.equal((await http.get('/bff/session', { headers: appFetch })).status(), 401)
+// Without a session, the BFF's endpoints and the proxied API refuse in the same way.
+async function checkAccess(http) {
+  for (const path of ['/bff/session', '/api/users/me', '/api/tenants']) {
+    assert.equal((await http.get(path)).status(), 403, path)
+    const signedOut = await http.get(path, { headers: appFetch, maxRedirects: 0 })
+    assert.equal(signedOut.status(), 401, path)
+  }
+}
+
+// What the browser saw, for a failure that only happens in CI.
+function recordEvents(page) {
+  const events = []
+  page.on('pageerror', (error) => events.push(`page error: ${error.message}`))
+  page.on('console', (message) => events.push(`console ${message.type()}: ${message.text()}`))
+  page.on('response', (response) => events.push(`${response.status()} ${response.url()}`))
+  page.on('requestfailed', (request) => events.push(`${request.failure()?.errorText} ${request.url()}`))
+
+  return events
+}
+
+async function report(page, events) {
+  console.error(`The browser saw:\n${events.join('\n')}`)
+  console.error(`The page was:\n${await page.content()}`)
 }
 
 // Headers alone do not show whether the policy breaks the app, so load it in a browser.
@@ -66,6 +86,7 @@ async function checkBrowser() {
 
   try {
     const page = await browser.newPage({ baseURL, ignoreHTTPSErrors: true })
+    const events = recordEvents(page)
     const problems = []
     page.on('pageerror', (error) => problems.push(error.message))
     await page.exposeFunction('reportViolation', (violation) => problems.push(violation))
@@ -75,10 +96,14 @@ async function checkBrowser() {
       )
     })
 
-    await page.goto(signedOutPage, { waitUntil: 'networkidle' })
-    await page.locator('h1').waitFor()
-
-    assert.deepEqual(problems, [])
+    try {
+      await page.goto(signedOutPage, { waitUntil: 'networkidle' })
+      await page.locator('h1').waitFor()
+      assert.deepEqual(problems, [])
+    } catch (error) {
+      await report(page, events).catch((reason) => console.error(reason))
+      throw error
+    }
   } finally {
     await browser.close()
   }
@@ -109,7 +134,7 @@ async function main() {
     checkOneContainer()
     await waitForHealth(http)
     await checkResponses(http)
-    await checkSession(http)
+    await checkAccess(http)
     await checkBrowser()
     checkImage()
   } finally {

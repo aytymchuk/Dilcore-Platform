@@ -8,5 +8,6 @@ internal static class SecurityHeaderConstants
         "base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
     public const string NoSniff = "nosniff";
+    public const string ReferrerPolicyHeader = "Referrer-Policy";
     public const string ReferrerPolicy = "strict-origin-when-cross-origin";
 }

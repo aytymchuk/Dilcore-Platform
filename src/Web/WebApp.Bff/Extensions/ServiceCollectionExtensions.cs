@@ -12,7 +12,7 @@ internal static class ServiceCollectionExtensions
     {
         services.AddTelemetry(configuration, environment);
         services.AddHealthChecks();
-        services.AddHttpForwarder();
+        services.AddApiProxy(configuration);
         services.AddBffAuthentication(configuration);
         services.AddMediatRInfrastructure(typeof(ServiceCollectionExtensions).Assembly);
 

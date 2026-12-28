@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
-using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,17 +19,17 @@ internal sealed class SignInHost : IDisposable
 
     private readonly TestWebRoot _webRoot = new();
     private readonly BffFactory _factory;
+    private readonly CookieContainer _cookies = new();
+    private readonly Action<IServiceCollection>? _configureServices;
 
-    public SignInHost()
+    public SignInHost(Action<BffFactory>? configure = null)
     {
         _factory = new BffFactory(TestEnvironments.Testing, webRoot: _webRoot.Path);
         ClerkTestSettings.Apply(_factory.Settings);
+        configure?.Invoke(_factory);
+        _configureServices = _factory.ConfigureServices;
         _factory.ConfigureServices = ReplaceServices;
-        Client = _factory.CreateClient(new WebApplicationFactoryClientOptions
-        {
-            BaseAddress = Address,
-            AllowAutoRedirect = false
-        });
+        Client = _factory.CreateDefaultClient(Address, new CookieContainerHandler(_cookies));
     }
 
     public FakeClerk Clerk { get; } = new();
@@ -39,6 +39,14 @@ internal sealed class SignInHost : IDisposable
     public AdjustableTimeProvider Time { get; } = new();
 
     public HttpClient Client { get; }
+
+    /// <summary>A client that calls /api as the React app does, with the cookies of <see cref="Client"/>.</summary>
+    public HttpClient CreateApiClient()
+    {
+        var address = new Uri(Address, "api");
+
+        return _factory.CreateDefaultClient(address, new SpaHeadersHandler(), new CookieContainerHandler(_cookies));
+    }
 
     /// <summary>Sends a request the way the browser would, with its Fetch Metadata.</summary>
     public Task<HttpResponseMessage> SendAsync(string path, string? site = "same-origin", bool csrf = false)
@@ -97,6 +105,7 @@ internal sealed class SignInHost : IDisposable
 
     private void ReplaceServices(IServiceCollection services)
     {
+        _configureServices?.Invoke(services);
         services.AddSingleton<IDistributedCache>(Cache);
         services.AddSingleton<TimeProvider>(Time);
         services.PostConfigure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, UseFakeClerk);

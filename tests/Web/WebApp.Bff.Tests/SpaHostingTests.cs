@@ -50,7 +50,7 @@ public class SpaHostingTests
     }
 
     [TestCase("/api")]
-    [TestCase("/api/users/me")]
+    [TestCase("/api/blueprints")]
     [TestCase("/api/file.js")]
     [TestCase("/bff/unknown")]
     [TestCase("/assets/missing.js")]

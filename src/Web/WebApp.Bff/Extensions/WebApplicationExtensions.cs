@@ -1,6 +1,7 @@
 using Dilcore.WebApp.Bff.Authentication;
 using Dilcore.WebApp.Bff.Constants;
 using Dilcore.WebApp.Bff.Middleware;
+using Dilcore.WebApp.Bff.Proxy;
 using Dilcore.WebApp.Bff.Settings;
 using Microsoft.AspNetCore.StaticFiles;
 
@@ -11,6 +12,7 @@ internal static class WebApplicationExtensions
     public static WebApplication ConfigureBff(this WebApplication app)
     {
         WarnWhenSignInIsOff(app);
+        WarnWhenApiAddressIsMissing(app);
 
         MapSpa(app);
         app.MapIdentityEndpoints();
@@ -29,6 +31,16 @@ internal static class WebApplicationExtensions
         app.Logger.LogSignInDisabled();
     }
 
+    private static void WarnWhenApiAddressIsMissing(WebApplication app)
+    {
+        if (app.Services.GetServices<BackendApi>().Any(LacksAddress))
+        {
+            app.Logger.LogApiProxyDisabled();
+        }
+    }
+
+    private static bool LacksAddress(BackendApi api) => api.BaseUrl is null;
+
     // The launch profile of `make dev` sets the URL. Every other run serves the built React files.
     private static void MapSpa(WebApplication app)
     {
@@ -46,6 +58,7 @@ internal static class WebApplicationExtensions
     private static void MapSpaDevServer(WebApplication app, string url)
     {
         app.UseAuthentication();
+        app.MapApiProxy();
         MapUnknownRoutes(app);
         app.MapForwarder(RouteConstants.CatchAll, url);
     }
@@ -59,6 +72,7 @@ internal static class WebApplicationExtensions
         app.UseStaticFiles(files);
         app.UseAuthentication();
 
+        app.MapApiProxy();
         MapUnknownRoutes(app);
         app.MapFallbackToFile(RouteConstants.IndexFile, files);
     }
@@ -77,5 +91,5 @@ internal static class WebApplicationExtensions
         file.Context.Response.Headers.CacheControl = cacheControl;
     }
 
-    private static IResult ReturnNotFound() => Results.NotFound();
+    private static IResult ReturnNotFound() => TypedResults.NotFound();
 }

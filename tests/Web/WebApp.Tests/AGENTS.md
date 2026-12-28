@@ -2,6 +2,8 @@
 
 Covers Blazor components, WebApp MediatR handlers, validators, tenant routing, DI, and loading state. There is no separate WebApp.Components test project.
 
+Read-only: the React app and its BFF are replacing the Blazor app, and this project will be removed once all its functionality has been migrated. See [Architecture](../../../.rules/architecture.md#blazor-app-is-read-only).
+
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 
 ## Rules
