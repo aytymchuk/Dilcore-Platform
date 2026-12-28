@@ -1,5 +1,7 @@
 import type { RouteObject } from 'react-router'
 
+import { LoginFailedPage } from '@/features/identity/login-failed'
+import { RequireSession } from '@/features/identity/session'
 import { HomePage } from '@/features/system/home'
 import { NotFoundState } from '@/shared/states/NotFoundState'
 
@@ -19,11 +21,18 @@ export const routes: RouteObject[] = [
   {
     ErrorBoundary: RouteError,
     children: [
-      { Component: MainLayout, children: withFallbacks([{ path: '/', Component: HomePage }]) },
+      // Outside the guard, so that a failed sign-in cannot start another one.
+      { path: '/login-failed', Component: LoginFailedPage },
       {
-        path: '/workspaces/:tenant',
-        Component: WorkspaceLayout,
-        children: withFallbacks([{ index: true, Component: WorkspacePlaceholder }]),
+        Component: RequireSession,
+        children: [
+          { Component: MainLayout, children: withFallbacks([{ path: '/', Component: HomePage }]) },
+          {
+            path: '/workspaces/:tenant',
+            Component: WorkspaceLayout,
+            children: withFallbacks([{ index: true, Component: WorkspacePlaceholder }]),
+          },
+        ],
       },
     ],
   },

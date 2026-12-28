@@ -7,6 +7,7 @@ import { problemErrors } from './problemDetails'
 export type ApiClientOptions = {
   fetch: typeof fetch
   getTenant: () => string | undefined
+  basePath?: string
 }
 
 export type ApiClient = {
@@ -19,7 +20,6 @@ export type ApiClient = {
   ): Promise<Result<T>>
 }
 
-const basePath = '/api'
 const unreadable = Symbol('unreadable')
 // Headers.set throws on other characters, which no tenant name has.
 const headerValue = /^[\x20-\x7e]+$/
@@ -86,7 +86,9 @@ function transportError(error: unknown) {
   return { code: ErrorCodes.network, message: 'The server could not be reached.' }
 }
 
-export function createApiClient({ fetch, getTenant }: ApiClientOptions): ApiClient {
+export function createApiClient(options: ApiClientOptions): ApiClient {
+  const { fetch, getTenant, basePath = '/api' } = options
+
   async function send<T>(path: string, schema: z.ZodType<T>, init: RequestInit) {
     const headers = requestHeaders(getTenant(), init.body !== undefined)
 

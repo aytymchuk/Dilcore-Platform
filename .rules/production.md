@@ -1,22 +1,14 @@
 # Production code
 
-Applies to C# in `src/` and `tests/`. Test-specific HOW lives in [testing.md](testing.md). Layering lives in [architecture.md](architecture.md). Whitespace rules below apply to every text file in the repository.
+Applies to C#, TypeScript and JavaScript. Early returns, Conditions, Braces, Readable conditions, Logical spacing and Whitespace apply to all of them, with brace placement outside C# left to Prettier. The other sections are about C#. Test-specific HOW lives in [testing.md](testing.md). Layering lives in [architecture.md](architecture.md). Whitespace rules below apply to every text file in the repository.
 
 ## Early returns
 
-Prefer guard clauses. Keep the happy path at the lowest indentation.
+Prefer guard clauses over nesting. Return from the block, so that no `else` is needed.
 
-```csharp
-if (command is null)
-{
-    return Result.Failure("null");
-}
+## Conditions
 
-if (!command.IsValid)
-{
-    return Result.Failure("invalid");
-}
-```
+Follow [conditions.md](conditions.md): state conditions positively, keep the `if` block the shorter branch, and avoid `else`.
 
 ## Braces
 

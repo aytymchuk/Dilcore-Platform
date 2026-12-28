@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
 
+import type { LoginRedirect } from '@/shared/auth/loginRedirect'
 import type { ApiClient } from '@/shared/http/apiClient'
 import type { Mediator } from '@/shared/mediator/mediator'
 import type { Notifier } from '@/shared/notifications/notifier'
@@ -10,6 +11,7 @@ export type Services = {
   api: ApiClient
   mediator: Mediator
   notifier: Notifier
+  login: LoginRedirect
   queryClient: QueryClient
   getTenant: () => string | undefined
   themeStore: ThemeStore
@@ -17,4 +19,7 @@ export type Services = {
 }
 
 // A slice exports one of these from its index.ts to register its request handlers.
-export type RegisterFeature = (mediator: Mediator, services: Pick<Services, 'api'>) => void
+export type RegisterFeature = (
+  mediator: Mediator,
+  services: { api: ApiClient; bff: ApiClient },
+) => void

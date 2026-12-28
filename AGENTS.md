@@ -42,6 +42,7 @@ HOW lives only in rules:
 - [Evaluation](.rules/evaluation.md)
 - [Maintenance](.rules/maintenance.md)
 - [Production](.rules/production.md)
+- [Conditions](.rules/conditions.md)
 - [Architecture](.rules/architecture.md)
 - [Core patterns](.rules/core.md)
 - [Testing](.rules/testing.md)

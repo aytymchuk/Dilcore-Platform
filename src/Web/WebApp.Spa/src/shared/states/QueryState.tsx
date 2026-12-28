@@ -2,6 +2,7 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 
 import { genericErrorMessage, RequestError } from '@/shared/data/RequestError'
+import { ErrorCodes } from '@/shared/result/result'
 
 import { ErrorState } from './ErrorState'
 import { LoadingState } from './LoadingState'
@@ -11,6 +12,11 @@ function userMessage(error: Error) {
   return error instanceof RequestError ? error.message : genericErrorMessage
 }
 
+// The browser is about to leave for the sign-in page.
+function isSigningIn(error: Error | null) {
+  return error instanceof RequestError && error.errors.some((e) => e.code === ErrorCodes.signingIn)
+}
+
 export function QueryState<T>({
   query,
   children,
@@ -18,7 +24,7 @@ export function QueryState<T>({
   query: UseQueryResult<T>
   children: (data: T) => ReactNode
 }) {
-  if (query.isPending) {
+  if (query.isPending || isSigningIn(query.error)) {
     return <LoadingState />
   }
 

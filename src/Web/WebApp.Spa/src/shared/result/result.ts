@@ -2,6 +2,7 @@ export const ErrorCodes = {
   cancelled: 'CANCELLED',
   invalidResponse: 'INVALID_RESPONSE',
   network: 'NETWORK_ERROR',
+  signingIn: 'SIGNING_IN',
   unexpected: 'UNEXPECTED_ERROR',
 } as const
 

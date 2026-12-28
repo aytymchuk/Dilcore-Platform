@@ -2,9 +2,9 @@
 
 React and TypeScript single-page app built with Vite. It is served to the browser by `WebApp.Bff`. It is not a .NET project and is not part of the solution.
 
-Code is split into `app` (composition root), `features/<domain>/<operation>` (slices with a public `index.ts`), and `shared`. Dependencies point from app to features to shared. A slice does not import another slice. No feature calls the API yet: the home and workspace pages are placeholders.
+Code is split into `app` (composition root), `features/<domain>/<operation>` (slices with a public `index.ts`), and `shared`. Dependencies point from app to features to shared. A slice does not import another slice. No feature calls the Platform API yet: the home and workspace pages are placeholders. `features/identity/session` guards every page except `/login-failed`, and the login behavior in `shared/mediator` turns a 401 into a visit to `/bff/login` (`shared/auth`). A page restored from the back/forward cache is reloaded, so that it does not keep waiting for a sign-in.
 
-`app/createServices.ts` is the composition root and `app/routes.tsx` holds the routes and layouts. `shared` holds the typed mediator with its error toast behavior, the API client, the `Result` type, data hooks over TanStack Query, the theme, shadcn/ui components, and the loading, error and not-found states. [../README.md](../README.md) explains how they fit and how to add a feature.
+`app/createServices.ts` is the composition root and `app/routes.tsx` holds the routes and layouts. `shared` holds the typed mediator with its error toast and login behaviors, the login redirect, the API client, the `Result` type, data hooks over TanStack Query, the theme, shadcn/ui components, and the loading, error and not-found states. [../README.md](../README.md) explains how they fit and how to add a feature.
 
 ESLint (`eslint.config.js`) enforces these boundaries, and `eslint.config.test.ts` covers them. Vitest runs `*.test.ts` in Node and `*.test.tsx` in Chromium, next to the code they test. Coverage requirements are in [Testing](../../../.rules/testing.md).
 

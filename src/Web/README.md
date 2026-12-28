@@ -7,11 +7,30 @@ The new web app has two parts:
 
 `WebApp` and `WebApp.Components` are the Blazor app that these will replace. To run the new app, see [React app](../../README.md#react-app-in-progress).
 
-Sign-in and the Platform API proxy are not built yet. Until the proxy exists, a request to `/api` returns an error in the app.
+The Platform API proxy is not built yet. Until it exists, a request to `/api` returns an error in the app.
+
+## Sign-in
+
+Users sign in on Clerk's hosted pages. The BFF keeps the tokens, and the browser gets only a `__Host-` cookie with a session key. `app/routes.tsx` puts every page except `/login-failed` behind `RequireSession`.
+
+To sign in locally, put the client of the Development instance in the BFF's user secrets. `Dilcore client development` is managed in `Dilcore-Shared-InfraAsCode`. The local API address is the same key WebApp uses, `ApiSettings:BaseUrl`.
+
+```bash
+cd src/Web/WebApp.Bff
+dotnet user-secrets set "AuthenticationSettings:Clerk:Authority" "<authority>"
+dotnet user-secrets set "AuthenticationSettings:Clerk:Audience" "https://localhost:7191"
+dotnet user-secrets set "AuthenticationSettings:Clerk:ClientId" "<client id>"
+dotnet user-secrets set "AuthenticationSettings:Clerk:ClientSecret" "<client secret>"
+dotnet user-secrets set "ApiSettings:BaseUrl" "https://localhost:7191"
+```
+
+For the local container, set the same values in `.env`; see `.env.example`. Without a Clerk client the app starts and shows that sign-in did not work.
+
+A deployed BFF does not use those secrets. It loads Azure App Configuration: the `Shared` JSON, then the `WebApp.Bff` JSON. That blob holds the application name, the Clerk client, and `ApiSettings:BaseUrl`. `SpaDevServerSettings:Url` stays on the local launch profile.
 
 ## Development and container
 
-In Development, the BFF forwards pages to the Vite dev server. In every other environment it serves the built files from `wwwroot` and sends security headers. The [Dockerfile](WebApp.Bff/Dockerfile) puts both parts into one image; the [root README](../../README.md#react-app-in-progress) lists the commands.
+Under `make dev`, the BFF forwards pages to the Vite dev server, because its launch profile sets `SpaDevServerSettings:Url`. Without that setting it serves the built files from `wwwroot` and sends security headers. The [Dockerfile](WebApp.Bff/Dockerfile) puts both parts into one image; the [root README](../../README.md#react-app-in-progress) lists the commands.
 
 The content security policy allows scripts, styles, fonts and requests from the app's own address only, plus inline styles for the toast library. A new library or external service can break it, and only the container shows that, so run `make docker-smoke` after adding one.
 
@@ -48,7 +67,9 @@ WebApp.Spa/src/
 3. The handler calls the API client, which adds the `X-CSRF` and `x-tenant` headers and checks the response against a `zod` schema.
 4. The handler returns a `Result`. The error toast behavior shows each error of a failed one.
 
-A 401 response is an ordinary failed result. The page shows its error state and does not redirect.
+A 401 response starts a sign-in: the login behavior goes to `/bff/login`, which returns to the same page. If a 401 comes back right after that, the page shows the error instead of looping.
+
+The BFF's own endpoints, such as `/bff/session`, use the `bff` client, not `api`.
 
 [TanStack Query](https://tanstack.com/query) keeps the result of a query, so that components can share it. It keeps each tenant's results apart. It does not retry by itself.
 

@@ -1,6 +1,6 @@
 # Configuration.AspNetCore
 
-Host configuration loading for ASP.NET applications. WebApi and WebApp use this so environment, user secrets, and shared settings bind the same way.
+Host configuration loading for ASP.NET applications. WebApi, WebApp, and WebApp.Bff use this so environment, user secrets, and shared settings bind the same way. When `AppConfigEndpoint` is set, the host loads the `Shared` JSON and then the JSON named after the host application.
 
 Terms: [../../../../GLOSSARY.md](../../../../GLOSSARY.md)
 
