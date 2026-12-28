@@ -13,6 +13,8 @@ The BFF forwards `/api/users/**` and `/api/tenants/**` to the Platform API and a
 
 Users sign in on Clerk's hosted pages. The BFF keeps the tokens, and the browser gets only a `__Host-` cookie with a session key. `app/routes.tsx` puts every page except `/login-failed` behind `RequireSession`.
 
+After the first sign-in, a user has no Platform account yet. `GET /api/users/me` answers 404 with `NOT_FOUND`, and `RequireProfile` sends them to `/register`. The form is prefilled from the Clerk claims that `/bff/session` returns. Registered users who open `/register` are sent home.
+
 To sign in locally, put the client of the Development instance in the BFF's user secrets. `Dilcore client development` is managed in `Dilcore-Shared-InfraAsCode`. The local API address is the same key WebApp uses, `ApiSettings:BaseUrl`.
 
 ```bash
@@ -116,9 +118,9 @@ A command that sets `showsFieldErrors` must show every field error it gets, also
 
 ## Add a feature
 
-This example shows the current user's name. Create `features/identity/profile`.
+This example shows the current user's registration date. Create `features/identity/account`.
 
-`getProfile.ts` holds the request and its handler:
+`getAccount.ts` holds the request and its handler:
 
 ```ts
 import { z } from 'zod'
@@ -126,45 +128,45 @@ import { z } from 'zod'
 import type { RegisterFeature } from '@/shared/di/services'
 import { defineQuery } from '@/shared/mediator/requestType'
 
-const profileSchema = z.object({ firstName: z.string(), lastName: z.string() })
+const accountSchema = z.object({ registeredAt: z.string() })
 
-export type Profile = z.infer<typeof profileSchema>
+export type Account = z.infer<typeof accountSchema>
 
-export const getProfile = defineQuery<void, Profile>('identity/getProfile')
+export const getAccount = defineQuery<void, Account>('identity/getAccount')
 
-export const registerProfile: RegisterFeature = (mediator, { api }) => {
-  mediator.register(getProfile, (_, signal) => api.get('/users/me', profileSchema, signal))
+export const registerAccount: RegisterFeature = (mediator, { api }) => {
+  mediator.register(getAccount, (_, signal) => api.get('/users/me', accountSchema, signal))
 }
 ```
 
-`ProfilePage.tsx` shows it. `QueryState` handles loading, errors and retry:
+`AccountPage.tsx` shows it. `QueryState` handles loading, errors and retry:
 
 ```tsx
 import { useRequestQuery } from '@/shared/data/useRequest'
 import { QueryState } from '@/shared/states/QueryState'
 
-import { getProfile } from './getProfile'
+import { getAccount } from './getAccount'
 
-export function ProfilePage() {
-  const profile = useRequestQuery(getProfile, undefined)
+export function AccountPage() {
+  const account = useRequestQuery(getAccount, undefined)
 
-  return <QueryState query={profile}>{(user) => <h1>{user.firstName}</h1>}</QueryState>
+  return <QueryState query={account}>{(user) => <h1>{user.registeredAt}</h1>}</QueryState>
 }
 ```
 
 `index.ts` is the only file `app` can import:
 
 ```ts
-export { registerProfile } from './getProfile'
-export { ProfilePage } from './ProfilePage'
+export { registerAccount } from './getAccount'
+export { AccountPage } from './AccountPage'
 ```
 
 Then connect the slice:
 
-1. Add `registerProfile` to the list in `app/features.ts`.
-2. Add a route for `ProfilePage` in `app/routes.tsx`.
+1. Add `registerAccount` to the list in `app/features.ts`.
+2. Add a route for `AccountPage` in `app/routes.tsx`.
 
-A command that changes data does not refresh queries by itself. After it succeeds, call `queryClient.invalidateQueries` with the query's name, for example `{ queryKey: [getProfile.name] }`.
+A command that changes data does not refresh queries by itself. After it succeeds, call `queryClient.invalidateQueries` with the query's name, for example `{ queryKey: [getAccount.name] }`.
 
 ## Tests
 

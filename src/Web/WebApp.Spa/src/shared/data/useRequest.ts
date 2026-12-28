@@ -19,7 +19,7 @@ function unwrap<T>(result: Result<T>): T {
 export function useRequestQuery<TInput, TOutput>(
   type: RequestType<TInput, TOutput>,
   input: TInput,
-  { sharedByTenants = false } = {},
+  { sharedByTenants = false, staleTime = 0 } = {},
 ) {
   const { mediator, getTenant, queryClient } = useServices()
   const tenant = sharedByTenants ? null : (getTenant() ?? null)
@@ -28,6 +28,7 @@ export function useRequestQuery<TInput, TOutput>(
 
   const query = useQuery({
     queryKey,
+    staleTime,
     queryFn: async ({ signal }) => unwrap(await mediator.send(type, input, signal)),
   })
   const cancel = () => void queryClient.cancelQueries({ queryKey, exact: true })

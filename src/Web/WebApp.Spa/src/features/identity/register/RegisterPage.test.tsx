@@ -1,0 +1,182 @@
+import { expect, test, vi } from 'vitest'
+
+import { createApiClient } from '@/shared/http/apiClient'
+import { errorToastBehavior } from '@/shared/mediator/errorToastBehavior'
+import { Mediator } from '@/shared/mediator/mediator'
+import { renderWithServices, testServices } from '@/shared/testing/services'
+import { profileBody } from '@/shared/testing/session'
+
+import { RegisterPage, registerRegistration } from '.'
+
+const defaults = { email: 'ada@example.com', firstName: 'Ada', lastName: 'Lovelace' }
+const created = () => Response.json(profileBody)
+
+function problem(status: number, body: object = {}) {
+  return () => Response.json(body, { status })
+}
+
+async function renderPage(respond: () => Response | Promise<Response>, prefill = defaults) {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => respond())
+  const notifier = { error: vi.fn(), success: vi.fn() }
+  const onSettled = vi.fn()
+  const mediator = new Mediator([errorToastBehavior(notifier)])
+  const api = createApiClient({ fetch, getTenant: () => undefined })
+  registerRegistration(mediator, { api })
+  const screen = await renderWithServices(
+    <RegisterPage defaults={prefill} onSettled={onSettled} />,
+    testServices({ mediator, notifier }),
+  )
+  const submit = () => screen.getByRole('button', { name: 'Complete registration' }).click()
+
+  return { screen, fetch, notifier, onSettled, submit }
+}
+
+test('RegisterPage_Opened_IsPrefilledAndOffersSignOut', async () => {
+  // Act
+  const { screen } = await renderPage(created)
+
+  // Assert
+  await expect.element(screen.getByLabelText('Email')).toHaveValue('ada@example.com')
+  await expect.element(screen.getByLabelText('First name')).toHaveValue('Ada')
+  await expect.element(screen.getByLabelText('Last name')).toHaveValue('Lovelace')
+  await expect
+    .element(screen.getByRole('link', { name: 'Sign out' }))
+    .toHaveAttribute('href', '/bff/logout')
+})
+
+test('RegisterPage_ValidInput_RegistersAndReportsSuccess', async () => {
+  // Arrange
+  const { screen, fetch, notifier, onSettled, submit } = await renderPage(created)
+  await screen.getByLabelText('First name').fill(' Grace ')
+
+  // Act
+  await submit()
+
+  // Assert
+  await expect.poll(() => onSettled.mock.calls.length).toBe(1)
+  expect(fetch).toHaveBeenCalledWith('/api/users/register', expect.anything())
+  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({
+    ...defaults,
+    firstName: 'Grace',
+  })
+  expect(notifier.success).toHaveBeenCalledWith('Registration successful. Welcome!')
+})
+
+test('RegisterPage_InvalidInput_ShowsMessagesAndSendsNothing', async () => {
+  // Arrange
+  const prefill = { email: '', firstName: '', lastName: '' }
+  const { screen, fetch, submit } = await renderPage(created, prefill)
+
+  // Act
+  await submit()
+
+  // Assert
+  await expect.element(screen.getByText('Email is required.')).toBeVisible()
+  await expect.element(screen.getByText('First name is required.')).toBeVisible()
+  await expect.element(screen.getByLabelText('Last name')).toHaveAttribute('aria-invalid', 'true')
+  await expect
+    .element(screen.getByLabelText('Email'))
+    .toHaveAccessibleDescription('Email is required.')
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+test('RegisterPage_CorrectedInput_RemovesItsMessage', async () => {
+  // Arrange
+  const { screen, submit } = await renderPage(created, { ...defaults, firstName: '' })
+  await submit()
+  await expect.element(screen.getByText('First name is required.')).toBeVisible()
+
+  // Act
+  await screen.getByLabelText('First name').fill('Ada')
+
+  // Assert
+  await expect.element(screen.getByText('First name is required.')).not.toBeInTheDocument()
+})
+
+test('RegisterPage_ApiValidationErrors_ShowsThemByTheirFields', async () => {
+  // Arrange
+  const errors = { email: ['Email is taken.'], lastName: ['Too odd.'], other: ['Not today.'] }
+  const { screen, notifier, submit } = await renderPage(problem(400, { errors }))
+
+  // Act
+  await submit()
+
+  // Assert
+  await expect
+    .element(screen.getByLabelText('Email'))
+    .toHaveAccessibleDescription('Email is taken.')
+  await expect.element(screen.getByLabelText('Last name')).toHaveAccessibleDescription('Too odd.')
+  await expect.element(screen.getByRole('alert')).toHaveTextContent('Not today.')
+  expect(notifier.error).not.toHaveBeenCalled()
+})
+
+test.each([
+  [409, { detail: "User with email 'ada@example.com' already exists." }, /already exists/],
+  [500, { traceId: 'abc' }, /Something went wrong on the server/],
+])('RegisterPage_Failure%i_ShowsAToastAndKeepsTheInput', async (status, body, message) => {
+  // Arrange
+  const { screen, notifier, onSettled, submit } = await renderPage(problem(status, body))
+
+  // Act
+  await submit()
+
+  // Assert
+  await expect.poll(() => onSettled.mock.calls.length).toBe(1)
+  expect(notifier.error).toHaveBeenCalledWith(expect.stringMatching(message))
+  expect(notifier.success).not.toHaveBeenCalled()
+  await expect.element(screen.getByLabelText('First name')).toHaveValue('Ada')
+})
+
+test('RegisterPage_ConnectionLost_WarnsThatItMayHaveBeenSaved', async () => {
+  // Arrange
+  const { notifier, submit } = await renderPage(() => Promise.reject(new TypeError('offline')))
+
+  // Act
+  await submit()
+
+  // Assert
+  await expect.poll(() => notifier.error.mock.calls.length).toBe(1)
+  expect(notifier.error).toHaveBeenCalledWith(expect.stringMatching(/may still have been saved/))
+})
+
+test('RegisterPage_WhileSending_CannotBeSentAgain', async () => {
+  // Arrange
+  const { screen, submit } = await renderPage(() => new Promise<Response>(() => {}))
+
+  // Act
+  await submit()
+
+  // Assert
+  await expect.element(screen.getByRole('button', { name: 'Registering…' })).toBeDisabled()
+})
+
+test('RegisterPage_CorrectedAfterApiError_RemovesOnlyThatMessage', async () => {
+  // Arrange
+  const errors = { email: ['Email is taken.'], lastName: ['Too odd.'] }
+  const { screen, submit } = await renderPage(problem(400, { errors }))
+  await submit()
+  await expect.element(screen.getByText('Email is taken.')).toBeVisible()
+
+  // Act
+  await screen.getByLabelText('Email').fill('grace@example.com')
+
+  // Assert
+  await expect.element(screen.getByText('Email is taken.')).not.toBeInTheDocument()
+  await expect.element(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'false')
+  await expect.element(screen.getByText('Too odd.')).toBeVisible()
+})
+
+test('RegisterPage_SentAgainAfterAnEdit_ShowsTheApiErrorAgain', async () => {
+  // Arrange
+  const errors = { email: ['Email is taken.'] }
+  const { screen, submit } = await renderPage(problem(400, { errors }))
+  await submit()
+  await screen.getByLabelText('Email').fill('grace@example.com')
+  await expect.element(screen.getByText('Email is taken.')).not.toBeInTheDocument()
+
+  // Act
+  await submit()
+
+  // Assert
+  await expect.element(screen.getByText('Email is taken.')).toBeVisible()
+})

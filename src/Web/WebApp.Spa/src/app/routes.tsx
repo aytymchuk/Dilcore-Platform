@@ -1,12 +1,14 @@
 import type { RouteObject } from 'react-router'
 
 import { LoginFailedPage } from '@/features/identity/login-failed'
+import { RequireNoProfile, RequireProfile } from '@/features/identity/profile'
 import { RequireSession } from '@/features/identity/session'
 import { HomePage } from '@/features/system/home'
 import { NotFoundState } from '@/shared/states/NotFoundState'
 
 import { MainLayout } from './layouts/MainLayout'
 import { WorkspaceLayout } from './layouts/WorkspaceLayout'
+import { RegisterRoute } from './RegisterRoute'
 import { RouteError } from './RouteError'
 import { WorkspacePlaceholder } from './WorkspacePlaceholder'
 
@@ -26,11 +28,23 @@ export const routes: RouteObject[] = [
       {
         Component: RequireSession,
         children: [
-          { Component: MainLayout, children: withFallbacks([{ path: '/', Component: HomePage }]) },
           {
-            path: '/workspaces/:tenant',
-            Component: WorkspaceLayout,
-            children: withFallbacks([{ index: true, Component: WorkspacePlaceholder }]),
+            Component: RequireNoProfile,
+            children: [{ path: '/register', Component: RegisterRoute }],
+          },
+          {
+            Component: RequireProfile,
+            children: [
+              {
+                Component: MainLayout,
+                children: withFallbacks([{ path: '/', Component: HomePage }]),
+              },
+              {
+                path: '/workspaces/:tenant',
+                Component: WorkspaceLayout,
+                children: withFallbacks([{ index: true, Component: WorkspacePlaceholder }]),
+              },
+            ],
           },
         ],
       },

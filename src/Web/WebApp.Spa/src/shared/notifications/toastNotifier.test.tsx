@@ -26,3 +26,19 @@ test('Error_SameMessageTwice_ShowsOneToastInTheAppTheme', async () => {
     'dark',
   )
 })
+
+test('Success_Message_ShowsASuccessToast', async () => {
+  // Arrange
+  const screen = await renderWithServices(
+    <ThemeProvider>
+      <Toaster />
+    </ThemeProvider>,
+  )
+
+  // Act
+  toastNotifier.success('Saved')
+
+  // Assert
+  await expect.element(screen.getByText('Saved')).toBeVisible()
+  expect(document.querySelector('[data-sonner-toast]')?.getAttribute('data-type')).toBe('success')
+})
