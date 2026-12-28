@@ -13,7 +13,7 @@ The Platform API proxy is not built yet. Until it exists, a request to `/api` re
 
 Users sign in on Clerk's hosted pages. The BFF keeps the tokens, and the browser gets only a `__Host-` cookie with a session key. `app/routes.tsx` puts every page except `/login-failed` behind `RequireSession`.
 
-To sign in locally, put the client of the Development instance in the BFF's user secrets. `Dilcore client development` is managed in `Dilcore-Shared-InfraAsCode`.
+To sign in locally, put the client of the Development instance in the BFF's user secrets. `Dilcore client development` is managed in `Dilcore-Shared-InfraAsCode`. The local API address is the same key WebApp uses, `ApiSettings:BaseUrl`.
 
 ```bash
 cd src/Web/WebApp.Bff
@@ -21,9 +21,12 @@ dotnet user-secrets set "AuthenticationSettings:Clerk:Authority" "<authority>"
 dotnet user-secrets set "AuthenticationSettings:Clerk:Audience" "https://localhost:7191"
 dotnet user-secrets set "AuthenticationSettings:Clerk:ClientId" "<client id>"
 dotnet user-secrets set "AuthenticationSettings:Clerk:ClientSecret" "<client secret>"
+dotnet user-secrets set "ApiSettings:BaseUrl" "https://localhost:7191"
 ```
 
-For the container, set the same values in `.env`; see `.env.example`. Without them the app starts and shows that sign-in did not work.
+For the local container, set the same values in `.env`; see `.env.example`. Without a Clerk client the app starts and shows that sign-in did not work.
+
+A deployed BFF does not use those secrets. It loads Azure App Configuration: the `Shared` JSON, then the `WebApp.Bff` JSON. That blob holds the application name, the Clerk client, and `ApiSettings:BaseUrl`. `SpaDevServerSettings:Url` stays on the local launch profile.
 
 ## Development and container
 

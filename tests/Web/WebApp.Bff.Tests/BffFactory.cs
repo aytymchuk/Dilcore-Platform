@@ -8,6 +8,7 @@ namespace Dilcore.WebApp.Bff.Tests;
 internal sealed class BffFactory : WebApplicationFactory<Program>
 {
     private const string DevServerUrlKey = "SpaDevServerSettings:Url";
+    private const string AppConfigEndpointKey = "AppConfigEndpoint";
 
     private readonly string _environment;
     private readonly string? _devServerUrl;
@@ -44,6 +45,8 @@ internal sealed class BffFactory : WebApplicationFactory<Program>
         {
             builder.UseSetting(key, value);
         }
+
+        builder.UseSetting(AppConfigEndpointKey, string.Empty);
     }
 
     private void AddTestServices(IServiceCollection services) => ConfigureServices?.Invoke(services);
