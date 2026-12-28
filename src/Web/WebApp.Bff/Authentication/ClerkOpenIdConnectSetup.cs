@@ -35,7 +35,7 @@ internal static class ClerkOpenIdConnectSetup
     private static void AddEvents(OpenIdConnectEvents events)
     {
         events.OnRemoteFailure = ShowFailurePageAsync;
-        events.OnRedirectToIdentityProviderForSignOut = SendClientIdAsync;
+        events.OnRedirectToIdentityProviderForSignOut = PrepareSignOutAsync;
         events.OnSignedOutCallbackRedirect = ReturnToAppAsync;
     }
 
@@ -48,10 +48,12 @@ internal static class ClerkOpenIdConnectSetup
         return Task.CompletedTask;
     }
 
-    // Clerk refuses a post-logout address without the client it belongs to.
-    private static Task SendClientIdAsync(RedirectContext context)
+    // Clerk refuses a post-logout address without the client it belongs to. The ID token holds the
+    // user's name and email, so it stays out of the browser's address.
+    private static Task PrepareSignOutAsync(RedirectContext context)
     {
         context.ProtocolMessage.ClientId = context.Options.ClientId;
+        context.ProtocolMessage.IdTokenHint = null;
         return Task.CompletedTask;
     }
 

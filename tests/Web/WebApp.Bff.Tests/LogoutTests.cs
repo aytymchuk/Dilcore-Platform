@@ -6,7 +6,7 @@ namespace Dilcore.WebApp.Bff.Tests;
 public class LogoutTests : SignInTestBase
 {
     [Test]
-    public async Task Logout_EndsBffSessionAndSendsClerkTheClient()
+    public async Task Logout_SignedIn_EndsBffSessionAndSendsClerkNoIdToken()
     {
         // Arrange
         using var signIn = await Host.SignInAsync();
@@ -19,7 +19,7 @@ public class LogoutTests : SignInTestBase
         var location = response.Headers.Location!;
         location.GetLeftPart(UriPartial.Path).ShouldBe(FakeClerk.EndSessionEndpoint);
         var query = QueryHelpers.ParseQuery(location.Query);
-        query["id_token_hint"].ToString().ShouldNotBeEmpty();
+        query.ShouldNotContainKey("id_token_hint");
         query["client_id"].ToString().ShouldBe(ClerkTestSettings.ClientId);
         query["post_logout_redirect_uri"].ToString().ShouldBe("https://localhost/signout-callback-oidc");
         session.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
