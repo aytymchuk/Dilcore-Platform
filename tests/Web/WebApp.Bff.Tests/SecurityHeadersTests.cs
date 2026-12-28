@@ -19,7 +19,7 @@ public class SecurityHeadersTests
     {
         // Arrange
         using var webRoot = new TestWebRoot();
-        await using var factory = new BffFactory(TestEnvironments.Testing, TestDevServerUrls.Unused, webRoot.Path);
+        await using var factory = new BffFactory(TestEnvironments.Testing, webRoot: webRoot.Path);
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = PublicAddress });
 
         // Act

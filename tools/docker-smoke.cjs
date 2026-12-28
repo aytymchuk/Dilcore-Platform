@@ -7,6 +7,9 @@ const { chromium, request } = require('playwright')
 const [baseURL, name] = process.argv.slice(2)
 const startAttempts = 30
 const pages = ['/', '/workspaces/acme']
+// Signed-out users are sent away from every other page, to Clerk or to this one.
+const signedOutPage = '/login-failed'
+const appFetch = { 'Sec-Fetch-Site': 'same-origin', 'X-CSRF': '1' }
 
 const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8' }).trim()
 
@@ -52,6 +55,11 @@ async function checkResponses(http) {
   assert.equal((await http.get('/api/users/me')).status(), 404)
 }
 
+async function checkSession(http) {
+  assert.equal((await http.get('/bff/session')).status(), 403)
+  assert.equal((await http.get('/bff/session', { headers: appFetch })).status(), 401)
+}
+
 // Headers alone do not show whether the policy breaks the app, so load it in a browser.
 async function checkBrowser() {
   const browser = await chromium.launch()
@@ -67,10 +75,8 @@ async function checkBrowser() {
       )
     })
 
-    for (const path of pages) {
-      await page.goto(path, { waitUntil: 'networkidle' })
-      await page.locator('h1').waitFor()
-    }
+    await page.goto(signedOutPage, { waitUntil: 'networkidle' })
+    await page.locator('h1').waitFor()
 
     assert.deepEqual(problems, [])
   } finally {
@@ -103,6 +109,7 @@ async function main() {
     checkOneContainer()
     await waitForHealth(http)
     await checkResponses(http)
+    await checkSession(http)
     await checkBrowser()
     checkImage()
   } finally {

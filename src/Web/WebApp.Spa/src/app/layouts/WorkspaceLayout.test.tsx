@@ -4,6 +4,7 @@ import { page } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 
 import '@/shared/styles/global.css'
+import { signedInFetch } from '@/shared/testing/session'
 
 import { App } from '../App'
 import { createServices } from '../createServices'
@@ -16,7 +17,9 @@ test('WorkspaceLayout_LongTenantNameOnNarrowScreen_CutsItToOneLine', async () =>
   const router = createMemoryRouter(routes, { initialEntries: [`/workspaces/${tenant}`] })
 
   // Act
-  const screen = await render(<App services={createServices()} router={router} />)
+  const screen = await render(
+    <App services={createServices({ fetch: signedInFetch })} router={router} />,
+  )
 
   // Assert
   const name = screen.getByRole('banner').getByText(tenant)

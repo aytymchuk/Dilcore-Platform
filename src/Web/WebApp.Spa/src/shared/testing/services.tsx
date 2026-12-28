@@ -34,6 +34,7 @@ export function testServices(overrides: Partial<Services> = {}): Services {
     api: createApiClient({ fetch: vi.fn(), getTenant: () => undefined }),
     mediator: new Mediator(),
     notifier: { error: vi.fn() },
+    login: { start: vi.fn(() => true) },
     queryClient: createQueryClient(),
     getTenant: () => undefined,
     themeStore: { load: () => saved, save: (theme) => void (saved = theme) },
