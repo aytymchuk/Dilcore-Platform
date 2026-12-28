@@ -30,6 +30,7 @@ function Form({ onSuccess }: Outside) {
   return (
     <LockableForm
       isLocked={command.isSending}
+      isSlow={command.canCancel}
       onSubmit={(event) => {
         event.preventDefault()
         command.send('Ada')
@@ -136,7 +137,7 @@ test('Sending_Succeeded_ConfirmsUnlocksAndReturnsTheFocus', async () => {
 
   // Assert
   await expect.element(screen.getByLabelText('Name')).toHaveFocus()
-  expect(notifier.success).toHaveBeenCalledWith('Saved.')
+  expect(notifier.success).toHaveBeenCalledWith('Saved.', undefined)
   expect(onSuccess).toHaveBeenCalled()
 })
 
@@ -164,6 +165,9 @@ test('Sending_ForFourSeconds_OffersCancelWhichStopsWaiting', async () => {
   expect(screen.getByRole('button', { name: 'Cancel' }).query()).toBeNull()
   await vi.advanceTimersByTimeAsync(1000)
 
+  const note = 'If you cancel, the change may still be saved.'
+  await expect.element(screen.getByText(note, { exact: false })).toBeVisible()
+
   // Act
   await screen.getByRole('button', { name: 'Cancel' }).click()
   // TanStack Query tells its observers on a timer.
@@ -190,7 +194,7 @@ test('Sending_AButtonOutsideAForm_FollowsTheSameRules', async () => {
   // Assert
   await expect.element(screen.getByRole('button', { name: 'Delete' })).toBeVisible()
   expect(handler).toHaveBeenCalledTimes(1)
-  expect(notifier.success).toHaveBeenCalledWith('Deleted.')
+  expect(notifier.success).toHaveBeenCalledWith('Deleted.', undefined)
 })
 
 test.each([

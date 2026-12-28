@@ -18,7 +18,7 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 1rem;
+        gap: 1.25rem;
         background-color: #ffffff;
         color: #0f172a;
         font-family: sans-serif;
@@ -28,22 +28,23 @@
 
       #boot-loader p {
         margin: 0;
-        font-size: 1.5rem;
+        font-size: 1.25rem;
+        line-height: 1.75rem;
         font-weight: 600;
       }
 
       #boot-loader .boot-line {
-        width: 12rem;
+        width: 15rem;
         height: 2px;
         overflow: hidden;
         background-color: #e4e4e7;
       }
 
       #boot-loader .boot-line div {
-        width: 33%;
+        width: 40%;
         height: 100%;
         background-color: #5e6ad2;
-        animation: boot-line 1.2s ease-in-out infinite;
+        animation: boot-line 1.4s ease-in-out infinite;
       }
 
       #boot-loader .boot-still {
@@ -61,6 +62,12 @@
         background-color: #27272a;
       }
 
+      @media (width < 40rem) {
+        #boot-loader .boot-line {
+          width: 13.75rem;
+        }
+      }
+
       @keyframes boot-appear {
         to {
           visibility: visible;
@@ -73,7 +80,7 @@
         }
 
         to {
-          transform: translateX(300%);
+          transform: translateX(250%);
         }
       }
 

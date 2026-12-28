@@ -10,7 +10,7 @@ const registeredSchema = z.object({ id: z.string() })
 
 export const registerUser = defineCommand<Registration, z.infer<typeof registeredSchema>>(
   'identity/registerUser',
-  { showsFieldErrors: true },
+  { showsFieldErrors: true, failureTitle: 'Registration was not completed' },
 )
 
 export function registerRegistration(mediator: Mediator, { api }: { api: ApiClient }) {

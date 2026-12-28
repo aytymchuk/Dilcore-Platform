@@ -26,8 +26,8 @@ function CreateTenantActions({ isSending, canCancel }: { isSending: boolean; can
       <DialogClose asChild>
         <CancelButton disabled={isCancelLocked} />
       </DialogClose>
-      <LoadingButton type="submit" isLoading={isSending} loadingLabel="Creating…">
-        Create
+      <LoadingButton type="submit" isLoading={isSending} loadingLabel="Creating">
+        Create workspace
       </LoadingButton>
     </DialogFooter>
   )
@@ -54,6 +54,8 @@ export function CreateTenant({ onSettled }: { onSettled: () => void }) {
           className="grid gap-4"
           onSubmit={form.submit}
           isLocked={form.isSending}
+          isSlow={form.canCancel}
+          ifCancelled="the workspace may still be created"
           actions={<CreateTenantActions isSending={form.isSending} canCancel={form.canCancel} />}
         >
           <CreateTenantFields values={form.values} errors={form.errors} change={form.change} />

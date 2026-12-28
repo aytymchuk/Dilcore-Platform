@@ -10,7 +10,7 @@ const createdSchema = z.object({ systemName: z.string() })
 
 export const createTenant = defineCommand<NewTenant, z.infer<typeof createdSchema>>(
   'tenancy/createTenant',
-  { showsFieldErrors: true },
+  { showsFieldErrors: true, failureTitle: 'Workspace was not created' },
 )
 
 export function registerCreateTenant(mediator: Mediator, { api }: { api: ApiClient }) {

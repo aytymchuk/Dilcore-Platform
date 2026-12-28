@@ -6,11 +6,12 @@ import { useSendCommand } from '@/shared/forms/useSendCommand'
 import { registerUser } from './registerUser'
 import { type Registration, validateRegistration } from './registrationSchema'
 
-const successMessage = 'Registration successful. Welcome!'
+const successMessage = 'Registration successful'
+const successDetail = () => 'Welcome!'
 
 export function useRegistrationForm(defaults: Registration, onSettled: () => void) {
   // Settled, not only succeeded: a lost answer may still have registered the user.
-  const command = useSendCommand(registerUser, { successMessage, onSettled })
+  const command = useSendCommand(registerUser, { successMessage, successDetail, onSettled })
   const form = useFormValues(defaults, validateRegistration, command.error)
 
   function submit(event: FormEvent) {

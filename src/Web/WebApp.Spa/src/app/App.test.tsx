@@ -147,7 +147,7 @@ test('App_WorkspaceCreated_ShowsItInTheList', async () => {
   await screen.getByLabelText('Name').fill('Gamma')
 
   // Act
-  await screen.getByRole('button', { name: 'Create', exact: true }).click()
+  await screen.getByRole('dialog').getByRole('button', { name: 'Create workspace' }).click()
 
   // Assert
   await expect.element(screen.getByRole('link', { name: /Gamma/ })).toBeVisible()

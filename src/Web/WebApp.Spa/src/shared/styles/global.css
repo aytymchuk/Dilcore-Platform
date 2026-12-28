@@ -48,7 +48,7 @@
 
 @theme inline {
   --font-sans: 'Inter Variable', sans-serif;
-  --animate-loader-line: loader-line 1.2s ease-in-out infinite;
+  --animate-loader-line: loader-line 1.4s ease-in-out infinite;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -80,7 +80,7 @@
     }
 
     to {
-      transform: translateX(300%);
+      transform: translateX(250%);
     }
   }
 }

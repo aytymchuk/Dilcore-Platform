@@ -6,13 +6,18 @@ import { useIsSlow } from '@/shared/loading/useIsSlow'
 import { mayBeDone } from '@/shared/mediator/errorToastBehavior'
 import type { RequestType } from '@/shared/mediator/requestType'
 
-type Options = { successMessage: string; onSuccess?: () => void; onSettled?: () => void }
+type Options<TInput> = {
+  successMessage: string
+  successDetail?: (input: TInput) => string
+  onSuccess?: () => void
+  onSettled?: () => void
+}
 
 // What a form and a button that changes data have in common: it is sent once at a time, success
 // gets a toast, and after a while the wait can be given up. Failures get theirs from the mediator.
 export function useSendCommand<TInput, TOutput>(
   type: RequestType<TInput, TOutput>,
-  { successMessage, onSuccess, onSettled }: Options,
+  { successMessage, successDetail, onSuccess, onSettled }: Options<TInput>,
 ) {
   const { notifier } = useServices()
   const command = useRequestCommand(type)
@@ -20,8 +25,8 @@ export function useSendCommand<TInput, TOutput>(
   const sending = useRef(false)
   const canCancel = useIsSlow(command.isPending ? command.submittedAt : undefined)
 
-  function succeed() {
-    notifier.success(successMessage)
+  function succeed(input: TInput) {
+    notifier.success(successMessage, successDetail?.(input))
     onSuccess?.()
   }
 
@@ -36,7 +41,7 @@ export function useSendCommand<TInput, TOutput>(
     }
 
     sending.current = true
-    command.mutate(input, { onSuccess: succeed, onSettled: settle })
+    command.mutate(input, { onSuccess: () => succeed(input), onSettled: settle })
   }
 
   // Forgets the last attempt, and gives up one that is under way.

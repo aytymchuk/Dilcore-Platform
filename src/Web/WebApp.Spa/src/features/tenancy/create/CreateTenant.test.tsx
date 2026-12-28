@@ -19,7 +19,8 @@ async function openForm(respond: () => Response | Promise<Response>) {
   await open()
   const name = screen.getByLabelText('Name')
   const description = screen.getByLabelText('Description')
-  const submit = () => screen.getByRole('button', { name: 'Create', exact: true }).click()
+  const submit = () =>
+    screen.getByRole('dialog').getByRole('button', { name: 'Create workspace' }).click()
 
   return { ...rendered, onSettled, open, name, description, submit }
 }
@@ -38,7 +39,7 @@ test('CreateTenant_ValidInput_CreatesConfirmsAndCloses', async () => {
   expect(form.fetch).toHaveBeenCalledWith('/api/tenants', expect.anything())
   const body = JSON.parse(String(form.fetch.mock.calls[0]?.[1]?.body))
   expect(body).toEqual({ name: 'Acme Corp', description: 'Rockets' })
-  expect(form.notifier.success).toHaveBeenCalledWith('Workspace created.')
+  expect(form.notifier.success).toHaveBeenCalledWith('Workspace created', 'Acme Corp is ready.')
   expect(form.onSettled).toHaveBeenCalled()
 })
 
@@ -81,7 +82,10 @@ test('CreateTenant_NameTaken_ShowsAToastAndKeepsTheInput', async () => {
 
   // Assert
   await expect.poll(() => form.onSettled.mock.calls.length).toBe(1)
-  expect(form.notifier.error).toHaveBeenCalledWith('Tenant already exists')
+  expect(form.notifier.error).toHaveBeenCalledWith(
+    'Workspace was not created',
+    'Tenant already exists',
+  )
   expect(form.notifier.success).not.toHaveBeenCalled()
   await expect.element(form.name).toHaveValue('Acme')
 })
@@ -113,7 +117,7 @@ test('CreateTenant_WhileSending_LocksTheWholeForm', async () => {
   await expect.element(form.screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
   await expect.element(form.screen.getByRole('button', { name: 'Close' })).toBeDisabled()
   await expect
-    .element(form.screen.getByRole('button', { name: 'Creating…' }))
+    .element(form.screen.getByRole('button', { name: 'Creating' }))
     .toHaveAttribute('aria-disabled', 'true')
   expect(form.fetch).toHaveBeenCalledTimes(1)
 })
@@ -164,4 +168,20 @@ test('CreateTenant_Refused_ShowsAccessDeniedAndKeepsTheForm', async () => {
   expect(form.notifier.error).toHaveBeenCalledWith('Access denied')
   await expect.element(form.screen.getByRole('dialog')).toBeVisible()
   await expect.element(form.name).toHaveValue('Acme')
+})
+
+test('CreateTenant_SendingForFourSeconds_SaysWhatCancellingLeaves', async () => {
+  // Arrange
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  const form = await sendSlowly()
+  const note =
+    'The server is waking up. This can take a minute. If you cancel, the workspace may still be created.'
+  expect(form.screen.getByText(note).query()).toBeNull()
+
+  // Act
+  await vi.advanceTimersByTimeAsync(4000)
+
+  // Assert
+  await expect.element(form.screen.getByText(note)).toBeVisible()
+  vi.useRealTimers()
 })

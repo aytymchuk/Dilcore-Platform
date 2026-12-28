@@ -7,7 +7,7 @@ import '@/shared/styles/global.css'
 import { LoaderProvider } from './LoaderProvider'
 import { ScreenLoading } from './ScreenLoading'
 
-const wakingUp = 'Waking up the server, this can take a minute.'
+const wakingUp = 'The server is waking up. This can take a minute.'
 
 beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }))
 afterEach(async () => {
@@ -152,4 +152,19 @@ test('FullScreenLoader_WithReducedMotion_KeepsTheLineStillAndSaysWhatHappens', a
   const line = await movingLine()
   expect(getComputedStyle(line).animationName).toBe('none')
   await expect.element(screen.getByText('Loading…')).toBeVisible()
+})
+
+test('FullScreenLoader_WhenTheWaitIsExplained_KeepsTheNameAndTheLineInPlace', async () => {
+  // Arrange
+  await render(<Screen onCancel={() => {}} />)
+  await wait(200)
+  const line = await movingLine()
+  const top = line.parentElement!.getBoundingClientRect().top
+
+  // Act
+  await wait(3800)
+  await expect.poll(() => loader()?.textContent).toContain(wakingUp)
+
+  // Assert
+  expect(line.parentElement!.getBoundingClientRect().top).toBe(top)
 })

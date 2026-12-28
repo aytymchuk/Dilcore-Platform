@@ -115,7 +115,7 @@ A route guard shows the full-screen loader in place of the placeholders:
 </QueryState>
 ```
 
-`Frame` centres an error or a cancelled state on a page that has no layout yet.
+`Frame` centres an error or a cancelled state on a page that has no layout yet, and `errorTitle` says what did not open there. A command says what did not happen with `failureTitle` in `defineCommand`, and its success toast takes `successMessage` as the title and `successDetail` below it.
 
 A form sends with `useSendCommand` and locks itself while it does:
 
@@ -125,6 +125,8 @@ const command = useSendCommand(saveName, { successMessage: 'Name saved.', onSucc
 <LockableForm
   onSubmit={submit} // calls event.preventDefault() and command.send(input)
   isLocked={command.isSending}
+  isSlow={command.canCancel} // says the server is waking up, and what Cancel leaves
+  ifCancelled="the name may still be saved"
   actions={
     <>
       {command.canCancel && <CancelButton onClick={command.cancel} />}

@@ -20,7 +20,7 @@ const fieldNames: string[] = fields.map(({ field }) => field)
 function RegisterActions({ form }: { form: ReturnType<typeof useRegistrationForm> }) {
   return (
     <>
-      <LoadingButton type="submit" isLoading={form.isSending} loadingLabel="Registering…">
+      <LoadingButton type="submit" isLoading={form.isSending} loadingLabel="Registering">
         Complete registration
       </LoadingButton>
       {form.canCancel && <CancelButton onClick={form.cancel} />}
@@ -41,6 +41,8 @@ export function RegisterPage({ defaults, onSettled }: Props) {
       <LockableForm
         onSubmit={form.submit}
         isLocked={form.isSending}
+        isSlow={form.canCancel}
+        ifCancelled="your account may still be created"
         className="grid gap-4 rounded-xl border bg-card p-6"
         actions={<RegisterActions form={form} />}
       >

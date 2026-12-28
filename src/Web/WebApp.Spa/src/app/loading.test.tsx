@@ -9,7 +9,7 @@ import { App } from './App'
 import { createServices } from './createServices'
 import { routes } from './routes'
 
-const wakingUp = 'Waking up the server, this can take a minute.'
+const wakingUp = 'The server is waking up. This can take a minute.'
 
 afterEach(() => void vi.useRealTimers())
 
@@ -131,7 +131,7 @@ test('App_OpeningAWorkspace_AsksForItOnce', async () => {
   expect(asked).toHaveLength(1)
 })
 
-test('App_WorkspaceFailsToLoad_ShowsTheErrorUnderTheTopBar', async () => {
+test('App_WorkspaceFailsToLoad_ShowsInPlaceOfTheWholeScreenThatItDidNotOpen', async () => {
   // Arrange
   const fetch: typeof globalThis.fetch = async (input, init) =>
     String(input) === '/api/tenants/current' ? answer(500) : signedInFetch(input, init)
@@ -141,6 +141,42 @@ test('App_WorkspaceFailsToLoad_ShowsTheErrorUnderTheTopBar', async () => {
 
   // Assert
   await expect.element(screen.getByRole('button', { name: 'Try again' })).toBeVisible()
+  await expect
+    .element(screen.getByRole('heading', { name: 'This workspace did not open' }))
+    .toBeVisible()
+  expect(screen.getByRole('banner').query()).toBeNull()
+  await expect.poll(loader).toBeNull()
+})
+
+test('App_SwitchingToAWorkspaceThatFails_NamesIt', async () => {
+  // Arrange
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const isBeta = new Headers(init?.headers).get('x-tenant') === 'beta'
+    const fails = String(input) === '/api/tenants/current' && isBeta
+
+    return fails ? answer(500) : signedInFetch(input, init)
+  }
+  const screen = await renderApp('/workspaces/acme', fetch).rendered
+  await screen.getByRole('button', { name: 'Acme Corp, switch workspace' }).click()
+
+  // Act
+  await screen.getByRole('menuitem', { name: 'Beta Labs' }).click()
+
+  // Assert
+  await expect
+    .element(screen.getByRole('heading', { name: 'Beta Labs did not open' }))
+    .toBeVisible()
+})
+
+test('App_WorkspaceRefused_KeepsTheTopBar', async () => {
+  // Arrange
+  const fetch: typeof globalThis.fetch = async (input, init) =>
+    String(input) === '/api/tenants/current' ? answer(403) : signedInFetch(input, init)
+
+  // Act
+  const screen = await renderApp('/workspaces/acme', fetch).rendered
+
+  // Assert
   await expect.element(screen.getByRole('banner')).toBeVisible()
   await expect.poll(loader).toBeNull()
 })
@@ -151,6 +187,7 @@ test('App_SessionFailsToLoad_ShowsTheErrorInPlaceOfTheLoader', async () => {
 
   // Assert
   await expect.element(screen.getByRole('button', { name: 'Try again' })).toBeVisible()
+  await expect.element(screen.getByRole('heading', { name: 'Dilcore did not open' })).toBeVisible()
   await expect.poll(loader).toBeNull()
   expect(screen.getByRole('banner').query()).toBeNull()
 })

@@ -59,7 +59,7 @@ test('RegisterPage_ValidInput_RegistersAndReportsSuccess', async () => {
     ...defaults,
     firstName: 'Grace',
   })
-  expect(notifier.success).toHaveBeenCalledWith('Registration successful. Welcome!')
+  expect(notifier.success).toHaveBeenCalledWith('Registration successful', 'Welcome!')
 })
 
 test('RegisterPage_InvalidInput_ShowsMessagesAndSendsNothing', async () => {
@@ -122,7 +122,10 @@ test.each([
 
   // Assert
   await expect.poll(() => onSettled.mock.calls.length).toBe(1)
-  expect(notifier.error).toHaveBeenCalledWith(expect.stringMatching(message))
+  expect(notifier.error).toHaveBeenCalledWith(
+    'Registration was not completed',
+    expect.stringMatching(message),
+  )
   expect(notifier.success).not.toHaveBeenCalled()
   await expect.element(screen.getByLabelText('First name')).toHaveValue('Ada')
 })
@@ -136,7 +139,10 @@ test('RegisterPage_ConnectionLost_WarnsThatItMayHaveBeenSaved', async () => {
 
   // Assert
   await expect.poll(() => notifier.error.mock.calls.length).toBe(1)
-  expect(notifier.error).toHaveBeenCalledWith(expect.stringMatching(/may still have been saved/))
+  expect(notifier.error).toHaveBeenCalledWith(
+    expect.stringMatching(/.+/),
+    expect.stringMatching(/may still have been saved/),
+  )
 })
 
 test('RegisterPage_WhileSending_LocksTheForm', async () => {
@@ -145,7 +151,7 @@ test('RegisterPage_WhileSending_LocksTheForm', async () => {
 
   // Act
   await submit()
-  await screen.getByRole('button', { name: 'Registering…' }).click({ force: true })
+  await screen.getByRole('button', { name: 'Registering' }).click({ force: true })
 
   // Assert
   await expect.element(screen.getByLabelText('First name')).toBeDisabled()

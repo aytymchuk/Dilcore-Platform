@@ -7,11 +7,17 @@ import { createTenant } from './createTenant'
 import { validateTenant } from './tenantSchema'
 
 const empty = { name: '', description: '' }
-const successMessage = 'Workspace created.'
+const successMessage = 'Workspace created'
+const successDetail = ({ name }: { name: string }) => `${name} is ready.`
 
 export function useCreateTenantForm(onSettled: () => void) {
   const [isOpen, setOpen] = useState(false)
-  const command = useSendCommand(createTenant, { successMessage, onSuccess: close, onSettled })
+  const command = useSendCommand(createTenant, {
+    successMessage,
+    successDetail,
+    onSuccess: close,
+    onSettled,
+  })
   const form = useFormValues(empty, validateTenant, command.error)
 
   // Closing forgets what was typed.

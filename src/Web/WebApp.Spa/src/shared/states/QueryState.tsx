@@ -26,6 +26,8 @@ type Props<T> = {
   loading?: (onCancel?: () => void) => ReactNode
   // What surrounds a message that takes the data's place.
   Frame?: ComponentType<{ children: ReactNode }>
+  // Says what could not be shown, when that is more than a part of a page.
+  errorTitle?: string
 }
 
 function placeholders(onCancel?: () => void) {
@@ -37,6 +39,7 @@ export function QueryState<T>({
   children,
   loading = placeholders,
   Frame = Fragment,
+  errorTitle,
 }: Props<T>) {
   // Cancelling leaves a query with no data and nothing under way.
   const isCancelled = query.isPending && query.fetchStatus === 'idle'
@@ -67,7 +70,11 @@ export function QueryState<T>({
   if (query.isError) {
     return (
       <Frame>
-        <ErrorState message={userMessage(query.error)} onRetry={() => void query.refetch()} />
+        <ErrorState
+          title={errorTitle}
+          message={userMessage(query.error)}
+          onRetry={() => void query.refetch()}
+        />
       </Frame>
     )
   }
