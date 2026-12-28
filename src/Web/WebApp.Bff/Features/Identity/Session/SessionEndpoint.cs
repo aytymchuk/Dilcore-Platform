@@ -8,6 +8,6 @@ internal static class SessionEndpoint
     {
         var result = await sender.Send(new GetSessionQuery(), cancellationToken);
 
-        return result.IsSuccess ? Results.Ok(result.Value) : Results.Unauthorized();
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : TypedResults.Unauthorized();
     }
 }

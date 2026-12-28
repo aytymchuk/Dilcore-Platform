@@ -16,6 +16,8 @@ internal static class SpaRequestRules
     public static bool IsAppFetch(HttpRequest request) =>
         IsSameOrigin(request) && request.Headers.ContainsKey(CsrfHeader);
 
+    public static bool IsNotAppFetch(HttpRequest request) => !IsAppFetch(request);
+
     public static bool IsAppNavigation(HttpRequest request) => IsSameOrigin(request);
 
     public static bool IsAppOrDirectNavigation(HttpRequest request) =>

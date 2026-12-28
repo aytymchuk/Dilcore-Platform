@@ -52,12 +52,16 @@ async function checkResponses(http) {
   assert.equal(asset.status(), 200)
   assert.match(asset.headers()['cache-control'], /immutable/)
 
-  assert.equal((await http.get('/api/users/me')).status(), 404)
+  assert.equal((await http.get('/api/unknown')).status(), 404)
 }
 
-async function checkSession(http) {
-  assert.equal((await http.get('/bff/session')).status(), 403)
-  assert.equal((await http.get('/bff/session', { headers: appFetch })).status(), 401)
+// Without a session, the BFF's endpoints and the proxied API refuse in the same way.
+async function checkAccess(http) {
+  for (const path of ['/bff/session', '/api/users/me', '/api/tenants']) {
+    assert.equal((await http.get(path)).status(), 403, path)
+    const signedOut = await http.get(path, { headers: appFetch, maxRedirects: 0 })
+    assert.equal(signedOut.status(), 401, path)
+  }
 }
 
 // Headers alone do not show whether the policy breaks the app, so load it in a browser.
@@ -109,7 +113,7 @@ async function main() {
     checkOneContainer()
     await waitForHealth(http)
     await checkResponses(http)
-    await checkSession(http)
+    await checkAccess(http)
     await checkBrowser()
     checkImage()
   } finally {

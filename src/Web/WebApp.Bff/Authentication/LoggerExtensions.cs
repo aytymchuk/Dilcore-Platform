@@ -13,4 +13,7 @@ internal static partial class LoggerExtensions
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Sign-in is off: no Clerk client is configured.")]
     public static partial void LogSignInDisabled(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The API proxy is off: ApiSettings:BaseUrl is not set.")]
+    public static partial void LogApiProxyDisabled(this ILogger logger);
 }

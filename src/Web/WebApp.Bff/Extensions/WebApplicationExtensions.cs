@@ -11,6 +11,7 @@ internal static class WebApplicationExtensions
     public static WebApplication ConfigureBff(this WebApplication app)
     {
         WarnWhenSignInIsOff(app);
+        WarnWhenApiAddressIsMissing(app);
 
         MapSpa(app);
         app.MapIdentityEndpoints();
@@ -27,6 +28,14 @@ internal static class WebApplicationExtensions
         }
 
         app.Logger.LogSignInDisabled();
+    }
+
+    private static void WarnWhenApiAddressIsMissing(WebApplication app)
+    {
+        if (app.Services.GetRequiredService<PlatformApiSettings>().BaseUrl is null)
+        {
+            app.Logger.LogApiProxyDisabled();
+        }
     }
 
     // The launch profile of `make dev` sets the URL. Every other run serves the built React files.
@@ -46,6 +55,7 @@ internal static class WebApplicationExtensions
     private static void MapSpaDevServer(WebApplication app, string url)
     {
         app.UseAuthentication();
+        app.MapPlatformApiProxy();
         MapUnknownRoutes(app);
         app.MapForwarder(RouteConstants.CatchAll, url);
     }
@@ -59,6 +69,7 @@ internal static class WebApplicationExtensions
         app.UseStaticFiles(files);
         app.UseAuthentication();
 
+        app.MapPlatformApiProxy();
         MapUnknownRoutes(app);
         app.MapFallbackToFile(RouteConstants.IndexFile, files);
     }
@@ -77,5 +88,5 @@ internal static class WebApplicationExtensions
         file.Context.Response.Headers.CacheControl = cacheControl;
     }
 
-    private static IResult ReturnNotFound() => Results.NotFound();
+    private static IResult ReturnNotFound() => TypedResults.NotFound();
 }

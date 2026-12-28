@@ -7,7 +7,7 @@ The new web app has two parts:
 
 `WebApp` and `WebApp.Components` are the Blazor app that these will replace. To run the new app, see [React app](../../README.md#react-app-in-progress).
 
-The Platform API proxy is not built yet. Until it exists, a request to `/api` returns an error in the app.
+The BFF forwards `/api/users/**` and `/api/tenants/**` to the Platform API and adds the user's access token. Other `/api` paths return 404. Under `make dev`, run the Platform API too and set `ApiSettings:BaseUrl`, as below.
 
 ## Sign-in
 

@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\Web\WebApp.Bff\WebApp.Bff.csproj" />
+    <ProjectReference Include="..\..\..\src\WebApi.Client\WebApi.Client.csproj" />
   </ItemGroup>
 
 </Project>

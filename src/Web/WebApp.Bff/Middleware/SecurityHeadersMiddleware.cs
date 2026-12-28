@@ -9,7 +9,7 @@ internal static class SecurityHeadersMiddleware
         var headers = context.Response.Headers;
         headers.ContentSecurityPolicy = SecurityHeaderConstants.ContentSecurityPolicy;
         headers.XContentTypeOptions = SecurityHeaderConstants.NoSniff;
-        headers["Referrer-Policy"] = SecurityHeaderConstants.ReferrerPolicy;
+        headers[SecurityHeaderConstants.ReferrerPolicyHeader] = SecurityHeaderConstants.ReferrerPolicy;
 
         return next(context);
     }

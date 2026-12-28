@@ -1,18 +1,18 @@
+using Dilcore.WebApp.Bff.Constants;
+
 namespace Dilcore.WebApp.Bff.Access;
 
 /// <summary>Refuses requests the React app could not have sent, and keeps the answers out of caches.</summary>
 internal sealed class SpaOnlyFilter(Func<HttpRequest, bool> isAllowed) : IEndpointFilter
 {
-    private const string NoStore = "no-store";
-
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
-        context.HttpContext.Response.Headers.CacheControl = NoStore;
+        context.HttpContext.Response.Headers.CacheControl = CacheConstants.NoStore;
         if (isAllowed(context.HttpContext.Request))
         {
             return await next(context);
         }
 
-        return Results.StatusCode(StatusCodes.Status403Forbidden);
+        return TypedResults.StatusCode(StatusCodes.Status403Forbidden);
     }
 }

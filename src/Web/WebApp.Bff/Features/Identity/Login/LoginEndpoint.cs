@@ -13,12 +13,12 @@ internal static class LoginEndpoint
     {
         if (await IsSignInUnavailableAsync(context, settings))
         {
-            return Results.Redirect(RouteConstants.LoginFailed);
+            return TypedResults.Redirect(RouteConstants.LoginFailed);
         }
 
         var properties = new AuthenticationProperties { RedirectUri = LocalReturnUrl.OrHome(returnUrl) };
 
-        return Results.Challenge(properties, [OpenIdConnectDefaults.AuthenticationScheme]);
+        return TypedResults.Challenge(properties, [OpenIdConnectDefaults.AuthenticationScheme]);
     }
 
     private static async Task<bool> IsSignInUnavailableAsync(HttpContext context, ClerkClientSettings settings) =>
