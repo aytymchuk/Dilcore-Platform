@@ -46,6 +46,13 @@ internal sealed class BffFactory : WebApplicationFactory<Program>
             builder.UseSetting(key, value);
         }
 
+        KeepAppConfigurationOff(builder);
+    }
+
+    // The app adds process variables after these settings, so an endpoint there would win.
+    private static void KeepAppConfigurationOff(IWebHostBuilder builder)
+    {
+        Environment.SetEnvironmentVariable(AppConfigEndpointKey, null);
         builder.UseSetting(AppConfigEndpointKey, string.Empty);
     }
 

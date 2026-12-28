@@ -116,10 +116,13 @@ public class TokenRefreshTests : SignInTestBase
         return (login, pending, gate);
     }
 
-    // The sign-in may have to wait for the refresh, so the gate opens while it runs.
+    // The sign-in gets its tokens first. It may then wait for the refresh, so the gate opens while it runs.
     private async Task ReturnFromClerkDuringAsync(Dictionary<string, string> login, TestGate gate)
     {
+        var exchange = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Host.Clerk.CodeExchange = exchange;
         var signIn = Host.ReturnFromClerkAsync(login);
+        await exchange.Task.WaitAsync(TimeSpan.FromSeconds(10));
         await Task.WhenAny(signIn, Task.Delay(TimeSpan.FromMilliseconds(500)));
         gate.Open();
         using var response = await signIn;

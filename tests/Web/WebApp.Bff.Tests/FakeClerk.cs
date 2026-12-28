@@ -31,6 +31,9 @@ internal sealed class FakeClerk : HttpMessageHandler
     /// <summary>When set, a refresh waits here, so that a test can act while it is pending.</summary>
     public TestGate? RefreshGate { get; set; }
 
+    /// <summary>When set, completes once an authorization code has been exchanged for tokens.</summary>
+    public TaskCompletionSource? CodeExchange { get; set; }
+
     public OpenIdConnectConfiguration Configuration()
     {
         var configuration = new OpenIdConnectConfiguration
@@ -57,7 +60,15 @@ internal sealed class FakeClerk : HttpMessageHandler
             return await RefreshAsync(cancellationToken);
         }
 
-        return Tokens();
+        return ExchangeCode();
+    }
+
+    private HttpResponseMessage ExchangeCode()
+    {
+        var response = Tokens();
+        CodeExchange?.TrySetResult();
+
+        return response;
     }
 
     private async Task<HttpResponseMessage> RefreshAsync(CancellationToken cancellationToken)
