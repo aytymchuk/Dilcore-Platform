@@ -39,6 +39,17 @@ internal sealed class StubPlatformApi : IAsyncDisposable
 
     public static PagedResult<EntityDefinitionDto> Entities { get; } = new() { Items = [Customer()], TotalCount = 21 };
 
+    /// <summary>One entity on its own, based on another one.</summary>
+    public static EntityDefinitionDto Vip { get; } = new()
+    {
+        Id = Guid.Parse("55555555-5555-5555-5555-555555555555"),
+        ETag = 638000000000000002,
+        SchemaName = "vip",
+        DisplayName = "Vip",
+        ExtendsEntityId = Guid.Parse("33333333-3333-3333-3333-333333333333"),
+        Fields = [new() { SchemaName = "name", DisplayName = "Name" }, new() { SchemaName = "level", DisplayName = "Level" }]
+    };
+
     public string Url => _app.Urls.First();
 
     public ConcurrentQueue<StubRequest> Requests { get; } = new();
@@ -94,11 +105,21 @@ internal sealed class StubPlatformApi : IAsyncDisposable
             ("PUT", "/tenants/current") => TypedResults.Ok(Tenant),
             ("GET", "/users/me/permissions") => TypedResults.Ok(Permissions),
             ("GET", "/blueprints/entity-definitions") => TypedResults.Ok(Entities),
-            _ => TypedResults.NotFound()
+            _ => Definition(request)
         };
 
         return result.ExecuteAsync(context);
     }
+
+    private static IResult Definition(HttpRequest request) => (request.Method, request.Path.Value) switch
+    {
+        ("POST", "/blueprints/entity-definitions") => TypedResults.Created("/blueprints/entity-definitions/1", Vip),
+        ("GET" or "PUT", "/blueprints/entity-definitions/33333333-3333-3333-3333-333333333333") =>
+            TypedResults.Ok(Customer()),
+        ("GET" or "PUT", "/blueprints/entity-definitions/55555555-5555-5555-5555-555555555555") => TypedResults.Ok(Vip),
+        ("DELETE", "/blueprints/entity-definitions/33333333-3333-3333-3333-333333333333") => TypedResults.NoContent(),
+        _ => TypedResults.NotFound()
+    };
 
     private static EntityDefinitionDto Customer() => new()
     {

@@ -2,6 +2,19 @@ import { z } from 'zod'
 
 import { type AppError, ErrorCodes } from '@/shared/result/result'
 
+const blockersSchema = z.object({
+  total: z.number(),
+  items: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      kind: z.string(),
+      relatedId: z.string().nullish(),
+      relatedName: z.string().nullish(),
+    }),
+  ),
+})
+
 // The API sends `errors` as a list for failed results, and per field for request validation.
 const problemSchema = z.object({
   title: z.string().optional(),
@@ -11,6 +24,7 @@ const problemSchema = z.object({
   errors: z
     .union([z.array(z.object({ message: z.string() })), z.record(z.string(), z.array(z.string()))])
     .optional(),
+  blockers: blockersSchema.optional(),
 })
 
 type Problem = z.infer<typeof problemSchema>
@@ -60,7 +74,7 @@ function toErrors(problem: Problem, status: number): AppError[] {
     return [{ code, message, status, fieldErrors: errors }]
   }
 
-  return [{ code, message, status }]
+  return [{ code, message, status, ...(problem.blockers && { blockers: problem.blockers }) }]
 }
 
 export function problemErrors(body: unknown, status: number): AppError[] {

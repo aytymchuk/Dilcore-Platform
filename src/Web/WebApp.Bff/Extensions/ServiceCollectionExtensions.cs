@@ -1,5 +1,6 @@
 using Dilcore.MediatR.Extensions;
 using Dilcore.Telemetry.Extensions.OpenTelemetry;
+using Dilcore.WebApp.Bff.Features.Blueprints.GetEntity;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 
 namespace Dilcore.WebApp.Bff.Extensions;
@@ -18,6 +19,7 @@ internal static class ServiceCollectionExtensions
         services.AddPlatformApi(configuration);
         services.AddBffAuthentication(configuration);
         services.AddMediatRInfrastructure(typeof(ServiceCollectionExtensions).Assembly);
+        services.AddScoped<EntityResponses>();
 
         return services;
     }

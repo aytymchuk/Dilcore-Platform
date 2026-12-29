@@ -67,6 +67,8 @@ public sealed class UniqueSchemaNameBehavior
         }
 
         return Result.Fail<EntityDefinition>(
-            new ConflictError($"An entity definition with schema name '{schemaName}' already exists."));
+            new ConflictError(
+                $"An entity definition with schema name '{schemaName}' already exists.",
+                ProblemDetailsConstants.EntitySchemaNameTaken));
     }
 }

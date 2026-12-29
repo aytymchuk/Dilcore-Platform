@@ -13,7 +13,9 @@ It signs users in through Clerk and keeps their tokens on the server. It answers
 | `/bff/workspaces` | Lists and creates workspaces |
 | `/bff/workspaces/{workspace}` | Reads and changes one workspace |
 | `/bff/workspaces/{workspace}/permissions` | Reads the user's permissions there |
-| `/bff/workspaces/{workspace}/entities` | Lists the entities there, 20 to a `page` |
+| `/bff/workspaces/{workspace}/entities` | Lists the entities there, 20 to a `page`, and creates one |
+| `/bff/workspaces/{workspace}/entities/{id}` | Reads, changes and deletes one entity. A change keeps the fields |
+| `/bff/workspaces/{workspace}/entity-bases` | Lists what a new entity can be based on, with the fields each brings |
 | `/api/**` | 404 |
 | `/signin-oidc`, `/signout-callback-oidc` | Clerk redirects here. The sign-out callback always returns to `/`, with or without `state` |
 | `/health` | Health check |
@@ -28,7 +30,7 @@ Local `make dev` and the local container read those values from user secrets or 
 
 The operations use the Refit clients and `Safe*` methods of `WebApi.Client`. `UserRequestHandler` adds the session's access token, and `x-tenant` from the workspace in the address; the API checks membership. The clients keep no cookies, follow no redirects and do not retry by themselves. The BFF retries a `GET` or `HEAD` without a body twice, after a lost connection, 502 or 503; `TransientFailures` holds that rule. Commands are never repeated, and there is no Polly timeout or circuit breaker. `RetryLog` writes a warning for each failed attempt that is retried and an error when the last one fails, without the query of the address. A call is given up when the browser gives up, and after 120 seconds, so that a cold start of the API can finish. Without `ApiSettings:BaseUrl` the endpoints that need the API answer 503.
 
-A response model holds only the fields the React app uses; an `eTag` is sent as text. Errors are problem details with a safe `detail`, a known `errorCode`, field `errors` and the API's `traceId`. `ApiErrorTranslation` keeps the API's text for invalid input, a missing record, a conflict and an unknown tenant, and replaces the rest. `ApiAnswers` logs the original with tokens and email addresses removed. [../README.md](../README.md#add-an-operation) shows how to add an operation.
+A response model holds only the fields the React app uses; an `eTag` is sent as text. Errors are problem details with a safe `detail`, a known `errorCode`, field `errors` and the API's `traceId`. `ApiErrorTranslation` keeps the API's text for invalid input, a missing record, a conflict, a taken schema name and an unknown tenant, and replaces the rest. A blocked deletion also keeps its `blockers`, read into the BFF's own model. `ApiAnswers` logs the original with tokens and email addresses removed. [../README.md](../README.md#add-an-operation) shows how to add an operation.
 
 `/bff/session` also sends the API one request without credentials and does not wait for it, so that an API that scaled to zero starts before the app needs it.
 

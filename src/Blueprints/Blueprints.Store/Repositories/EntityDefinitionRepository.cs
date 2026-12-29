@@ -128,8 +128,7 @@ public sealed class EntityDefinitionRepository : IEntityDefinitionRepository
             return indexes.ToResult<bool>();
         }
 
-        var filter = Builders<EntityDefinitionDocument>.Filter.Eq(x => x.SchemaName, schemaName);
-        return await _repository.HasAnyAsync(filter, cancellationToken);
+        return await _repository.HasAnyAsync(SameSchemaName(schemaName), cancellationToken);
     }
 
     public async Task<Result<(IReadOnlyList<EntityDefinition> Items, long TotalCount)>> GetPagedAsync(
@@ -292,6 +291,14 @@ public sealed class EntityDefinitionRepository : IEntityDefinitionRepository
         }
 
         items.Add(_mapper.Map<EntityDefinition>(doc));
+    }
+
+    // The unique index ignores case, so the check before a save must too.
+    private static FilterDefinition<EntityDefinitionDocument> SameSchemaName(string schemaName)
+    {
+        var whole = new BsonRegularExpression($"^{Regex.Escape(schemaName)}$", "i");
+
+        return Builders<EntityDefinitionDocument>.Filter.Regex(x => x.SchemaName, whole);
     }
 
     private static FilterDefinition<EntityDefinitionDocument> BuildFilter(

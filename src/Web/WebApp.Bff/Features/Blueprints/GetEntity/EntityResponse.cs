@@ -1,0 +1,30 @@
+using System.Text.Json.Serialization;
+using Dilcore.Blueprints.Contracts.EntityDefinitions;
+
+namespace Dilcore.WebApp.Bff.Features.Blueprints.GetEntity;
+
+/// <summary>What the page of an entity shows and changes.</summary>
+/// <param name="ETag">Sent as text, because a browser cannot hold every 64-bit number.</param>
+/// <param name="FieldCount">The entity's own fields. Nested and inherited ones are not counted.</param>
+internal sealed record EntityResponse(
+    Guid Id,
+    [property: JsonNumberHandling(JsonNumberHandling.WriteAsString)] long ETag,
+    string SchemaName,
+    string Name,
+    string? Description,
+    IReadOnlyList<string> Tags,
+    bool BaseOnly,
+    int FieldCount,
+    BasedOnEntity? BasedOn)
+{
+    public static EntityResponse From(EntityDefinitionDto entity, BasedOnEntity? basedOn) => new(
+        entity.Id,
+        entity.ETag,
+        entity.SchemaName,
+        entity.DisplayName,
+        entity.Description,
+        entity.Tags,
+        entity.IsAbstract,
+        entity.Fields.Count,
+        basedOn);
+}

@@ -9,13 +9,17 @@ export type FormHeading = {
   intro: string
   // Where a page belongs, above its title. A popup has none.
   eyebrow?: string
+  // The form is one part of a page that has its own title.
+  isSection?: boolean
 }
 
 type Props = FormHeading & { titleId: string; introId: string }
 
 // The title and intro of a form. In a popup they name and describe the popup, and on a page the
 // form points at them by their ids.
-export function FormHeader({ eyebrow, title, intro, titleId, introId }: Props) {
+export function FormHeader(props: Props) {
+  const { eyebrow, title, intro, titleId, introId, isSection = false } = props
+  const Heading = isSection ? 'h2' : 'h1'
   const isInDialog = useContext(InDialogContext)
   if (isInDialog) {
     return (
@@ -32,9 +36,12 @@ export function FormHeader({ eyebrow, title, intro, titleId, introId }: Props) {
   return (
     <div className="grid gap-1">
       {eyebrow && <p className="text-[13px] text-muted-foreground">{eyebrow}</p>}
-      <h1 id={titleId} className="text-2xl font-semibold">
+      <Heading
+        id={titleId}
+        className={isSection ? 'text-lg font-semibold' : 'text-2xl font-semibold'}
+      >
         {title}
-      </h1>
+      </Heading>
       <p id={introId} className="text-muted-foreground">
         {intro}
       </p>

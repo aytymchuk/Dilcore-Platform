@@ -1,0 +1,44 @@
+// The rules of SchemaNameGenerator in Blueprints.Domain, so that the name shows while it is typed.
+// The API stays the one that decides.
+const maxLength = 64
+const reserved = [
+  'id',
+  'etag',
+  'createdat',
+  'updatedat',
+  'isdeleted',
+  'tenantid',
+  'schemaname',
+  'type',
+]
+
+// The API does not take characters beyond the first 65 536 for letters.
+const beyondBasic = /[\u{10000}-\u{10ffff}]/gu
+const otherLetterOrDigit = /(?![a-zA-Z0-9])[\p{L}\p{Nd}]/u
+const separators = /[^a-zA-Z0-9]+/
+
+function hasOtherLetters(name: string) {
+  return otherLetterOrDigit.test(name.normalize('NFC').replace(beyondBasic, ' '))
+}
+
+function toCamelCase([first, ...others]: string[]) {
+  const capitalized = others.map((word) => word[0].toUpperCase() + word.slice(1).toLowerCase())
+
+  return first.toLowerCase() + capitalized.join('')
+}
+
+// Null when there is none to make. Nothing is converted from other alphabets or accented letters.
+export function generateSchemaName(name: string) {
+  const words = name.split(separators).filter((word) => word !== '')
+  if (words.length === 0 || hasOtherLetters(name)) {
+    return null
+  }
+
+  return toCamelCase(words)
+}
+
+export function isSchemaName(value: string) {
+  const isFormed = /^[a-z][a-zA-Z0-9]*$/.test(value) && value.length <= maxLength
+
+  return isFormed && reserved.includes(value.toLowerCase()) === false
+}

@@ -1,6 +1,6 @@
 # Blueprints.Domain.Tests
 
-Covers entity definitions, fields, metadata, and schema-name generation. These tests protect Blueprints invariants and schema-name stability.
+Covers entity definitions, fields, metadata, and schema-name generation. The React app's `schemaNameExamples.json` is linked in, so that the app and `SchemaNameGenerator` are held to the same examples. These tests protect Blueprints invariants and schema-name stability.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

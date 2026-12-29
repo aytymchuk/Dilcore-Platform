@@ -20,11 +20,34 @@ const customer = {
   baseOnly: false,
 }
 
+const order = {
+  id: '2',
+  eTag: '1',
+  schemaName: 'order',
+  name: 'Order',
+  tags: [],
+  baseOnly: false,
+  fieldCount: 0,
+}
+
+function answerEntity(path: string, method?: string) {
+  if (method === 'POST' || method === 'DELETE') {
+    return Response.json({ id: '2' })
+  }
+
+  return path.endsWith('/entities/2') ? Response.json(order) : undefined
+}
+
 function server(permissions: string[], items = [customer]): typeof fetch {
   return async (input, init) => {
     const path = String(input)
     if (path === '/bff/workspaces/acme/permissions') {
       return Response.json({ tenant: 'acme', permissions })
+    }
+
+    const one = answerEntity(path, init?.method)
+    if (one) {
+      return one
     }
 
     return path.startsWith('/bff/workspaces/acme/entities')
@@ -38,6 +61,8 @@ async function renderApp(path: string, permissions: string[], items = [customer]
   const getPath = () => router.state.location.pathname
   const services = createServices({ fetch: server(permissions, items), getPath })
   await render(<App services={services} router={router} />)
+
+  return router
 }
 
 const viewer = ['workspace.admin.access']
@@ -97,4 +122,55 @@ test('EntitiesSection_NoEntities_PutsTheFirstStepInTheMiddleOfThePage', async ()
   const content = middleOf(page.getByRole('main').element())
   expect(firstStep.x).toBeCloseTo(content.x, 0)
   expect(firstStep.y).toBeCloseTo(content.y, 0)
+})
+
+const manager = [...viewer, 'workspace.blueprints.manage']
+
+test('EntitiesSection_FirstEntityCreated_OpensItsOwnPage', async () => {
+  // Arrange
+  const router = await renderApp('/workspaces/acme/admin/entities', manager, [])
+  await page.getByRole('button', { name: 'Create entity' }).click()
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Order')
+
+  // Act
+  await page.getByRole('dialog').getByRole('button', { name: 'Create entity' }).click()
+
+  // Assert
+  await expect.element(page.getByText(/^No fields yet\./)).toBeVisible()
+  expect(router.state.location.pathname).toBe('/workspaces/acme/admin/entities/2/fields')
+})
+
+test('EntitiesSection_EntityDeleted_OpensTheList', async () => {
+  // Arrange
+  const router = await renderApp('/workspaces/acme/admin/entities/2/settings', manager)
+  await page.getByRole('button', { name: 'Delete Order' }).click()
+  await page.getByRole('checkbox', { name: 'I understand that this cannot be undone' }).click()
+
+  // Act
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete Order' }).click()
+
+  // Assert
+  await expect.element(page.getByRole('heading', { name: 'Entities' })).toBeVisible()
+  expect(router.state.location.pathname).toBe('/workspaces/acme/admin/entities')
+})
+
+test('EntitiesSection_UnknownAddressBelowAnEntity_IsNotFound', async () => {
+  // Act
+  await renderApp('/workspaces/acme/admin/entities/2/fields/more', manager)
+
+  // Assert
+  await expect.element(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
+})
+
+test('EntitiesSection_NameOfARow_OpensTheEntity', async () => {
+  // Arrange
+  const router = await renderApp('/workspaces/acme/admin/entities', viewer)
+
+  // Act
+  await page.getByRole('link', { name: 'Customer' }).click()
+
+  // Assert
+  await expect
+    .poll(() => router.state.location.pathname)
+    .toBe('/workspaces/acme/admin/entities/1/fields')
 })

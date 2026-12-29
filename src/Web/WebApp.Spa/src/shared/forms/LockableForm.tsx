@@ -38,6 +38,7 @@ const pageLayout = {
 export function LockableForm({ title, intro, isLocked, actions, children, ...props }: Props) {
   const {
     eyebrow,
+    isSection,
     isSlow,
     ifCancelled = 'the change may still be saved',
     className,
@@ -60,6 +61,7 @@ export function LockableForm({ title, intro, isLocked, actions, children, ...pro
     >
       <FormHeader
         eyebrow={eyebrow}
+        isSection={isSection}
         title={title}
         intro={intro}
         titleId={titleId}

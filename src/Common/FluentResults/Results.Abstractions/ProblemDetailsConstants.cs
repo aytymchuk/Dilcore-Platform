@@ -26,6 +26,7 @@ public static class ProblemDetailsConstants
     // Domain-specific errors
     public const string TenantNotResolved = "TENANT_NOT_RESOLVED";
     public const string UserNotResolved = "USER_NOT_RESOLVED";
+    public const string EntitySchemaNameTaken = "ENTITY_SCHEMA_NAME_TAKEN";
 
     // Data validation specific
     public const string DataValidationFailed = "DATA_VALIDATION_FAILED";
