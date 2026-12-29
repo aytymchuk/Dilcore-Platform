@@ -30,6 +30,7 @@ export function fakeSystemTheme(initial: Theme = 'light') {
 
 export function testServices(overrides: Partial<Services> = {}): Services {
   let saved: Theme | undefined
+  const collapsed = new Map<string, boolean>()
 
   return {
     api: createApiClient({ fetch: vi.fn(), getTenant: () => undefined }),
@@ -40,6 +41,11 @@ export function testServices(overrides: Partial<Services> = {}): Services {
     getTenant: () => undefined,
     themeStore: { load: () => saved, save: (theme) => void (saved = theme) },
     systemTheme: fakeSystemTheme(),
+    reloadPage: vi.fn(),
+    menuStore: {
+      isCollapsed: (userId) => collapsed.get(userId) ?? false,
+      setCollapsed: (userId, value) => void collapsed.set(userId, value),
+    },
     ...overrides,
   }
 }

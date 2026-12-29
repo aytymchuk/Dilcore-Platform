@@ -127,7 +127,7 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 
 ## Layout
 
-- Top bar: the workspace name, the switch between App and Admin, the assistant switch and the account button. No page navigation.
+- Top bar: the workspace name, which also switches workspaces, the switch between App and Admin, the assistant switch and the account button. Admin adds an "Admin" tag beside the name. The light or dark choice is in the account menu. No page navigation.
 - Below it, from the left: the main menu (`menu-width`), the work (flexible) and, when open, the assistant (`assistant-width`).
 - A button at the bottom of the menu collapses it to icons (`menu-width-collapsed`) and expands it again. The choice is remembered.
 - Opening the assistant collapses the menu, so the work keeps its space. Closing it brings back the person's choice.
@@ -135,7 +135,8 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 
 ### Below 768px
 
-- One column. The main menu becomes a bottom bar, with items that do not fit under "More". "More" opens the whole menu, nested items included.
+- One column. The main menu becomes a bottom bar with its first three items. "More" opens the whole menu, nested items included, and shows when the bar cannot reach everything.
+- The top bar keeps the workspace name, the switch and the account button. "Manage workspace" is shortened to "Manage", with the whole name for assistive technology.
 - The assistant opens as a bottom sheet from an always visible "Ask assistant" bar. With a proposal pending it reads "1 change waiting for you".
 - Tables become rows: the name, then up to two details.
 - Controls are `control-height-touch` high and inputs use `input-mobile`.

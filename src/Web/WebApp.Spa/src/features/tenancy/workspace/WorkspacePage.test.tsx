@@ -10,7 +10,7 @@ function renderPage(respond: () => Response | Promise<Response>, tenant = 'acme-
   return renderSlice(<WorkspacePage tenant={tenant} />, registerCurrentTenant, respond)
 }
 
-test('WorkspacePage_Loaded_ShowsNameSystemNameAndDescription', async () => {
+test('WorkspacePage_Loaded_ShowsNameAndDescription', async () => {
   // Arrange
   const body = tenantBody('Acme Corp', 'acme-corp', 'Rockets and anvils.')
 
@@ -19,18 +19,19 @@ test('WorkspacePage_Loaded_ShowsNameSystemNameAndDescription', async () => {
 
   // Assert
   await expect.element(screen.getByRole('heading', { name: 'Acme Corp' })).toBeVisible()
-  await expect.element(screen.getByText('acme-corp')).toBeVisible()
+  expect(screen.getByText('acme-corp').query()).toBeNull()
   await expect.element(screen.getByText('Rockets and anvils.')).toBeVisible()
   expect(screen.getByRole('button').query()).toBeNull()
   expect(fetch).toHaveBeenCalledWith('/api/tenants/current', expect.anything())
 })
 
-test('WorkspacePage_NoDescription_SaysSo', async () => {
+test('WorkspacePage_NoDescription_ShowsTheNameAlone', async () => {
   // Act
   const { screen } = await renderPage(() => Response.json(tenantBody('Acme', 'acme-corp')))
 
   // Assert
-  await expect.element(screen.getByText('No description.')).toBeVisible()
+  await expect.element(screen.getByRole('heading', { name: 'Acme' })).toBeVisible()
+  expect(screen.container.querySelector('p')).toBeNull()
 })
 
 test.each([

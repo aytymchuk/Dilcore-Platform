@@ -31,7 +31,7 @@ test('App_AtRoot_ShowsHomePageInMainLayout', async () => {
   // Assert
   await expect.element(screen.getByRole('heading', { name: 'Select workspace' })).toBeVisible()
   await expect.element(screen.getByRole('banner')).toBeVisible()
-  await expect.element(screen.getByRole('button', { name: /Switch to/ })).toBeVisible()
+  await expect.element(screen.getByRole('button', { name: 'User menu' })).toBeVisible()
 })
 
 test('App_AtWorkspace_ShowsTheDisplayNameInTheHeaderAndOnThePage', async () => {
