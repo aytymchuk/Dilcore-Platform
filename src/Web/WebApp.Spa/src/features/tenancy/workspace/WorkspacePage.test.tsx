@@ -7,31 +7,22 @@ import { registerCurrentTenant, WorkspacePage } from '.'
 const unavailable = 'Workspace not available'
 
 function renderPage(respond: () => Response | Promise<Response>, tenant = 'acme-corp') {
-  return renderSlice(<WorkspacePage tenant={tenant} />, registerCurrentTenant, respond)
+  const workspacePage = (
+    <WorkspacePage tenant={tenant}>{({ name }) => <h1>{name}</h1>}</WorkspacePage>
+  )
+
+  return renderSlice(workspacePage, registerCurrentTenant, respond)
 }
 
-test('WorkspacePage_Loaded_ShowsNameAndDescription', async () => {
-  // Arrange
-  const body = tenantBody('Acme Corp', 'acme-corp', 'Rockets and anvils.')
-
+test('WorkspacePage_Loaded_ShowsThePageOfTheWorkspace', async () => {
   // Act
-  const { screen, fetch } = await renderPage(() => Response.json(body))
+  const { screen, fetch } = await renderPage(() =>
+    Response.json(tenantBody('Acme Corp', 'acme-corp')),
+  )
 
   // Assert
   await expect.element(screen.getByRole('heading', { name: 'Acme Corp' })).toBeVisible()
-  expect(screen.getByText('acme-corp').query()).toBeNull()
-  await expect.element(screen.getByText('Rockets and anvils.')).toBeVisible()
-  expect(screen.getByRole('button').query()).toBeNull()
   expect(fetch).toHaveBeenCalledWith('/bff/workspaces/acme-corp', expect.anything())
-})
-
-test('WorkspacePage_NoDescription_ShowsTheNameAlone', async () => {
-  // Act
-  const { screen } = await renderPage(() => Response.json(tenantBody('Acme', 'acme-corp')))
-
-  // Assert
-  await expect.element(screen.getByRole('heading', { name: 'Acme' })).toBeVisible()
-  expect(screen.container.querySelector('p')).toBeNull()
 })
 
 test.each([

@@ -95,9 +95,9 @@ test('App_SwitchingWorkspace_ShowsTheLoaderWithItsName', async () => {
 
   // Assert
   await expect.poll(() => loader()?.textContent).toContain('Beta Labs')
-  expect(screen.getByRole('heading', { name: 'Acme Corp' }).query()).toBeNull()
+  expect(screen.getByRole('heading', { name: 'Set up your workspace' }).query()).toBeNull()
   beta.release()
-  await expect.element(screen.getByRole('heading', { name: 'Beta Labs' })).toBeVisible()
+  await expect.element(screen.getByText(/^Beta Labs is empty\./)).toBeVisible()
   await expect.poll(loader).toBeNull()
   expect(router.state.location.pathname).toBe('/workspaces/beta')
 })
@@ -107,7 +107,7 @@ test('App_PageInsideTheWorkspace_DoesNotUseTheLoader', async () => {
   const fetch = vi.fn(signedInFetch)
   const { router, rendered } = renderApp('/workspaces/acme', fetch)
   const screen = await rendered
-  await expect.element(screen.getByRole('heading', { name: 'Acme Corp' })).toBeVisible()
+  await expect.element(screen.getByRole('heading', { name: 'Set up your workspace' })).toBeVisible()
   await expect.poll(loader).toBeNull()
 
   // Act
@@ -124,7 +124,7 @@ test('App_OpeningAWorkspace_AsksForItOnce', async () => {
 
   // Act
   const screen = await renderApp('/workspaces/acme', fetch).rendered
-  await expect.element(screen.getByRole('heading', { name: 'Acme Corp' })).toBeVisible()
+  await expect.element(screen.getByRole('heading', { name: 'Set up your workspace' })).toBeVisible()
 
   // Assert
   const asked = fetch.mock.calls.filter(([input]) => input === '/bff/workspaces/acme')

@@ -11,7 +11,7 @@ async function renderWorkspace(respond: () => Response) {
   const onUnavailable = vi.fn()
   const workspace = (
     <AvailableWorkspace tenant="acme-corp" onUnavailable={onUnavailable}>
-      <WorkspacePage tenant="acme-corp" />
+      <WorkspacePage tenant="acme-corp">{({ name }) => <h1>{name}</h1>}</WorkspacePage>
     </AvailableWorkspace>
   )
   const rendered = await renderSlice(workspace, registerCurrentTenant, respond)
