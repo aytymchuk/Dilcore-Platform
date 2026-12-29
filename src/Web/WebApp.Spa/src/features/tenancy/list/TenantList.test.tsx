@@ -38,7 +38,7 @@ test('TenantList_WithTenants_LinksEachCardToItsWorkspace', async () => {
   await expect.element(screen.getByRole('heading', { name: 'Select workspace' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Create the first one' }).query()).toBeNull()
   expect(screen.getByText(/projects|members|Owner/).query()).toBeNull()
-  expect(fetch).toHaveBeenCalledWith('/api/tenants', expect.anything())
+  expect(fetch).toHaveBeenCalledWith('/bff/workspaces', expect.anything())
 })
 
 test('TenantList_NoTenants_ShowsTheFirstStepInPlaceOfThePage', async () => {

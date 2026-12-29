@@ -15,7 +15,7 @@ function problem(body: unknown, status: number) {
   return json(body, status, 'application/problem+json')
 }
 
-function clientReturning(response: Response | Error, tenant?: string) {
+function clientReturning(response: Response | Error) {
   const fetch = vi.fn<typeof globalThis.fetch>(async () => {
     if (response instanceof Error) {
       throw response
@@ -23,7 +23,7 @@ function clientReturning(response: Response | Error, tenant?: string) {
 
     return response
   })
-  const api = createApiClient({ fetch, getTenant: () => tenant })
+  const api = createApiClient({ fetch })
 
   return { api, fetch }
 }
@@ -61,22 +61,11 @@ test('Get_Always_SendsCsrfHeaderToApiPath', async () => {
 
   // Assert
   const { url, init, headers } = sentRequest(fetch)
-  expect(url).toBe('/api/users/me')
+  expect(url).toBe('/bff/users/me')
   expect(init.method).toBe('GET')
   expect(headers.get('X-CSRF')).toBe('1')
   expect(headers.has('x-tenant')).toBe(false)
   expect(headers.has('Content-Type')).toBe(false)
-})
-
-test('Get_InWorkspace_SendsTenantHeader', async () => {
-  // Arrange
-  const { api, fetch } = clientReturning(json({ name: 'Ada' }), 'acme')
-
-  // Act
-  await api.get('/tenants/current', userSchema)
-
-  // Assert
-  expect(sentRequest(fetch).headers.get('x-tenant')).toBe('acme')
 })
 
 test('Post_WithBody_SendsJsonAndSignal', async () => {
@@ -140,18 +129,6 @@ test('Get_JsonNullForNullableSchema_Succeeds', async () => {
 
   // Assert
   expect(result).toEqual({ ok: true, value: null })
-})
-
-test('Get_TenantThatCannotBeAHeader_SendsRequestWithoutIt', async () => {
-  // Arrange
-  const { api, fetch } = clientReturning(json({ name: 'Ada' }), 'ацме')
-
-  // Act
-  const result = await api.get('/tenants/current', userSchema)
-
-  // Assert
-  expect(result.ok).toBe(true)
-  expect(sentRequest(fetch).headers.has('x-tenant')).toBe(false)
 })
 
 test('Get_ResultProblem_ReturnsEveryError', async () => {
@@ -252,7 +229,6 @@ test('Get_NoAnswerInTime_FailsAsTimeout', async () => {
   // Arrange
   const api = createApiClient({
     fetch: neverAnswering(),
-    getTenant: () => undefined,
     timeoutMs: 20,
   })
 
@@ -265,7 +241,7 @@ test('Get_NoAnswerInTime_FailsAsTimeout', async () => {
 
 test('Get_CancelledByTheCaller_FailsAsCancelled', async () => {
   // Arrange
-  const api = createApiClient({ fetch: neverAnswering(), getTenant: () => undefined })
+  const api = createApiClient({ fetch: neverAnswering() })
   const controller = new AbortController()
 
   // Act
@@ -283,7 +259,7 @@ test.each([
 ])('Get_%s_SaysWhatHappened', async (_, name, message) => {
   // Arrange
   const fetch = vi.fn<typeof globalThis.fetch>().mockRejectedValue(new DOMException('x', name))
-  const api = createApiClient({ fetch, getTenant: () => undefined })
+  const api = createApiClient({ fetch })
 
   // Act
   const result = await api.get('/users/me', userSchema)

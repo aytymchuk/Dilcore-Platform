@@ -17,8 +17,8 @@ const otherNotFound = () => new Response(null, { status: 404 })
 async function renderGate(path: string, respond: () => Response) {
   const fetch = vi.fn(async () => respond())
   const mediator = new Mediator()
-  const api = createApiClient({ fetch, getTenant: () => undefined })
-  registerProfile(mediator, { api })
+  const bff = createApiClient({ fetch })
+  registerProfile(mediator, { bff })
   const router = createMemoryRouter(
     [
       { Component: RequireProfile, children: [{ path: '/', element: <p>Private page</p> }] },
@@ -38,7 +38,7 @@ test('RequireProfile_RegisteredUser_ShowsThePage', async () => {
 
   // Assert
   await expect.element(screen.getByText('Private page')).toBeVisible()
-  expect(fetch).toHaveBeenCalledWith('/api/users/me', expect.anything())
+  expect(fetch).toHaveBeenCalledWith('/bff/profile', expect.anything())
 })
 
 test('RequireProfile_UnregisteredUser_SendsToRegistration', async () => {

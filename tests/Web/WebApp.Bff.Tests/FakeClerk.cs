@@ -22,6 +22,9 @@ internal sealed class FakeClerk : HttpMessageHandler
 
     public string Nonce { get; set; } = string.Empty;
 
+    /// <summary>The email claim of the ID token. Null leaves it out.</summary>
+    public string? Email { get; set; } = "ada@example.com";
+
     public bool FailRefresh { get; set; }
 
     public bool Unreachable { get; set; }
@@ -140,13 +143,23 @@ internal sealed class FakeClerk : HttpMessageHandler
 
     private Dictionary<string, object> Claims()
     {
-        return new Dictionary<string, object>
+        var claims = new Dictionary<string, object>
         {
             ["sub"] = "user_123",
-            ["email"] = "ada@example.com",
             ["given_name"] = "Ada",
             ["family_name"] = "Lovelace",
             ["nonce"] = Nonce
         };
+        AddEmail(claims);
+
+        return claims;
+    }
+
+    private void AddEmail(Dictionary<string, object> claims)
+    {
+        if (Email is { } email)
+        {
+            claims["email"] = email;
+        }
     }
 }

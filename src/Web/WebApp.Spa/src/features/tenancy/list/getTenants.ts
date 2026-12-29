@@ -14,6 +14,8 @@ export type Tenant = z.infer<typeof tenantSchema>
 
 export const getTenants = defineQuery<void, Tenant[]>('tenancy/getTenants')
 
-export function registerTenantList(mediator: Mediator, { api }: { api: ApiClient }) {
-  mediator.register(getTenants, (_, signal) => api.get('/tenants', z.array(tenantSchema), signal))
+export function registerTenantList(mediator: Mediator, { bff }: { bff: ApiClient }) {
+  mediator.register(getTenants, (_, signal) =>
+    bff.get('/workspaces', z.array(tenantSchema), signal),
+  )
 }

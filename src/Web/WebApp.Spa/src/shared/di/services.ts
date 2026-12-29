@@ -9,7 +9,6 @@ import type { SystemTheme } from '@/shared/theme/systemTheme'
 import type { ThemeStore } from '@/shared/theme/themeStore'
 
 export type Services = {
-  api: ApiClient
   mediator: Mediator
   notifier: Notifier
   login: LoginRedirect
@@ -23,7 +22,4 @@ export type Services = {
 }
 
 // A slice exports one of these from its index.ts to register its request handlers.
-export type RegisterFeature = (
-  mediator: Mediator,
-  services: { api: ApiClient; bff: ApiClient },
-) => void
+export type RegisterFeature = (mediator: Mediator, services: { bff: ApiClient }) => void

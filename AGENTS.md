@@ -28,7 +28,7 @@ Solution entry points are `Dilcore.Platform.sln` and the API and client filters.
 
 ## Runtime picture
 
-The React app calls its BFF, which forwards requests to the API host. Module HTTP endpoints dispatch MediatR commands and queries. Handlers talk to Orleans grains. Grains persist through module stores in MongoDB. Tenant-scoped work uses the resolved tenant, usually from `x-tenant`.
+The React app calls its BFF, whose own endpoints call the API host. Module HTTP endpoints dispatch MediatR commands and queries. Handlers talk to Orleans grains. Grains persist through module stores in MongoDB. Tenant-scoped work uses the resolved tenant, usually from `x-tenant`.
 
 Identity owns users. Tenancy owns tenants. Blueprints owns tenant schemas. Cross-module calls go through another module's Actors.Abstractions.
 

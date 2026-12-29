@@ -4,7 +4,7 @@ namespace Dilcore.WebApp.Bff.Tests;
 
 /// <summary>Asking for the session, the app's first call, starts the API before it is needed.</summary>
 [TestFixture]
-public class ApiWarmUpTests : ApiProxyTestBase
+public class ApiWarmUpTests : BffApiTestBase
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 

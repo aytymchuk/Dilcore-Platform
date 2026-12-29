@@ -8,7 +8,13 @@ internal static class RouteConstants
     public const string Bff = "/bff/{**path}";
     public const string Login = "/bff/login";
     public const string Logout = "/bff/logout";
-    public const string Session = "/bff/session";
+    public const string BffGroup = "/bff";
+    public const string Session = "/session";
+    public const string Profile = "/profile";
+    public const string Workspaces = "/workspaces";
+    public const string WorkspaceParameter = "workspace";
+    public const string Workspace = "/workspaces/{workspace}";
+    public const string Permissions = "/workspaces/{workspace}/permissions";
     public const string Home = "/";
     public const string LoginFailed = "/login-failed";
     public const string Assets = "/assets";

@@ -27,16 +27,16 @@ function Probe({ onSwitch }: { onSwitch: () => void }) {
   )
 }
 
-// Like the app, which takes the tenant from the address and sends it as `x-tenant`.
+// Like the app, which takes the workspace from the address.
 async function renderProbe(respond: Respond, first: string | undefined = 'acme') {
   let tenant = first
   const getTenant = () => tenant
-  const fetch = vi.fn<typeof globalThis.fetch>(async (_, init) =>
-    respond(new Headers(init?.headers).get('x-tenant')),
+  const fetch = vi.fn<typeof globalThis.fetch>(async (input) =>
+    respond(String(input).split('/')[3] ?? null),
   )
-  const api = createApiClient({ fetch, getTenant })
+  const bff = createApiClient({ fetch })
   const mediator = new Mediator()
-  registerPermissions(mediator, { api })
+  registerPermissions(mediator, { bff })
   const services = testServices({ mediator, getTenant })
   const screen = await renderWithServices(<Probe onSwitch={() => (tenant = 'beta')} />, services)
 
@@ -51,7 +51,7 @@ test('usePermissions_AnswerForTheWorkspace_ReturnsItsPermissions', async () => {
 
   // Assert
   await expect.element(screen.getByText('workspace.admin.access')).toBeVisible()
-  expect(fetch).toHaveBeenCalledWith('/api/users/me/permissions', expect.anything())
+  expect(fetch).toHaveBeenCalledWith('/bff/workspaces/acme/permissions', expect.anything())
 })
 
 test('usePermissions_AnswerForAnotherWorkspace_ReturnsNone', async () => {

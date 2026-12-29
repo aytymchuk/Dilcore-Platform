@@ -6,6 +6,8 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { tsconfigPaths: true },
+  // Source maps would publish the code as it is written.
+  build: { sourcemap: false },
   server: {
     port: 5173,
     strictPort: true,

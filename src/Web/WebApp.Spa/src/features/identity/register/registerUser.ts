@@ -13,8 +13,8 @@ export const registerUser = defineCommand<Registration, z.infer<typeof registere
   { showsFieldErrors: true, failureTitle: 'Registration was not completed' },
 )
 
-export function registerRegistration(mediator: Mediator, { api }: { api: ApiClient }) {
+export function registerRegistration(mediator: Mediator, { bff }: { bff: ApiClient }) {
   mediator.register(registerUser, (input, signal) =>
-    api.post('/users/register', input, registeredSchema, signal),
+    bff.post('/profile', input, registeredSchema, signal),
   )
 }

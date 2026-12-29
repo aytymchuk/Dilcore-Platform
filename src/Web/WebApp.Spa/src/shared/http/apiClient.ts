@@ -9,8 +9,6 @@ const answerTimeout = 130_000
 
 export type ApiClientOptions = {
   fetch: typeof fetch
-  getTenant: () => string | undefined
-  basePath?: string
   timeoutMs?: number
 }
 
@@ -31,16 +29,11 @@ export type ApiClient = {
 }
 
 const unreadable = Symbol('unreadable')
-// Headers.set throws on other characters, which no tenant name has.
-const headerValue = /^[\x20-\x7e]+$/
+const basePath = '/bff'
 
-function requestHeaders(tenant: string | undefined, hasBody: boolean) {
-  // The BFF rejects API requests without this header, which other sites cannot send.
+function requestHeaders(hasBody: boolean) {
+  // The BFF rejects requests without this header, which other sites cannot send.
   const headers = new Headers({ Accept: 'application/json', 'X-CSRF': '1' })
-
-  if (tenant && headerValue.test(tenant)) {
-    headers.set('x-tenant', tenant)
-  }
 
   if (hasBody) {
     headers.set('Content-Type', 'application/json')
@@ -110,10 +103,10 @@ function limited(signal: AbortSignal | null | undefined, timeoutMs: number) {
 }
 
 export function createApiClient(options: ApiClientOptions): ApiClient {
-  const { fetch, getTenant, basePath = '/api', timeoutMs = answerTimeout } = options
+  const { fetch, timeoutMs = answerTimeout } = options
 
   async function send<T>(path: string, schema: z.ZodType<T>, init: RequestInit) {
-    const headers = requestHeaders(getTenant(), init.body !== undefined)
+    const headers = requestHeaders(init.body !== undefined)
 
     try {
       const signal = limited(init.signal, timeoutMs)

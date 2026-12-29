@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Dilcore.Identity.Contracts.Permissions;
 using Dilcore.Identity.Contracts.Profile;
 using Dilcore.Tenancy.Contracts.Tenants;
 using Microsoft.AspNetCore.Builder;
@@ -21,7 +22,18 @@ internal sealed class StubPlatformApi : IAsyncDisposable
     public static UserDto User { get; } =
         new(Guid.Parse("11111111-1111-1111-1111-111111111111"), "ada@example.com", "Ada", "Lovelace", DateTime.UnixEpoch);
 
-    public static TenantDto Tenant { get; } = new() { Name = "Acme", SystemName = "acme" };
+    public static TenantDto Tenant { get; } = new()
+    {
+        Id = Guid.Parse("22222222-2222-2222-2222-222222222222"),
+        Name = "Acme",
+        SystemName = "acme",
+        Description = "Rockets",
+        CreatedAt = DateTime.UnixEpoch,
+        ETag = 638000000000000001
+    };
+
+    public static UserPermissionsDto Permissions { get; } =
+        new() { Tenant = "acme", Permissions = ["workspace.settings.update"] };
 
     public string Url => _app.Urls.First();
 
@@ -75,6 +87,8 @@ internal sealed class StubPlatformApi : IAsyncDisposable
             ("GET", "/tenants") => TypedResults.Ok(new[] { Tenant }),
             ("GET", "/tenants/current") => TypedResults.Ok(Tenant),
             ("POST", "/tenants") => TypedResults.Created("/tenants/current", Tenant),
+            ("PUT", "/tenants/current") => TypedResults.Ok(Tenant),
+            ("GET", "/users/me/permissions") => TypedResults.Ok(Permissions),
             _ => TypedResults.NotFound()
         };
 

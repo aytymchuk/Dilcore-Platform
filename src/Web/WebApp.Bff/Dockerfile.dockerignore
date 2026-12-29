@@ -6,6 +6,10 @@
 !nuget.config
 !tools/Dilcore.Analyzers
 !src/Common
+!src/WebApi.Client
+!src/Identity/Identity.Contracts
+!src/Tenancy/Tenancy.Contracts
+!src/Blueprints/Blueprints.Contracts
 !src/Web/WebApp.Bff
 !src/Web/WebApp.Spa
 

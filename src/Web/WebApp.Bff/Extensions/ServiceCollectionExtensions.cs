@@ -14,7 +14,8 @@ internal static class ServiceCollectionExtensions
         services.AddTelemetry(configuration, environment);
         services.AddHealthChecks();
         services.Configure<KestrelServerOptions>(HideServerName);
-        services.AddApiProxy(configuration);
+        services.AddHttpForwarder();
+        services.AddPlatformApi(configuration);
         services.AddBffAuthentication(configuration);
         services.AddMediatRInfrastructure(typeof(ServiceCollectionExtensions).Assembly);
 

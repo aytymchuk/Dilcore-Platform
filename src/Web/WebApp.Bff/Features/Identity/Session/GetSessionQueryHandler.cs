@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Dilcore.MediatR.Abstractions;
+using Dilcore.WebApp.Bff.Constants;
 using FluentResults;
 
 namespace Dilcore.WebApp.Bff.Features.Identity.Session;
@@ -7,7 +8,6 @@ namespace Dilcore.WebApp.Bff.Features.Identity.Session;
 internal sealed class GetSessionQueryHandler(IHttpContextAccessor accessor)
     : IQueryHandler<GetSessionQuery, SessionResponse>
 {
-    private const string EmailClaim = "email";
     private const string GivenNameClaim = "given_name";
     private const string FamilyNameClaim = "family_name";
     private const string NameClaim = "name";
@@ -26,7 +26,7 @@ internal sealed class GetSessionQueryHandler(IHttpContextAccessor accessor)
 
     private static SessionResponse ToSession(ClaimsPrincipal user)
     {
-        var email = user.FindFirstValue(EmailClaim) ?? string.Empty;
+        var email = user.FindFirstValue(AuthenticationConstants.EmailClaim) ?? string.Empty;
 
         var firstName = user.FindFirstValue(GivenNameClaim) ?? string.Empty;
         var lastName = user.FindFirstValue(FamilyNameClaim) ?? string.Empty;

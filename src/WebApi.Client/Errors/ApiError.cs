@@ -12,6 +12,12 @@ public class ApiError : AppError
     /// <summary>Gets the HTTP status code.</summary>
     public int StatusCode { get; }
 
+    /// <summary>
+    /// Gets the error code the API sent. Null when it sent none, and <see cref="AppError.Code"/> is
+    /// then derived from the status code.
+    /// </summary>
+    public string? ReportedCode { get; private set; }
+
     /// <summary>Gets the request instance identifier.</summary>
     public string? Instance { get; }
 
@@ -74,7 +80,12 @@ public class ApiError : AppError
         IDictionary<string, object>? extensions = null)
     {
         var (message, code, errorType) = MapStatusCode(statusCode, title, detail, errorCode);
-        return new ApiError(message, code, errorType, statusCode, instance, traceId, timestamp, extensions);
+        var error = new ApiError(message, code, errorType, statusCode, instance, traceId, timestamp, extensions)
+        {
+            ReportedCode = errorCode
+        };
+
+        return error;
     }
 
     private static (string Message, string Code, ErrorType Type) MapStatusCode(

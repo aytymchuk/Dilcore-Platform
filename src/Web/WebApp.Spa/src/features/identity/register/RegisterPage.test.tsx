@@ -12,6 +12,7 @@ import { profileBody } from '@/shared/testing/session'
 import { RegisterPage, registerRegistration } from '.'
 
 const defaults = { email: 'ada@example.com', firstName: 'Ada', lastName: 'Lovelace' }
+const withoutEmail = { ...defaults, email: '' }
 const created = () => Response.json(profileBody)
 
 function problem(status: number, body: object = {}) {
@@ -23,8 +24,8 @@ async function renderPage(respond: () => Response | Promise<Response>, prefill =
   const notifier = { error: vi.fn(), success: vi.fn() }
   const onSettled = vi.fn()
   const mediator = new Mediator([errorToastBehavior(notifier)])
-  const api = createApiClient({ fetch, getTenant: () => undefined })
-  registerRegistration(mediator, { api })
+  const bff = createApiClient({ fetch })
+  registerRegistration(mediator, { bff })
   const screen = await renderWithServices(
     <RegisterPage defaults={prefill} onSettled={onSettled} />,
     testServices({ mediator, notifier }),
@@ -60,6 +61,30 @@ test.each([390, 1024])('RegisterPage_Width%i_SubmitButtonIsAsWideAsTheFields', a
   expect(button.getBoundingClientRect().width).toBe(field.getBoundingClientRect().width)
 })
 
+test('RegisterPage_EmailFromTheSession_CannotBeChanged', async () => {
+  // Act
+  const { screen } = await renderPage(created)
+
+  // Assert
+  await expect.element(screen.getByLabelText('Email')).toHaveAttribute('readonly')
+  await expect.element(screen.getByLabelText('First name')).not.toHaveAttribute('readonly')
+})
+
+test.each(['', '  '])('RegisterPage_SessionWithoutEmail"%s"_TakesTheTypedOne', async (email) => {
+  // Arrange
+  const { screen, fetch, submit } = await renderPage(created, { ...defaults, email })
+  await screen.getByLabelText('Email').fill('grace@example.com')
+
+  // Act
+  await submit()
+
+  // Assert
+  await expect.poll(() => fetch.mock.calls.length).toBe(1)
+  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toMatchObject({
+    email: 'grace@example.com',
+  })
+})
+
 test('RegisterPage_Opened_SaysWhyTheProfileIsNeeded', async () => {
   // Act
   const { screen } = await renderPage(created)
@@ -82,7 +107,7 @@ test('RegisterPage_ValidInput_RegistersAndReportsSuccess', async () => {
 
   // Assert
   await expect.poll(() => onSettled.mock.calls.length).toBe(1)
-  expect(fetch).toHaveBeenCalledWith('/api/users/register', expect.anything())
+  expect(fetch).toHaveBeenCalledWith('/bff/profile', expect.anything())
   expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({
     ...defaults,
     firstName: 'Grace',
@@ -208,7 +233,8 @@ test('RegisterPage_CancelledAfterFourSeconds_UnlocksAndKeepsTheInput', async () 
 test('RegisterPage_CorrectedAfterApiError_RemovesOnlyThatMessage', async () => {
   // Arrange
   const errors = { email: ['Email is taken.'], lastName: ['Too odd.'] }
-  const { screen, submit } = await renderPage(problem(400, { errors }))
+  const { screen, submit } = await renderPage(problem(400, { errors }), withoutEmail)
+  await screen.getByLabelText('Email').fill('ada@example.com')
   await submit()
   await expect.element(screen.getByText('Email is taken.')).toBeVisible()
 
@@ -224,7 +250,8 @@ test('RegisterPage_CorrectedAfterApiError_RemovesOnlyThatMessage', async () => {
 test('RegisterPage_SentAgainAfterAnEdit_ShowsTheApiErrorAgain', async () => {
   // Arrange
   const errors = { email: ['Email is taken.'] }
-  const { screen, submit } = await renderPage(problem(400, { errors }))
+  const { screen, submit } = await renderPage(problem(400, { errors }), withoutEmail)
+  await screen.getByLabelText('Email').fill('ada@example.com')
   await submit()
   await screen.getByLabelText('Email').fill('grace@example.com')
   await expect.element(screen.getByText('Email is taken.')).not.toBeInTheDocument()

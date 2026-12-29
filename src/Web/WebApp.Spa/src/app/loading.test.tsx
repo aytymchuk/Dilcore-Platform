@@ -17,11 +17,11 @@ const loader = () => document.querySelector('[data-slot="full-screen-loader"]')
 const answer = (status: number) => Response.json({}, { status })
 
 // Holds the answer to one request back until the test lets it go.
-function held(matches: (path: string, tenant: string | null) => boolean) {
+function held(matches: (path: string) => boolean) {
   let resolve = () => {}
   const promise = new Promise<void>((done) => void (resolve = done))
   const fetch: typeof globalThis.fetch = async (input, init) => {
-    if (matches(String(input), new Headers(init?.headers).get('x-tenant'))) {
+    if (matches(String(input))) {
       await promise
     }
 
@@ -42,7 +42,7 @@ function renderApp(path: string, fetch: typeof globalThis.fetch) {
 test('App_SlowProfileAfterTheSession_KeepsOneLoaderUntilThePageIsReady', async () => {
   // Arrange
   const session = held((path) => path === '/bff/session')
-  const profile = held((path) => path === '/api/users/me')
+  const profile = held((path) => path === '/bff/profile')
   const screen = await renderApp('/', async (input, init) => {
     const first = String(input) === '/bff/session' ? session : profile
 
@@ -66,7 +66,7 @@ test('App_ApiWarmingUp_StaysOnTheLoaderThroughTheRetries', async () => {
   // Arrange
   let attempts = 0
   const fetch: typeof globalThis.fetch = async (input, init) => {
-    const isWaking = String(input) === '/api/users/me' && ++attempts === 1
+    const isWaking = String(input) === '/bff/profile' && ++attempts === 1
 
     return isWaking ? answer(503) : signedInFetch(input, init)
   }
@@ -85,7 +85,7 @@ test('App_ApiWarmingUp_StaysOnTheLoaderThroughTheRetries', async () => {
 
 test('App_SwitchingWorkspace_ShowsTheLoaderWithItsName', async () => {
   // Arrange
-  const beta = held((path, tenant) => path === '/api/tenants/current' && tenant === 'beta')
+  const beta = held((path) => path === '/bff/workspaces/beta')
   const { router, rendered } = renderApp('/workspaces/acme', beta.fetch)
   const screen = await rendered
   await screen.getByRole('button', { name: 'Acme Corp, switch workspace' }).click()
@@ -127,14 +127,14 @@ test('App_OpeningAWorkspace_AsksForItOnce', async () => {
   await expect.element(screen.getByRole('heading', { name: 'Acme Corp' })).toBeVisible()
 
   // Assert
-  const asked = fetch.mock.calls.filter(([input]) => input === '/api/tenants/current')
+  const asked = fetch.mock.calls.filter(([input]) => input === '/bff/workspaces/acme')
   expect(asked).toHaveLength(1)
 })
 
 test('App_WorkspaceFailsToLoad_ShowsInPlaceOfTheWholeScreenThatItDidNotOpen', async () => {
   // Arrange
   const fetch: typeof globalThis.fetch = async (input, init) =>
-    String(input) === '/api/tenants/current' ? answer(500) : signedInFetch(input, init)
+    String(input) === '/bff/workspaces/acme' ? answer(500) : signedInFetch(input, init)
 
   // Act
   const screen = await renderApp('/workspaces/acme', fetch).rendered
@@ -151,8 +151,7 @@ test('App_WorkspaceFailsToLoad_ShowsInPlaceOfTheWholeScreenThatItDidNotOpen', as
 test('App_SwitchingToAWorkspaceThatFails_NamesIt', async () => {
   // Arrange
   const fetch: typeof globalThis.fetch = async (input, init) => {
-    const isBeta = new Headers(init?.headers).get('x-tenant') === 'beta'
-    const fails = String(input) === '/api/tenants/current' && isBeta
+    const fails = String(input) === '/bff/workspaces/beta'
 
     return fails ? answer(500) : signedInFetch(input, init)
   }
@@ -171,7 +170,7 @@ test('App_SwitchingToAWorkspaceThatFails_NamesIt', async () => {
 test('App_WorkspaceRefused_KeepsTheTopBar', async () => {
   // Arrange
   const fetch: typeof globalThis.fetch = async (input, init) =>
-    String(input) === '/api/tenants/current' ? answer(403) : signedInFetch(input, init)
+    String(input) === '/bff/workspaces/acme' ? answer(403) : signedInFetch(input, init)
 
   // Act
   const screen = await renderApp('/workspaces/acme', fetch).rendered

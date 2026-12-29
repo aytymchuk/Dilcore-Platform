@@ -29,7 +29,9 @@ const saving = (body: Record<string, string>) => Response.json({ ...workspace, .
 
 async function open({ get = () => Response.json(workspace), put = saving }: Server = {}) {
   const sent: Record<string, string>[] = []
-  const fetch: typeof globalThis.fetch = async (_, init) => {
+  const paths: string[] = []
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    paths.push(`${init?.method} ${String(input)}`)
     if (init?.method !== 'PUT') {
       return get()
     }
@@ -41,8 +43,8 @@ async function open({ get = () => Response.json(workspace), put = saving }: Serv
   }
   const notifier = { error: vi.fn(), success: vi.fn() }
   const mediator = new Mediator([errorToastBehavior(notifier)])
-  const api = createApiClient({ fetch, getTenant: () => 'olive-oak' })
-  registerWorkspaceSettings(mediator, { api })
+  const bff = createApiClient({ fetch })
+  registerWorkspaceSettings(mediator, { bff })
   const services = testServices({ mediator, notifier, getTenant: () => 'olive-oak' })
   const onSaved = vi.fn()
   const router = createMemoryRouter([
@@ -60,7 +62,7 @@ async function open({ get = () => Response.json(workspace), put = saving }: Serv
   await renderWithServices(<RouterProvider router={router} />, services)
   await expect.element(page.getByLabelText('Workspace name')).toBeVisible()
 
-  return { sent, notifier, onSaved, services, router }
+  return { sent, paths, notifier, onSaved, services, router }
 }
 
 const name = () => page.getByLabelText('Workspace name')
@@ -372,4 +374,17 @@ test('General_OnAPhone_HasAFullWidthSaveButton', async () => {
   const form = document.querySelector('form')
   expect(save().element().getBoundingClientRect().width).toBe(form?.getBoundingClientRect().width)
   await page.viewport(1024, 700)
+})
+
+test('GeneralSettingsPage_Saved_AsksAndSavesAtTheWorkspaceAddress', async () => {
+  // Arrange
+  const { paths, onSaved } = await open()
+  await name().fill('Olive Grove')
+
+  // Act
+  await save().click()
+
+  // Assert
+  await expect.poll(() => onSaved.mock.calls.length).toBe(1)
+  expect(paths).toEqual(['GET /bff/workspaces/olive-oak', 'PUT /bff/workspaces/olive-oak'])
 })

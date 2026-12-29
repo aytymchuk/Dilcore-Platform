@@ -7,13 +7,72 @@ The web app has two parts:
 
 To run the app, see [React app](../../README.md#react-app).
 
-The BFF forwards `/api/users/**` and `/api/tenants/**` to the Platform API and adds the user's access token. Other `/api` paths return 404. Under `make dev`, run the Platform API too and set `ApiSettings:BaseUrl`, as below.
+The React app calls only `/bff/**`, and every `/api` path returns 404. Under `make dev`, run the Platform API too and set `ApiSettings:BaseUrl`, as below.
+
+## BFF endpoints
+
+**No pass-through to the Platform API.** Each thing the app does has its own endpoint in the BFF, with its own response model. Do not forward a path, and do not return a type of a `*.Contracts` project.
+
+| App calls | The BFF calls |
+|---|---|
+| `GET /bff/profile` | `GET /users/me` |
+| `POST /bff/profile` | `POST /users/register` |
+| `GET /bff/workspaces` | `GET /tenants` |
+| `POST /bff/workspaces` | `POST /tenants` |
+| `GET /bff/workspaces/{workspace}` | `GET /tenants/current` |
+| `PUT /bff/workspaces/{workspace}` | `PUT /tenants/current` |
+| `GET /bff/workspaces/{workspace}/permissions` | `GET /users/me/permissions` |
+
+The browser never sends `x-tenant`. The BFF sets it from `{workspace}` in the address, and the API checks that the user belongs to it. Registration uses the email of the signed-in session; only a session without one takes the email the user types, and the form then lets them.
+
+An error answer is problem details with a safe `detail`, a known `errorCode`, field `errors` and the API's `traceId`. The API's text is kept for invalid input, a missing record, a conflict and an unknown tenant. Anything else gets the BFF's own text, and the original is logged without tokens or email addresses.
+
+### Add an operation
+
+This example returns the current user's registration date, in `WebApp.Bff`.
+
+1. Add the path to `Constants/RouteConstants.cs`, for example `Account = "/account"`.
+2. Add `Features/Identity/GetAccount/` with one type per file. The response holds only what the screen shows:
+
+```csharp
+internal sealed record GetAccountQuery : IQuery<AccountResponse>;
+
+internal sealed record AccountResponse(DateTime RegisteredAt)
+{
+    public static AccountResponse From(UserDto user) => new(user.RegisteredAt);
+}
+
+internal sealed class GetAccountQueryHandler(IIdentityClient client, ApiAnswers answers)
+    : IQueryHandler<GetAccountQuery, AccountResponse>
+{
+    public async Task<Result<AccountResponse>> Handle(GetAccountQuery request, CancellationToken cancellationToken)
+    {
+        var answer = await client.SafeGetCurrentUserAsync(cancellationToken);
+
+        return answers.Read<UserDto, AccountResponse>(answer, AccountResponse.From);
+    }
+}
+
+internal static class GetAccountEndpoint
+{
+    public static async Task<IResult> HandleAsync(HttpContext context, ISender sender, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetAccountQuery(), cancellationToken);
+
+        return result.ToEndpointResult(context);
+    }
+}
+```
+
+3. Map it in `Extensions/EndpointExtensions.cs`, inside the group it belongs to: `MapUserEndpoints`, or `MapWorkspaceEndpoints` for a path under `/workspaces/{workspace}`. The group checks the app's headers, the session and the workspace name.
+4. A command reads its body with `RequestBody.ReadAsync`, after those checks.
+5. Test it in `tests/Web/WebApp.Bff.Tests` against `StubPlatformApi`, and add it to `BffOperation.All`, which runs the access and failure tests for every operation.
 
 ## Sign-in
 
 Users sign in on Clerk's hosted pages. The BFF keeps the tokens, and the browser gets only a `__Host-` cookie with a session key. `app/routes.tsx` puts every page except `/login-failed` behind `RequireSession`.
 
-After the first sign-in, a user has no Platform account yet. `GET /api/users/me` answers 404 with `NOT_FOUND`, and `RequireProfile` sends them to `/register`. The form is prefilled from the Clerk claims that `/bff/session` returns. Registered users who open `/register` are sent home.
+After the first sign-in, a user has no Platform account yet. `GET /bff/profile` answers 404 with `NOT_FOUND`, and `RequireProfile` sends them to `/register`. The form is prefilled from the Clerk claims that `/bff/session` returns. Registered users who open `/register` are sent home.
 
 To sign in locally, put the client of the Development instance in the BFF's user secrets. `Dilcore client development` is managed in `Dilcore-Shared-InfraAsCode`. The local API address is the `ApiSettings:BaseUrl` key.
 
@@ -68,12 +127,12 @@ When a screen needs two slices, `app` joins them: it passes one slice's result o
 
 1. A component calls `useRequestQuery` (read) or `useRequestCommand` (change).
 2. The mediator runs the behaviors and then the handler.
-3. The handler calls the API client, which adds the `X-CSRF` and `x-tenant` headers and checks the response against a `zod` schema.
+3. The handler calls the API client, which adds the `X-CSRF` header and checks the response against a `zod` schema.
 4. The handler returns a `Result`. The error toast behavior shows each error of a failed command.
 
 A 401 response starts a sign-in: the login behavior goes to `/bff/login`, which returns to the same page. If a 401 comes back right after that, the page shows the error instead of looping.
 
-The BFF's own endpoints, such as `/bff/session`, use the `bff` client, not `api`.
+The API client is `bff`, and its paths start below `/bff`. A path inside a workspace starts with `workspacePath(tenant)` from `shared/tenancy`.
 
 [TanStack Query](https://tanstack.com/query) keeps the result of a query, so that components can share it. It keeps each tenant's results apart. It does not retry by itself; the retry behavior does.
 
@@ -85,7 +144,7 @@ The BFF and the API scale to zero when idle, so the first request can take a whi
 - While the app starts, the full-screen loader stays through the retries, so a warm-up of the API looks like one wait.
 - A query that gets no answer, or 408, 502, 503 or 504, is tried again after 1, 2, 4 and then every 8 seconds. No new attempt starts after 150 seconds.
 - A command is never repeated, because the server may have done it although the answer was lost.
-- The BFF also retries a `GET` or `HEAD` twice, within a second or so, after a lost connection, 502 or 503. It uses Polly, on each API's HTTP client. Longer waits are the app's job, where the user sees them.
+- The BFF also retries a `GET` or `HEAD` twice, within a second or so, after a lost connection, 502 or 503. It uses Polly, on each HTTP client of the Platform API. Longer waits are the app's job, where the user sees them.
 - One attempt may take 130 seconds. The BFF gives up on a silent API after 120 seconds.
 - `/bff/session`, the app's first call, makes the BFF wake the API.
 
@@ -255,7 +314,7 @@ A command that sets `showsFieldErrors` must show every field error it gets, also
 
 ## Add a feature
 
-This example shows the current user's registration date. Create `features/identity/account`.
+This example shows the current user's registration date. First [add the BFF operation](#add-an-operation), then create `features/identity/account`.
 
 `getAccount.ts` holds the request and its handler:
 
@@ -271,8 +330,8 @@ export type Account = z.infer<typeof accountSchema>
 
 export const getAccount = defineQuery<void, Account>('identity/getAccount')
 
-export const registerAccount: RegisterFeature = (mediator, { api }) => {
-  mediator.register(getAccount, (_, signal) => api.get('/users/me', accountSchema, signal))
+export const registerAccount: RegisterFeature = (mediator, { bff }) => {
+  mediator.register(getAccount, (_, signal) => bff.get('/account', accountSchema, signal))
 }
 ```
 

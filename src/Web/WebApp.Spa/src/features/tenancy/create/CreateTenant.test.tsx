@@ -48,7 +48,7 @@ test('CreateTenant_ValidInput_CreatesConfirmsAndCloses', async () => {
 
   // Assert
   await expect.element(form.screen.getByRole('dialog')).not.toBeInTheDocument()
-  expect(form.fetch).toHaveBeenCalledWith('/api/tenants', expect.anything())
+  expect(form.fetch).toHaveBeenCalledWith('/bff/workspaces', expect.anything())
   const body = JSON.parse(String(form.fetch.mock.calls[0]?.[1]?.body))
   expect(body).toEqual({ name: 'Acme Corp', description: 'Rockets' })
   expect(form.notifier.success).toHaveBeenCalledWith('Workspace created', 'Acme Corp is ready.')
