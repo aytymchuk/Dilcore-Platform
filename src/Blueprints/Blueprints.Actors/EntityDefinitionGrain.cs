@@ -1143,38 +1143,30 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
             return (null, baseSchemaName);
         }
 
-        return FindUniqueReferenceSchemaNameWithSuffix(baseSchemaName, 2);
+        return (null, FindFreeNumberedName(baseSchemaName));
     }
 
-    private (EntityDefinitionGrainResult? Error, string? SchemaName) FindUniqueReferenceSchemaNameWithSuffix(
-        string baseSchemaName,
-        int suffix)
+    // There are only so many taken names, so counting up always reaches a free one. Cut names can repeat
+    // between numbers, which is why the count of taken names is no upper limit.
+    private string FindFreeNumberedName(string baseSchemaName)
     {
-        // Every taken name can use up one number, so one more than their count is always enough.
-        var highestSuffix = _state.State.References.Count + _state.State.RetiredReferenceSchemaNames.Count + 2;
-        if (suffix > highestSuffix)
+        var suffix = 2;
+        while (IsUnusable(NumberedName(baseSchemaName, suffix)))
         {
-            return (EntityDefinitionGrainResult.Validation(
-                $"Unable to generate a unique schema name for reference '{baseSchemaName}'."), null);
+            suffix++;
         }
 
-        return TryReferenceSchemaNameCandidate(baseSchemaName, suffix);
+        return NumberedName(baseSchemaName, suffix);
     }
 
-    private (EntityDefinitionGrainResult? Error, string? SchemaName) TryReferenceSchemaNameCandidate(
-        string baseSchemaName,
-        int suffix)
+    private bool IsUnusable(string schemaName) =>
+        SchemaNameGenerator.IsValid(schemaName) == false || _state.State.IsTaken(schemaName);
+
+    private static string NumberedName(string baseSchemaName, int suffix)
     {
         var number = suffix.ToString(CultureInfo.InvariantCulture);
         var room = EntityDefinitionLimits.SchemaNameMaxLength - number.Length;
-        var candidate = $"{baseSchemaName[..Math.Min(baseSchemaName.Length, room)]}{number}";
-        var isUnusable = SchemaNameGenerator.IsValid(candidate) == false || _state.State.IsTaken(candidate);
-        if (isUnusable)
-        {
-            return FindUniqueReferenceSchemaNameWithSuffix(baseSchemaName, suffix + 1);
-        }
-
-        return (null, candidate);
+        return $"{baseSchemaName[..Math.Min(baseSchemaName.Length, room)]}{number}";
     }
 
     private IEntityDefinitionGrain GetRelatedGrain(Guid entityDefinitionId)

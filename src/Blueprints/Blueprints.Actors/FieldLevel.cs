@@ -51,9 +51,12 @@ internal record FieldLevel(
         var room = EntityDefinitionLimits.SchemaNameMaxLength - number.Length;
         var candidate = $"{schemaName[..Math.Min(schemaName.Length, room)]}{number}";
         var saved = Find(candidate);
-        var isSameField = string.Equals(saved?.DisplayName, displayName, StringComparison.OrdinalIgnoreCase);
-        var isFree = saved is null && IsRetired(candidate) == false;
+        if (string.Equals(saved?.DisplayName, displayName, StringComparison.OrdinalIgnoreCase))
+        {
+            return saved!.SchemaName;
+        }
 
-        return isSameField || isFree ? candidate : Number(schemaName, displayName, suffix + 1);
+        var isFree = saved is null && IsRetired(candidate) == false;
+        return isFree ? candidate : Number(schemaName, displayName, suffix + 1);
     }
 }

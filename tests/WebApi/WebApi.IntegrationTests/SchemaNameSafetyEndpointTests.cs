@@ -83,15 +83,31 @@ public class SchemaNameSafetyEndpointTests
     }
 
     [Test]
-    public async Task UkrainianName_ShouldBeKeptAsTypedAndConvertedInTheSchemaName()
+    public async Task NonEnglishNameWithoutASchemaName_ShouldReturn400()
     {
         // Act
-        var entity = await CreateAsync("Замовлення", Field("Łódź", "String"));
+        var result = await _client.SafeCreateEntityDefinitionAsync(NewCreateDto(displayName: "Замовлення"));
 
         // Assert
-        entity.DisplayName.ShouldBe("Замовлення");
-        entity.SchemaName.ShouldBe("zamovlennya");
-        entity.Fields.Single().SchemaName.ShouldBe("lodz");
+        AssertFailed(result, 400);
+    }
+
+    [Test]
+    public async Task NonEnglishNameWithASchemaName_ShouldBeKeptAsTyped()
+    {
+        // Arrange
+        var field = Field("Łódź", "String");
+        field.SchemaName = "city";
+        var request = NewCreateDto(displayName: "Замовлення", fields: [field]);
+        request.SchemaName = "purchaseOrder";
+
+        // Act
+        var created = await _client.SafeCreateEntityDefinitionAsync(request);
+
+        // Assert
+        created.IsSuccess.ShouldBeTrue();
+        created.Value.DisplayName.ShouldBe("Замовлення");
+        created.Value.Fields.Single().SchemaName.ShouldBe("city");
     }
 
     [Test]

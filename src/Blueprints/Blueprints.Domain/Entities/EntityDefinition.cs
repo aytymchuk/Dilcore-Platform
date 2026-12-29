@@ -17,7 +17,7 @@ public record EntityDefinition : BaseDomain
             field = value;
             if (string.IsNullOrWhiteSpace(SchemaName))
             {
-                // A name with no English form keeps the schema name empty: the caller has to give one.
+                // A name that gives no schema name keeps the schema name empty: the caller has to give one.
                 SchemaName = SchemaNameGenerator.SafeResolve(null, value).ValueOrDefault ?? string.Empty;
             }
         }

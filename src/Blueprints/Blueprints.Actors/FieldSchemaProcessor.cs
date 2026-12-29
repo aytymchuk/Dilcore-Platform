@@ -101,49 +101,25 @@ internal static class FieldSchemaProcessor
         return FormatReservedSchemaNameError(FindReserved(fields));
     }
 
+    /// <summary>Compares fields by their paths and reports their names, so that the same name on another level does not hide a change.</summary>
     public static FieldChanges ComputeChanges(
         IReadOnlyList<FieldDefinitionGrainDto> oldFields,
-        IReadOnlyList<FieldDefinitionGrainDto> newFields)
-    {
-        var oldNames = CollectSchemaNames(oldFields);
-        var newNames = CollectSchemaNames(newFields);
+        IReadOnlyList<FieldDefinitionGrainDto> newFields) =>
+        new(Added: NamesMissingFrom(newFields, oldFields), Removed: NamesMissingFrom(oldFields, newFields));
 
-        return new FieldChanges(
-            Added: newNames.Except(oldNames, StringComparer.OrdinalIgnoreCase).ToList(),
-            Removed: oldNames.Except(newNames, StringComparer.OrdinalIgnoreCase).ToList());
+    private static List<string> NamesMissingFrom(
+        IReadOnlyList<FieldDefinitionGrainDto> fields,
+        IReadOnlyList<FieldDefinitionGrainDto> others)
+    {
+        var otherPaths = FieldPaths.Walk(others).Select(PathOf).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return FieldPaths.Walk(fields).Where(IsMissing).Select(NameOf).ToList();
+
+        bool IsMissing((string Path, FieldDefinitionGrainDto Field) entry) => otherPaths.Contains(entry.Path) == false;
     }
 
-    private static HashSet<string> CollectSchemaNames(IReadOnlyList<FieldDefinitionGrainDto> fields)
-    {
-        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        CollectSchemaNamesRecursive(fields, result);
-        return result;
-    }
+    private static string PathOf((string Path, FieldDefinitionGrainDto Field) entry) => entry.Path;
 
-    private static void CollectSchemaNamesRecursive(
-        IReadOnlyList<FieldDefinitionGrainDto> fields, HashSet<string> result)
-    {
-        foreach (var field in fields)
-        {
-            CollectSchemaNamesFromField(field, result);
-        }
-    }
-
-    private static void CollectSchemaNamesFromField(FieldDefinitionGrainDto field, HashSet<string> result)
-    {
-        result.Add(field.SchemaName);
-        CollectNestedSchemaNames(field, result);
-    }
-
-    private static void CollectNestedSchemaNames(FieldDefinitionGrainDto field, HashSet<string> result)
-    {
-        if (field.Fields is not { Length: > 0 })
-        {
-            return;
-        }
-
-        CollectSchemaNamesRecursive(field.Fields, result);
-    }
+    private static string NameOf((string Path, FieldDefinitionGrainDto Field) entry) => entry.Field.SchemaName;
 
     private static FieldDefinitionGrainDto MergeField(FieldDefinitionGrainDto field, FieldLevel level)
     {

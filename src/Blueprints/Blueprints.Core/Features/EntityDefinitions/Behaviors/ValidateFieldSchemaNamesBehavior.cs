@@ -54,7 +54,7 @@ public sealed class ValidateFieldSchemaNamesBehavior<TRequest>
 
         try
         {
-            var normalized = SchemaNameGenerator.Resolve(schemaName, schemaName);
+            var normalized = SchemaNameGenerator.Generate(schemaName);
             return SchemaNameGenerator.IsValid(normalized);
         }
         catch (ArgumentException)
@@ -93,7 +93,7 @@ public sealed class ValidateFieldSchemaNamesBehavior<TRequest>
 
     private static string? GetReservedNormalizedMessage(string invalidName)
     {
-        var normalized = SchemaNameGenerator.Resolve(invalidName, invalidName);
+        var normalized = SchemaNameGenerator.Generate(invalidName);
         if (!SchemaNameGenerator.IsReserved(normalized))
         {
             return null;

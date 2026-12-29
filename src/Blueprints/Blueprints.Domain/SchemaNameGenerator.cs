@@ -14,17 +14,30 @@ public static partial class SchemaNameGenerator
 {
     private static readonly Regex FormatRegex = EntityDefinitionLimits.SchemaNameFormatRegex();
 
-    /// <summary>Makes a schema name from a display name, cut to the longest a schema name can be.</summary>
     public static string Generate(string displayName)
     {
-        var schemaName = Normalize(displayName);
-        return schemaName[..Math.Min(schemaName.Length, EntityDefinitionLimits.SchemaNameMaxLength)];
+        if (string.IsNullOrWhiteSpace(displayName))
+        {
+            throw new ArgumentException("Display name cannot be null or empty.", nameof(displayName));
+        }
+
+        RejectOtherLetters(displayName);
+
+        var words = SplitIntoWords(displayName);
+
+        if (words.Length == 0)
+        {
+            throw new ArgumentException(
+                $"'{displayName}' has no alphanumeric character that a schema name can use. Enter a schema name.");
+        }
+
+        return BuildCamelCaseName(words);
     }
 
     /// <summary>
     /// Resolves a canonical schema name from the given <paramref name="name"/>,
     /// falling back to <paramref name="fallbackName"/> when <paramref name="name"/> is null or whitespace.
-    /// Already-valid names are returned as-is; otherwise the input is converted to camelCase, without cutting it.
+    /// Already-valid names are returned as-is; otherwise the input is normalized via <see cref="Generate"/>.
     /// </summary>
     public static string Resolve(string? name, string fallbackName)
     {
@@ -38,7 +51,7 @@ public static partial class SchemaNameGenerator
             return name;
         }
 
-        return Normalize(name);
+        return Generate(name);
     }
 
     /// <summary>
@@ -68,27 +81,21 @@ public static partial class SchemaNameGenerator
     public static bool IsReserved(string schemaName) =>
         EntityDefinitionLimits.ReservedSchemaNames.Contains(schemaName);
 
-    private static string Normalize(string name)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            throw new ArgumentException("Display name cannot be null or empty.", nameof(name));
-        }
+    private static string[] SplitIntoWords(string name) =>
+        EntityDefinitionLimits.NonAlphanumericRegex()
+            .Replace(name, " ")
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
-        var words = SplitIntoWords(name);
-        if (words.Length == 0)
+    // Skipping such a letter would cut the word apart, so the caller has to choose the schema name.
+    private static void RejectOtherLetters(string name)
+    {
+        var composed = name.Normalize(NormalizationForm.FormC);
+        if (EntityDefinitionLimits.NonEnglishLetterOrDigitRegex().IsMatch(composed))
         {
             throw new ArgumentException(
-                $"'{name}' has no alphanumeric character that a schema name can use. Enter a schema name.");
+                $"'{name}' has letters or digits that are not English. Enter a schema name.");
         }
-
-        return BuildCamelCaseName(words);
     }
-
-    private static string[] SplitIntoWords(string displayName) =>
-        EntityDefinitionLimits.NonAlphanumericRegex()
-            .Replace(SchemaNameTransliterator.ToEnglishLetters(displayName), " ")
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
     private static string BuildCamelCaseName(string[] words)
     {

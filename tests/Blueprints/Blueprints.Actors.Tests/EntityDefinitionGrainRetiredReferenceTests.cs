@@ -64,10 +64,13 @@ public class EntityDefinitionGrainRetiredReferenceTests
         await RemoveAsync(person, removed[0]);
 
         // Act
-        await person.AddReferenceAsync(Add(personId, "Person"));
+        var result = await person.AddReferenceAsync(Add(personId, "Person"));
 
         // Assert
-        (await ReadNamesAsync(person)).Intersect(removed).ShouldBeEmpty();
+        result.IsSuccess.ShouldBeTrue(result.ErrorMessage);
+        var names = await ReadNamesAsync(person);
+        names.Length.ShouldBe(2);
+        names.Intersect(removed).ShouldBeEmpty();
     }
 
     [Test]
@@ -82,6 +85,30 @@ public class EntityDefinitionGrainRetiredReferenceTests
 
         // Assert
         result.IsSuccess.ShouldBeTrue(result.ErrorMessage);
+    }
+
+    [Test]
+    public async Task AddReferenceAsync_WhenCutNamesRepeat_ShouldStillFindAFreeNumber()
+    {
+        // Arrange
+        var (order, _, customerId) = await CreatePairAsync();
+        var prefix = new string('a', EntityDefinitionLimits.SchemaNameMaxLength - 2);
+        await AddNumberedSidesAsync(order, customerId, prefix);
+
+        // Act
+        var result = await AddOldSideAsync(order, customerId, $"{prefix}11");
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue(result.ErrorMessage);
+        (await ReadNamesAsync(order)).ShouldContain($"{prefix}20");
+    }
+
+    private static async Task AddNumberedSidesAsync(IEntityDefinitionGrain order, Guid customerId, string prefix)
+    {
+        foreach (var number in Enumerable.Range(10, 10))
+        {
+            await AddOldSideAsync(order, customerId, $"{prefix}{number}");
+        }
     }
 
     private static async Task AddAndRemoveAsync(IEntityDefinitionGrain order, Guid customerId, int times)

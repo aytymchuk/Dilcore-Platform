@@ -166,8 +166,8 @@ Schema names exist to give every entity and field a stable, machine-readable ide
 
 ### How Schema Names Are Generated
 
-- Letters are converted to their closest English form (`Замовлення` → `zamovlennya`, `Łódź` → `lodz`); the display name is kept as typed
-- A name with no usable letter or digit needs an explicit `schemaName`
+- A display name can be in any language and is kept as typed; nothing is translated
+- A name with letters or digits that are not English (`Café`, `Замовлення`) needs an explicit `schemaName`
 - Non-alphanumeric characters are treated as word separators
 - First word is fully lowercased, subsequent words are capitalized (camelCase)
 

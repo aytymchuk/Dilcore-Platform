@@ -33,6 +33,22 @@ public class FieldDefinitionDtoValidatorTests
         result.IsValid.ShouldBeTrue();
     }
 
+    [TestCase("Замовлення")]
+    [TestCase("订单")]
+    [TestCase("٤٢")]
+    public void GivenValidation_WhenDisplayNameIsInAnotherLanguage_ThenShouldPass(string displayName)
+    {
+        // Arrange
+        var dto = CreateValidFieldDto();
+        dto.DisplayName = displayName;
+
+        // Act
+        var result = _validator.Validate(dto);
+
+        // Assert
+        result.IsValid.ShouldBeTrue();
+    }
+
     [TestCase(null)]
     [TestCase("")]
     [TestCase("   ")]

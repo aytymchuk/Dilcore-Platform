@@ -77,9 +77,8 @@ Schema names are the stable, storage-safe identifiers for entities and fields. T
 | `My CRM Entity` | `myCrmEntity` |
 
 **Rules:**
-- Letters are converted to their closest English form first: `Zamówienie` gives `zamowienie`, `Łódź` gives `lodz`, `Замовлення` gives `zamovlennya`. Ukrainian, Polish and accented Latin letters are covered. The display name is stored as typed.
-- A name with no usable letter or digit, such as `订单`, needs an explicit `schemaName`.
-- A generated name is cut to 64 characters.
+- A display name can be in any language and is stored as typed. A schema name uses English letters and digits only, and nothing is translated.
+- A name with other letters or digits, such as `Café` or `订单`, needs an explicit `schemaName`.
 - Non-alphanumeric characters are treated as word separators.
 - First word is fully lowercased; subsequent words are PascalCased.
 - Schema names are immutable after creation. On update, existing fields keep their schema names; only newly added fields get generated names.

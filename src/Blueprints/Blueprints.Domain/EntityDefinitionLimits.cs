@@ -33,6 +33,9 @@ public static partial class EntityDefinitionLimits
     [GeneratedRegex(@"[^a-zA-Z0-9]")]
     public static partial Regex NonAlphanumericRegex();
 
+    [GeneratedRegex(@"[\p{L}\p{Nd}-[a-zA-Z0-9]]")]
+    public static partial Regex NonEnglishLetterOrDigitRegex();
+
     [GeneratedRegex(@"^[a-zA-Z0-9_-]+$")]
     public static partial Regex TagFormatRegex();
 

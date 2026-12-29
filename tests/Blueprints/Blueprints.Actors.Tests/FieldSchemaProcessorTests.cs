@@ -229,6 +229,36 @@ public class FieldSchemaProcessorTests
         AssertNestedAddressChanges(FieldSchemaProcessor.ComputeChanges(existing, merged));
     }
 
+    [Test]
+    public void MergeWithExisting_WhenNumberedNameDiffersInCase_ShouldKeepTheSavedOne()
+    {
+        // Arrange
+        var existing = new[] { Field("totalprice2", "TOTAL Price") };
+        var incoming = new[] { Field("", "Total price") };
+
+        // Act
+        var result = FieldSchemaProcessor.MergeWithExisting(incoming, existing, ["totalPrice"]);
+
+        // Assert
+        AssertSingleSchemaName(result, "totalprice2");
+    }
+
+    [Test]
+    public void ComputeChanges_WhenTheSameNameStaysOnAnotherLevel_ShouldReportTheRemovedField()
+    {
+        // Arrange
+        var street = Field("street", "Street");
+        var city = Field("city", "City");
+        var oldFields = new[] { city, Field("address", "Address", "Object", [city, street]) };
+        var newFields = new[] { city, Field("address", "Address", "Object", [street]) };
+
+        // Act
+        var result = FieldSchemaProcessor.ComputeChanges(oldFields, newFields);
+
+        // Assert
+        result.Removed.ShouldBe(["city"]);
+    }
+
     private static FieldDefinitionGrainDto Field(
         string schemaName,
         string displayName,
