@@ -4,7 +4,7 @@
 
 ## Why the suites are split
 
-Unit tests isolate domain rules, validators, handlers, grains, stores, and shared libraries. Architecture tests freeze layer and client boundaries. HTTP integration tests prove the composed API host. UI tests cover Blazor handlers, validators, and components. Client tests cover Refit wrappers without hosting the server.
+Unit tests isolate domain rules, validators, handlers, grains, stores, and shared libraries. Architecture tests freeze layer and client boundaries. HTTP integration tests prove the composed API host. Web tests cover the BFF; the React app keeps its tests next to its code. Client tests cover Refit wrappers without hosting the server.
 
 ## Map
 
@@ -16,7 +16,6 @@ Unit tests isolate domain rules, validators, handlers, grains, stores, and share
 | `tests/WebApi/WebApi.IntegrationTests/` | Full HTTP flows for users, tenants, and entity definitions, plus legacy MongoDB index initialization. |
 | `tests/WebApi/WebApi.Client.Tests/` | Typed client and safe-call wrappers. |
 | `tests/WebApi/WebApi.Client.Architecture.Tests/` | Client dependency and public-surface boundaries. |
-| `tests/Web/WebApp.Tests/` | Blazor handlers, validators, routing, and components. |
 | `tests/Web/WebApp.Bff.Tests/` | BFF health, Development forwarding, built-file hosting and security headers. |
 | `tests/Analyzers/Dilcore.Analyzers.Tests/` | Dilcore Roslyn analyzer diagnostics. |
 
@@ -32,7 +31,7 @@ A Domain or Contracts change is proved by the matching unit suite. A Core change
 
 ## Coverage gaps that matter
 
-Empty Infrastructure layers have matching placeholder tests. Missing dedicated tests for some Common abstractions are partly covered by host and extension tests. `WebApp.Components` has no separate test project; WebApp tests cover the UI that currently lives in the host.
+Empty Infrastructure layers have matching placeholder tests. Missing dedicated tests for some Common abstractions are partly covered by host and extension tests.
 
 Project-level `AGENTS.md` files describe what each suite is responsible for. Terms live in [GLOSSARY.md](../GLOSSARY.md).
 

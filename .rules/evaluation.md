@@ -26,7 +26,6 @@ Align local checks with CI in `.github/workflows/dotnet-build-test.yml` and the 
 5. Use these targets:
    - API and modules: `Dilcore.Platform.Api.slnf`
    - Client: `Dilcore.Platform.Client.slnf`
-   - WebApp: `Dilcore.Platform.WebApp.slnf`
    - Cross-cutting or uncertain impact: `Dilcore.Platform.sln`
 
 Typical commands:

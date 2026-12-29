@@ -3,7 +3,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* The colours come from FutureSlateTheme.cs in the Blazor app. */
 :root {
   --radius: 0.75rem;
   --background: #ffffff;

@@ -1,4 +1,4 @@
-/* Dilcore design tokens. Base colors match FutureSlateTheme.cs and WebApp.Spa global.css. */
+/* Dilcore design tokens. Base colors match WebApp.Spa global.css. */
 :root {
   --background: #ffffff;
   --foreground: #0f172a;

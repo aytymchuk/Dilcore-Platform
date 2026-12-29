@@ -15,7 +15,7 @@ src/
 ├── Blueprints/       # Blueprints module
 ├── WebApi/           # API host
 ├── WebApi.Client/    # Typed Refit API client
-└── Web/              # Blazor WebApp host
+└── Web/              # React app and its BFF
 ```
 
 ## Module Layer Pattern

@@ -4,7 +4,7 @@ Dilcore is a .NET 10 modular monolith for multi-tenant business applications. Th
 
 ## Why the repository is shaped this way
 
-The API process hosts independent domain modules and a co-located Orleans silo. Shared libraries keep authentication, tenancy, messaging, and HTTP conventions consistent. A contracts-only client lets the Blazor UI and other consumers call the API without taking server internals. Tests mirror production projects so behavior, boundaries, and HTTP flows can be checked independently.
+## Why the repository is shaped this way
 
 ## Repository map
 
@@ -19,16 +19,16 @@ The API process hosts independent domain modules and a co-located Orleans silo. 
 | `src/Common/` | Shared libraries used by modules and hosts. |
 | `src/WebApi/` | API and Orleans host. |
 | `src/WebApi.Client/` | Packable Refit client over module Contracts. |
-| `src/Web/` | The React app and its BFF, which are replacing the Blazor WebApp host and component library shell. The Blazor projects are read-only and will be removed once their functionality has been migrated. |
+| `src/Web/` | The React app and its BFF. |
 | `docs/` | Design notes, including proposed Identity and Tenancy language that is not all implemented, and the [design system proposal](docs/design-system/README.md). |
 | `GLOSSARY.md` | Canonical Dilcore business terms: users, roles, actions, and entities. |
 | `.rules/` | Canonical engineering HOW for Cursor, Claude Code, and other agents. |
 
-Solution entry points are `Dilcore.Platform.sln` and the API, client, and WebApp filters.
+Solution entry points are `Dilcore.Platform.sln` and the API and client filters.
 
 ## Runtime picture
 
-The UI host calls `WebApi.Client`, which calls the API host. Module HTTP endpoints dispatch MediatR commands and queries. Handlers talk to Orleans grains. Grains persist through module stores in MongoDB. Tenant-scoped work uses the resolved tenant, usually from `x-tenant`.
+The React app calls its BFF, which forwards requests to the API host. Module HTTP endpoints dispatch MediatR commands and queries. Handlers talk to Orleans grains. Grains persist through module stores in MongoDB. Tenant-scoped work uses the resolved tenant, usually from `x-tenant`.
 
 Identity owns users. Tenancy owns tenants. Blueprints owns tenant schemas. Cross-module calls go through another module's Actors.Abstractions.
 

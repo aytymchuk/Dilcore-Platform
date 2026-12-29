@@ -90,15 +90,8 @@ The main entry point for the platform. It is a Minimal API project that hosts th
     - **OpenAPI**: Validation rules (required, length, regex, ranges) are automatically reflected in the OpenAPI V3 schema.
 - **Deployment**: Automated via GitHub Actions using a [Reusable Container App Workflow](.github/workflows/templates/README.md).
 
-### Web
-The global frontend application built with **Blazor Server**. It provides a rich, responsive user interface for the platform.
-- **Framework**: Blazor Server with .NET 10.
-- **Components**: Shared UI logic and razor components are located in `WebApp.Components`.
-- **Styling**: Uses **MudBlazor** for a modern Material Design look and feel.
-- **Rendering**: Configured with `InteractiveServer` render mode for real-time user interaction.
-
-### React app (in progress)
-A React app (`WebApp.Spa`) behind an ASP.NET Core backend for frontend (`WebApp.Bff`) will replace the Blazor app. It needs the .NET 10 SDK, Node.js 22 (22.22 or later), 24, or 26 and later, Python 3 and `make`.
+### React app
+The web frontend is a React app (`WebApp.Spa`) behind an ASP.NET Core backend for frontend (`WebApp.Bff`). It needs the .NET 10 SDK, Node.js 22 (22.22 or later), 24, or 26 and later, Python 3 and `make`.
 
 ```bash
 make setup   # once per clone
@@ -126,7 +119,7 @@ The container needs Docker. `make docker-run` exports the development certificat
 
 The app signs users in through Clerk. Without a Clerk client in the BFF's user secrets or in `.env`, it shows that sign-in did not work. The local API address is `ApiSettings:BaseUrl`. A deployed BFF reads the same keys from Azure App Configuration. [src/Web/README.md](src/Web/README.md#sign-in) lists the settings.
 
-The Blazor app, `make dev` and the container use the same port, so run only one of them at a time. [src/Web/README.md](src/Web/README.md) explains how the React app is built.
+`make dev` and the container use the same port, so run only one of them at a time. [src/Web/README.md](src/Web/README.md) explains how the React app is built.
 
 ## Project Structure
 
