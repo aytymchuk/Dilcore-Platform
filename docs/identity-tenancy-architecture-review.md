@@ -221,7 +221,7 @@ Tenancy/
 - ❌ Control access to tenant resources
 
 **External Integration Points**:
-- Auth0 (authentication provider)
+- Clerk (authentication provider)
 - Email service (verification emails)
 
 ### 4.2 Tenancy Context

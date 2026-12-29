@@ -7,7 +7,7 @@
 ## Preconditions
 
 - User already registered in the system
-- User authenticated via Auth0
+- User authenticated via Clerk
 
 ## Steps
 

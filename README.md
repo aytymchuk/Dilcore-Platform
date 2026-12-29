@@ -32,12 +32,9 @@ graph TD
 
     %% Authentication
     AuthAbs["Authentication.Abstractions"]
-    Auth0["Authentication.Auth0"]
     AuthHttp["Authentication.Http.Extensions"]
 
-    Auth0 --> AuthAbs
     AuthHttp --> AuthAbs
-    AuthHttp --> Auth0
     AuthHttp --> TelAbs
 
     %% MultiTenant

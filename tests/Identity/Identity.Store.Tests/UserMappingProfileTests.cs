@@ -45,7 +45,7 @@ public class UserMappingProfileTests
     public void Map_UserToUserDocument_ShouldMapAllProperties()
     {
         // Arrange
-        var user = CreateUserWithTenants("auth0|123456", "test@example.com", "John", "Doe", "tenant1", ["admin", "user"]);
+        var user = CreateUserWithTenants("user_123456", "test@example.com", "John", "Doe", "tenant1", ["admin", "user"]);
 
         // Act
         var document = _mapper.Map<UserDocument>(user);
@@ -71,7 +71,7 @@ public class UserMappingProfileTests
     public void Map_RoundTrip_ShouldPreserveData()
     {
         // Arrange
-        var originalUser = User.Create("auth0|roundtrip", "roundtrip@example.com", "Round", "Trip", TimeProvider.System);
+        var originalUser = User.Create("user_roundtrip", "roundtrip@example.com", "Round", "Trip", TimeProvider.System);
 
         // Act
         var mappedUser = _mapper.Map<User>(_mapper.Map<UserDocument>(originalUser));
@@ -100,7 +100,7 @@ public class UserMappingProfileTests
         {
             Id = Guid.CreateVersion7(),
             ETag = 12345L,
-            IdentityId = "auth0|123456",
+            IdentityId = "user_123456",
             Email = "test@example.com",
             FirstName = "Jane",
             LastName = "Smith",

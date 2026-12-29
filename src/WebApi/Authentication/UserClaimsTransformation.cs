@@ -9,7 +9,6 @@ namespace Dilcore.WebApi.Authentication;
 
 /// <summary>
 /// Transforms claims by enriching them with tenant and role information from the user grain.
-/// Replaces the default Auth0 implementation to support multi-tenancy.
 /// </summary>
 public class UserClaimsTransformation(
     IClusterClient clusterClient,

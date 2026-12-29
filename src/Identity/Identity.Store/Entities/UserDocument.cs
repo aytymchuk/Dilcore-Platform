@@ -15,7 +15,7 @@ public class UserDocument : IDocumentEntity<Guid>, IHasConcurrencyToken, ISoftDe
     public DateTime UpdatedAt { get; set; }
 
     /// <summary>
-    /// The identity provider's unique identifier for the user (e.g., Auth0 user ID).
+    /// The identity provider's unique identifier for the user (the Clerk user id).
     /// </summary>
     public required string IdentityId { get; set; }
 

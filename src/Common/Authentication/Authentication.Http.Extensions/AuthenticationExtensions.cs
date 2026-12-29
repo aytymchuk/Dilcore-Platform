@@ -12,52 +12,20 @@ public static class AuthenticationExtensions
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        var providers = AuthenticationProviderReader.Read(configuration);
-        RegisterSchemes(services, providers);
+        var settings = ClerkSettingsReader.Read(configuration);
+        RegisterScheme(services, settings);
         ConfigureAuthorization(services);
         RegisterUserContext(services);
         services.AddTelemetryAttributeProvider<UserAttributeProvider>();
         return services;
     }
 
-    private static void RegisterSchemes(
-        IServiceCollection services,
-        IReadOnlyList<IAuthenticationProvider> providers)
+    private static void RegisterScheme(IServiceCollection services, ClerkSettings settings)
     {
         var events = JwtBearerAuthenticationEvents.Create();
-        var builder = services.AddAuthentication(ConfigureDefaults);
-        AddProviderSchemes(builder, providers, events);
-        AddSelectorScheme(builder, providers);
-    }
-
-    private static void ConfigureDefaults(AuthenticationOptions options)
-    {
-        options.DefaultScheme = AuthenticationSchemeConstants.Selector;
-        options.DefaultAuthenticateScheme = AuthenticationSchemeConstants.Selector;
-        options.DefaultChallengeScheme = AuthenticationSchemeConstants.Selector;
-    }
-
-    private static void AddProviderSchemes(
-        AuthenticationBuilder builder,
-        IReadOnlyList<IAuthenticationProvider> providers,
-        Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerEvents events)
-    {
-        foreach (var provider in providers)
-        {
-            provider.AddScheme(builder, events);
-        }
-    }
-
-    private static void AddSelectorScheme(
-        AuthenticationBuilder builder,
-        IReadOnlyList<IAuthenticationProvider> providers)
-    {
-        var selector = new TokenIssuerSchemeSelector(providers);
-        var configurator = new SelectorSchemeConfigurator(selector);
-        builder.AddPolicyScheme(
-            AuthenticationSchemeConstants.Selector,
-            AuthenticationSchemeConstants.Selector,
-            configurator.Configure);
+        var scheme = new ClerkAuthenticationScheme(settings, events);
+        services.AddAuthentication(AuthenticationSchemeConstants.Clerk)
+            .AddJwtBearer(AuthenticationSchemeConstants.Clerk, scheme.Configure);
     }
 
     private static void ConfigureAuthorization(IServiceCollection services)
