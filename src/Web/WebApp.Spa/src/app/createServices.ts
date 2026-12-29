@@ -10,6 +10,7 @@ import { forbiddenBehavior } from '@/shared/mediator/forbiddenBehavior'
 import { loginBehavior } from '@/shared/mediator/loginBehavior'
 import { Mediator } from '@/shared/mediator/mediator'
 import { retryBehavior } from '@/shared/mediator/retryBehavior'
+import { createMenuStore } from '@/shared/navigation/menuStore'
 import { quietWhileLeaving } from '@/shared/notifications/quietWhileLeaving'
 import { toastNotifier } from '@/shared/notifications/toastNotifier'
 import { tenantFromPath } from '@/shared/tenancy/tenantFromPath'
@@ -76,5 +77,6 @@ export function createServices(overrides: ServiceOverrides = {}): Services {
     queryClient,
     themeStore: overrides.themeStore ?? createThemeStore(() => window.localStorage),
     systemTheme: overrides.systemTheme ?? createSystemTheme((query) => window.matchMedia(query)),
+    menuStore: overrides.menuStore ?? createMenuStore(() => window.localStorage),
   }
 }
