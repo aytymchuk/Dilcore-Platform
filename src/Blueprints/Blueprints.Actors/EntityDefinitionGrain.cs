@@ -364,13 +364,13 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         return await FinishReverseReferencesFromCreateAsync(collection, grainId);
     }
 
-    private async Task<(List<string> Errors, List<(int ForwardReferenceIndex, Guid TargetGrainId, string SchemaName)> AddedReverseRefs)>
+    private async Task<(List<EntityDefinitionGrainResult> Errors, List<(int ForwardReferenceIndex, Guid TargetGrainId, string SchemaName)> AddedReverseRefs)>
         CollectReverseReferencesFromCreateAsync(
             EntityReferenceGrainParameter[] references,
             string entitySchemaName,
             Guid grainId)
     {
-        var errors = new List<string>();
+        var errors = new List<EntityDefinitionGrainResult>();
         var addedReverseRefs = new List<(int ForwardReferenceIndex, Guid TargetGrainId, string SchemaName)>();
         var consumedForwardReferenceIndexes = new HashSet<int>();
 
@@ -385,7 +385,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         int index,
         string entitySchemaName,
         Guid grainId,
-        List<string> errors,
+        List<EntityDefinitionGrainResult> errors,
         List<(int ForwardReferenceIndex, Guid TargetGrainId, string SchemaName)> addedReverseRefs,
         HashSet<int> consumedForwardReferenceIndexes)
     {
@@ -401,7 +401,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
     }
 
     private async Task ProcessOneReverseReferenceFromCreateAsync(
-        EntityReferenceGrainParameter reference, string entitySchemaName, Guid grainId, List<string> errors,
+        EntityReferenceGrainParameter reference, string entitySchemaName, Guid grainId, List<EntityDefinitionGrainResult> errors,
         List<(int ForwardReferenceIndex, Guid TargetGrainId, string SchemaName)> addedReverseRefs,
         HashSet<int> consumedForwardReferenceIndexes)
     {
@@ -417,7 +417,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         }
         catch (Exception ex)
         {
-            errors.Add($"'{reference.RelatedEntityDefinitionId}': {ex.Message}");
+            errors.Add(EntityDefinitionGrainResult.Validation($"'{reference.RelatedEntityDefinitionId}': {ex.Message}"));
         }
     }
 
@@ -425,7 +425,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         EntityReferenceGrainParameter reference,
         string entitySchemaName,
         Guid grainId,
-        List<string> errors,
+        List<EntityDefinitionGrainResult> errors,
         List<(int ForwardReferenceIndex, Guid TargetGrainId, string SchemaName)> addedReverseRefs,
         HashSet<int> consumedForwardReferenceIndexes)
     {
@@ -433,7 +433,8 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         var index = FindUnconsumedForwardReferenceIndex(targetId, consumedForwardReferenceIndexes);
         if (index < 0)
         {
-            errors.Add($"'{targetId}': Failed to match forward reference for reverse schema update.");
+            errors.Add(EntityDefinitionGrainResult.Validation(
+                $"'{targetId}': Failed to match forward reference for reverse schema update."));
             return;
         }
 
@@ -446,7 +447,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         EntityReferenceGrainParameter reference,
         string entitySchemaName,
         Guid grainId,
-        List<string> errors,
+        List<EntityDefinitionGrainResult> errors,
         List<(int ForwardReferenceIndex, Guid TargetGrainId, string SchemaName)> addedReverseRefs, HashSet<int> consumedForwardReferenceIndexes)
     {
         var targetId = reference.RelatedEntityDefinitionId;
@@ -462,8 +463,25 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         errors.Add(DescribeReverseFailure(targetId, reverseResult));
     }
 
-    private static string DescribeReverseFailure(Guid targetId, EntityDefinitionGrainResult result) =>
-        $"'{targetId}': {result.ErrorMessage ?? "Failed to add reverse reference."}";
+    private static EntityDefinitionGrainResult DescribeReverseFailure(Guid targetId, EntityDefinitionGrainResult result)
+    {
+        var message = $"'{targetId}': {result.ErrorMessage ?? "Failed to add reverse reference."}";
+        if (result.ErrorCode == EntityDefinitionGrainResult.NameTakenCode)
+        {
+            return EntityDefinitionGrainResult.NameTaken(message);
+        }
+
+        return EntityDefinitionGrainResult.Validation(message);
+    }
+
+    // One failure keeps its kind, so that a taken name stays a conflict.
+    private static EntityDefinitionGrainResult CombineFailures(List<EntityDefinitionGrainResult> failures)
+    {
+        var message = string.Join("; ", failures.Select(MessageOf));
+        return failures[0] with { ErrorMessage = message };
+
+        static string? MessageOf(EntityDefinitionGrainResult failure) => failure.ErrorMessage;
+    }
 
     private AddEntityReferenceGrainCommand ToRequestedReverse(
         int index,
@@ -476,13 +494,13 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
 
     private async Task<(EntityDefinitionGrainResult Result, List<(int ForwardReferenceIndex, Guid TargetGrainId, string SchemaName)>? AddedReverseRefs)>
         FinishReverseReferencesFromCreateAsync(
-            (List<string> Errors, List<(int ForwardReferenceIndex, Guid TargetGrainId, string SchemaName)> AddedReverseRefs) collection,
+            (List<EntityDefinitionGrainResult> Errors, List<(int ForwardReferenceIndex, Guid TargetGrainId, string SchemaName)> AddedReverseRefs) collection,
             Guid grainId)
     {
         if (collection.Errors.Count > 0)
         {
             await CompensateAddedReverseReferencesAsync(collection.AddedReverseRefs, grainId);
-            return (EntityDefinitionGrainResult.Validation(string.Join("; ", collection.Errors)), null);
+            return (CombineFailures(collection.Errors), null);
         }
 
         ApplyReverseSchemaNames(collection.AddedReverseRefs);
@@ -660,7 +678,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
     private async Task<EntityDefinitionGrainResult> DeleteCreatedEntityAsync(Guid grainId)
     {
         var dto = _state.State.ToGrainDto();
-        if (dto.References is { Length: > 0 })
+        if (dto.References.Any(PointsElsewhere))
         {
             return EntityDefinitionGrainResult.Validation("Cannot delete entity definition while references exist.");
         }
@@ -672,6 +690,8 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         DeactivateOnIdle();
 
         return EntityDefinitionGrainResult.Success(dto);
+
+        bool PointsElsewhere(EntityReferenceGrainDto side) => side.RelatedEntityDefinitionId != grainId;
     }
 
     private async Task<(EntityDefinitionGrainResult? Error, EntityReferenceGrainDto? Reference)> TryAddReferenceToStateAsync(
@@ -968,6 +988,11 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
 
     private static EntityDefinitionGrainResult MapRemoteReverseReferenceResult(EntityDefinitionGrainResult reverseResult)
     {
+        if (reverseResult.ErrorCode == EntityDefinitionGrainResult.NameTakenCode)
+        {
+            return reverseResult;
+        }
+
         if (!reverseResult.IsSuccess)
         {
             return EntityDefinitionGrainResult.Validation(
@@ -1087,7 +1112,21 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
             return (schemaNameError, null);
         }
 
-        return (null, EntityReferenceCommandExtensions.ToEntityReferenceGrainDto(referenceSchemaName!, command));
+        return CreateNamedReferenceDto(referenceSchemaName!, command);
+    }
+
+    private (EntityDefinitionGrainResult? Error, EntityReferenceGrainDto? Dto) CreateNamedReferenceDto(
+        string schemaName,
+        AddEntityReferenceGrainCommand command)
+    {
+        var (nameError, name) = ResolveReferenceName(command);
+        if (nameError is not null)
+        {
+            return (nameError, null);
+        }
+
+        var reference = EntityReferenceCommandExtensions.ToEntityReferenceGrainDto(schemaName, command);
+        return (null, reference with { Name = name });
     }
 
     private (EntityDefinitionGrainResult? Error, string? SchemaName) ResolveReferenceSchemaName(AddEntityReferenceGrainCommand command)

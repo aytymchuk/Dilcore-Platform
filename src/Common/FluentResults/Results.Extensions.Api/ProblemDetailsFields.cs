@@ -11,4 +11,5 @@ internal static class ProblemDetailsFields
     public const string ErrorCode = "errorCode";
     public const string Timestamp = "timestamp";
     public const string Errors = "errors";
+    public const string Blockers = "blockers";
 }

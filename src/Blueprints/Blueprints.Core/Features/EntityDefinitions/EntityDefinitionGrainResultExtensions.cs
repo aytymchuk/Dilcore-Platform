@@ -15,6 +15,8 @@ internal static class EntityDefinitionGrainResultExtensions
         {
             EntityDefinitionGrainResult.ETagMismatchCode =>
                 new ConflictError(result.ErrorMessage ?? "ETag mismatch."),
+            EntityDefinitionGrainResult.NameTakenCode =>
+                new ConflictError(result.ErrorMessage ?? "The relationship name is taken."),
             EntityDefinitionGrainResult.NotFoundCode =>
                 new NotFoundError(result.ErrorMessage ?? notFoundDefaultMessage),
             EntityDefinitionGrainResult.ValidationErrorCode =>

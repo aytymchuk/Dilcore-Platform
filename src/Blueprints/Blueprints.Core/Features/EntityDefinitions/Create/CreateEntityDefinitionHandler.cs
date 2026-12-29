@@ -50,6 +50,8 @@ public class CreateEntityDefinitionHandler
         {
             EntityDefinitionGrainResult.ValidationErrorCode =>
                 new ValidationError(result.ErrorMessage ?? "Validation failed."),
+            EntityDefinitionGrainResult.NameTakenCode =>
+                new ConflictError(result.ErrorMessage ?? "The relationship name is taken."),
             EntityDefinitionGrainResult.AlreadyExistsCode =>
                 new ConflictError(result.ErrorMessage ?? "Entity definition already exists."),
             _ => new ConflictError(result.ErrorMessage ?? "Failed to create entity definition.")

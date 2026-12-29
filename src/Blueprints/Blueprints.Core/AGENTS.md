@@ -1,6 +1,6 @@
 # Blueprints.Core
 
-Blueprints use cases for entity-definition CRUD, listing, and references. Pipeline behaviors enforce unique schema names, valid inheritance, valid references, and field schema names, and add to returned relationships what the related entity holds (`RelationshipDescriber`). `EntityDefinitionGrainAccessor` resolves tenant-scoped grain references and fails when tenant context is missing. `IEntityDefinitionRepository` is the persistence abstraction. Core also uses Identity Actors.Abstractions for caller checks.
+Blueprints use cases for entity-definition CRUD, listing, and references. Pipeline behaviors enforce unique schema names, valid inheritance, valid references, and field schema names, and add to returned relationships what the related entity holds (`RelationshipDescriber`). A definition is not deleted while anything depends on it: `BlockedDeletionBehavior` asks every `IEntityDependencySource` (entities based on it, and its relationships with other entities) and returns them in one conflict; see [dependencies.md](../../../.rules/dependencies.md). `EntityDefinitionGrainAccessor` resolves tenant-scoped grain references and fails when tenant context is missing. `IEntityDefinitionRepository` is the persistence abstraction. Core also uses Identity Actors.Abstractions for caller checks.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 
@@ -12,3 +12,4 @@ Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 - [Production](../../../.rules/production.md)
 - [Architecture](../../../.rules/architecture.md)
 - [Core patterns](../../../.rules/core.md)
+- [Entity dependencies](../../../.rules/dependencies.md)

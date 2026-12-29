@@ -53,6 +53,7 @@ public static class ResultExtensions
         var error = result.Errors.First(); // Use primary error for main status
         var (statusCode, title, code) = ResolveProblemDetails(error);
         var extensions = CreateProblemExtensions(result, code);
+        AddBlockers(extensions, error);
 
         return Microsoft.AspNetCore.Http.Results.Problem(
             statusCode: statusCode,
@@ -61,6 +62,14 @@ public static class ResultExtensions
             type: ProblemDetailsHelper.BuildTypeUri(code),
             extensions: extensions
         );
+    }
+
+    private static void AddBlockers(Dictionary<string, object?> extensions, IError error)
+    {
+        if (error is BlockedError blocked)
+        {
+            extensions[ProblemDetailsFields.Blockers] = new { total = blocked.Total, items = blocked.Items };
+        }
     }
 
     private static (int StatusCode, string Title, string Code) ResolveProblemDetails(IError error)

@@ -1,4 +1,7 @@
 using AutoMapper;
+using Dilcore.Blueprints.Core.Abstractions;
+using Dilcore.Blueprints.Core.Features.EntityDefinitions.Delete.Behaviors;
+using Dilcore.Blueprints.Core.Features.EntityDefinitions.Delete.Dependencies;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.AddReference.Behaviors;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Behaviors;
@@ -29,8 +32,16 @@ public static class ServiceCollectionExtensions
         services.AddAutoMapper(AddBlueprintsMaps);
         services.AddSingleton<EntityDefinitionGrainAccessor>();
         services.AddScoped<RelationshipDescriber>();
+        services.AddEntityDependencySources();
 
         return services;
+    }
+
+    // The order of the sources is the order of the list a refused deletion returns.
+    private static void AddEntityDependencySources(this IServiceCollection services)
+    {
+        services.AddScoped<IEntityDependencySource, BasedOnDependencySource>();
+        services.AddScoped<IEntityDependencySource, RelationshipDependencySource>();
     }
 
     private static void AddBlueprintsMaps(IMapperConfigurationExpression cfg)
@@ -46,6 +57,7 @@ public static class ServiceCollectionExtensions
         cfg.AddBehavior<ValidateExtendsEntityBehavior>();
         cfg.AddBehavior<ValidateCreateEntityReferencesBehavior>();
         cfg.AddBehavior<ValidateReferencedEntityBehavior>();
+        cfg.AddBehavior<BlockedDeletionBehavior>();
         cfg.RegisterDescriptionBehaviors();
     }
 

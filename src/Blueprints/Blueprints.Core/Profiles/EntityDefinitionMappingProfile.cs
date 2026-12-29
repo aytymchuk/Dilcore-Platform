@@ -100,6 +100,7 @@ public class EntityDefinitionMappingProfile : Profile
             .ForMember(dest => dest.References, MapContractReferences)
             .ForMember(dest => dest.Tags, MapContractTags);
         CreateMap<EntityReference, EntityReferenceDto>()
+            .ForMember(dest => dest.Id, MapRelationshipId)
             .ForMember(dest => dest.ReferenceType, MapContractReferenceType)
             .ForMember(dest => dest.RelatedEntityDisplayName, MapRelatedDisplayName)
             .ForMember(dest => dest.ReverseName, MapRelatedName)
@@ -120,7 +121,8 @@ public class EntityDefinitionMappingProfile : Profile
             ReverseSchemaName = reference.ReverseSchemaName,
             OwnsLink = reference.OwnsLink,
             Name = reference.Name,
-            Description = reference.Description
+            Description = reference.Description,
+            RelationshipId = reference.RelationshipId
         };
     }
 
@@ -184,6 +186,10 @@ public class EntityDefinitionMappingProfile : Profile
     private static void MapFieldDescription(
         IMemberConfigurationExpression<ContractFieldDto, FieldDefinitionParameters, string?> opt) =>
         opt.MapFrom(src => NormalizeText(src.Description));
+
+    private static void MapRelationshipId(
+        IMemberConfigurationExpression<EntityReference, EntityReferenceDto, Guid> opt) =>
+        opt.MapFrom(src => src.RelationshipId ?? Guid.Empty);
 
     private static void MapRelatedDisplayName(
         IMemberConfigurationExpression<EntityReference, EntityReferenceDto, string?> opt) =>

@@ -51,7 +51,7 @@ public class EntityRelationshipEndpointTests
     }
 
     [Test]
-    public async Task Delete_ShouldReturn400AndKeepTheEntity_WhenItHasRelationships()
+    public async Task Delete_ShouldReturn409AndKeepTheEntity_WhenItHasRelationships()
     {
         // Arrange
         var (orderId, customerId) = await CreateRelatedPairAsync();
@@ -60,8 +60,8 @@ public class EntityRelationshipEndpointTests
         var result = await _client.SafeDeleteEntityDefinitionAsync(customerId);
 
         // Assert
-        AssertFailed(result, 400);
-        result.Errors.ShouldContain(error => error.Message.Contains("references exist"));
+        AssertFailed(result, 409);
+        result.Errors.ShouldContain(error => error.Message.Contains("cannot be deleted"));
         (await _client.SafeGetEntityDefinitionAsync(customerId)).IsSuccess.ShouldBeTrue();
         (await _client.SafeGetEntityDefinitionAsync(orderId)).IsSuccess.ShouldBeTrue();
     }
@@ -98,6 +98,24 @@ public class EntityRelationshipEndpointTests
         side.Name.ShouldBe(related.DisplayName);
         side.ReverseName.ShouldBe(result.Value.DisplayName);
         side.Description.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Get_ShouldGiveTheSameRelationshipId_WhenStoredWithoutIds()
+    {
+        // Arrange
+        var (order, customer, orderId, customerId) = OldRelationshipDocuments.Create();
+        await InsertAsync(order, customer);
+        var first = (await _client.SafeGetEntityDefinitionAsync(orderId)).Value.References.Single();
+
+        // Act
+        var second = (await _client.SafeGetEntityDefinitionAsync(orderId)).Value.References.Single();
+
+        // Assert
+        first.Id.ShouldNotBe(Guid.Empty);
+        second.Id.ShouldBe(first.Id);
+        var other = (await _client.SafeGetEntityDefinitionAsync(customerId)).Value.References.Single();
+        other.Id.ShouldNotBe(first.Id);
     }
 
     private async Task<(Guid OrderId, Guid CustomerId)> CreateRelatedPairAsync()
