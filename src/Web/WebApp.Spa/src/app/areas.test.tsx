@@ -50,8 +50,7 @@ test('Areas_WorkspaceAddress_OpensAppWithTheTopBarAndItsMenu', async () => {
   await renderApp('/workspaces/acme')
 
   // Assert
-  await expect.element(heading('Acme Corp')).toBeVisible()
-  await expect.element(page.getByText('Rockets and anvils.')).toBeVisible()
+  await expect.element(heading('Set up your workspace')).toBeVisible()
   await expect.element(menu('App').getByRole('link', { name: 'Home' })).toBeVisible()
   await expect.element(link('Manage workspace')).toBeVisible()
   await expect.element(banner().getByRole('button', { name: 'User menu' })).toBeVisible()
@@ -75,11 +74,11 @@ test('Areas_ManageWorkspace_OpensAdminAndBackAndForwardWork', async () => {
   await expect.element(menu('Admin').getByRole('link', { name: 'Home' })).toBeVisible()
   await expect.element(link('Back to app')).toBeVisible()
   await router.navigate(-1)
-  await expect.element(heading('Acme Corp')).toBeVisible()
+  await expect.element(heading('Set up your workspace')).toBeVisible()
   await router.navigate(1)
   await expect.element(heading('Manage Acme Corp')).toBeVisible()
   await link('Back to app').click()
-  await expect.element(heading('Acme Corp')).toBeVisible()
+  await expect.element(heading('Set up your workspace')).toBeVisible()
   expect(router.state.location.pathname).toBe('/workspaces/acme')
 })
 
@@ -105,7 +104,7 @@ test('Areas_WithoutPermission_HasNoSwitch', async () => {
   await renderApp('/workspaces/acme', fetch)
 
   // Assert
-  await expect.element(heading('Acme Corp')).toBeVisible()
+  await expect.element(heading('Nothing here yet')).toBeVisible()
   await expect.poll(() => isAnswered).toBe(true)
   expect(link('Manage workspace').query()).toBeNull()
 })

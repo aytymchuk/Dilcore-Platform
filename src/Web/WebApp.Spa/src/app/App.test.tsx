@@ -34,14 +34,13 @@ test('App_AtRoot_ShowsHomePageInMainLayout', async () => {
   await expect.element(screen.getByRole('button', { name: 'User menu' })).toBeVisible()
 })
 
-test('App_AtWorkspace_ShowsTheDisplayNameInTheHeaderAndOnThePage', async () => {
+test('App_AtWorkspace_ShowsTheDisplayNameInTheHeaderAndTheFirstStep', async () => {
   // Act
   const screen = await renderApp('/workspaces/acme').rendered
 
   // Assert
-  await expect.element(screen.getByRole('heading', { name: 'Acme Corp' })).toBeVisible()
+  await expect.element(screen.getByRole('heading', { name: 'Set up your workspace' })).toBeVisible()
   await expect.element(screen.getByRole('banner').getByText('Acme Corp')).toBeVisible()
-  await expect.element(screen.getByText('Rockets and anvils.')).toBeVisible()
 })
 
 test('App_AtUnknownWorkspace_SaysSoOnceAndKeepsTheSwitcher', async () => {
@@ -108,12 +107,12 @@ test('App_CardOnTheHomePage_OpensItsWorkspace', async () => {
   await screen.getByRole('link', { name: /Acme Corp/ }).click()
 
   // Assert
-  await expect.element(screen.getByRole('heading', { name: 'Acme Corp' })).toBeVisible()
+  await expect.element(screen.getByRole('heading', { name: 'Set up your workspace' })).toBeVisible()
   expect(router.state.location.pathname).toBe('/workspaces/acme')
 })
 
 test.each([
-  ['Beta Labs', '/workspaces/beta', 'Beta Labs'],
+  ['Beta Labs', '/workspaces/beta', 'Set up your workspace'],
   ['All workspaces', '/', 'Select workspace'],
 ])('App_Switcher%s_GoesThere', async (item, path, heading) => {
   // Arrange
