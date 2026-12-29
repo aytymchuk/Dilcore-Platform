@@ -12,5 +12,5 @@ export function useArea() {
   // A refused person keeps the menu of App. Until the answer, Admin is the likely outcome.
   const isAdmin = isAdminAddress && (data === undefined || canManage)
 
-  return { isAdmin, canManage }
+  return { isAdmin, canManage, granted: data ?? [] }
 }
