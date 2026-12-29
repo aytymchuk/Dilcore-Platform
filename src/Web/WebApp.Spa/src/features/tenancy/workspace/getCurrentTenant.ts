@@ -4,6 +4,7 @@ import type { ApiClient } from '@/shared/http/apiClient'
 import type { Mediator } from '@/shared/mediator/mediator'
 import { defineQuery } from '@/shared/mediator/requestType'
 import { type AppError, type Result, success } from '@/shared/result/result'
+import { workspacePath } from '@/shared/tenancy/workspacePath'
 
 const tenantSchema = z.object({
   name: z.string(),
@@ -36,9 +37,8 @@ function forTenant(result: Result<CurrentTenant>, asked: string): Result<Current
   return result.errors.some(isUnavailable) ? success(null) : result
 }
 
-export function registerCurrentTenant(mediator: Mediator, { api }: { api: ApiClient }) {
-  // The API client takes the tenant from the address and sends it as `x-tenant`.
+export function registerCurrentTenant(mediator: Mediator, { bff }: { bff: ApiClient }) {
   mediator.register(getCurrentTenant, async (tenant, signal) =>
-    forTenant(await api.get('/tenants/current', tenantSchema, signal), tenant),
+    forTenant(await bff.get(workspacePath(tenant), tenantSchema, signal), tenant),
   )
 }

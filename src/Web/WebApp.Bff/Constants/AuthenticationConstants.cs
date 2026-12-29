@@ -12,6 +12,8 @@ internal static class AuthenticationConstants
     public const string IdToken = "id_token";
     public const string ExpiresAt = "expires_at";
 
+    public const string EmailClaim = "email";
+
     public const string IncompleteClientMessage =
         "AuthenticationSettings:Clerk needs Authority, Audience, ClientId and ClientSecret.";
 

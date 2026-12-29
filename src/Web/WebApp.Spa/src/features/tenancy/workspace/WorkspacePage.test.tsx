@@ -22,7 +22,7 @@ test('WorkspacePage_Loaded_ShowsNameAndDescription', async () => {
   expect(screen.getByText('acme-corp').query()).toBeNull()
   await expect.element(screen.getByText('Rockets and anvils.')).toBeVisible()
   expect(screen.getByRole('button').query()).toBeNull()
-  expect(fetch).toHaveBeenCalledWith('/api/tenants/current', expect.anything())
+  expect(fetch).toHaveBeenCalledWith('/bff/workspaces/acme-corp', expect.anything())
 })
 
 test('WorkspacePage_NoDescription_ShowsTheNameAlone', async () => {

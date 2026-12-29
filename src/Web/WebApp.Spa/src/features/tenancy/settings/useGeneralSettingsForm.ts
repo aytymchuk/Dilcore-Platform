@@ -58,7 +58,8 @@ export function useGeneralSettingsForm(latest: WorkspaceSettings, onSaved: () =>
     event.preventDefault()
     if (canSave) {
       setEdited([])
-      command.send({ ...checked.value, eTag: draft.base.eTag })
+      const { systemName: workspace, eTag } = draft.base
+      command.send({ ...checked.value, eTag, workspace })
     }
   }
 

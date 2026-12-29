@@ -41,6 +41,8 @@ type Props = { defaults: Registration; onSettled: () => void }
 
 export function RegisterPage({ defaults, onSettled }: Props) {
   const form = useRegistrationForm(defaults, onSettled)
+  // The BFF takes the address of the session, so it can be typed only where there is none.
+  const hasSessionEmail = defaults.email.trim().length > 0
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-[440px] flex-col justify-center gap-6 px-4 py-8">
       <LockableForm
@@ -59,6 +61,8 @@ export function RegisterPage({ defaults, onSettled }: Props) {
                 {...control}
                 {...input}
                 required
+                readOnly={field === 'email' && hasSessionEmail}
+                className="read-only:bg-muted read-only:text-muted-foreground"
                 value={form.values[field]}
                 onChange={(event) => form.change(field, event.target.value)}
               />

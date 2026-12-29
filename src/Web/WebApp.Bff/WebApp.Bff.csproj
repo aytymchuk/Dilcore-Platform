@@ -15,6 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\WebApi.Client\WebApi.Client.csproj" />
     <ProjectReference Include="..\..\Common\Configuration\Configuration.AspNetCore\Configuration.AspNetCore.csproj" />
     <ProjectReference Include="..\..\Common\FluentResults\Results.Abstractions\Results.Abstractions.csproj" />
     <ProjectReference Include="..\..\Common\MediatR\MediatR.Extensions\MediatR.Extensions.csproj" />

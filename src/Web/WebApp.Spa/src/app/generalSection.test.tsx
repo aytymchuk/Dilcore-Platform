@@ -18,17 +18,17 @@ function server(permissions: string[]): typeof fetch {
 
   return async (input, init) => {
     const path = String(input)
-    if (path === '/api/users/me/permissions') {
+    if (path === '/bff/workspaces/acme/permissions') {
       return Response.json({ tenant: 'acme', permissions })
     }
 
-    if (path === '/api/tenants/current') {
+    if (path === '/bff/workspaces/acme') {
       stored = init?.method === 'PUT' ? { ...stored, ...JSON.parse(String(init.body)) } : stored
 
       return Response.json(stored)
     }
 
-    return path === '/api/tenants' ? Response.json([stored]) : signedInFetch(input, init)
+    return path === '/bff/workspaces' ? Response.json([stored]) : signedInFetch(input, init)
   }
 }
 

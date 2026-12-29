@@ -12,7 +12,7 @@ import { createServices } from './createServices'
 import { routes } from './routes'
 
 const ownerPermissions = ['workspace.admin.access']
-const permissionsPath = '/api/users/me/permissions'
+const permissionsPath = '/bff/workspaces/acme/permissions'
 
 function withPermissions(answer: () => Response | Promise<Response>): typeof fetch {
   return async (input, init) =>

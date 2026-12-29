@@ -1,12 +1,14 @@
 import { useRequestQuery } from '@/shared/data/useRequest'
 import { isRefused } from '@/shared/data/RequestError'
+import { useServices } from '@/shared/di/ServicesProvider'
 import { QueryState } from '@/shared/states/QueryState'
 
 import { GeneralSettingsForm } from './GeneralSettingsForm'
 import { getWorkspaceSettings } from './workspaceSettings'
 
 export function GeneralSettingsPage({ onSaved }: { onSaved: () => void }) {
-  const settings = useRequestQuery(getWorkspaceSettings, undefined)
+  const { getTenant } = useServices()
+  const settings = useRequestQuery(getWorkspaceSettings, getTenant() ?? '')
 
   // Once shown, the form stays also when asking again fails, so that nothing typed is lost.
   if (settings.data && isRefused(settings.error) === false) {

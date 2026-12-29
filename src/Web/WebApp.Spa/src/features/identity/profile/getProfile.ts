@@ -28,8 +28,8 @@ function orUnregistered(result: Result<Profile>): Result<Profile | null> {
   return isMissing ? success(null) : result
 }
 
-export function registerProfile(mediator: Mediator, { api }: { api: ApiClient }) {
+export function registerProfile(mediator: Mediator, { bff }: { bff: ApiClient }) {
   mediator.register(getProfile, async (_, signal) =>
-    orUnregistered(await api.get('/users/me', profileSchema, signal)),
+    orUnregistered(await bff.get('/profile', profileSchema, signal)),
   )
 }

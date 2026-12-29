@@ -72,7 +72,10 @@ internal static class SafeApiInvoker
 
     private static ApiError MapCanceledException(TaskCanceledException exception)
     {
-        if (exception.CancellationToken.IsCancellationRequested)
+        // HttpClient cancels its own token when its timeout passes, and says so in the inner exception.
+        var isTimeout = exception.InnerException is TimeoutException;
+        var isGivenUp = !isTimeout && exception.CancellationToken.IsCancellationRequested;
+        if (isGivenUp)
         {
             return ApiErrorHelper.CreateCancellationError();
         }

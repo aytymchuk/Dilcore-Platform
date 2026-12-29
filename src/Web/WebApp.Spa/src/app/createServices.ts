@@ -49,9 +49,7 @@ export function createServices(overrides: ServiceOverrides = {}): Services {
   } = overrides
 
   const getTenant = overrides.getTenant ?? (() => tenantFromPath(getPath()))
-  const api = overrides.api ?? createApiClient({ fetch, getTenant })
-  // The BFF's own endpoints belong to no tenant.
-  const bff = createApiClient({ fetch, getTenant: () => undefined, basePath: '/bff' })
+  const bff = createApiClient({ fetch })
   const notifier = overrides.notifier ?? quietWhileLeaving(window, toastNotifier)
   const login = overrides.login ?? browserLogin()
   const queryClient = overrides.queryClient ?? createQueryClient()
@@ -66,10 +64,9 @@ export function createServices(overrides: ServiceOverrides = {}): Services {
       retryBehavior(),
     ])
 
-  features.forEach((register) => register(mediator, { api, bff }))
+  features.forEach((register) => register(mediator, { bff }))
 
   return {
-    api,
     mediator,
     notifier,
     login,

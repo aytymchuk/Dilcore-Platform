@@ -18,7 +18,7 @@ test('CreateServices_WithFeature_RegistersHandlersOverReplacedFetch', async () =
   const services = createServices({
     fetch,
     getPath: () => '/workspaces/acme',
-    features: [(mediator, { api }) => mediator.register(ping, () => api.get('/ping', z.string()))],
+    features: [(mediator, { bff }) => mediator.register(ping, () => bff.get('/ping', z.string()))],
   })
 
   // Act
@@ -27,7 +27,7 @@ test('CreateServices_WithFeature_RegistersHandlersOverReplacedFetch', async () =
   // Assert
   expect(result).toEqual({ ok: true, value: 'pong' })
   expect(services.getTenant()).toBe('acme')
-  expect(fetch).toHaveBeenCalledWith('/api/ping', expect.anything())
+  expect(fetch).toHaveBeenCalledWith('/bff/ping', expect.anything())
 })
 
 test('CreateServices_FailedRequest_NotifiesThroughReplacedNotifier', async () => {
@@ -54,10 +54,12 @@ test('CreateServices_FailedRequest_NotifiesThroughReplacedNotifier', async () =>
 test('CreateServices_ByDefault_UsesTheBrowser', async () => {
   // Arrange
   const fetch = vi.spyOn(window, 'fetch').mockResolvedValue(jsonResponse('pong'))
-  const services = createServices()
+  const services = createServices({
+    features: [(mediator, { bff }) => mediator.register(ping, () => bff.get('/ping', z.string()))],
+  })
 
   // Act
-  const result = await services.api.get('/ping', z.string())
+  const result = await services.mediator.send(ping, undefined)
 
   // Assert
   expect(result).toEqual({ ok: true, value: 'pong' })
@@ -72,7 +74,7 @@ test('CreateServices_QueryWhileTheServerWakes_TriesAgain', async () => {
   fetch.mockResolvedValueOnce(new Response(null, { status: 503 }))
   const services = createServices({
     fetch,
-    features: [(mediator, { api }) => mediator.register(ping, () => api.get('/ping', z.string()))],
+    features: [(mediator, { bff }) => mediator.register(ping, () => bff.get('/ping', z.string()))],
   })
 
   // Act
@@ -89,7 +91,7 @@ test('CreateServices_RefusedInAWorkspace_MarksItsPermissionsForReload', async ()
   const services = createServices({
     fetch,
     getPath: () => '/workspaces/acme',
-    features: [(mediator, { api }) => mediator.register(ping, () => api.get('/ping', z.string()))],
+    features: [(mediator, { bff }) => mediator.register(ping, () => bff.get('/ping', z.string()))],
   })
   const acme = ['identity/getPermissions', 'acme', 'acme']
   const beta = ['identity/getPermissions', 'beta', 'beta']

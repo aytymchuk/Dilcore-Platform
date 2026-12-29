@@ -6,7 +6,6 @@ import { render } from 'vitest-browser-react'
 import { createQueryClient } from '@/shared/data/queryClient'
 import type { Services } from '@/shared/di/services'
 import { ServicesProvider } from '@/shared/di/ServicesProvider'
-import { createApiClient } from '@/shared/http/apiClient'
 import { LoaderProvider } from '@/shared/loading/LoaderProvider'
 import { Mediator } from '@/shared/mediator/mediator'
 import type { Theme } from '@/shared/theme/themeStore'
@@ -33,7 +32,6 @@ export function testServices(overrides: Partial<Services> = {}): Services {
   const collapsed = new Map<string, boolean>()
 
   return {
-    api: createApiClient({ fetch: vi.fn(), getTenant: () => undefined }),
     mediator: new Mediator(),
     notifier: { error: vi.fn(), success: vi.fn() },
     login: { start: vi.fn(() => true) },

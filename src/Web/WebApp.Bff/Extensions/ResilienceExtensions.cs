@@ -1,5 +1,5 @@
 using Dilcore.WebApp.Bff.Constants;
-using Dilcore.WebApp.Bff.Proxy;
+using Dilcore.WebApp.Bff.PlatformApi;
 using Microsoft.Extensions.Http.Resilience;
 using Polly;
 
@@ -13,7 +13,7 @@ internal static class ResilienceExtensions
 {
     public static void AddTransientFailureRetry(this IHttpClientBuilder client)
     {
-        client.AddResilienceHandler(ProxyConstants.RetryPipelineName, Configure);
+        client.AddResilienceHandler(PlatformApiConstants.RetryPipelineName, Configure);
     }
 
     private static void Configure(
@@ -32,8 +32,8 @@ internal static class ResilienceExtensions
 
         return new HttpRetryStrategyOptions
         {
-            MaxRetryAttempts = ProxyConstants.RetryAttempts,
-            Delay = ProxyConstants.RetryDelay,
+            MaxRetryAttempts = PlatformApiConstants.RetryAttempts,
+            Delay = PlatformApiConstants.RetryDelay,
             BackoffType = DelayBackoffType.Exponential,
             UseJitter = true,
             // An API asking for a long pause would hold the browser's request open.

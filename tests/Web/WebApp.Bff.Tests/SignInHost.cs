@@ -40,12 +40,10 @@ internal sealed class SignInHost : IDisposable
 
     public HttpClient Client { get; }
 
-    /// <summary>A client that calls /api as the React app does, with the cookies of <see cref="Client"/>.</summary>
-    public HttpClient CreateApiClient()
+    /// <summary>A client that calls /bff as the React app does, with the cookies of <see cref="Client"/>.</summary>
+    public HttpClient CreateSpaClient()
     {
-        var address = new Uri(Address, "api");
-
-        return _factory.CreateDefaultClient(address, new SpaHeadersHandler(), new CookieContainerHandler(_cookies));
+        return _factory.CreateDefaultClient(Address, new SpaHeadersHandler(), new CookieContainerHandler(_cookies));
     }
 
     /// <summary>Sends a request the way the browser would, with its Fetch Metadata.</summary>

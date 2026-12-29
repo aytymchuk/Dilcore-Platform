@@ -64,7 +64,7 @@ test('App_AtUnknownWorkspace_SaysSoOnceAndKeepsTheSwitcher', async () => {
 test('App_AtRefusedWorkspace_MarksItsPermissionsForReload', async () => {
   // Arrange
   const fetch: typeof globalThis.fetch = async (input, init) =>
-    String(input) === '/api/tenants/current'
+    String(input) === '/bff/workspaces/acme'
       ? Response.json({ errorCode: 'FORBIDDEN' }, { status: 403 })
       : signedInFetch(input, init)
   const services = createServices({ fetch, getPath: () => '/workspaces/acme' })
@@ -80,7 +80,7 @@ test('App_AtRefusedWorkspace_MarksItsPermissionsForReload', async () => {
 
 // A refusal that says nothing about the workspace, so the page shows it.
 const refusingFetch: typeof fetch = async (input, init) =>
-  String(input) === '/api/tenants/current'
+  String(input) === '/bff/workspaces/acme'
     ? Response.json({ errorCode: 'OTHER' }, { status: 403 })
     : signedInFetch(input, init)
 
@@ -133,7 +133,7 @@ test('App_WorkspaceCreated_ShowsItInTheList', async () => {
   // Arrange
   const tenants = [...tenantsBody]
   const fetch: typeof globalThis.fetch = async (input, init) => {
-    const isList = String(input) === '/api/tenants'
+    const isList = String(input) === '/bff/workspaces'
     if (isList && init?.method === 'POST') {
       tenants.push({ name: 'Gamma', systemName: 'gamma', description: null })
 
@@ -160,17 +160,17 @@ function firstWorkspaceFetch(): typeof globalThis.fetch {
   return async (input, init) => {
     const path = String(input)
     const gamma = { name: 'Gamma', systemName: 'gamma', description: null }
-    if (path === '/api/tenants/current') {
+    if (path === '/bff/workspaces/gamma') {
       return Response.json(gamma)
     }
 
-    if (path === '/api/tenants' && init?.method === 'POST') {
+    if (path === '/bff/workspaces' && init?.method === 'POST') {
       tenants.push(gamma)
 
       return Response.json(gamma, { status: 201 })
     }
 
-    return path === '/api/tenants' ? Response.json(tenants) : signedInFetch(input, init)
+    return path === '/bff/workspaces' ? Response.json(tenants) : signedInFetch(input, init)
   }
 }
 
@@ -259,7 +259,7 @@ test('App_ApiAnswers401_StartsLoginThroughTheMediator', async () => {
     login,
     notifier,
     fetch: async () => new Response(null, { status: 401 }),
-    features: [(mediator, { api }) => mediator.register(me, () => api.get('/me', z.string()))],
+    features: [(mediator, { bff }) => mediator.register(me, () => bff.get('/me', z.string()))],
   })
   const appRoutes = [{ Component: MainLayout, children: [{ index: true, Component: Profile }] }]
 
@@ -286,17 +286,17 @@ test('App_AtLoginFailed_ShowsRetryWithoutAskingForASession', async () => {
 test('App_UnregisteredUser_RegistersAndArrivesHome', async () => {
   // Arrange
   let registered = false
-  const fetch: typeof globalThis.fetch = async (input) => {
+  const fetch: typeof globalThis.fetch = async (input, init) => {
     const path = String(input)
     if (path === '/bff/session') {
       return Response.json(sessionBody)
     }
 
-    if (path === '/api/tenants') {
+    if (path === '/bff/workspaces') {
       return Response.json(tenantsBody)
     }
 
-    registered ||= path === '/api/users/register'
+    registered ||= path === '/bff/profile' && init?.method === 'POST'
 
     return registered
       ? Response.json(profileBody)

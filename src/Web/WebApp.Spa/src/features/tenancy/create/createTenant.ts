@@ -13,8 +13,8 @@ export const createTenant = defineCommand<WorkspaceTexts, z.infer<typeof created
   { showsFieldErrors: true, failureTitle: 'Workspace was not created' },
 )
 
-export function registerCreateTenant(mediator: Mediator, { api }: { api: ApiClient }) {
+export function registerCreateTenant(mediator: Mediator, { bff }: { bff: ApiClient }) {
   mediator.register(createTenant, (input, signal) =>
-    api.post('/tenants', input, createdSchema, signal),
+    bff.post('/workspaces', input, createdSchema, signal),
   )
 }

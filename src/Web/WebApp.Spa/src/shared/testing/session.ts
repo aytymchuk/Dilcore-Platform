@@ -18,32 +18,34 @@ export const tenantsBody = [
   { name: 'Beta Labs', systemName: 'beta', description: null },
 ]
 
-// Like the API, which finds the tenant by the `x-tenant` header.
-function currentTenant(init: RequestInit | undefined) {
-  const asked = new Headers(init?.headers).get('x-tenant')
-  const found = tenantsBody.find(({ systemName }) => systemName === asked)
+// Like the BFF, which takes the workspace from the address.
+function workspace(systemName: string) {
+  const found = tenantsBody.find((tenant) => tenant.systemName === systemName)
 
   return found
     ? Response.json(found)
     : Response.json({ errorCode: 'TENANT_NOT_RESOLVED' }, { status: 400 })
 }
 
+function workspaceAnswer(path: string) {
+  const [, systemName, below] = /^\/bff\/workspaces\/([^/]+)(\/permissions)?$/.exec(path) ?? []
+  if (below) {
+    return Response.json({ tenant: systemName, permissions: ['workspace.admin.access'] })
+  }
+
+  return workspace(systemName ?? '')
+}
+
 // A fake server with a signed-in, registered user, for tests of the whole app.
-export const signedInFetch: typeof fetch = async (input, init) => {
+export const signedInFetch: typeof fetch = async (input) => {
   const path = String(input)
-  if (path === '/api/tenants') {
+  if (path === '/bff/workspaces') {
     return Response.json(tenantsBody)
   }
 
-  if (path === '/api/tenants/current') {
-    return currentTenant(init)
+  if (path.startsWith('/bff/workspaces/')) {
+    return workspaceAnswer(path)
   }
 
-  if (path === '/api/users/me/permissions') {
-    const tenant = new Headers(init?.headers).get('x-tenant')
-
-    return Response.json({ tenant, permissions: ['workspace.admin.access'] })
-  }
-
-  return Response.json(path.startsWith('/bff/') ? sessionBody : profileBody)
+  return Response.json(path === '/bff/session' ? sessionBody : profileBody)
 }

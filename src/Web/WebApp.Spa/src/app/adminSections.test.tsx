@@ -56,7 +56,7 @@ const everything = ['workspace.admin.access', 'users.manage', 'settings.update']
 
 function granting(permissions: string[]): typeof fetch {
   return async (input, init) =>
-    String(input) === '/api/users/me/permissions'
+    String(input) === '/bff/workspaces/acme/permissions'
       ? Response.json({ tenant: 'acme', permissions })
       : signedInFetch(input, init)
 }

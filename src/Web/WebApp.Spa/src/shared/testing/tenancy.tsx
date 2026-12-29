@@ -22,8 +22,7 @@ export async function renderSlice(
   const fetch = vi.fn<typeof globalThis.fetch>(async (input) => respond(String(input)))
   const notifier = { error: vi.fn(), success: vi.fn() }
   const mediator = new Mediator([errorToastBehavior(notifier)])
-  const api = createApiClient({ fetch, getTenant: () => undefined })
-  register(mediator, { api, bff: api })
+  register(mediator, { bff: createApiClient({ fetch }) })
   const services = testServices({ mediator, notifier })
   const screen = await renderWithServices(<MemoryRouter>{ui}</MemoryRouter>, services)
 

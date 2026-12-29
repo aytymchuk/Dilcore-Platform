@@ -1,4 +1,4 @@
-using Dilcore.WebApp.Bff.Proxy;
+using Dilcore.WebApp.Bff.PlatformApi;
 using MediatR;
 
 namespace Dilcore.WebApp.Bff.Features.Identity.Session;

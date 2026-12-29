@@ -1,4 +1,5 @@
 using Dilcore.WebApp.Bff.Constants;
+using Dilcore.WebApp.Bff.Errors;
 
 namespace Dilcore.WebApp.Bff.Access;
 
@@ -13,6 +14,6 @@ internal sealed class SpaOnlyFilter(Func<HttpRequest, bool> isAllowed) : IEndpoi
             return await next(context);
         }
 
-        return TypedResults.StatusCode(StatusCodes.Status403Forbidden);
+        return BffProblems.Create(context.HttpContext, BffErrors.NotAllowed());
     }
 }

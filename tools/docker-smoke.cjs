@@ -52,12 +52,14 @@ async function checkResponses(http) {
   assert.equal(asset.status(), 200)
   assert.match(asset.headers()['cache-control'], /immutable/)
 
-  assert.equal((await http.get('/api/unknown')).status(), 404)
+  for (const path of ['/api/unknown', '/api/users/me', '/api/tenants']) {
+    assert.equal((await http.get(path, { headers: appFetch })).status(), 404, path)
+  }
 }
 
-// Without a session, the BFF's endpoints and the proxied API refuse in the same way.
+// Without the app's header a BFF endpoint answers 403, and without a session 401.
 async function checkAccess(http) {
-  for (const path of ['/bff/session', '/api/users/me', '/api/tenants']) {
+  for (const path of ['/bff/session', '/bff/profile', '/bff/workspaces']) {
     assert.equal((await http.get(path)).status(), 403, path)
     const signedOut = await http.get(path, { headers: appFetch, maxRedirects: 0 })
     assert.equal(signedOut.status(), 401, path)
@@ -116,6 +118,7 @@ function checkImage() {
   const script = [
     'command -v node nodejs',
     "find /app /home -name '.env*' -o -name '*.pfx' -o -name '*.pem' -o -name '*.key'",
+    "find /app/wwwroot -name '*.map'",
     'true',
   ].join('; ')
   const found = docker('run', '--rm', '--user', '0', '--entrypoint', 'sh', name, '-c', script)

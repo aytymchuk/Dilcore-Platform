@@ -15,7 +15,7 @@ function renderGuard(respond: () => Response, redirects = true) {
   const login = { start: vi.fn(() => redirects) }
   const mediator = new Mediator([loginBehavior(login)])
   registerSession(mediator, {
-    bff: createApiClient({ fetch, getTenant: () => undefined, basePath: '/bff' }),
+    bff: createApiClient({ fetch }),
   })
   const router = createMemoryRouter([
     { Component: RequireSession, children: [{ path: '/', element: <p>Private page</p> }] },
