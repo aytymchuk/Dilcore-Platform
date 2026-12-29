@@ -1,5 +1,6 @@
 using Dilcore.Tenancy.Contracts.Tenants;
 using Dilcore.Tenancy.Contracts.Tenants.Create;
+using Dilcore.Tenancy.Contracts.Tenants.Update;
 using Dilcore.WebApi.Client.Clients;
 using FluentResults;
 
@@ -55,5 +56,22 @@ public static class TenancyClientExtensions
         return SafeApiInvoker.InvokeAsync(GetListAsync);
 
         Task<IReadOnlyList<TenantDto>> GetListAsync() => client.GetTenantsListAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Safely changes the current tenant, returning a Result instead of throwing exceptions.
+    /// </summary>
+    /// <param name="client">The tenancy client.</param>
+    /// <param name="request">The new values and the version they are based on.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Result containing the changed tenant details or error information with ProblemDetails.</returns>
+    public static Task<Result<TenantDto>> SafeUpdateTenantAsync(
+        this ITenancyClient client,
+        UpdateTenantDto request,
+        CancellationToken cancellationToken = default)
+    {
+        return SafeApiInvoker.InvokeAsync(UpdateAsync);
+
+        Task<TenantDto> UpdateAsync() => client.UpdateTenantAsync(request, cancellationToken);
     }
 }

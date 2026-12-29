@@ -4,11 +4,11 @@ import type { ApiClient } from '@/shared/http/apiClient'
 import type { Mediator } from '@/shared/mediator/mediator'
 import { defineCommand } from '@/shared/mediator/requestType'
 
-import type { NewTenant } from './tenantSchema'
+import type { WorkspaceTexts } from '@/shared/tenancy/workspaceTexts'
 
 const createdSchema = z.object({ systemName: z.string() })
 
-export const createTenant = defineCommand<NewTenant, z.infer<typeof createdSchema>>(
+export const createTenant = defineCommand<WorkspaceTexts, z.infer<typeof createdSchema>>(
   'tenancy/createTenant',
   { showsFieldErrors: true, failureTitle: 'Workspace was not created' },
 )

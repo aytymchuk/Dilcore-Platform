@@ -11,6 +11,7 @@ namespace Dilcore.Tenancy.Actors.Abstractions;
 /// <param name="IsCreated">Whether the tenant has been created.</param>
 /// <param name="CreatedAt">When the tenant was created.</param>
 /// <param name="CreatedById">The user id of the person who created the tenant.</param>
+/// <param name="ETag">The version of the tenant.</param>
 [GenerateSerializer]
 [Alias("Dilcore.Tenancy.Actors.Abstractions.TenantDto")]
 public sealed record TenantDto(
@@ -21,4 +22,5 @@ public sealed record TenantDto(
     string StorageIdentifier,
     bool IsCreated,
     DateTime CreatedAt,
-    string CreatedById);
+    string CreatedById,
+    long ETag = 0);

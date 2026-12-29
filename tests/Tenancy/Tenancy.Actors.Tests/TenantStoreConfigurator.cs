@@ -1,4 +1,5 @@
 using Dilcore.Authentication.Abstractions;
+using Dilcore.Tenancy.Core.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 
@@ -6,9 +7,12 @@ namespace Dilcore.Tenancy.Actors.Tests;
 
 public class TenantStoreConfigurator : ISiloConfigurator
 {
+    // Shared with the tests, which change tenants behind a grain's back.
+    public static InMemoryTenantRepository Repository { get; } = new();
+
     public void Configure(ISiloBuilder siloBuilder)
     {
-        siloBuilder.AddMemoryGrainStorage("TenantStore");
+        siloBuilder.AddTenancyActors();
         siloBuilder.AddMemoryGrainStorage("UserStore");
         siloBuilder.UseInMemoryReminderService();
         siloBuilder.ConfigureServices(AddTestServices);
@@ -17,6 +21,9 @@ public class TenantStoreConfigurator : ISiloConfigurator
     private static void AddTestServices(IServiceCollection services)
     {
         services.AddSingleton(TimeProvider.System);
+        services.AddLogging();
+        services.AddSingleton(Repository);
+        services.AddSingleton<ITenantRepository>(Repository);
 
         var userContext = new UserContext("test-user-id", "test@example.com", "Test User", [], [], []);
         services.AddSingleton<IUserContext>(userContext);

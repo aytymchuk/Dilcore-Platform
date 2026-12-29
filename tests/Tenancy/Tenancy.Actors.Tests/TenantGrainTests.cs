@@ -108,6 +108,99 @@ public class TenantGrainTests
         result.Name.ShouldBe(displayName);
     }
 
+    [Test]
+    public async Task UpdateAsync_WithCurrentETag_ChangesNameAndDescriptionOnly()
+    {
+        // Arrange
+        var (grain, created) = await CreateTenantAsync("update");
+
+        // Act
+        var result = await grain.UpdateAsync(UpdateCommand("New name", null, created.ETag));
+
+        // Assert
+        result.Status.ShouldBe(TenantUpdateStatus.Updated);
+        AssertOnlyTextsChanged(result.Tenant.ShouldNotBeNull(), created);
+        (await grain.GetAsync()).ShouldBe(result.Tenant);
+    }
+
+    [Test]
+    public async Task UpdateAsync_Twice_UsesTheNewETag()
+    {
+        // Arrange
+        var (grain, created) = await CreateTenantAsync("update-twice");
+        var first = await grain.UpdateAsync(UpdateCommand("First name", null, created.ETag));
+
+        // Act
+        var second = await grain.UpdateAsync(UpdateCommand("Second name", null, first.Tenant!.ETag));
+
+        // Assert
+        second.Status.ShouldBe(TenantUpdateStatus.Updated);
+    }
+
+    [Test]
+    public async Task UpdateAsync_WithOutdatedETag_KeepsTheTenant()
+    {
+        // Arrange
+        var (grain, created) = await CreateTenantAsync("outdated");
+        await grain.UpdateAsync(UpdateCommand("First name", null, created.ETag));
+
+        // Act
+        var result = await grain.UpdateAsync(UpdateCommand("Second name", null, created.ETag));
+
+        // Assert
+        result.Status.ShouldBe(TenantUpdateStatus.Outdated);
+        (await grain.GetAsync())!.Name.ShouldBe("First name");
+    }
+
+    [Test]
+    public async Task UpdateAsync_WhenStorageChangedElsewhere_IsOutdatedAndReloads()
+    {
+        // Arrange
+        var (grain, created) = await CreateTenantAsync("changed-elsewhere");
+        TenantStoreConfigurator.Repository.ChangeBehindTheGrain(created.SystemName, "Changed elsewhere");
+
+        // Act
+        var result = await grain.UpdateAsync(UpdateCommand("Mine", null, created.ETag));
+
+        // Assert
+        result.Status.ShouldBe(TenantUpdateStatus.Outdated);
+        (await grain.GetAsync())!.Name.ShouldBe("Changed elsewhere");
+    }
+
+    [Test]
+    public async Task UpdateAsync_WhenTenantNotExists_IsNotFound()
+    {
+        // Arrange
+        var grain = Cluster.GrainFactory.GetGrain<ITenantGrain>($"missing-{Guid.CreateVersion7():N}");
+
+        // Act
+        var result = await grain.UpdateAsync(UpdateCommand("New name", null, 1));
+
+        // Assert
+        result.Status.ShouldBe(TenantUpdateStatus.NotFound);
+    }
+
+    private async Task<(ITenantGrain Grain, TenantDto Tenant)> CreateTenantAsync(string prefix)
+    {
+        var grain = Cluster.GrainFactory.GetGrain<ITenantGrain>($"{prefix}-{Guid.CreateVersion7():N}");
+        var created = await grain.CreateAsync(CreateCommand("Original name", "Original description"));
+
+        return (grain, created.Tenant!);
+    }
+
+    private static UpdateTenantGrainCommand UpdateCommand(string displayName, string? description, long eTag) =>
+        new() { DisplayName = displayName, Description = description, ETag = eTag };
+
+    private static void AssertOnlyTextsChanged(TenantDto updated, TenantDto created)
+    {
+        updated.Name.ShouldBe("New name");
+        updated.Description.ShouldBeNull();
+        updated.SystemName.ShouldBe(created.SystemName);
+        updated.StorageIdentifier.ShouldBe(created.StorageIdentifier);
+        updated.CreatedAt.ShouldBe(created.CreatedAt);
+        updated.ETag.ShouldNotBe(created.ETag);
+    }
+
     private static CreateTenantGrainCommand CreateCommand(string displayName, string description)
     {
         return new CreateTenantGrainCommand { DisplayName = displayName, Description = description };

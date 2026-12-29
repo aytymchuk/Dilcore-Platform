@@ -4,7 +4,12 @@ import type { ComponentProps, MouseEvent, ReactNode } from 'react'
 import { Spinner } from '@/shared/loading/Spinner'
 import { Button } from '@/shared/ui/button'
 
-type Props = ComponentProps<typeof Button> & { isLoading: boolean; loadingLabel: string }
+type Props = ComponentProps<typeof Button> & {
+  isLoading: boolean
+  loadingLabel: string
+  // There is nothing to do yet. It can still be focused, so that the focus is not lost.
+  isUnavailable?: boolean
+}
 
 // Both texts lie in one place, so that the button is as wide as the wider one all the time.
 function Label({ isShown, children }: { isShown: boolean; children: ReactNode }) {
@@ -23,10 +28,11 @@ function Label({ isShown, children }: { isShown: boolean; children: ReactNode })
 
 // A button that spins while what it started runs. It can still be focused then, but not pressed.
 export function LoadingButton({ isLoading, loadingLabel, children, ...props }: Props) {
-  const { className, onClick, ...rest } = props
+  const { className, onClick, isUnavailable = false, ...rest } = props
+  const isInert = isLoading || isUnavailable
 
   function click(event: MouseEvent<HTMLButtonElement>) {
-    if (isLoading) {
+    if (isInert) {
       event.preventDefault()
       return
     }
@@ -38,8 +44,8 @@ export function LoadingButton({ isLoading, loadingLabel, children, ...props }: P
     <>
       <Button
         {...rest}
-        aria-disabled={isLoading || undefined}
-        className={cn(isLoading && 'cursor-default', className)}
+        aria-disabled={isInert || undefined}
+        className={cn(isInert && 'cursor-default', isUnavailable && 'opacity-50', className)}
         onClick={click}
       >
         <span className="grid">

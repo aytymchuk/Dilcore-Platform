@@ -206,7 +206,14 @@ const command = useSendCommand(saveName, { successMessage: 'Name saved.', onSucc
 
 `LockableForm` shows the title and intro with `FormHeader`. In a popup, put the form straight into `DialogContent`: the header names and describes the popup, the fields scroll and `actions` stay in view. On a page, the header is a heading that names and describes the form. A `Field` takes advice about itself in `hint`.
 
-`features/tenancy/create` is the example for a popup, and `features/identity/register` for a page. A button outside a form, such as Delete, uses `useSendCommand` and `LoadingButton` the same way, with `onClick` calling `send`.
+`features/tenancy/create` is the example for a popup, and `features/identity/register` for a page.
+
+`features/tenancy/settings` is the example for a page that changes what is already saved:
+
+- `isUnavailable` on `LoadingButton` holds Save back until something changed and is valid. The button keeps the focus, as it does while sending.
+- `LeaveGuard` asks before unsaved changes are lost, on moving inside the app and on closing the tab. It needs a data router, so a test renders the page with `createMemoryRouter`.
+- The command sends the `eTag` that the form started from. A command names the failures that its form explains with `isShownByForm` in `defineCommand`, and they get no toast. Here that is the 409 for a change made by someone else.
+- A form with nothing typed follows the latest data. One with changes keeps its version until **Load latest**, which keeps the fields that were changed and takes the others. A button outside a form, such as Delete, uses `useSendCommand` and `LoadingButton` the same way, with `onClick` calling `send`.
 
 ## Empty lists
 

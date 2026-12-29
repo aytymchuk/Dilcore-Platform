@@ -7,13 +7,15 @@ export type FormHeading = {
   title: string
   // One or two short sentences: what to do, or why it matters.
   intro: string
+  // Where a page belongs, above its title. A popup has none.
+  eyebrow?: string
 }
 
 type Props = FormHeading & { titleId: string; introId: string }
 
 // The title and intro of a form. In a popup they name and describe the popup, and on a page the
 // form points at them by their ids.
-export function FormHeader({ title, intro, titleId, introId }: Props) {
+export function FormHeader({ eyebrow, title, intro, titleId, introId }: Props) {
   const isInDialog = useContext(InDialogContext)
   if (isInDialog) {
     return (
@@ -29,6 +31,7 @@ export function FormHeader({ title, intro, titleId, introId }: Props) {
 
   return (
     <div className="grid gap-1">
+      {eyebrow && <p className="text-[13px] text-muted-foreground">{eyebrow}</p>}
       <h1 id={titleId} className="text-2xl font-semibold">
         {title}
       </h1>

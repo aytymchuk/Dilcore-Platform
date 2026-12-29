@@ -38,4 +38,11 @@ public class TenantDto
     /// Gets or sets when the tenant was created.
     /// </summary>
     public DateTime CreatedAt { get; set; }
+
+    /// <summary>
+    /// Gets or sets the version of the tenant. A change has to name the version it is based on.
+    /// </summary>
+    /// <remarks>Sent as text, because a browser cannot hold every 64-bit number.</remarks>
+    [JsonNumberHandling(JsonNumberHandling.WriteAsString | JsonNumberHandling.AllowReadingFromString)]
+    public long ETag { get; set; }
 }

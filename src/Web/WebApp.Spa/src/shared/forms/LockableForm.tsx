@@ -36,7 +36,13 @@ const pageLayout = {
 // `actions` look after themselves, so that the submit button keeps the focus and Cancel can
 // become available again.
 export function LockableForm({ title, intro, isLocked, actions, children, ...props }: Props) {
-  const { isSlow, ifCancelled = 'the change may still be saved', className, ...rest } = props
+  const {
+    eyebrow,
+    isSlow,
+    ifCancelled = 'the change may still be saved',
+    className,
+    ...rest
+  } = props
   const { formRef, remember } = useKeptFocus(isLocked)
   const layout = useContext(InDialogContext) ? popupLayout : pageLayout
   const titleId = useId()
@@ -52,7 +58,13 @@ export function LockableForm({ title, intro, isLocked, actions, children, ...pro
       ref={formRef}
       onFocus={remember}
     >
-      <FormHeader title={title} intro={intro} titleId={titleId} introId={introId} />
+      <FormHeader
+        eyebrow={eyebrow}
+        title={title}
+        intro={intro}
+        titleId={titleId}
+        introId={introId}
+      />
       <div className={layout.fields}>
         <fieldset disabled={isLocked} className="contents">
           {children}

@@ -13,5 +13,6 @@
     <ProjectReference Include="..\Tenancy.Contracts\Tenancy.Contracts.csproj" />
     <ProjectReference Include="..\Tenancy.Store\Tenancy.Store.csproj" />
     <ProjectReference Include="..\..\Common\FluentResults\Results.Extensions.Api\Results.Extensions.Api.csproj" />
+    <ProjectReference Include="..\..\Common\Authentication\Authentication.Http.Extensions\Authentication.Http.Extensions.csproj" />
   </ItemGroup>
 </Project>

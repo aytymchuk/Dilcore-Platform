@@ -131,3 +131,20 @@ test('ErrorToast_UnknownOutcomeWithAFailureTitle_DoesNotClaimItFailed', async ()
   // Assert
   expect(notifier.error.mock.calls).toEqual([['Failed.', unsure]])
 })
+
+test('ErrorToast_FailureThatTheFormShows_ShowsNoToast', async () => {
+  // Arrange
+  const explained = defineCommand<void, string>('test/explained', {
+    isShownByForm: ({ status }) => status === 409,
+  })
+  const failed = failure(
+    { code: 'CONFLICT', message: 'Outdated', status: 409 },
+    { code: 'A', message: 'Something else', status: 400 },
+  )
+
+  // Act
+  const { notifier } = await sendThroughToasts(failed, explained)
+
+  // Assert
+  expect(notifier.error.mock.calls).toEqual([['Something else']])
+})

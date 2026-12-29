@@ -1,6 +1,7 @@
 using Dilcore.Authentication.Abstractions;
 using Dilcore.Identity.Actors.Abstractions;
 using Dilcore.Tenancy.Actors.Abstractions;
+using Orleans.Storage;
 using System.Text.RegularExpressions;
 
 namespace Dilcore.Tenancy.Actors;
@@ -106,6 +107,55 @@ public partial class TenantGrain : Grain, ITenantGrain, IRemindable
         return Task.FromResult<TenantDto?>(ToDto());
     }
 
+    public async Task<TenantUpdateResult> UpdateAsync(UpdateTenantGrainCommand command)
+    {
+        var tenantName = this.GetPrimaryKeyString();
+
+        if (_state.State.IsCreated)
+        {
+            return await UpdateExistingAsync(tenantName, command);
+        }
+
+        _logger.LogTenantNotFound(tenantName);
+        return new TenantUpdateResult { Status = TenantUpdateStatus.NotFound };
+    }
+
+    private async Task<TenantUpdateResult> UpdateExistingAsync(string tenantName, UpdateTenantGrainCommand command)
+    {
+        var isCurrent = command.ETag == _state.State.ETag;
+        if (isCurrent)
+        {
+            _state.State.Name = command.DisplayName;
+            _state.State.Description = command.Description;
+            return await SaveUpdateAsync(tenantName);
+        }
+
+        return Outdated(tenantName);
+    }
+
+    private async Task<TenantUpdateResult> SaveUpdateAsync(string tenantName)
+    {
+        try
+        {
+            await _state.WriteStateAsync();
+        }
+        catch (InconsistentStateException)
+        {
+            // Storage holds a newer tenant than this activation, so the next call reads it again.
+            DeactivateOnIdle();
+            return Outdated(tenantName);
+        }
+
+        _logger.LogTenantUpdated(tenantName);
+        return new TenantUpdateResult { Status = TenantUpdateStatus.Updated, Tenant = ToDto() };
+    }
+
+    private TenantUpdateResult Outdated(string tenantName)
+    {
+        _logger.LogTenantUpdateOutdated(tenantName);
+        return new TenantUpdateResult { Status = TenantUpdateStatus.Outdated };
+    }
+
     public async Task ReceiveReminder(string reminderName, TickStatus status)
     {
         if (reminderName == AssignRoleReminder)
@@ -164,7 +214,8 @@ public partial class TenantGrain : Grain, ITenantGrain, IRemindable
         _state.State.StorageIdentifier,
         _state.State.IsCreated,
         _state.State.CreatedAt,
-        _state.State.CreatedById);
+        _state.State.CreatedById,
+        _state.State.ETag);
 
     private string GenerateStorageIdentifier(string displayName, Guid id)
     {

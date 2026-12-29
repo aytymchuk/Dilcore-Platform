@@ -1,3 +1,4 @@
+using Dilcore.Results.Abstractions;
 using Dilcore.Tenancy.Core.Abstractions;
 using Dilcore.Tenancy.Domain;
 using FluentResults;
@@ -82,9 +83,18 @@ public sealed class TenantGrainStorage : IGrainStorage
 
     private void ApplyWriteResult<T>(string systemName, IGrainState<T> grainState, FluentResults.Result<Tenant> result)
     {
+        ThrowIfOutdated(result, systemName);
         ThrowIfFailed(result, systemName, "write", _logger.LogWriteStateError);
         SetLoadedState(grainState, result.Value, result.Value.ETag);
         _logger.LogTenantStateWritten(systemName);
+    }
+
+    private static void ThrowIfOutdated(FluentResults.ResultBase result, string systemName)
+    {
+        if (result.HasError<ConflictError>())
+        {
+            throw new InconsistentStateException($"Tenant '{systemName}' was changed by another write.");
+        }
     }
 
     private static void EnsureTenantStateType<T>(IGrainState<T> grainState)
