@@ -1,8 +1,9 @@
 # Illustrations
 
-One picture per empty or error state, never a diagram. Always pair it with one sentence and one button. Ink is `#5e6ad2` with a 12% wash, so one file serves light and dark.
+Never a diagram. Ink is `#5e6ad2` with a 12% wash, so one file serves light and dark. A page that shows the first step has no picture: see [Empty pages](../../DESIGN.md#empty-pages).
 
-- `no-records.svg`: a list with nothing in it yet.
-- `no-record-types.svg`: data setup not started.
+- `no-records.svg`: an empty list, for a person who may not create anything.
+- `no-matches.svg`: a search or filter without a result.
 - `assistant-ready.svg`: an empty assistant panel.
 - `something-went-wrong.svg`: an error state.
+- `no-record-types.svg`: not used. Data setup starts with things to pick from.

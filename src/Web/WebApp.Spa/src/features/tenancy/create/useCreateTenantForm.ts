@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react'
+import type { FormEvent } from 'react'
 
 import { useFormValues } from '@/shared/forms/useFormValues'
 import { useSendCommand } from '@/shared/forms/useSendCommand'
@@ -10,35 +10,25 @@ const empty = { name: '', description: '' }
 const successMessage = 'Workspace created'
 const successDetail = ({ name }: { name: string }) => `${name} is ready.`
 
-export function useCreateTenantForm(onSettled: () => void) {
-  const [isOpen, setOpen] = useState(false)
+type Options = {
+  onSuccess: (created: { systemName: string }) => void
+  onSettled: () => void
+}
+
+// What the form has in common, in the popup and on the page.
+export function useCreateTenantForm({ onSuccess, onSettled }: Options) {
   const command = useSendCommand(createTenant, {
     successMessage,
     successDetail,
-    onSuccess: close,
+    onSuccess,
     onSettled,
   })
   const form = useFormValues(empty, validateTenant, command.error)
 
-  // Closing forgets what was typed.
-  function close() {
-    setOpen(false)
+  // Forgets what was typed, and gives up what is being sent.
+  function reset() {
     command.reset()
     form.reset()
-  }
-
-  // While sending, the dialog can be closed only by giving up the wait.
-  function changeOpen(open: boolean) {
-    if (open) {
-      setOpen(true)
-      return
-    }
-
-    if (command.isSending) {
-      command.cancel()
-    }
-
-    close()
   }
 
   function submit(event: FormEvent) {
@@ -48,7 +38,7 @@ export function useCreateTenantForm(onSettled: () => void) {
     }
   }
 
-  const { isSending, canCancel } = command
+  const { isSending, canCancel, cancel } = command
 
-  return { ...form, submit, isOpen, changeOpen, isSending, canCancel }
+  return { ...form, submit, reset, cancel, isSending, canCancel }
 }

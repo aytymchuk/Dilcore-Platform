@@ -146,6 +146,23 @@ const command = useSendCommand(saveName, { successMessage: 'Name saved.', onSucc
 
 `features/tenancy/create` is the example for a popup, and `features/identity/register` for a page. A button outside a form, such as Delete, uses `useSendCommand` and `LoadingButton` the same way, with `onClick` calling `send`.
 
+## Empty lists
+
+[React app rules](../../.rules/react.md#empty-lists) says which component to use when. A list shows its first step in place of the whole page, so the title and the controls of the list belong inside `QueryState`:
+
+```tsx
+<QueryState query={orders} empty={{ when: hasNone, show: <FirstOrder /> }}>
+  {(items) => (
+    <>
+      <h1>Orders</h1>
+      <OrderList items={items} />
+    </>
+  )}
+</QueryState>
+```
+
+`features/tenancy/list` is the example, with `CreateFirstTenant` from `features/tenancy/create` as the first step. `app/HomeRoute.tsx` joins them.
+
 ## Errors
 
 | Failure | What the user sees |
