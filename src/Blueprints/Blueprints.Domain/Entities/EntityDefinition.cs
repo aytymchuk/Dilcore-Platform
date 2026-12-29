@@ -16,7 +16,9 @@ public record EntityDefinition : BaseDomain
         {
             field = value;
             if (string.IsNullOrWhiteSpace(SchemaName))
+            {
                 SchemaName = SchemaNameGenerator.Generate(value);
+            }
         }
     }
     public string? Description { get; init; }

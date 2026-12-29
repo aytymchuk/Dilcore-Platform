@@ -116,7 +116,7 @@ public static class EndpointExtensions
         };
     }
 
-    private static IReadOnlyList<string>? ParseTags(string? tags)
+    private static List<string>? ParseTags(string? tags)
     {
         if (string.IsNullOrWhiteSpace(tags))
         {

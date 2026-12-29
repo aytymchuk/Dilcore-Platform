@@ -159,7 +159,7 @@ public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         var schemaNameResult = SchemaNameGenerator.SafeResolve(command.SchemaName, command.DisplayName);
         if (schemaNameResult.IsFailed)
         {
-            return (EntityDefinitionGrainResult.Validation(schemaNameResult.Errors.First().Message), null);
+            return (EntityDefinitionGrainResult.Validation(schemaNameResult.Errors[0].Message), null);
         }
 
         return ValidateResolvedCreateSchemaName(schemaNameResult.Value);
@@ -1073,7 +1073,7 @@ public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         var schemaNameResult = SchemaNameGenerator.SafeResolve(command.SchemaName, command.RelatedEntitySchemaName);
         if (schemaNameResult.IsFailed)
         {
-            return (EntityDefinitionGrainResult.Validation(schemaNameResult.Errors.First().Message), null);
+            return (EntityDefinitionGrainResult.Validation(schemaNameResult.Errors[0].Message), null);
         }
 
         return FindUniqueReferenceSchemaName(schemaNameResult.Value);
