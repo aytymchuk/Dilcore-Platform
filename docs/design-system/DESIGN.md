@@ -152,6 +152,7 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 | Disabled button | `accent` fill, `muted-foreground` text. |
 | Choice button | Outlined; when chosen, `primary-soft` fill and `primary` border. |
 | Form field | `label` above, one short hint below, `input` border, `radius-md`. Errors say how to fix the problem. |
+| Popup | Title and intro, then the fields, then the buttons, separated by `border` lines. 520px wide; below 768px a sheet at the bottom. The close button is an X without a border or fill, `control-height` square and `control-height-touch` on phones, with the accessible name "Close", an `accent` fill on hover and an outline on keyboard focus. A popup taller than the screen scrolls its fields, and the title and buttons stay. |
 | Card | 1px `border`, `radius-md`, `space-3` padding, `edge-highlight`. |
 | Status header | A strip on `card` at the top of a card: an 8px dot and words. |
 | List row | Name, one line of detail, one action, divided by `border` lines. |
@@ -190,6 +191,18 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 - A refused save or action shows a toast that says "Access denied".
 - Data loaded before the refusal is removed.
 - A workspace that does not exist and one the person does not belong to show the same message, once, in the content area.
+
+## Form intros
+
+Every form that asks the person to do something has an intro under its title: in a popup, on a page and on the first step of an empty page.
+
+- One or two short sentences that say what to do or why it matters.
+- It does not repeat the title, explain how the system works or use technical words.
+- It says what cannot be changed later, when there is such a thing.
+- Advice about one field stays in the hint below that field.
+- In a popup that asks to confirm, the message about what will happen is the intro.
+- Search, filters and single switches need none.
+- It stays readable while the form is locked, and screen readers read it with the title.
 
 ## Loading and saving
 

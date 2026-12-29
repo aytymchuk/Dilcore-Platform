@@ -1,0 +1,40 @@
+import { useContext } from 'react'
+
+import { DialogDescription, DialogTitle } from '@/shared/ui/dialog'
+import { InDialogContext } from '@/shared/ui/dialogContext'
+
+export type FormHeading = {
+  title: string
+  // One or two short sentences: what to do, or why it matters.
+  intro: string
+}
+
+type Props = FormHeading & { titleId: string; introId: string }
+
+// The title and intro of a form. In a popup they name and describe the popup, and on a page the
+// form points at them by their ids.
+export function FormHeader({ title, intro, titleId, introId }: Props) {
+  const isInDialog = useContext(InDialogContext)
+  if (isInDialog) {
+    return (
+      // The space on the right is for the popup's close button.
+      <div className="shrink-0 border-b py-3 pr-16 pl-4 md:pr-14 md:pl-6">
+        <div className="grid gap-1 py-[9px] md:py-[5px]">
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{intro}</DialogDescription>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="grid gap-1">
+      <h1 id={titleId} className="text-2xl font-semibold">
+        {title}
+      </h1>
+      <p id={introId} className="text-muted-foreground">
+        {intro}
+      </p>
+    </div>
+  )
+}

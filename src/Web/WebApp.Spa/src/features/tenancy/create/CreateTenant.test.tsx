@@ -5,6 +5,9 @@ import { renderSlice, tenantBody } from '@/shared/testing/tenancy'
 
 import { CreateTenant, registerCreateTenant } from '.'
 
+const intro =
+  'A workspace keeps your data, pages and team in one place. Name it after your company or project.'
+const hint = 'Optional. Say what this workspace is for.'
 const created = () => Response.json(tenantBody('Acme Corp', 'acme-corp'), { status: 201 })
 
 async function openForm(respond: () => Response | Promise<Response>) {
@@ -24,6 +27,15 @@ async function openForm(respond: () => Response | Promise<Response>) {
 
   return { ...rendered, onSettled, open, name, description, submit }
 }
+
+test('CreateTenant_Opened_SaysWhatToDoAndWhatTheDescriptionIsFor', async () => {
+  // Act
+  const form = await openForm(created)
+
+  // Assert
+  await expect.element(form.screen.getByRole('dialog')).toHaveAccessibleDescription(intro)
+  await expect.element(form.description).toHaveAccessibleDescription(hint)
+})
 
 test('CreateTenant_ValidInput_CreatesConfirmsAndCloses', async () => {
   // Arrange
@@ -66,7 +78,7 @@ test('CreateTenant_ApiValidationErrors_ShowsThemByTheirFields', async () => {
 
   // Assert
   await expect.element(form.name).toHaveAccessibleDescription('Name is odd.')
-  await expect.element(form.description).toHaveAccessibleDescription('Too odd.')
+  await expect.element(form.description).toHaveAccessibleDescription(`${hint} Too odd.`)
   await expect.element(form.screen.getByRole('alert')).toHaveTextContent('Not today.')
   expect(form.notifier.error).not.toHaveBeenCalled()
 })
