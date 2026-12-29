@@ -344,6 +344,8 @@ Relationships are described in [relationships.md](../../.cursor/skills/blueprint
 }
 ```
 
+Creating and deleting entities, and changing relationships, run one at a time in a workspace. So an entity cannot be created on a base while that base is being deleted: it waits, and is then refused because the base is gone. A change that waits more than about 10 seconds returns `409 Conflict`.
+
 A relationship name is used once within an entity, ignoring case and surrounding spaces. Adding or renaming with a taken name returns `409 Conflict`; a name left blank is numbered (`Customer 2`).
 
 **Response `404 Not Found`:** standard ProblemDetails.

@@ -262,6 +262,7 @@ public static class EndpointExtensions
         .RequirePermission(Permissions.WorkspaceBlueprintsManage)
         .Produces(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict)
         .ProducesProblem(StatusCodes.Status401Unauthorized);
     }
 
