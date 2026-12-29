@@ -82,6 +82,24 @@ public class EntityRelationshipEndpointTests
         await AssertWithoutReferencesAsync(customerId);
     }
 
+    [Test]
+    public async Task Get_ShouldShowNamesFromTheRelatedEntity_WhenStoredWithoutNames()
+    {
+        // Arrange
+        var (order, customer, orderId, customerId) = OldRelationshipDocuments.Create();
+        await InsertAsync(order, customer);
+
+        // Act
+        var result = await _client.SafeGetEntityDefinitionAsync(orderId);
+
+        // Assert
+        var related = (await _client.SafeGetEntityDefinitionAsync(customerId)).Value;
+        var side = result.Value.References.Single();
+        side.Name.ShouldBe(related.DisplayName);
+        side.ReverseName.ShouldBe(result.Value.DisplayName);
+        side.Description.ShouldBeNull();
+    }
+
     private async Task<(Guid OrderId, Guid CustomerId)> CreateRelatedPairAsync()
     {
         var customer = await CreateNamedAsync("Customer");

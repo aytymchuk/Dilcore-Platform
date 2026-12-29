@@ -35,6 +35,16 @@ public record EntityDefinition : BaseDomain
         _references = references?.ToList() ?? [];
     }
 
+    private List<EntityReference> ReferenceList
+    {
+        get => _references;
+        init => _references = value;
+    }
+
+    /// <summary>A copy of this definition with other references.</summary>
+    public EntityDefinition WithReferences(IEnumerable<EntityReference> references) =>
+        this with { ReferenceList = references.ToList() };
+
     public void AddField(FieldDefinition field)
     {
         _fields.Add(field);

@@ -11,13 +11,15 @@ public static class FieldDefinitionMapper
                 SchemaName = dto.SchemaName,
                 DisplayName = dto.DisplayName,
                 Type = Enum.Parse<FieldType>(dto.Type, ignoreCase: true),
+                Description = dto.Description,
                 Fields = (dto.Fields ?? []).Select(ToFieldDefinition).ToList()
             }
             : new FieldDefinition
             {
                 SchemaName = dto.SchemaName,
                 DisplayName = dto.DisplayName,
-                Type = Enum.Parse<FieldType>(dto.Type, ignoreCase: true)
+                Type = Enum.Parse<FieldType>(dto.Type, ignoreCase: true),
+                Description = dto.Description
             };
 
     public static bool IsComplexType(string type) =>

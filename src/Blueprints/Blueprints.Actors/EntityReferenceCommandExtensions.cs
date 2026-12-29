@@ -38,7 +38,12 @@ public static class EntityReferenceCommandExtensions
             SchemaName = parameter.SchemaName,
             ReferenceType = parameter.ReferenceType,
             RelatedEntityDefinitionId = parameter.RelatedEntityDefinitionId,
-            RelatedEntitySchemaName = relatedEntitySchemaName
+            RelatedEntitySchemaName = relatedEntitySchemaName,
+            Name = parameter.Name,
+            Description = parameter.Description,
+            RequestedReverseSchemaName = parameter.RequestedReverseSchemaName,
+            ReverseName = parameter.ReverseName,
+            ReverseDescription = parameter.ReverseDescription
         };
 
     public static EntityReferenceGrainDto ToEntityReferenceGrainDto(
@@ -51,6 +56,8 @@ public static class EntityReferenceCommandExtensions
             RelatedEntityDefinitionId = command.RelatedEntityDefinitionId,
             RelatedEntitySchemaName = command.RelatedEntitySchemaName,
             ReverseSchemaName = command.ReverseSchemaName,
-            OwnsLink = command.OwnsLink
+            OwnsLink = command.OwnsLink,
+            Name = command.Name ?? command.RelatedEntityDisplayName ?? command.RelatedEntitySchemaName,
+            Description = command.Description
         };
 }

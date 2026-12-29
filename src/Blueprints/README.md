@@ -101,7 +101,7 @@ Schema names are the stable, storage-safe identifiers for entities and fields. T
 |---|---|
 | Display name length | 2 – 128 characters |
 | Display name content | Must contain at least one alphanumeric character |
-| Description length | Max 200 characters |
+| Description length | Max 200 characters (entity, field and relationship side) |
 | Top-level fields per entity | Max 100 |
 | Nested fields per level | Max 50 |
 | Maximum nesting depth | 5 levels |
@@ -130,6 +130,11 @@ Schema names are the stable, storage-safe identifiers for entities and fields. T
 | `POST` | `/blueprints/entity-definitions` | Create entity definition |
 | `PUT` | `/blueprints/entity-definitions/{id}` | Update entity definition |
 | `DELETE` | `/blueprints/entity-definitions/{id}` | Delete entity definition |
+| `POST` | `/blueprints/entity-definitions/{id}/references` | Add a relationship |
+| `PUT` | `/blueprints/entity-definitions/{id}/references/{schemaName}` | Change the names and descriptions of both sides |
+| `DELETE` | `/blueprints/entity-definitions/{id}/references/{schemaName}` | Remove a relationship |
+
+Relationships are described in [relationships.md](../../.cursor/skills/blueprint-agent/relationships.md).
 
 ### GET — List Entity Definitions
 
@@ -336,6 +341,7 @@ Schema names are the stable, storage-safe identifiers for entities and fields. T
 | Property | Type | Required on Create | Required on Update | Notes |
 |---|---|---|---|---|
 | `displayName` | string | Yes | Yes | 2–128 chars |
+| `description` | string | No | No | Max 200 chars. An update replaces the field list, so omitting it clears it |
 | `type` | string | Yes | Yes | One of: `String`, `Number`, `Boolean`, `DateTime`, `Object`, `Array`, `File`, `Identifier` |
 | `schemaName` | string | No | No (but recommended for existing fields) | Auto-generated from `displayName` if omitted. On update, pass the existing `schemaName` to match and preserve it. |
 | `fields` | array | Only for `Object`/`Array` | Only for `Object`/`Array` | Nested field definitions (recursive, same structure). Must have ≥ 1 item for complex types; must be `null`/absent for primitives. |

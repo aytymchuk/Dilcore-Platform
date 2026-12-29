@@ -81,4 +81,16 @@ public static partial class LoggerExtensions
 
     [LoggerMessage(LogLevel.Error, "Error clearing {StateType} state: {Id}")]
     public static partial void LogClearStateError(this ILogger logger, Exception? ex, string stateType, Guid id);
+
+    [LoggerMessage(LogLevel.Error, "Could not undo the change on the related entity of: {EntityDefinitionId}")]
+    public static partial void LogEntityDefinitionUndoFailed(
+        this ILogger logger,
+        Exception ex,
+        Guid entityDefinitionId);
+
+    [LoggerMessage(LogLevel.Error, "Could not read the saved state again: {EntityDefinitionId}")]
+    public static partial void LogEntityDefinitionReloadFailed(
+        this ILogger logger,
+        Exception ex,
+        Guid entityDefinitionId);
 }

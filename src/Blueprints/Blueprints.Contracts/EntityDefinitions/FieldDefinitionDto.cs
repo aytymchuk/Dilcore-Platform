@@ -21,4 +21,5 @@ public class FieldDefinitionDto
     public string DisplayName { get; set; } = string.Empty;
     public string Type { get; set; } = string.Empty;
     public List<FieldDefinitionDto>? Fields { get; set; }
+    public string? Description { get; set; }
 }

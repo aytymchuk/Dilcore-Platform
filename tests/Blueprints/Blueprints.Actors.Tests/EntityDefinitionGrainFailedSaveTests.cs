@@ -1,0 +1,128 @@
+using Dilcore.Tests.Common.Fixtures;
+using Orleans.Runtime;
+using Orleans.TestingHost;
+using Shouldly;
+using static Dilcore.Blueprints.Actors.Tests.EntityReferencePairs;
+using static Dilcore.Blueprints.Actors.Tests.RelationshipTextRequests;
+
+namespace Dilcore.Blueprints.Actors.Tests;
+
+[TestFixture]
+[NonParallelizable]
+public class EntityDefinitionGrainFailedSaveTests
+{
+    private CommonClusterFixture<FailingStoreConfigurator> _fixture = null!;
+    private TestCluster Cluster => _fixture.Cluster;
+
+    [OneTimeSetUp]
+    public void OneTimeSetUp() => _fixture = new CommonClusterFixture<FailingStoreConfigurator>();
+
+    [OneTimeTearDown]
+    public void OneTimeTearDown() => _fixture.Dispose();
+
+    [Test]
+    public async Task AddReferenceAsync_WhenOwnSaveFails_ShouldLeaveNeitherSide()
+    {
+        // Arrange
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
+        var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
+        FailingWrites.FailNext(orderId);
+
+        // Act
+        await Should.ThrowAsync<OrleansException>(ActAsync);
+
+        // Assert
+        (await ReadNamesAsync(order)).ShouldBeEmpty();
+        (await ReadNamesAsync(customer)).ShouldBeEmpty();
+
+        Task ActAsync() => order.AddReferenceAsync(Add(customerId, "Customer", "buyer"));
+    }
+
+    [Test]
+    public async Task CreateAsync_WhenOwnSaveFails_ShouldLeaveNothing()
+    {
+        // Arrange
+        var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
+        var orderId = Guid.CreateVersion7();
+        var order = EntityDefinitionGrainSetup.GetGrain(Cluster, orderId);
+        var command = EntityDefinitionGrainCommands.Create(
+            displayName: "Order", references: [Parameter(customerId, "ManyToOne", "buyer")]);
+        FailingWrites.FailNext(orderId);
+
+        // Act
+        await Should.ThrowAsync<OrleansException>(ActAsync);
+
+        // Assert
+        (await order.GetAsync()).ShouldBeNull();
+        (await ReadNamesAsync(customer)).ShouldBeEmpty();
+
+        Task ActAsync() => order.CreateAsync(command);
+    }
+
+    [Test]
+    public async Task RemoveReferenceAsync_WhenOwnSaveFails_ShouldKeepBothSides()
+    {
+        // Arrange
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
+        var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
+        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer").Named());
+        FailingWrites.FailNext(orderId);
+
+        // Act
+        await Should.ThrowAsync<OrleansException>(ActAsync);
+
+        // Assert
+        (await ReadNamesAsync(order)).ShouldBe(["buyer"]);
+        (await SideAsync(customer, "paidOrders")).Name.ShouldBe("Paid orders");
+
+        Task ActAsync() => RemoveAsync(order, "buyer");
+    }
+
+    [Test]
+    public async Task UpdateReferenceAsync_WhenOwnSaveFails_ShouldRestoreTheOtherSide()
+    {
+        // Arrange
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
+        var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
+        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer").Named());
+        var command = Update(await ETagAsync(order), "buyer");
+        FailingWrites.FailNext(orderId);
+
+        // Act
+        await Should.ThrowAsync<OrleansException>(ActAsync);
+
+        // Assert
+        await AssertOriginalTextsAsync(order, customer);
+
+        Task ActAsync() => order.UpdateReferenceAsync(command);
+    }
+
+    [Test]
+    public async Task UpdateReferenceAsync_WhenTheOtherSaveFails_ShouldChangeNothing()
+    {
+        // Arrange
+        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
+        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer").Named());
+        var command = Update(await ETagAsync(order), "buyer");
+        FailingWrites.FailNext(customerId);
+
+        // Act
+        await Should.ThrowAsync<OrleansException>(ActAsync);
+
+        // Assert
+        await AssertOriginalTextsAsync(order, customer);
+
+        Task ActAsync() => order.UpdateReferenceAsync(command);
+    }
+
+    private static async Task AssertOriginalTextsAsync(IEntityDefinitionGrain order, IEntityDefinitionGrain customer)
+    {
+        var forward = await SideAsync(order, "buyer");
+        forward.Name.ShouldBe("Buyer");
+        forward.Description.ShouldBe("Who pays");
+        var reverse = await SideAsync(customer, "paidOrders");
+        reverse.Name.ShouldBe("Paid orders");
+        reverse.Description.ShouldBe("Orders to pay");
+    }
+}

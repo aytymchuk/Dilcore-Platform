@@ -36,7 +36,8 @@ public class EntityDefinitionStoreMappingProfile : Profile
         CreateMap<EntityReference, EntityReferenceDocument>()
             .ForMember(dest => dest.ReferenceType, MapDocumentReferenceType);
         CreateMap<EntityReferenceDocument, EntityReference>()
-            .ForMember(dest => dest.ReferenceType, MapDomainReferenceType);
+            .ForMember(dest => dest.ReferenceType, MapDomainReferenceType)
+            .ForMember(dest => dest.Related, IgnoreMember);
     }
 
     private void MapFields()

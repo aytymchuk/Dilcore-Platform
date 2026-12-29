@@ -25,6 +25,10 @@ public class EntityDefinitionGrainAccessor
             TenantGrainKey.Format(tenantId));
     }
 
+    /// <summary>The tenant's grain for changes that touch both sides of a relationship.</summary>
+    public IEntityRelationshipGrain GetRelationships() =>
+        _grainFactory.GetGrain<IEntityRelationshipGrain>(TenantGrainKey.Format(ResolveTenantId()));
+
     private Guid ResolveTenantId()
     {
         var tenant = _tenantContextResolver.Resolve();

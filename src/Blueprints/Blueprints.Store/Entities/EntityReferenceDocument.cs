@@ -8,4 +8,6 @@ public sealed class EntityReferenceDocument
     public required string RelatedEntitySchemaName { get; set; }
     public string? ReverseSchemaName { get; set; }
     public bool? OwnsLink { get; set; }
+    public string? Name { get; set; }
+    public string? Description { get; set; }
 }

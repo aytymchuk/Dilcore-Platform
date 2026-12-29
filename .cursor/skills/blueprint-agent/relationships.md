@@ -15,6 +15,7 @@ All endpoints require authentication and the `x-tenant` header.
 | Operation | Method | Path | Description |
 |---|---|---|---|
 | Add Relationship | `POST` | `/blueprints/entity-definitions/{id}/references` | Add a relationship from one entity definition to another |
+| Edit Relationship texts | `PUT` | `/blueprints/entity-definitions/{id}/references/{schemaName}` | Change the names and descriptions of both sides |
 | Remove Relationship | `DELETE` | `/blueprints/entity-definitions/{id}/references/{schemaName}` | Remove a relationship by schema name from the source entity |
 
 ---
@@ -30,7 +31,13 @@ A relationship describes one directed link from a source entity definition to a 
   "schemaName": "orderCustomer",
   "referenceType": "ManyToOne",
   "relatedEntityDefinitionId": "2f4e1e5a-0c9c-4a3d-bfbe-1348fbe66984",
-  "relatedEntitySchemaName": "customer"
+  "relatedEntitySchemaName": "customer",
+  "reverseSchemaName": "purchases",
+  "name": "Buyer",
+  "description": "Who pays for the order",
+  "relatedEntityDisplayName": "Customer",
+  "reverseName": "Purchases",
+  "reverseDescription": null
 }
 ```
 
@@ -42,6 +49,14 @@ A relationship describes one directed link from a source entity definition to a 
 | `referenceType` | string | Cardinality from source to target. Allowed values: `OneToOne`, `OneToMany`, `ManyToOne`. |
 | `relatedEntityDefinitionId` | GUID | ID of the target entity definition in the same tenant. |
 | `relatedEntitySchemaName` | string | Schema name of the target entity definition. Helps consumers reason about relationship intent. |
+| `name` | string | Name of this side. A side saved without a name shows the display name of the related entity. |
+| `description` | string or null | What this side means. |
+| `reverseSchemaName` | string or null | Schema name of the other side. |
+| `relatedEntityDisplayName` | string or null | Display name of the related entity. Null when it no longer exists. |
+| `reverseName` | string or null | Name of the other side. Null when there is no other side. |
+| `reverseDescription` | string or null | What the other side means. |
+
+The values about the related entity are read when the definition is returned, so they are always current.
 
 ### Reference Type Semantics
 
@@ -62,6 +77,8 @@ A relationship describes one directed link from a source entity definition to a 
 | Reference types | `OneToOne`, `OneToMany`, `ManyToOne` | Keeps relationship semantics explicit and bounded |
 | Related entity id | Required, non-empty GUID | Prevents orphaned links |
 | Relationship schema name length | Max 64 characters | Keeps identifiers predictable and storage-safe |
+| Name of a side | 2 – 128 characters, at least one alphanumeric character | Same rule as display names |
+| Description of a side | Max 200 characters | Same rule as other descriptions |
 | Relationships per entity definition | Max 50 | Prevents excessive graph density on one entity |
 | Relationship schema name format | camelCase, lowercase start, alphanumeric only | Preserves stable machine-readable identifiers |
 | Relationship schema name uniqueness (per source entity) | Must be unique, case-insensitive | Prevents ambiguous relationship targeting |
@@ -85,9 +102,15 @@ Creates a directed relationship from the source entity definition (`{id}`) to th
 {
   "schemaName": "orderCustomer",
   "referenceType": "ManyToOne",
-  "relatedEntityDefinitionId": "2f4e1e5a-0c9c-4a3d-bfbe-1348fbe66984"
+  "relatedEntityDefinitionId": "2f4e1e5a-0c9c-4a3d-bfbe-1348fbe66984",
+  "name": "Buyer",
+  "description": "Who pays for the order",
+  "reverseSchemaName": "purchases",
+  "reverseName": "Purchases"
 }
 ```
+
+The same values are accepted in `references` when an entity is created together with its relationships.
 
 ### Request Properties
 
@@ -96,6 +119,11 @@ Creates a directed relationship from the source entity definition (`{id}`) to th
 | `schemaName` | string | No | Optional explicit relationship name. If omitted, generated automatically. |
 | `referenceType` | string | Yes | Source-to-target cardinality (`OneToOne`, `OneToMany`, `ManyToOne`). |
 | `relatedEntityDefinitionId` | GUID | Yes | Target entity definition id. |
+| `name` | string | No | Name of this side. Suggested from the related entity's display name when omitted. |
+| `description` | string | No | Description of this side. |
+| `reverseSchemaName` | string | No | Schema name of the other side. Defaults to the source entity's schema name. A number is appended when it is taken. |
+| `reverseName` | string | No | Name of the other side. Suggested from the source entity's display name when omitted. |
+| `reverseDescription` | string | No | Description of the other side. |
 
 ### Responses
 
@@ -112,6 +140,33 @@ Creates a directed relationship from the source entity definition (`{id}`) to th
 - Exactly one side stores the link for future records: the "many" side, or, for `OneToOne`, the side that declared the relationship. The API does not return this.
 - An entity definition that has relationships cannot be deleted.
 - If reverse-link creation fails, the operation is compensated so partial links are not left behind.
+
+---
+
+## Edit Relationship Texts
+
+Changes the name and description of both sides, from either entity. The rule, the related entity and the schema names cannot be changed. Renaming never changes a schema name.
+
+### Request Body
+
+```json
+{
+  "eTag": "3",
+  "name": "Payer",
+  "description": "Who pays for the order",
+  "reverseName": "Bills",
+  "reverseDescription": null
+}
+```
+
+All four texts are replaced. `name` and `reverseName` are required. An omitted or empty description is cleared. `eTag` is the one of the entity in the path.
+
+### Responses
+
+- **200 OK**: The updated entity definition. Both entity definitions get a new `eTag`.
+- **400 Validation Failed**: Invalid texts, or the other side of the relationship is missing
+- **404 Not Found**: The entity definition or the relationship does not exist
+- **409 Conflict**: The entity definition changed since it was read
 
 ---
 

@@ -12,6 +12,7 @@ using Dilcore.Blueprints.Core.Features.EntityDefinitions.GetById;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.GetList;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.RemoveReference;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Update;
+using Dilcore.Blueprints.Core.Features.EntityDefinitions.UpdateReference;
 using Dilcore.FluentValidation.Extensions.MinimalApi;
 using Dilcore.Results.Extensions.Api;
 using MediatR;
@@ -36,6 +37,7 @@ public static class EndpointExtensions
         MapDeleteEndpoint(entities);
         MapAddReferenceEndpoint(entities);
         MapRemoveReferenceEndpoint(entities);
+        MapUpdateReferenceEndpoint(entities);
     }
 
     private static void MapListEndpoint(RouteGroupBuilder entities)
@@ -269,6 +271,36 @@ public static class EndpointExtensions
     {
         var result = await mediator.Send(new RemoveEntityReferenceCommand(id, schemaName), ct);
         return result.ToMinimalApiResult();
+    }
+
+    private static void MapUpdateReferenceEndpoint(RouteGroupBuilder entities)
+    {
+        entities.MapPut("/{id:guid}/references/{schemaName}", UpdateReferenceAsync)
+        .WithName("UpdateEntityDefinitionReference")
+        .RequirePermission(Permissions.WorkspaceBlueprintsManage)
+        .Produces<EntityDefinitionDto>()
+        .AddValidationFilter<UpdateEntityReferenceDto>()
+        .ProducesValidationProblem()
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict)
+        .ProducesProblem(StatusCodes.Status401Unauthorized);
+    }
+
+    private static async Task<IResult> UpdateReferenceAsync(
+        Guid id,
+        string schemaName,
+        UpdateEntityReferenceDto request,
+        IMediator mediator,
+        IMapper mapper,
+        CancellationToken ct)
+    {
+        var command = mapper.Map<UpdateEntityReferenceCommand>(request) with
+        {
+            EntityDefinitionId = id,
+            SchemaName = schemaName
+        };
+        var result = await mediator.Send(command, ct);
+        return result.Map(mapper.Map<EntityDefinitionDto>).ToMinimalApiResult();
     }
 
     private static IResult CreateCreatedResult(EntityDefinitionDto dto) =>

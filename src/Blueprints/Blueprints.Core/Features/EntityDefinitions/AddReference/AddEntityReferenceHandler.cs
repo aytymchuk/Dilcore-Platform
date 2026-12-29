@@ -27,9 +27,8 @@ public class AddEntityReferenceHandler
                 new NotFoundError("Referenced entity definition not found."));
         }
 
-        var grainCommand = CreateGrainCommand(request, targetDto.SchemaName);
-        var sourceGrain = _grains.Get(request.EntityDefinitionId);
-        var result = await sourceGrain.AddReferenceAsync(grainCommand);
+        var grainCommand = CreateGrainCommand(request, targetDto);
+        var result = await _grains.GetRelationships().AddAsync(request.EntityDefinitionId, grainCommand);
         return MapAddReferenceResult(result);
     }
 
@@ -40,14 +39,20 @@ public class AddEntityReferenceHandler
 
     private static AddEntityReferenceGrainCommand CreateGrainCommand(
         AddEntityReferenceCommand request,
-        string relatedEntitySchemaName)
+        EntityDefinitionGrainDto target)
     {
         return new AddEntityReferenceGrainCommand
         {
             SchemaName = request.SchemaName,
             ReferenceType = request.ReferenceType.ToString(),
             RelatedEntityDefinitionId = request.RelatedEntityDefinitionId,
-            RelatedEntitySchemaName = relatedEntitySchemaName
+            RelatedEntitySchemaName = target.SchemaName,
+            RelatedEntityDisplayName = target.DisplayName,
+            Name = request.Name,
+            Description = request.Description,
+            RequestedReverseSchemaName = request.ReverseSchemaName,
+            ReverseName = request.ReverseName,
+            ReverseDescription = request.ReverseDescription
         };
     }
 

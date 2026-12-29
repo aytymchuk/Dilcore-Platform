@@ -13,6 +13,8 @@ internal static class EntityDefinitionGrainResultExtensions
     {
         return result.ErrorCode switch
         {
+            EntityDefinitionGrainResult.ETagMismatchCode =>
+                new ConflictError(result.ErrorMessage ?? "ETag mismatch."),
             EntityDefinitionGrainResult.NotFoundCode =>
                 new NotFoundError(result.ErrorMessage ?? notFoundDefaultMessage),
             EntityDefinitionGrainResult.ValidationErrorCode =>

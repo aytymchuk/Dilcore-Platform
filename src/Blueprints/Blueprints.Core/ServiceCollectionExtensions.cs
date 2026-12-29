@@ -4,6 +4,10 @@ using Dilcore.Blueprints.Core.Features.EntityDefinitions.AddReference.Behaviors;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Behaviors;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Create;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Create.Behaviors;
+using Dilcore.Blueprints.Core.Features.EntityDefinitions.AddReference;
+using Dilcore.Blueprints.Core.Features.EntityDefinitions.GetById;
+using Dilcore.Blueprints.Core.Features.EntityDefinitions.GetList;
+using Dilcore.Blueprints.Core.Features.EntityDefinitions.UpdateReference;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Update;
 using Dilcore.MediatR.Extensions;
 using MediatR;
@@ -24,6 +28,7 @@ public static class ServiceCollectionExtensions
         services.AddMediatRInfrastructure(typeof(ServiceCollectionExtensions).Assembly, RegisterEntityDefinitionBehaviors);
         services.AddAutoMapper(AddBlueprintsMaps);
         services.AddSingleton<EntityDefinitionGrainAccessor>();
+        services.AddScoped<RelationshipDescriber>();
 
         return services;
     }
@@ -41,5 +46,16 @@ public static class ServiceCollectionExtensions
         cfg.AddBehavior<ValidateExtendsEntityBehavior>();
         cfg.AddBehavior<ValidateCreateEntityReferencesBehavior>();
         cfg.AddBehavior<ValidateReferencedEntityBehavior>();
+        cfg.RegisterDescriptionBehaviors();
+    }
+
+    private static void RegisterDescriptionBehaviors(this MediatRServiceConfiguration cfg)
+    {
+        cfg.AddBehavior<DescribeRelationshipsBehavior<GetEntityDefinitionQuery>>();
+        cfg.AddBehavior<DescribeRelationshipsBehavior<CreateEntityDefinitionCommand>>();
+        cfg.AddBehavior<DescribeRelationshipsBehavior<UpdateEntityDefinitionCommand>>();
+        cfg.AddBehavior<DescribeRelationshipsBehavior<AddEntityReferenceCommand>>();
+        cfg.AddBehavior<DescribeRelationshipsBehavior<UpdateEntityReferenceCommand>>();
+        cfg.AddBehavior<DescribePagedRelationshipsBehavior>();
     }
 }
