@@ -24,7 +24,12 @@ const fieldNames: string[] = fields.map(({ field }) => field)
 function RegisterActions({ form }: { form: ReturnType<typeof useRegistrationForm> }) {
   return (
     <>
-      <LoadingButton type="submit" isLoading={form.isSending} loadingLabel="Registering">
+      <LoadingButton
+        type="submit"
+        className="md:flex-1"
+        isLoading={form.isSending}
+        loadingLabel="Registering"
+      >
         Complete registration
       </LoadingButton>
       {form.canCancel && <CancelButton onClick={form.cancel} />}
