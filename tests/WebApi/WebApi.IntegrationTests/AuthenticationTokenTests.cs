@@ -50,7 +50,7 @@ public class AuthenticationTokenTests
             TestAuthenticationConstants.UnknownIssuer,
             TestAuthenticationConstants.ClerkAudience,
             TestAuthenticationConstants.AccessTokenType,
-            TestSigningKeys.Unknown));
+            TestSigningKeys.Clerk));
 
         // Act
         var response = await SendGetCurrentUserAsync(token);

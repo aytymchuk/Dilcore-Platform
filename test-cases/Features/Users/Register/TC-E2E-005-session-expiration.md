@@ -6,6 +6,7 @@
 
 - User on /register page with form filled
 - Clerk token about to expire
+- Clerk session cannot be refreshed (for example, it was revoked)
 
 ## Steps
 
