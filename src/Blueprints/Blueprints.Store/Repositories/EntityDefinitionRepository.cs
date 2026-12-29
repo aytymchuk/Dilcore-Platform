@@ -16,14 +16,6 @@ namespace Dilcore.Blueprints.Store.Repositories;
 
 public sealed class EntityDefinitionRepository : IEntityDefinitionRepository
 {
-    // The unique index ignores case, so the check before a save must too.
-    private static FilterDefinition<EntityDefinitionDocument> SameSchemaName(string schemaName)
-    {
-        var whole = new BsonRegularExpression($"^{Regex.Escape(schemaName)}$", "i");
-
-        return Builders<EntityDefinitionDocument>.Filter.Regex(x => x.SchemaName, whole);
-    }
-
     private readonly IGenericRepository<EntityDefinitionDocument> _repository;
     private readonly IMapper _mapper;
     private readonly ITenantContextResolver _tenantContextResolver;
@@ -299,6 +291,14 @@ public sealed class EntityDefinitionRepository : IEntityDefinitionRepository
         }
 
         items.Add(_mapper.Map<EntityDefinition>(doc));
+    }
+
+    // The unique index ignores case, so the check before a save must too.
+    private static FilterDefinition<EntityDefinitionDocument> SameSchemaName(string schemaName)
+    {
+        var whole = new BsonRegularExpression($"^{Regex.Escape(schemaName)}$", "i");
+
+        return Builders<EntityDefinitionDocument>.Filter.Regex(x => x.SchemaName, whole);
     }
 
     private static FilterDefinition<EntityDefinitionDocument> BuildFilter(

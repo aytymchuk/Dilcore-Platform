@@ -15,7 +15,7 @@ internal static class InheritedFields
     {
         var seen = new HashSet<Guid>();
         var current = entity;
-        while (current is not null && seen.Add(current.Id))
+        while (current is { } && seen.Add(current.Id))
         {
             yield return current;
             current = BasisOf(current, byId);

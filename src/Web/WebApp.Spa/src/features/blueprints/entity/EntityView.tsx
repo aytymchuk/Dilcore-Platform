@@ -17,7 +17,7 @@ type Props = PageProps & {
 function SectionContent(props: Props) {
   const { section, entity, isViewOnly } = props
   if (section === 'fields') {
-    return <FieldsSection entity={entity} isViewOnly={isViewOnly} />
+    return <FieldsSection entity={entity} />
   }
 
   if (section === 'relationships') {

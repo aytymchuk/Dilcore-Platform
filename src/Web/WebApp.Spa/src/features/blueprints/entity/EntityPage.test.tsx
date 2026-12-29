@@ -98,7 +98,7 @@ test('EntityPage_Opened_ShowsTheEntityAndItsSections', async () => {
   await expect.element(heading('Order')).toBeVisible()
   await expect.element(page.getByText('order', { exact: true })).toBeVisible()
   await expect.element(page.getByText('What a customer asked us to deliver')).toBeVisible()
-  await expect.element(heading('Add the first field')).toBeVisible()
+  await expect.element(page.getByText(/^No fields yet\./)).toBeVisible()
   expect(fetch.mock.calls[0]?.[0]).toBe('/bff/workspaces/acme/entities/o')
 })
 
@@ -167,7 +167,8 @@ test('EntityPage_ViewOnlyWithoutFields_DoesNotOfferToAddOne', async () => {
   await open({ at: 'fields', isViewOnly: true })
 
   // Assert
-  await expect.element(heading('No fields yet')).toBeVisible()
+  await expect.element(page.getByText(/^No fields yet\. Fields hold/)).toBeVisible()
+  expect(page.getByRole('button', { name: /field/i }).query()).toBeNull()
 })
 
 test('EntitySettings_Changed_SavesThemAndConfirms', async () => {
