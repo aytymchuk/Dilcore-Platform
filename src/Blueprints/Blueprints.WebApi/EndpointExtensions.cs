@@ -116,7 +116,7 @@ public static class EndpointExtensions
         };
     }
 
-    private static IReadOnlyList<string>? ParseTags(string? tags)
+    private static List<string>? ParseTags(string? tags)
     {
         if (string.IsNullOrWhiteSpace(tags))
         {
@@ -211,6 +211,7 @@ public static class EndpointExtensions
         .WithName("DeleteEntityDefinition")
         .RequirePermission(Permissions.WorkspaceBlueprintsManage)
         .Produces(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status401Unauthorized);
     }

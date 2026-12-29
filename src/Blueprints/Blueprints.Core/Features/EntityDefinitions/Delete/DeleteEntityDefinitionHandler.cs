@@ -17,9 +17,14 @@ public class DeleteEntityDefinitionHandler : ICommandHandler<DeleteEntityDefinit
         var grain = _grains.Get(request.Id);
         var result = await grain.DeleteAsync();
 
-        if (!result.IsSuccess)
-            return Result.Fail(new NotFoundError(result.ErrorMessage ?? "Entity definition not found."));
+        if (result.IsSuccess)
+        {
+            return Result.Ok();
+        }
 
-        return Result.Ok();
+        return Result.Fail(result.ToFluentError(
+            "Entity definition not found.",
+            "Validation failed.",
+            "Failed to delete entity definition."));
     }
 }

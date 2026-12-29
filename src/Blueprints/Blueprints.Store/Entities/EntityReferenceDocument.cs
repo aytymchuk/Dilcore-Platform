@@ -7,4 +7,5 @@ public sealed class EntityReferenceDocument
     public Guid RelatedEntityDefinitionId { get; set; }
     public required string RelatedEntitySchemaName { get; set; }
     public string? ReverseSchemaName { get; set; }
+    public bool? OwnsLink { get; set; }
 }

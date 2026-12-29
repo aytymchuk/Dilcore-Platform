@@ -402,6 +402,7 @@ Permanently removes an entity definition from the tenant. This is irreversible.
 ### Responses
 
 - **200 OK**: Entity permanently removed
+- **400 Validation Failed**: The entity has relationships. Remove them first
 - **404 Not Found**: Entity does not exist
 
 ---

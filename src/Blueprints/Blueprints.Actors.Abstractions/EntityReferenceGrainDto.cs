@@ -18,4 +18,7 @@ public sealed record EntityReferenceGrainDto
 
     [Id(4)]
     public string? ReverseSchemaName { get; init; }
+
+    [Id(5)]
+    public bool? OwnsLink { get; init; }
 }

@@ -107,7 +107,10 @@ Creates a directed relationship from the source entity definition (`{id}`) to th
 
 - The target entity definition must exist in the same tenant.
 - A reverse relationship is created automatically on the target entity definition using inverse cardinality.
-- Self-relationships are supported and create a paired reverse entry on the same entity definition.
+- Self-relationships are supported and create a paired reverse entry on the same entity definition. The two entries always get different schema names.
+- Each side keeps the schema name of the other side.
+- Exactly one side stores the link for future records: the "many" side, or, for `OneToOne`, the side that declared the relationship. The API does not return this.
+- An entity definition that has relationships cannot be deleted.
 - If reverse-link creation fails, the operation is compensated so partial links are not left behind.
 
 ---
@@ -133,6 +136,7 @@ Removes a relationship from the source entity definition by `schemaName` and rem
 
 - `schemaName` matching is case-insensitive.
 - The `schemaName` path value is normalized to the canonical schema naming format before lookup.
+- Removal from either side removes its counterpart, also when the schema names are custom. A side that belongs to another relationship is never removed.
 - Reverse removal ignores missing reverse links to support resilient cleanup.
 
 ---

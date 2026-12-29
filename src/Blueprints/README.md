@@ -318,6 +318,8 @@ Schema names are the stable, storage-safe identifiers for entities and fields. T
 
 **Response `200 OK`:** empty body.
 
+**Response `400 Bad Request`:** the entity has relationships. Remove them first. `detail` says why.
+
 **Response `404 Not Found`:** standard ProblemDetails.
 
 ### Field Definition Structure (Input / Output)

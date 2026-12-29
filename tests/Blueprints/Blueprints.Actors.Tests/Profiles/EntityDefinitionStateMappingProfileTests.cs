@@ -3,6 +3,7 @@ using Dilcore.Blueprints.Actors.Profiles;
 using Dilcore.Blueprints.Domain.Entities;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Shouldly;
 
 namespace Dilcore.Blueprints.Actors.Tests.Profiles;
 
@@ -141,6 +142,22 @@ public class EntityDefinitionStateMappingProfileTests
 
         // Assert
         EntityDefinitionStateMappingAssertions.AssertCustomerReference(domain, relatedId);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    [TestCase(null)]
+    public void StateToDomainAndBack_ShouldKeepReferenceOwnership(bool? ownsLink)
+    {
+        // Arrange
+        var state = EntityDefinitionStateMappingTestData.CreateOrderStateWithCustomerReference(Guid.CreateVersion7());
+        state.References[0] = state.References[0] with { OwnsLink = ownsLink };
+
+        // Act
+        var restored = _mapper.Map<EntityDefinitionState>(_mapper.Map<EntityDefinition>(state));
+
+        // Assert
+        restored.References[0].OwnsLink.ShouldBe(ownsLink);
     }
 
     [Test]

@@ -4,43 +4,29 @@ namespace Dilcore.Blueprints.Actors;
 
 public static class EntityReferenceCommandExtensions
 {
-    public static EntityReferenceType GetInverseType(this AddEntityReferenceGrainCommand command) =>
-        Enum.Parse<EntityReferenceType>(command.ReferenceType, ignoreCase: true).GetInverse();
-
-    public static EntityReferenceType GetInverseType(this EntityReferenceGrainParameter parameter) =>
-        Enum.Parse<EntityReferenceType>(parameter.ReferenceType, ignoreCase: true).GetInverse();
-
-    public static AddEntityReferenceGrainCommand ToReverseCommand(
-        this AddEntityReferenceGrainCommand command,
-        string sourceSchemaName,
-        Guid sourceEntityId,
-        bool skipReverseReference = true)
+    /// <summary>Marks the side the caller declared and decides whether it stores the link.</summary>
+    public static AddEntityReferenceGrainCommand AsDeclaringSide(this AddEntityReferenceGrainCommand command)
     {
-        var inverseType = command.GetInverseType();
-        return new AddEntityReferenceGrainCommand
-        {
-            SchemaName = sourceSchemaName,
-            ReferenceType = inverseType.ToString(),
-            RelatedEntityDefinitionId = sourceEntityId,
-            RelatedEntitySchemaName = sourceSchemaName,
-            SkipReverseReference = skipReverseReference
-        };
+        var type = Enum.Parse<EntityReferenceType>(command.ReferenceType, ignoreCase: true);
+        return command with { OwnsLink = type.OwnsLink(isDeclaringSide: true) };
     }
 
+    /// <summary>Builds the other side of an already named reference.</summary>
     public static AddEntityReferenceGrainCommand ToReverseCommand(
-        this EntityReferenceGrainParameter parameter,
+        this EntityReferenceGrainDto forward,
         string sourceSchemaName,
-        Guid sourceEntityId,
-        bool skipReverseReference = true)
+        Guid sourceEntityId)
     {
-        var inverseType = parameter.GetInverseType();
+        var inverseType = Enum.Parse<EntityReferenceType>(forward.ReferenceType, ignoreCase: true).GetInverse();
         return new AddEntityReferenceGrainCommand
         {
             SchemaName = sourceSchemaName,
             ReferenceType = inverseType.ToString(),
             RelatedEntityDefinitionId = sourceEntityId,
             RelatedEntitySchemaName = sourceSchemaName,
-            SkipReverseReference = skipReverseReference
+            ReverseSchemaName = forward.SchemaName,
+            OwnsLink = !forward.OwnsLink,
+            SkipReverseReference = true
         };
     }
 
@@ -57,14 +43,14 @@ public static class EntityReferenceCommandExtensions
 
     public static EntityReferenceGrainDto ToEntityReferenceGrainDto(
         string schemaName,
-        AddEntityReferenceGrainCommand command,
-        string? reverseSchemaName = null) =>
+        AddEntityReferenceGrainCommand command) =>
         new()
         {
             SchemaName = schemaName,
             ReferenceType = command.ReferenceType,
             RelatedEntityDefinitionId = command.RelatedEntityDefinitionId,
             RelatedEntitySchemaName = command.RelatedEntitySchemaName,
-            ReverseSchemaName = reverseSchemaName
+            ReverseSchemaName = command.ReverseSchemaName,
+            OwnsLink = command.OwnsLink
         };
 }
