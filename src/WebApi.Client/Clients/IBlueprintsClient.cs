@@ -82,4 +82,16 @@ public interface IBlueprintsClient
     /// <param name="ct">Cancellation token.</param>
     [Delete("/blueprints/entity-definitions/{id}/references/{schemaName}")]
     Task RemoveEntityReferenceAsync(Guid id, string schemaName, CancellationToken ct = default);
+
+    /// <summary>
+    /// Changes the names and descriptions of both sides of a relationship.
+    /// </summary>
+    /// <param name="id">The entity definition identifier.</param>
+    /// <param name="schemaName">The schema name of the reference on that entity.</param>
+    /// <param name="request">The new texts and the ETag of the entity.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The updated entity definition.</returns>
+    [Put("/blueprints/entity-definitions/{id}/references/{schemaName}")]
+    Task<EntityDefinitionDto> UpdateEntityReferenceAsync(
+        Guid id, string schemaName, [Body] UpdateEntityReferenceDto request, CancellationToken ct = default);
 }

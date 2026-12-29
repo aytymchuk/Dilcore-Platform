@@ -5,14 +5,14 @@ namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.RemoveReferen
 public class RemoveEntityReferenceHandlerTests
 {
     private EntityDefinitionGrainAccessorFixture _grains = null!;
-    private Mock<IEntityDefinitionGrain> _grainMock = null!;
+    private Mock<IEntityRelationshipGrain> _grainMock = null!;
     private RemoveEntityReferenceHandler _sut = null!;
 
     [SetUp]
     public void Setup()
     {
         _grains = new EntityDefinitionGrainAccessorFixture();
-        _grainMock = new Mock<IEntityDefinitionGrain>();
+        _grainMock = new Mock<IEntityRelationshipGrain>();
 
         _sut = new RemoveEntityReferenceHandler(_grains.Accessor);
     }
@@ -23,7 +23,7 @@ public class RemoveEntityReferenceHandlerTests
         // Arrange
         var entityId = Guid.CreateVersion7();
 
-        SetupGrain(entityId);
+        SetupGrain();
         SetupSuccessfulRemove(entityId);
 
         var command = new RemoveEntityReferenceCommand(entityId, "customer");
@@ -41,7 +41,7 @@ public class RemoveEntityReferenceHandlerTests
         // Arrange
         var entityId = Guid.CreateVersion7();
 
-        SetupGrain(entityId);
+        SetupGrain();
         SetupSuccessfulRemove(entityId);
 
         var command = new RemoveEntityReferenceCommand(entityId, "Customer ");
@@ -52,7 +52,7 @@ public class RemoveEntityReferenceHandlerTests
         // Assert
         result.IsSuccess.ShouldBeTrue();
         _grainMock.Verify(
-            x => x.RemoveReferenceAsync(It.Is<RemoveEntityReferenceGrainCommand>(c => c.SchemaName == "customer")),
+            x => x.RemoveAsync(It.IsAny<Guid>(), It.Is<RemoveEntityReferenceGrainCommand>(c => c.SchemaName == "customer")),
             Times.Once);
     }
 
@@ -62,7 +62,7 @@ public class RemoveEntityReferenceHandlerTests
         // Arrange
         var entityId = Guid.CreateVersion7();
 
-        SetupGrain(entityId);
+        SetupGrain();
         SetupRemoveResult(EntityDefinitionGrainResult.NotFound("Reference does not exist."));
 
         // Act
@@ -78,7 +78,7 @@ public class RemoveEntityReferenceHandlerTests
         // Arrange
         var entityId = Guid.CreateVersion7();
 
-        SetupGrain(entityId);
+        SetupGrain();
         SetupRemoveResult(EntityDefinitionGrainResult.Validation("Reverse reference removal failed."));
 
         // Act
@@ -94,7 +94,7 @@ public class RemoveEntityReferenceHandlerTests
         // Arrange
         var entityId = Guid.CreateVersion7();
 
-        SetupGrain(entityId);
+        SetupGrain();
         SetupRemoveResult(new EntityDefinitionGrainResult
         {
             IsSuccess = false,
@@ -109,22 +109,22 @@ public class RemoveEntityReferenceHandlerTests
         AssertFailedWith<UnexpectedError>(result, "Unexpected failure.");
     }
 
-    private void SetupGrain(Guid entityId)
+    private void SetupGrain()
     {
-        _grains.SetupGrain(entityId, _grainMock.Object);
+        _grains.SetupRelationships(_grainMock.Object);
     }
 
     private void SetupSuccessfulRemove(Guid entityId)
     {
         _grainMock
-            .Setup(x => x.RemoveReferenceAsync(It.Is<RemoveEntityReferenceGrainCommand>(c => c.SchemaName == "customer")))
+            .Setup(x => x.RemoveAsync(It.IsAny<Guid>(), It.Is<RemoveEntityReferenceGrainCommand>(c => c.SchemaName == "customer")))
             .ReturnsAsync(EntityDefinitionGrainResult.Success(CreateGrainDto(entityId), CreateRemovedReference()));
     }
 
     private void SetupRemoveResult(EntityDefinitionGrainResult result)
     {
         _grainMock
-            .Setup(x => x.RemoveReferenceAsync(It.IsAny<RemoveEntityReferenceGrainCommand>()))
+            .Setup(x => x.RemoveAsync(It.IsAny<Guid>(), It.IsAny<RemoveEntityReferenceGrainCommand>()))
             .ReturnsAsync(result);
     }
 

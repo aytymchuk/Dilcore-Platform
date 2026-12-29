@@ -24,4 +24,22 @@ public sealed record AddEntityReferenceGrainCommand
 
     [Id(6)]
     public bool? OwnsLink { get; init; }
+
+    [Id(7)]
+    public string? Name { get; init; }
+
+    [Id(8)]
+    public string? Description { get; init; }
+
+    [Id(9)]
+    public string? RequestedReverseSchemaName { get; init; }
+
+    [Id(10)]
+    public string? ReverseName { get; init; }
+
+    [Id(11)]
+    public string? ReverseDescription { get; init; }
+
+    [Id(12)]
+    public string? RelatedEntityDisplayName { get; init; }
 }

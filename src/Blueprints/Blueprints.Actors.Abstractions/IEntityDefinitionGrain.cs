@@ -17,4 +17,10 @@ public interface IEntityDefinitionGrain : IGrainWithGuidCompoundKey
     Task<EntityDefinitionGrainResult> AddReferenceAsync(AddEntityReferenceGrainCommand command);
 
     Task<EntityDefinitionGrainResult> RemoveReferenceAsync(RemoveEntityReferenceGrainCommand command);
+
+    /// <summary>Changes the texts of both sides of a relationship.</summary>
+    Task<EntityDefinitionGrainResult> UpdateReferenceAsync(UpdateEntityReferenceGrainCommand command);
+
+    /// <summary>Saves this side exactly as given. Never calls the related entity.</summary>
+    Task<EntityDefinitionGrainResult> PutReferenceAsync(EntityReferenceGrainDto reference);
 }

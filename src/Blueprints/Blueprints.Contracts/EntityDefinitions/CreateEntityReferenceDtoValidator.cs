@@ -25,5 +25,19 @@ public class CreateEntityReferenceDtoValidator : AbstractValidator<CreateEntityR
         RuleFor(x => x.RelatedEntityDefinitionId)
             .NotEqual(Guid.Empty)
             .WithMessage("RelatedEntityDefinitionId is required.");
+
+        AddTextRules();
+    }
+
+    private void AddTextRules()
+    {
+        RuleFor(x => x.Name).MustBeName("Name").When(x => !string.IsNullOrWhiteSpace(x.Name));
+        RuleFor(x => x.ReverseName).MustBeName("ReverseName").When(x => !string.IsNullOrWhiteSpace(x.ReverseName));
+        RuleFor(x => x.Description).MustBeDescription("Description");
+        RuleFor(x => x.ReverseDescription).MustBeDescription("ReverseDescription");
+
+        RuleFor(x => x.ReverseSchemaName)
+            .MaximumLength(ValidationConstants.SchemaNameMaxLength)
+            .WithMessage($"ReverseSchemaName must not exceed {ValidationConstants.SchemaNameMaxLength} characters.");
     }
 }

@@ -139,6 +139,7 @@ This recursion is what allows rich, structured business data — an "Order" enti
 |---|---|---|---|---|
 | `schemaName` | string | No | No (recommended for existing fields) | Immutable storage identifier for this field, auto-generated from `displayName` if omitted. On updates, include the existing `schemaName` to preserve field identity — omitting it causes a new schema name to be generated, effectively creating a new field. |
 | `displayName` | string | Yes | Yes | Human-readable name for the field. Used to generate `schemaName` when it is not provided. 2–128 characters, must contain at least one alphanumeric character. |
+| `description` | string | No | No | What the field means, also for nested fields. Max 200 characters. An update replaces the field list, so a field sent without it has its description cleared. |
 | `type` | string | Yes | Yes | Determines what kind of data this field holds. See [Field Types](#field-types). |
 | `fields` | array or null | Only for Object/Array | Only for Object/Array | Nested field definitions. Required (at least 1 item) for complex types. Must be null or absent for primitives. |
 

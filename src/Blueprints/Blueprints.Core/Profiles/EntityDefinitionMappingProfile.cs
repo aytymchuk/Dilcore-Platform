@@ -12,6 +12,8 @@ using Dilcore.Blueprints.Domain;
 using Dilcore.Blueprints.Domain.Entities.Fields;
 using ContractFieldDto = Dilcore.Blueprints.Contracts.EntityDefinitions.FieldDefinitionDto;
 
+using Dilcore.Blueprints.Core.Features.EntityDefinitions.UpdateReference;
+
 namespace Dilcore.Blueprints.Core.Profiles;
 
 public class EntityDefinitionMappingProfile : Profile
@@ -35,7 +37,8 @@ public class EntityDefinitionMappingProfile : Profile
         CreateMap<FieldDefinitionParameters, FieldDefinitionGrainDto>();
         CreateMap<EntityReferenceParameters, EntityReferenceGrainParameter>()
             .ForMember(dest => dest.SchemaName, MapResolvedSchemaName)
-            .ForMember(dest => dest.ReferenceType, MapReferenceTypeName);
+            .ForMember(dest => dest.ReferenceType, MapReferenceTypeName)
+            .ForMember(dest => dest.RequestedReverseSchemaName, MapRequestedReverseSchemaName);
     }
 
     private void MapCommands()
@@ -44,25 +47,59 @@ public class EntityDefinitionMappingProfile : Profile
         CreateMap<UpdateEntityDefinitionCommand, UpdateEntityDefinitionGrainCommand>();
         CreateMap<CreateEntityDefinitionDto, CreateEntityDefinitionCommand>();
         CreateMap<UpdateEntityDefinitionDto, UpdateEntityDefinitionCommand>();
+        MapReferenceParameters();
+        MapReferenceCommands();
+        MapReferenceUpdate();
+    }
+
+    private void MapReferenceUpdate()
+    {
+        CreateMap<UpdateEntityReferenceDto, UpdateEntityReferenceCommand>()
+            .ForMember(dest => dest.EntityDefinitionId, IgnoreMember)
+            .ForMember(dest => dest.SchemaName, IgnoreMember)
+            .ForMember(dest => dest.Description, MapUpdatedDescription)
+            .ForMember(dest => dest.ReverseDescription, MapUpdatedReverseDescription);
+    }
+
+    private void MapReferenceParameters()
+    {
         CreateMap<CreateEntityReferenceDto, EntityReferenceParameters>()
             .ForMember(dest => dest.SchemaName, MapResolvedReferenceSchemaName)
-            .ForMember(dest => dest.ReferenceType, MapParsedReferenceType);
+            .ForMember(dest => dest.ReferenceType, MapParsedReferenceType)
+            .ForMember(dest => dest.ReverseSchemaName, MapResolvedReverseSchemaName)
+            .ForMember(dest => dest.Name, MapParameterName)
+            .ForMember(dest => dest.Description, MapParameterDescription)
+            .ForMember(dest => dest.ReverseName, MapParameterReverseName)
+            .ForMember(dest => dest.ReverseDescription, MapParameterReverseDescription);
+    }
+
+    private void MapReferenceCommands()
+    {
         CreateMap<CreateEntityReferenceDto, AddEntityReferenceCommand>()
             .ForMember(dest => dest.EntityDefinitionId, IgnoreMember)
             .ForMember(dest => dest.SchemaName, MapResolvedCommandSchemaName)
             .ForMember(dest => dest.ReferenceType, MapParsedCommandReferenceType)
-            .ForMember(dest => dest.RelatedEntityDefinitionId, MapRelatedEntityDefinitionId);
+            .ForMember(dest => dest.RelatedEntityDefinitionId, MapRelatedEntityDefinitionId)
+            .ForMember(dest => dest.ReverseSchemaName, MapCommandReverseSchemaName)
+            .ForMember(dest => dest.Name, MapCommandName)
+            .ForMember(dest => dest.Description, MapCommandDescription)
+            .ForMember(dest => dest.ReverseName, MapCommandReverseName)
+            .ForMember(dest => dest.ReverseDescription, MapCommandReverseDescription);
     }
 
     private void MapContracts()
     {
-        CreateMap<ContractFieldDto, FieldDefinitionParameters>();
+        CreateMap<ContractFieldDto, FieldDefinitionParameters>()
+            .ForMember(dest => dest.Description, MapFieldDescription);
         CreateMap<EntityDefinition, EntityDefinitionDto>()
             .ForMember(dest => dest.Fields, MapContractFields)
             .ForMember(dest => dest.References, MapContractReferences)
             .ForMember(dest => dest.Tags, MapContractTags);
         CreateMap<EntityReference, EntityReferenceDto>()
-            .ForMember(dest => dest.ReferenceType, MapContractReferenceType);
+            .ForMember(dest => dest.ReferenceType, MapContractReferenceType)
+            .ForMember(dest => dest.RelatedEntityDisplayName, MapRelatedDisplayName)
+            .ForMember(dest => dest.ReverseName, MapRelatedName)
+            .ForMember(dest => dest.ReverseDescription, MapRelatedDescription);
         CreateMap<FieldDefinition, ContractFieldDto>()
             .ForMember(dest => dest.Type, MapContractFieldType)
             .ForMember(dest => dest.Fields, MapContractNestedFields);
@@ -77,7 +114,9 @@ public class EntityDefinitionMappingProfile : Profile
             RelatedEntityDefinitionId = reference.RelatedEntityDefinitionId,
             RelatedEntitySchemaName = reference.RelatedEntitySchemaName,
             ReverseSchemaName = reference.ReverseSchemaName,
-            OwnsLink = reference.OwnsLink
+            OwnsLink = reference.OwnsLink,
+            Name = reference.Name,
+            Description = reference.Description
         };
     }
 
@@ -85,6 +124,77 @@ public class EntityDefinitionMappingProfile : Profile
     {
         return string.IsNullOrWhiteSpace(schemaName) ? schemaName : SchemaNameGenerator.Resolve(schemaName, schemaName);
     }
+
+    private static string? NormalizeText(string? text) =>
+        string.IsNullOrWhiteSpace(text) ? null : text;
+
+    private static void MapRequestedReverseSchemaName(
+        IMemberConfigurationExpression<EntityReferenceParameters, EntityReferenceGrainParameter, string?> opt) =>
+        opt.MapFrom(src => ResolveOptionalSchemaName(src.ReverseSchemaName));
+
+    private static void MapResolvedReverseSchemaName(
+        IMemberConfigurationExpression<CreateEntityReferenceDto, EntityReferenceParameters, string?> opt) =>
+        opt.MapFrom(src => ResolveOptionalSchemaName(src.ReverseSchemaName));
+
+    private static void MapCommandReverseSchemaName(
+        IMemberConfigurationExpression<CreateEntityReferenceDto, AddEntityReferenceCommand, string?> opt) =>
+        opt.MapFrom(src => ResolveOptionalSchemaName(src.ReverseSchemaName));
+
+    private static void MapParameterName(
+        IMemberConfigurationExpression<CreateEntityReferenceDto, EntityReferenceParameters, string?> opt) =>
+        opt.MapFrom(src => NormalizeText(src.Name));
+
+    private static void MapParameterDescription(
+        IMemberConfigurationExpression<CreateEntityReferenceDto, EntityReferenceParameters, string?> opt) =>
+        opt.MapFrom(src => NormalizeText(src.Description));
+
+    private static void MapParameterReverseName(
+        IMemberConfigurationExpression<CreateEntityReferenceDto, EntityReferenceParameters, string?> opt) =>
+        opt.MapFrom(src => NormalizeText(src.ReverseName));
+
+    private static void MapParameterReverseDescription(
+        IMemberConfigurationExpression<CreateEntityReferenceDto, EntityReferenceParameters, string?> opt) =>
+        opt.MapFrom(src => NormalizeText(src.ReverseDescription));
+
+    private static void MapCommandName(
+        IMemberConfigurationExpression<CreateEntityReferenceDto, AddEntityReferenceCommand, string?> opt) =>
+        opt.MapFrom(src => NormalizeText(src.Name));
+
+    private static void MapCommandDescription(
+        IMemberConfigurationExpression<CreateEntityReferenceDto, AddEntityReferenceCommand, string?> opt) =>
+        opt.MapFrom(src => NormalizeText(src.Description));
+
+    private static void MapCommandReverseName(
+        IMemberConfigurationExpression<CreateEntityReferenceDto, AddEntityReferenceCommand, string?> opt) =>
+        opt.MapFrom(src => NormalizeText(src.ReverseName));
+
+    private static void MapCommandReverseDescription(
+        IMemberConfigurationExpression<CreateEntityReferenceDto, AddEntityReferenceCommand, string?> opt) =>
+        opt.MapFrom(src => NormalizeText(src.ReverseDescription));
+
+    private static void MapFieldDescription(
+        IMemberConfigurationExpression<ContractFieldDto, FieldDefinitionParameters, string?> opt) =>
+        opt.MapFrom(src => NormalizeText(src.Description));
+
+    private static void MapRelatedDisplayName(
+        IMemberConfigurationExpression<EntityReference, EntityReferenceDto, string?> opt) =>
+        opt.MapFrom(src => src.Related == null ? null : src.Related.EntityDisplayName);
+
+    private static void MapRelatedName(
+        IMemberConfigurationExpression<EntityReference, EntityReferenceDto, string?> opt) =>
+        opt.MapFrom(src => src.Related == null ? null : src.Related.Name);
+
+    private static void MapRelatedDescription(
+        IMemberConfigurationExpression<EntityReference, EntityReferenceDto, string?> opt) =>
+        opt.MapFrom(src => src.Related == null ? null : src.Related.Description);
+
+    private static void MapUpdatedDescription(
+        IMemberConfigurationExpression<UpdateEntityReferenceDto, UpdateEntityReferenceCommand, string?> opt) =>
+        opt.MapFrom(src => NormalizeText(src.Description));
+
+    private static void MapUpdatedReverseDescription(
+        IMemberConfigurationExpression<UpdateEntityReferenceDto, UpdateEntityReferenceCommand, string?> opt) =>
+        opt.MapFrom(src => NormalizeText(src.ReverseDescription));
 
     private static void IgnoreMember<TSource, TDestination, TMember>(
         IMemberConfigurationExpression<TSource, TDestination, TMember> opt) =>

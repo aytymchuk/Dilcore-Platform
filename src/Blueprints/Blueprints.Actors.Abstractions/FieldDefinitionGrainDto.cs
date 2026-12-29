@@ -16,4 +16,7 @@ public sealed record FieldDefinitionGrainDto
 
     [Id(3)]
     public FieldDefinitionGrainDto[]? Fields { get; init; }
+
+    [Id(4)]
+    public string? Description { get; init; }
 }

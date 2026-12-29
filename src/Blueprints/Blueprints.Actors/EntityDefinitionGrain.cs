@@ -1,11 +1,12 @@
 using System.Globalization;
 using Dilcore.Blueprints.Domain;
+using Dilcore.Blueprints.Domain.Entities;
 using Dilcore.MultiTenant.Abstractions;
 using Microsoft.Extensions.Logging;
 
 namespace Dilcore.Blueprints.Actors;
 
-public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
+public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
 {
     private readonly IPersistentState<EntityDefinitionState> _state;
     private readonly ILogger<EntityDefinitionGrain> _logger;
@@ -71,7 +72,7 @@ public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
     public async Task<EntityDefinitionGrainResult> UpdateAsync(UpdateEntityDefinitionGrainCommand command)
     {
         var grainId = this.GetPrimaryKey();
-        var preconditionError = ValidateUpdatePreconditions(command, grainId);
+        var preconditionError = ValidateVersion(command.ETag, grainId);
         if (preconditionError is not null)
         {
             return preconditionError;
@@ -116,7 +117,7 @@ public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
             return addResult.Error;
         }
 
-        return await PersistAddedReferenceAsync(grainId, addResult.Reference!);
+        return await PersistAddedReferenceAsync(command, addResult.Reference!, grainId);
     }
 
     public async Task<EntityDefinitionGrainResult> RemoveReferenceAsync(RemoveEntityReferenceGrainCommand command)
@@ -236,7 +237,7 @@ public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
 
     private async Task<EntityDefinitionGrainResult> PersistCreatedEntityAsync(Guid grainId)
     {
-        await _state.WriteStateAsync();
+        await WriteOrUndoAsync(UndoCreateAsync);
         _logger.LogEntityDefinitionCreated(grainId, _state.State.SchemaName);
         return EntityDefinitionGrainResult.Success(_state.State.ToGrainDto());
     }
@@ -312,7 +313,8 @@ public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         }
 
         var addRefCommand = reference.ToAddReferenceCommand(targetDto.SchemaName).AsDeclaringSide();
-        return AddForwardReferenceForTarget(addRefCommand, grainId);
+        return AddForwardReferenceForTarget(
+            addRefCommand with { RelatedEntityDisplayName = targetDto.DisplayName }, grainId);
     }
 
     // A grain cannot call itself, so an entity that refers to itself reads its own state.
@@ -438,20 +440,20 @@ public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         }
 
         await AddReverseReferenceForIndexAsync(
-            index, targetId, entitySchemaName, grainId, errors, addedReverseRefs, consumedForwardReferenceIndexes);
+            index, reference, entitySchemaName, grainId, errors, addedReverseRefs, consumedForwardReferenceIndexes);
     }
 
     private async Task AddReverseReferenceForIndexAsync(
         int index,
-        Guid targetId,
+        EntityReferenceGrainParameter reference,
         string entitySchemaName,
         Guid grainId,
         List<string> errors,
-        List<(int ForwardReferenceIndex, Guid TargetGrainId, string SchemaName)> addedReverseRefs,
-        HashSet<int> consumedForwardReferenceIndexes)
+        List<(int ForwardReferenceIndex, Guid TargetGrainId, string SchemaName)> addedReverseRefs, HashSet<int> consumedForwardReferenceIndexes)
     {
-        var reverseCommand = _state.State.References[index].ToReverseCommand(entitySchemaName, grainId);
-        var reverseResult = await GetRelatedGrain(targetId).AddReferenceAsync(reverseCommand);
+        var targetId = reference.RelatedEntityDefinitionId;
+        var reverseResult = await GetRelatedGrain(targetId).AddReferenceAsync(
+            ToRequestedReverse(index, reference, entitySchemaName, grainId));
         if (reverseResult.IsSuccess)
         {
             consumedForwardReferenceIndexes.Add(index);
@@ -459,8 +461,20 @@ public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
             return;
         }
 
-        errors.Add($"'{targetId}': {reverseResult.ErrorMessage ?? "Failed to add reverse reference."}");
+        errors.Add(DescribeReverseFailure(targetId, reverseResult));
     }
+
+    private static string DescribeReverseFailure(Guid targetId, EntityDefinitionGrainResult result) =>
+        $"'{targetId}': {result.ErrorMessage ?? "Failed to add reverse reference."}";
+
+    private AddEntityReferenceGrainCommand ToRequestedReverse(
+        int index,
+        EntityReferenceGrainParameter reference,
+        string entitySchemaName,
+        Guid grainId) =>
+        _state.State.References[index]
+            .ToReverseCommand(entitySchemaName, grainId)
+            .With(reference.ReverseSide(), _state.State.DisplayName);
 
     private async Task<(EntityDefinitionGrainResult Result, List<(int ForwardReferenceIndex, Guid TargetGrainId, string SchemaName)>? AddedReverseRefs)>
         FinishReverseReferencesFromCreateAsync(
@@ -560,9 +574,7 @@ public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         }
     }
 
-    private EntityDefinitionGrainResult? ValidateUpdatePreconditions(
-        UpdateEntityDefinitionGrainCommand command,
-        Guid grainId)
+    private EntityDefinitionGrainResult? ValidateVersion(long eTag, Guid grainId)
     {
         if (!_state.State.IsCreated)
         {
@@ -570,11 +582,11 @@ public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
             return EntityDefinitionGrainResult.NotFound($"Entity definition '{grainId}' does not exist.");
         }
 
-        if (command.ETag != _state.State.ETag)
+        if (eTag != _state.State.ETag)
         {
-            _logger.LogEntityDefinitionETagMismatch(grainId, _state.State.ETag, command.ETag);
+            _logger.LogEntityDefinitionETagMismatch(grainId, _state.State.ETag, eTag);
             return EntityDefinitionGrainResult.ETagMismatch(
-                $"ETag mismatch for entity definition '{grainId}'. Expected {_state.State.ETag}, got {command.ETag}.");
+                $"ETag mismatch for entity definition '{grainId}'. Expected {_state.State.ETag}, got {eTag}.");
         }
 
         return null;
@@ -693,14 +705,16 @@ public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
             return (error, null);
         }
 
-        return StoreSelfCounterpart(forward, grainId);
+        return StoreSelfCounterpart(forward, command.ReverseSide(), grainId);
     }
 
     private (EntityDefinitionGrainResult? Error, EntityReferenceGrainDto? Reference) StoreSelfCounterpart(
         EntityReferenceGrainDto forward,
+        RequestedSide requested,
         Guid grainId)
     {
-        var reverseCommand = forward.ToReverseCommand(_state.State.SchemaName, grainId);
+        var reverseCommand = forward.ToReverseCommand(_state.State.SchemaName, grainId)
+            .With(requested, _state.State.DisplayName);
         var (error, reverse) = AddReferenceWithoutReverse(reverseCommand);
         var index = _state.State.References.IndexOf(forward);
         if (reverse is null)
@@ -732,7 +746,8 @@ public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         Guid grainId,
         EntityReferenceGrainDto forwardRefDto)
     {
-        var reverseCommand = forwardRefDto.ToReverseCommand(_state.State.SchemaName, grainId);
+        var reverseCommand = forwardRefDto.ToReverseCommand(_state.State.SchemaName, grainId)
+            .With(command.ReverseSide(), _state.State.DisplayName);
         var reverseResult = await AddRemoteReverseReferenceAsync(command.RelatedEntityDefinitionId, reverseCommand);
         if (!reverseResult.IsSuccess)
         {
@@ -759,14 +774,17 @@ public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
     }
 
     private async Task<EntityDefinitionGrainResult> PersistAddedReferenceAsync(
-        Guid grainId,
-        EntityReferenceGrainDto reference)
+        AddEntityReferenceGrainCommand command,
+        EntityReferenceGrainDto reference,
+        Guid grainId)
     {
         _state.State.TouchUpdatedAt(_timeProvider);
-        await _state.WriteStateAsync();
+        await WriteOrUndoAsync(UndoAsync);
         _logger.LogEntityDefinitionReferenceAdded(grainId, reference.SchemaName);
 
         return EntityDefinitionGrainResult.Success(_state.State.ToGrainDto());
+
+        Task UndoAsync() => UndoAddAsync(command, reference, grainId);
     }
 
     private async Task<EntityDefinitionGrainResult> RemoveExistingReferenceAsync(
@@ -780,64 +798,51 @@ public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
                 $"Reference with schema name '{command.SchemaName}' does not exist on this entity.");
         }
 
-        var removedReference = _state.State.References[index];
-        var reverseError = await RemoveReverseReferenceIfNeededAsync(command, removedReference, grainId);
+        return await RemoveBothSidesAsync(command, _state.State.References[index], grainId);
+    }
+
+    private async Task<EntityDefinitionGrainResult> RemoveBothSidesAsync(
+        RemoveEntityReferenceGrainCommand command,
+        EntityReferenceGrainDto removedReference,
+        Guid grainId)
+    {
+        var counterpart = await FindExternalCounterpartAsync(command, removedReference, grainId);
+        var reverseError = await RemoveCounterpartAsync(removedReference.RelatedEntityDefinitionId, counterpart);
         if (reverseError is not null)
         {
             return reverseError;
         }
 
-        return await PersistRemovedReferenceAsync(command, removedReference, index, grainId);
+        return await PersistRemovedReferenceAsync(command, removedReference, counterpart, grainId);
     }
 
-    private async Task<EntityDefinitionGrainResult?> RemoveReverseReferenceIfNeededAsync(
+    private async Task<EntityReferenceGrainDto?> FindExternalCounterpartAsync(
         RemoveEntityReferenceGrainCommand command,
         EntityReferenceGrainDto removedReference,
         Guid grainId)
     {
-        if (command.SkipReverseReference)
+        var keepsOtherSide = command.SkipReverseReference || removedReference.RelatedEntityDefinitionId == grainId;
+        if (keepsOtherSide)
         {
             return null;
         }
 
-        return await RemoveExternalReverseReferenceAsync(removedReference, grainId);
+        var target = await GetRelatedGrain(removedReference.RelatedEntityDefinitionId).GetAsync();
+        return target?.References.FindCounterpart(removedReference, grainId, _state.State.SchemaName);
     }
 
-    private async Task<EntityDefinitionGrainResult?> RemoveExternalReverseReferenceAsync(
-        EntityReferenceGrainDto removedReference,
-        Guid grainId)
+    private async Task<EntityDefinitionGrainResult?> RemoveCounterpartAsync(
+        Guid targetId,
+        EntityReferenceGrainDto? counterpart)
     {
-        if (removedReference.RelatedEntityDefinitionId == grainId)
-        {
-            return null;
-        }
-
-        var targetGrain = GetRelatedGrain(removedReference.RelatedEntityDefinitionId);
-        var counterpart = await FindCounterpartNameAsync(targetGrain, removedReference, grainId);
         if (counterpart is null)
         {
             return null;
         }
 
-        return await RemoveCounterpartAsync(targetGrain, counterpart);
-    }
-
-    private static async Task<EntityDefinitionGrainResult?> RemoveCounterpartAsync(
-        IEntityDefinitionGrain targetGrain,
-        string schemaName)
-    {
-        var reverseResult = await targetGrain.RemoveReferenceAsync(
-            new RemoveEntityReferenceGrainCommand { SchemaName = schemaName, SkipReverseReference = true });
+        var reverseResult = await GetRelatedGrain(targetId).RemoveReferenceAsync(
+            new RemoveEntityReferenceGrainCommand { SchemaName = counterpart.SchemaName, SkipReverseReference = true });
         return MapReverseRemovalResult(reverseResult);
-    }
-
-    private async Task<string?> FindCounterpartNameAsync(
-        IEntityDefinitionGrain targetGrain,
-        EntityReferenceGrainDto removedReference,
-        Guid grainId)
-    {
-        var target = await targetGrain.GetAsync();
-        return target?.References.FindCounterpartSchemaName(removedReference, grainId, _state.State.SchemaName);
     }
 
     private static EntityDefinitionGrainResult? MapReverseRemovalResult(EntityDefinitionGrainResult reverseResult)
@@ -854,17 +859,19 @@ public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
     private async Task<EntityDefinitionGrainResult> PersistRemovedReferenceAsync(
         RemoveEntityReferenceGrainCommand command,
         EntityReferenceGrainDto removedReference,
-        int index,
+        EntityReferenceGrainDto? counterpart,
         Guid grainId)
     {
-        _state.State.References.RemoveAt(index);
+        _state.State.References.Remove(removedReference);
         RemoveSelfReverseReferenceIfNeeded(command, removedReference, grainId);
 
         _state.State.TouchUpdatedAt(_timeProvider);
-        await _state.WriteStateAsync();
+        await WriteOrUndoAsync(UndoAsync);
         LogRemovedReferences(command, removedReference, grainId);
 
         return EntityDefinitionGrainResult.Success(_state.State.ToGrainDto(), removedReference);
+
+        Task UndoAsync() => RestoreCounterpartAsync(removedReference.RelatedEntityDefinitionId, counterpart);
     }
 
     private void RemoveSelfReverseReferenceIfNeeded(

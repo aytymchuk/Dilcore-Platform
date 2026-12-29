@@ -74,15 +74,21 @@ public sealed class EntityDefinitionRepository : IEntityDefinitionRepository
         }
 
         var result = await _repository.GetListAsync(Builders<EntityDefinitionDocument>.Filter.Empty, cancellationToken);
+        return MapList(result);
+    }
 
-        if (result.IsFailed)
+    public async Task<Result<IReadOnlyList<EntityDefinition>>> GetByIdsAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+    {
+        var indexes = await EnsureIndexesAsync(cancellationToken);
+        if (indexes.IsFailed)
         {
-            return result.ToResult<IReadOnlyList<EntityDefinition>>();
+            return indexes.ToResult<IReadOnlyList<EntityDefinition>>();
         }
 
-        var documents = result.Value ?? [];
-        return Result.Ok<IReadOnlyList<EntityDefinition>>(
-            documents.Select(_mapper.Map<EntityDefinition>).ToList());
+        var filter = Builders<EntityDefinitionDocument>.Filter.In(x => x.Id, ids);
+        var result = await _repository.GetListAsync(filter, cancellationToken);
+        return MapList(result);
     }
 
     public async Task<Result> DeleteAsync(
@@ -172,6 +178,19 @@ public sealed class EntityDefinitionRepository : IEntityDefinitionRepository
             tenantContext.StorageIdentifier,
             _collectionFactory,
             cancellationToken);
+    }
+
+    private Result<IReadOnlyList<EntityDefinition>> MapList<TDocuments>(Result<TDocuments> result)
+        where TDocuments : IEnumerable<EntityDefinitionDocument>?
+    {
+        if (result.IsFailed)
+        {
+            return result.ToResult<IReadOnlyList<EntityDefinition>>();
+        }
+
+        IEnumerable<EntityDefinitionDocument> documents = result.Value ?? Enumerable.Empty<EntityDefinitionDocument>();
+        return Result.Ok<IReadOnlyList<EntityDefinition>>(
+            documents.Select(_mapper.Map<EntityDefinition>).ToList());
     }
 
     private Result<EntityDefinition> MapStoreResult(Result<EntityDefinitionDocument> result, string schemaName)

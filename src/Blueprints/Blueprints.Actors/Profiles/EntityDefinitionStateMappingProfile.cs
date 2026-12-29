@@ -48,7 +48,8 @@ public class EntityDefinitionStateMappingProfile : Profile
     private void ConfigureReferenceMaps()
     {
         CreateMap<EntityReferenceGrainDto, EntityReference>()
-            .ForMember(dest => dest.ReferenceType, MapReferenceTypeFromDto);
+            .ForMember(dest => dest.ReferenceType, MapReferenceTypeFromDto)
+            .ForMember(dest => dest.Related, IgnoreMember);
 
         CreateMap<EntityReference, EntityReferenceGrainDto>()
             .ForMember(dest => dest.ReferenceType, MapReferenceTypeName);
@@ -65,7 +66,9 @@ public class EntityDefinitionStateMappingProfile : Profile
             RelatedEntityDefinitionId = dto.RelatedEntityDefinitionId,
             RelatedEntitySchemaName = dto.RelatedEntitySchemaName,
             ReverseSchemaName = dto.ReverseSchemaName,
-            OwnsLink = dto.OwnsLink
+            OwnsLink = dto.OwnsLink,
+            Name = dto.Name,
+            Description = dto.Description
         };
 
     private static List<EntityReferenceGrainDto> MapReferences(IReadOnlyList<EntityReference> references) =>
@@ -79,7 +82,9 @@ public class EntityDefinitionStateMappingProfile : Profile
             RelatedEntityDefinitionId = reference.RelatedEntityDefinitionId,
             RelatedEntitySchemaName = reference.RelatedEntitySchemaName,
             ReverseSchemaName = reference.ReverseSchemaName,
-            OwnsLink = reference.OwnsLink
+            OwnsLink = reference.OwnsLink,
+            Name = reference.Name,
+            Description = reference.Description
         };
 
     private static List<FieldDefinition> MapFieldDtos(List<FieldDefinitionGrainDto> dtos) =>
@@ -94,6 +99,7 @@ public class EntityDefinitionStateMappingProfile : Profile
             SchemaName = field.SchemaName,
             DisplayName = field.DisplayName,
             Type = field.Type.ToString(),
+            Description = field.Description,
             Fields = field is ComplexFieldDefinition complex
                 ? complex.Fields.Select(MapField).ToArray()
                 : null

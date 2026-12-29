@@ -1,6 +1,6 @@
 # Blueprints.Actors.Abstractions
 
-`IEntityDefinitionGrain` and grain commands or DTOs for entity-definition lifecycle and references. `FieldDefinitionMapper` translates between domain and grain field shapes. The grain uses a compound key: the entity-definition id plus the immutable tenant id.
+`IEntityDefinitionGrain`, `IEntityRelationshipGrain` (keyed by tenant id, the way into changes of both sides of a relationship) and grain commands or DTOs for entity-definition lifecycle and references. `FieldDefinitionMapper` translates between domain and grain field shapes. The grain uses a compound key: the entity-definition id plus the immutable tenant id.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

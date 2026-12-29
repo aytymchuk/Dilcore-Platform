@@ -36,6 +36,13 @@ internal sealed class EntityDefinitionGrainAccessorFixture
             .Returns(grain);
     }
 
+    public void SetupRelationships(IEntityRelationshipGrain grain)
+    {
+        GrainFactory
+            .Setup(factory => factory.GetGrain<IEntityRelationshipGrain>(TenantGrainKey.Format(TenantId), null))
+            .Returns(grain);
+    }
+
     public void VerifyNeverCalled()
     {
         GrainFactory.Verify(

@@ -112,4 +112,19 @@ public static class BlueprintsClientExtensions
 
         Task RemoveAsync() => client.RemoveEntityReferenceAsync(id, schemaName, ct);
     }
+
+    /// <summary>
+    /// Safely changes the texts of a relationship, returning a Result instead of throwing exceptions.
+    /// </summary>
+    public static Task<Result<EntityDefinitionDto>> SafeUpdateEntityReferenceAsync(
+        this IBlueprintsClient client,
+        Guid id,
+        string schemaName,
+        UpdateEntityReferenceDto request,
+        CancellationToken ct = default)
+    {
+        return SafeApiInvoker.InvokeAsync(UpdateAsync);
+
+        Task<EntityDefinitionDto> UpdateAsync() => client.UpdateEntityReferenceAsync(id, schemaName, request, ct);
+    }
 }

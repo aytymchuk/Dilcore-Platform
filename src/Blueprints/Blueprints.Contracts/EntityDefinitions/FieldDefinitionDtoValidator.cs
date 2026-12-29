@@ -16,6 +16,7 @@ public class FieldDefinitionDtoValidator : AbstractValidator<FieldDefinitionDto>
 
         AddSchemaNameRules();
         AddDisplayNameRules();
+        RuleFor(x => x.Description).MustBeDescription("Field description");
         AddTypeRules();
         AddRequiredNestedFieldsRule();
         AddForbiddenNestedFieldsRule();
