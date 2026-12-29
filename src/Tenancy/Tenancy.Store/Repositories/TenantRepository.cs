@@ -1,5 +1,6 @@
 using Dilcore.MongoDB.Abstractions.Repositories;
 using Dilcore.MongoDB.Abstractions.Results;
+using Dilcore.Results.Abstractions;
 using Dilcore.Tenancy.Core.Abstractions;
 using Dilcore.Tenancy.Domain;
 using FluentResults;
@@ -24,6 +25,11 @@ public sealed class TenantRepository : ITenantRepository
     {
         var document = TenantDocument.FromDomain(tenant);
         var result = await _repository.StoreAsync(document, cancellationToken);
+
+        if (result.HasError<ConcurrencyConflictError>())
+        {
+            return Result.Fail<Tenant>(new ConflictError("The tenant was changed by another write."));
+        }
 
         if (result.IsFailed)
         {

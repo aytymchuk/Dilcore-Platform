@@ -1,4 +1,5 @@
 using Dilcore.MongoDB.Abstractions.Results;
+using Dilcore.Results.Abstractions;
 using Shouldly;
 
 namespace Dilcore.Tenancy.Store.Tests;
@@ -52,4 +53,28 @@ public class TenantRepositoryErrorMappingTests
         // Assert
         result.IsFailed.ShouldBeTrue();
     }
+
+    [Test]
+    public async Task StoreAsync_WhenTheDocumentChangedMeanwhile_ReturnsConflict()
+    {
+        // Arrange
+        _genericRepository
+            .Setup(x => x.StoreAsync(It.IsAny<TenantDocument>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Fail<TenantDocument>(new ConcurrencyConflictError()));
+
+        // Act
+        var result = await _sut.StoreAsync(StaleTenant());
+
+        // Assert
+        result.HasError<ConflictError>().ShouldBeTrue();
+    }
+
+    private static Tenant StaleTenant() => new()
+    {
+        Name = "Stale",
+        SystemName = "stale",
+        StorageIdentifier = "stale",
+        CreatedById = "test-user",
+        ETag = 5
+    };
 }

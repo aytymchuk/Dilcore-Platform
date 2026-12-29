@@ -30,4 +30,10 @@ public sealed class TenantState
 
     [Id(7)]
     public string CreatedById { get; set; } = string.Empty;
+
+    [Id(8)]
+    public long ETag { get; set; }
+
+    [Id(9)]
+    public DateTime UpdatedAt { get; set; }
 }

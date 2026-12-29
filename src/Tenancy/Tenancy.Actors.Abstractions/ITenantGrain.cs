@@ -19,4 +19,11 @@ public interface ITenantGrain : IGrainWithStringKey
     /// </summary>
     /// <returns>The tenant details, or null if not created.</returns>
     Task<TenantDto?> GetAsync();
+
+    /// <summary>
+    /// Changes the name and description. The system name never changes.
+    /// </summary>
+    /// <param name="command">The new values and the version they are based on.</param>
+    /// <returns>The changed tenant, or why it was not changed.</returns>
+    Task<TenantUpdateResult> UpdateAsync(UpdateTenantGrainCommand command);
 }

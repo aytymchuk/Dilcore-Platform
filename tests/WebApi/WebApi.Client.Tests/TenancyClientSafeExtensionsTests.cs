@@ -1,5 +1,6 @@
 using Dilcore.Tenancy.Contracts.Tenants;
 using Dilcore.Tenancy.Contracts.Tenants.Create;
+using Dilcore.Tenancy.Contracts.Tenants.Update;
 
 namespace Dilcore.WebApi.Client.Tests;
 
@@ -70,6 +71,27 @@ public class TenancyClientSafeExtensionsTests
 
         // Assert
         AssertFailedApiError(result, 422, "VALIDATION_ERROR", ErrorType.Validation);
+    }
+
+    #endregion
+
+    #region SafeUpdateTenantAsync Tests
+
+    [Test]
+    public async Task SafeUpdateTenantAsync_ShouldSendTheETagAsText_AndReadIt()
+    {
+        // Arrange
+        _mockHttp.Expect(HttpMethod.Put, "https://api.example.com/tenants/current")
+            .WithPartialContent("\"eTag\":\"6917529027641081857\"")
+            .Respond("application/json", """{"name":"New name","systemName":"test-tenant","eTag":"-5"}""");
+        var request = new UpdateTenantDto { Name = "New name", ETag = 6917529027641081857 };
+
+        // Act
+        var result = await _client.SafeUpdateTenantAsync(request);
+
+        // Assert
+        _mockHttp.VerifyNoOutstandingExpectation();
+        result.Value.ETag.ShouldBe(-5);
     }
 
     #endregion

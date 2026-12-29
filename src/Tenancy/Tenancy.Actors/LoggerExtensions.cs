@@ -40,6 +40,12 @@ public static partial class LoggerExtensions
     [LoggerMessage(LogLevel.Warning, "Tenant {TenantName} created without associated user context.")]
     public static partial void LogTenantCreatedWithoutUser(this ILogger logger, string tenantName);
 
+    [LoggerMessage(LogLevel.Information, "Tenant updated: {TenantName}")]
+    public static partial void LogTenantUpdated(this ILogger logger, string tenantName);
+
+    [LoggerMessage(LogLevel.Warning, "Tenant {TenantName} not updated: the change was based on an outdated version.")]
+    public static partial void LogTenantUpdateOutdated(this ILogger logger, string tenantName);
+
     // Tenant Storage
     [LoggerMessage(LogLevel.Debug, "Reading state for tenant: {SystemName}")]
     public static partial void LogReadingTenantState(this ILogger logger, string systemName);
