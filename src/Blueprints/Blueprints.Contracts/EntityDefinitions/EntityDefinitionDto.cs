@@ -1,8 +1,12 @@
+using System.Text.Json.Serialization;
+
 namespace Dilcore.Blueprints.Contracts.EntityDefinitions;
 
 public class EntityDefinitionDto
 {
     public Guid Id { get; set; }
+    // A 64-bit value exceeds JavaScript's safe integer range, so it travels as a string.
+    [JsonNumberHandling(JsonNumberHandling.WriteAsString | JsonNumberHandling.AllowReadingFromString)]
     public long ETag { get; set; }
     public string SchemaName { get; set; } = string.Empty;
     public string DisplayName { get; set; } = string.Empty;

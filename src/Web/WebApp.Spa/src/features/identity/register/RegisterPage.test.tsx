@@ -1,4 +1,7 @@
 import { expect, test, vi } from 'vitest'
+import { page } from 'vitest/browser'
+
+import '@/shared/styles/global.css'
 
 import { createApiClient } from '@/shared/http/apiClient'
 import { errorToastBehavior } from '@/shared/mediator/errorToastBehavior'
@@ -42,6 +45,19 @@ test('RegisterPage_Opened_IsPrefilledAndOffersSignOut', async () => {
   await expect
     .element(screen.getByRole('link', { name: 'Sign out' }))
     .toHaveAttribute('href', '/bff/logout')
+})
+
+test.each([390, 1024])('RegisterPage_Width%i_SubmitButtonIsAsWideAsTheFields', async (width) => {
+  // Arrange
+  await page.viewport(width, 800)
+
+  // Act
+  const { screen } = await renderPage(created)
+
+  // Assert
+  const button = screen.getByRole('button', { name: 'Complete registration' }).element()
+  const field = screen.getByLabelText('Last name').element()
+  expect(button.getBoundingClientRect().width).toBe(field.getBoundingClientRect().width)
 })
 
 test('RegisterPage_Opened_SaysWhyTheProfileIsNeeded', async () => {

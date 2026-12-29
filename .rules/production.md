@@ -73,6 +73,8 @@ Keep `.csproj` files minimal. Inherit `TargetFramework`, `ImplicitUsings`, `Null
 
 `*.Contracts` projects contain API DTOs and FluentValidation validators only. DTOs use the `Dto` suffix, public get/set properties, and no behavior. Do not use `init` accessors. Do not reference Domain. If a limit must match Domain, duplicate it in a self-contained helper such as `ValidationConstants`. Organize by feature and operation.
 
+A 64-bit `ETag` exceeds JavaScript's safe integer range. Keep it `long` and send it as a string with `[JsonNumberHandling(JsonNumberHandling.WriteAsString | JsonNumberHandling.AllowReadingFromString)]`.
+
 ## Results and validation
 
 Handlers and grains return `Result` or `Result<T>`. Map failures to HTTP with the existing Results API extensions. Validate request DTOs with FluentValidation and the Minimal API validation filter. Do not wrap grain calls in try/catch for infrastructure exceptions; `LoggingBehavior` logs and rethrows.
