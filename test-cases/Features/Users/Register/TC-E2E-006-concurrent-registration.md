@@ -4,7 +4,7 @@
 
 ## Preconditions
 
-- Same Auth0 user logged in on two browser tabs
+- Same Clerk user logged in on two browser tabs
 - User not yet registered in system
 
 ## Steps

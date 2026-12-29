@@ -2,13 +2,13 @@
 - **Page**: /register | **Category**: e2e-functional | **Priority**: P0
 
 ## Preconditions
-- Fresh Auth0 account (not registered in system)
+- Fresh Clerk account (not registered in system)
 - WebApp and WebApi running
 
 ## Steps
-1. Login via Auth0 with new account
+1. Login via Clerk with new account
 2. Verify redirect to /register
-3. Verify email pre-filled from Auth0 claims
+3. Verify email pre-filled from Clerk claims
 4. Enter First Name: "John"
 5. Enter Last Name: "Doe"
 6. Click "COMPLETE REGISTRATION"
@@ -25,4 +25,4 @@
 - Homepage shows user name
 - /register redirects to homepage (already registered)
 
-## Status: [ ] Not Tested - **BLOCKED**: Requires fresh Auth0 account
+## Status: [ ] Not Tested - **BLOCKED**: Requires fresh Clerk account

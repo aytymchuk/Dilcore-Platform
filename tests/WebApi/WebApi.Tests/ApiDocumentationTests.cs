@@ -50,21 +50,6 @@ public class ApiDocumentationTests
         AssertBearerOnly(html, document);
     }
 
-    [Test]
-    public async Task UseApiDocumentation_Auth0Only_UsesBearerOnly()
-    {
-        // Arrange
-        await using var app = await StartAppAsync(CreateAuth0OnlyConfiguration());
-        using var client = CreateClient(app);
-
-        // Act
-        var html = await client.GetStringAsync(ScalarConstants.Endpoint);
-        using var document = await ReadOpenApiAsync(client);
-
-        // Assert
-        AssertBearerOnly(html, document);
-    }
-
     private static async Task<WebApplication> StartAppAsync(Dictionary<string, string?> configuration)
     {
         var builder = WebApplication.CreateBuilder();
@@ -108,16 +93,6 @@ public class ApiDocumentationTests
             ["ApplicationSettings:Name"] = ApplicationName,
             ["AuthenticationSettings:Clerk:Authority"] = ClerkAuthority,
             ["AuthenticationSettings:Clerk:Audience"] = ClerkAudience
-        };
-    }
-
-    private static Dictionary<string, string?> CreateAuth0OnlyConfiguration()
-    {
-        return new Dictionary<string, string?>
-        {
-            ["ApplicationSettings:Name"] = ApplicationName,
-            ["AuthenticationSettings:Auth0:Domain"] = "test.auth0.com",
-            ["AuthenticationSettings:Auth0:Audience"] = "test-audience"
         };
     }
 

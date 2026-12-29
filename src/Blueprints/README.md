@@ -528,7 +528,7 @@ Register the authentication and authorization services before domain modules:
 
 ```csharp
 builder.Services
-    .AddAuthentication()   // or AddPlatformAuthentication(configuration) for Auth0 and Clerk
+    .AddAuthentication()   // or AddPlatformAuthentication(configuration) for Clerk
     .AddAuthorization();
 ```
 

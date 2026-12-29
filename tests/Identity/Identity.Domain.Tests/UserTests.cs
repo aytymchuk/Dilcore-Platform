@@ -9,7 +9,7 @@ public class UserTests
     public void Create_ShouldInitializeUser_WithCorrectValues()
     {
         // Arrange
-        var identityId = "auth0|123456";
+        var identityId = "user_123456";
         var email = "test@example.com";
         var firstName = "John";
         var lastName = "Doe";

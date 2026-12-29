@@ -40,20 +40,20 @@
 |----|-------------|----------|--------|
 | BUG-001 | Invalid email accepted | Medium | ✅ Fixed |
 | BUG-002 | Submit causes page reload | High | ✅ Fixed |
-| BUG-003 | Auth0 logout fails | High | [#79](https://github.com/aytymchuk/Dilcore-Platform/issues/79) |
+| BUG-003 | Sign-out fails | High | [#79](https://github.com/aytymchuk/Dilcore-Platform/issues/79) |
 
 ---
 
 ## Blockers
 
 > [!WARNING]
-> **Auth0 Logout (#79)** blocks E2E tests requiring user switching:
+> **Sign-out (#79)** blocks E2E tests requiring user switching:
 > - TC-E2E-001, TC-E2E-003
 
 ---
 
 ## Recommendations
 
-1. Fix Auth0 logout to unblock multi-user E2E tests
+1. Fix sign-out to unblock multi-user E2E tests
 2. Execute remaining E2E tests in staging environment
 3. Add integration tests for API error handling

@@ -91,6 +91,5 @@ public class OpenApiDocumentationTests
         var schemes = document.RootElement.GetProperty("components").GetProperty("securitySchemes");
         schemes.TryGetProperty(OpenApiSecurityConstants.BearerSchemeName, out _).ShouldBeTrue();
         schemes.TryGetProperty(OpenApiSecurityConstants.OAuth2SchemeName, out _).ShouldBeFalse();
-        schemes.TryGetProperty("auth0", out _).ShouldBeFalse();
     }
 }

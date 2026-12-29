@@ -2,12 +2,12 @@
 - **Page**: /register | **Category**: functional | **Priority**: P1
 
 ## Preconditions
-- User authenticated via Auth0
+- User authenticated via Clerk
 - User profile not yet created in system
 
 ## Steps
 1. Navigate to /register
-2. Verify email pre-filled from Auth0 claims
+2. Verify email pre-filled from Clerk claims
 3. Enter valid First Name (e.g., "John")
 4. Enter valid Last Name (e.g., "Doe")
 5. Wait for button to enable

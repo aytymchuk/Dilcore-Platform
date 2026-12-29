@@ -33,7 +33,7 @@ public class AuthenticationTokenTests
     public async Task GetCurrentUser_ClerkWrongSignature_ReturnsUnauthorized()
     {
         // Arrange
-        var token = CreateClerkToken(signingKey: TestSigningKeys.Auth0);
+        var token = CreateClerkToken(signingKey: TestSigningKeys.Unknown);
 
         // Act
         var response = await SendGetCurrentUserAsync(token);
@@ -48,9 +48,9 @@ public class AuthenticationTokenTests
         // Arrange
         var token = TestJwtTokenBuilder.Create(CreateRequest(
             TestAuthenticationConstants.UnknownIssuer,
-            TestAuthenticationConstants.Auth0Audience,
-            TestAuthenticationConstants.SessionTokenType,
-            TestSigningKeys.Auth0));
+            TestAuthenticationConstants.ClerkAudience,
+            TestAuthenticationConstants.AccessTokenType,
+            TestSigningKeys.Clerk));
 
         // Act
         var response = await SendGetCurrentUserAsync(token);
@@ -112,23 +112,14 @@ public class AuthenticationTokenTests
     }
 
     [Test]
-    public async Task GetCurrentUser_ClerkIssuerSignedByAuth0Key_ReturnsUnauthorized()
+    public async Task GetCurrentUser_Auth0Token_ReturnsUnauthorized()
     {
         // Arrange
-        var token = CreateClerkToken(signingKey: TestSigningKeys.Auth0);
-
-        // Act
-        var response = await SendGetCurrentUserAsync(token);
-
-        // Assert
-        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-    }
-
-    [Test]
-    public async Task GetCurrentUser_Auth0IssuerSignedByClerkKey_ReturnsUnauthorized()
-    {
-        // Arrange
-        var token = CreateAuth0Token(signingKey: TestSigningKeys.Clerk);
+        var token = TestJwtTokenBuilder.Create(CreateRequest(
+            "https://test.auth0.com/",
+            "test-audience",
+            TestAuthenticationConstants.SessionTokenType,
+            TestSigningKeys.Unknown));
 
         // Act
         var response = await SendGetCurrentUserAsync(token);
@@ -152,39 +143,11 @@ public class AuthenticationTokenTests
     }
 
     [Test]
-    public async Task RegisterAndGetCurrentUser_ValidAuth0Token_ReturnsMatchingProfile()
-    {
-        // Arrange
-        var subject = CreateSubject("auth0");
-        var token = CreateAuth0Token(subject: subject);
-
-        // Act
-        var profile = await RegisterAndReadProfileAsync(token, subject);
-
-        // Assert
-        AssertProfile(profile, subject);
-    }
-
-    [Test]
     public async Task TenantAccess_ValidClerkToken_UsesIdentityTenantsAndRoles()
     {
         // Arrange
         var subject = CreateSubject("clerk-tenant");
         var token = CreateClerkToken(subject: subject);
-
-        // Act
-        var tenant = await RegisterCreateAndReadTenantAsync(token, subject);
-
-        // Assert
-        tenant.ShouldNotBeNull();
-    }
-
-    [Test]
-    public async Task TenantAccess_ValidAuth0Token_UsesIdentityTenantsAndRoles()
-    {
-        // Arrange
-        var subject = CreateSubject("auth0-tenant");
-        var token = CreateAuth0Token(subject: subject);
 
         // Act
         var tenant = await RegisterCreateAndReadTenantAsync(token, subject);
@@ -327,18 +290,6 @@ public class AuthenticationTokenTests
             subject,
             expires,
             extraClaims));
-    }
-
-    private static string CreateAuth0Token(
-        string? subject = null,
-        Microsoft.IdentityModel.Tokens.SecurityKey? signingKey = null)
-    {
-        return TestJwtTokenBuilder.Create(CreateRequest(
-            TestAuthenticationConstants.Auth0Issuer,
-            TestAuthenticationConstants.Auth0Audience,
-            TestAuthenticationConstants.SessionTokenType,
-            signingKey ?? TestSigningKeys.Auth0,
-            subject));
     }
 
     private static TestJwtTokenRequest CreateRequest(

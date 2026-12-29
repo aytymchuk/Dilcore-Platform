@@ -169,8 +169,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     {
         var fullName = serviceType.FullName;
         return ContainsIgnoreCase(fullName, "Authentication")
-            || ContainsIgnoreCase(fullName, "JwtBearer")
-            || ContainsIgnoreCase(fullName, "Auth0");
+            || ContainsIgnoreCase(fullName, "JwtBearer");
     }
 
     private static bool IsDilcoreAuthentication(ServiceDescriptor descriptor)

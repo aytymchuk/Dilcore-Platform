@@ -46,7 +46,7 @@ public class UserStateMappingProfileTests
     public void Map_UserToUserState_ShouldMapAllProperties()
     {
         // Arrange
-        var user = CreateUser("auth0|user1", "user1@example.com", "Actor", "Tester", "tenant-actor", "editor");
+        var user = CreateUser("user_user1", "user1@example.com", "Actor", "Tester", "tenant-actor", "editor");
 
         // Act
         var userState = _mapper.Map<UserState>(user);
@@ -88,7 +88,7 @@ public class UserStateMappingProfileTests
         {
             Id = Guid.CreateVersion7(),
             ETag = 999L,
-            IdentityId = "auth0|state1",
+            IdentityId = "user_state1",
             Email = "state@example.com",
             FirstName = "State",
             LastName = "User",

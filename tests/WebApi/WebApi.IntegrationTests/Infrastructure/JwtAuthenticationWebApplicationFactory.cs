@@ -11,13 +11,7 @@ public class JwtAuthenticationWebApplicationFactory : CustomWebApplicationFactor
 {
     protected override void ConfigureAuthentication(IServiceCollection services)
     {
-        services.PostConfigure<JwtBearerOptions>(AuthenticationSchemeConstants.Auth0, ConfigureAuth0);
         services.PostConfigure<JwtBearerOptions>(AuthenticationSchemeConstants.Clerk, ConfigureClerk);
-    }
-
-    private static void ConfigureAuth0(JwtBearerOptions options)
-    {
-        ConfigureStaticBearer(options, TestAuthenticationConstants.Auth0Issuer, TestSigningKeys.Auth0);
     }
 
     private static void ConfigureClerk(JwtBearerOptions options)

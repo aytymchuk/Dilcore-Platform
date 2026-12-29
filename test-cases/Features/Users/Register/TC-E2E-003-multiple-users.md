@@ -6,7 +6,7 @@
 
 ## Preconditions
 
-- Multiple Auth0 accounts available
+- Multiple Clerk accounts available
 - WebApp supports multi-tenant or multi-user
 
 ## Scenario A: Register User 1
@@ -39,4 +39,4 @@
 
 ## Status
 
-[ ] Not Tested - **BLOCKED**: Auth0 logout (#79)
+[ ] Not Tested - **BLOCKED**: sign-out (#79)
