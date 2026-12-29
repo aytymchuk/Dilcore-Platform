@@ -73,7 +73,11 @@ export function EntityList({ tenant, isViewOnly }: Props) {
   const entities = useRequestQuery(getEntities, { tenant, page })
 
   return (
-    <QueryState query={entities} empty={{ when: hasNone, show: firstStep }}>
+    <QueryState
+      query={entities}
+      errorTitle="Entities could not be loaded"
+      empty={{ when: hasNone, show: firstStep }}
+    >
       {(answer) => (
         <div className="flex flex-col gap-6">
           <Header isViewOnly={isViewOnly} />

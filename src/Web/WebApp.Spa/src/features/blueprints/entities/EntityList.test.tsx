@@ -177,6 +177,15 @@ test('EntityList_Refused_ShowsAccessDenied', async () => {
   await expect.element(page.getByRole('heading', { name: 'Access denied' })).toBeVisible()
 })
 
+test('EntityList_FailedLoad_SaysThatTheEntitiesDidNotLoad', async () => {
+  // Act
+  await renderList({ respond: () => Response.json({}, { status: 500 }) })
+
+  // Assert
+  const title = page.getByRole('heading', { name: 'Entities could not be loaded' })
+  await expect.element(title).toBeVisible()
+})
+
 test.each(['light', 'dark'])('EntityList_Phone%s_FitsTheScreen', async (theme) => {
   // Arrange
   await page.viewport(390, 700)
