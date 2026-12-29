@@ -18,6 +18,7 @@ Applies to the React app, `src/Web/WebApp.Spa`. A feature gets this behaviour fr
 
 - Send with `useSendCommand`, never with `useRequestCommand` alone. It sends once at a time, confirms success with a toast, and offers Cancel after 4 seconds.
 - A form is a `LockableForm`. Its submit button is a `LoadingButton` in `actions`. A popup sets `isLocked` on `DialogContent`.
+- Every form has a title and an intro. It gets them from the shared header, through `title` and `intro` on `LockableForm`, in a popup and on a page. Do not add a heading or `DialogTitle` of your own. [DESIGN.md](../docs/design-system/DESIGN.md) says what an intro says.
 - Offer `CancelButton` while `canCancel` is true. A Cancel that is always there is disabled while sending until then.
 - On success a popup closes. A form that is a page of its own stays open with the saved values.
 - A toast has a title that says what happened, and a detail below it when there is more to say. Give a command a `failureTitle`.

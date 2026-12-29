@@ -26,7 +26,12 @@ export function CreateTenantFields({ values, errors, change }: Props) {
           />
         )}
       </Field>
-      <Field id="description" label="Description" errors={errors.description}>
+      <Field
+        id="description"
+        label="Description"
+        hint="Optional. Say what this workspace is for."
+        errors={errors.description}
+      >
         {(control) => (
           <Textarea
             {...control}

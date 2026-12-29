@@ -15,6 +15,10 @@ const fields = [
   { field: 'lastName', label: 'Last name', type: 'text', autoComplete: 'family-name' },
 ] as const
 
+const title = 'Complete your profile'
+const intro =
+  'We need your name and email to set up your account. Then you can create or open a workspace.'
+
 const fieldNames: string[] = fields.map(({ field }) => field)
 
 function RegisterActions({ form }: { form: ReturnType<typeof useRegistrationForm> }) {
@@ -33,17 +37,14 @@ type Props = { defaults: Registration; onSettled: () => void }
 export function RegisterPage({ defaults, onSettled }: Props) {
   const form = useRegistrationForm(defaults, onSettled)
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center gap-6 px-4 py-8">
-      <div className="text-center">
-        <h1 className="text-2xl font-semibold">Complete your profile</h1>
-        <p className="text-muted-foreground">Finalize your account setup to get started.</p>
-      </div>
+    <main className="mx-auto flex min-h-svh w-full max-w-[440px] flex-col justify-center gap-6 px-4 py-8">
       <LockableForm
+        title={title}
+        intro={intro}
         onSubmit={form.submit}
         isLocked={form.isSending}
         isSlow={form.canCancel}
         ifCancelled="your account may still be created"
-        className="grid gap-4 rounded-xl border bg-card p-6"
         actions={<RegisterActions form={form} />}
       >
         {fields.map(({ field, label, ...input }) => (

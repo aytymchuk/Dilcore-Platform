@@ -44,6 +44,18 @@ test('RegisterPage_Opened_IsPrefilledAndOffersSignOut', async () => {
     .toHaveAttribute('href', '/bff/logout')
 })
 
+test('RegisterPage_Opened_SaysWhyTheProfileIsNeeded', async () => {
+  // Act
+  const { screen } = await renderPage(created)
+
+  // Assert
+  await expect
+    .element(screen.getByRole('form', { name: 'Complete your profile' }))
+    .toHaveAccessibleDescription(
+      'We need your name and email to set up your account. Then you can create or open a workspace.',
+    )
+})
+
 test('RegisterPage_ValidInput_RegistersAndReportsSuccess', async () => {
   // Arrange
   const { screen, fetch, notifier, onSettled, submit } = await renderPage(created)
