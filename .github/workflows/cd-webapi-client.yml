@@ -6,6 +6,7 @@ on:
     paths:
       - 'src/WebApi.Client/**'
       - '.github/workflows/cd-webapi-client.yml'
+      - '.github/workflows/nuget-publish-template.yml'
   workflow_dispatch:
 
 permissions:
