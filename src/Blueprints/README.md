@@ -64,7 +64,7 @@ Entity Definitions are the first (and currently the only) resource type managed 
 | **Read (single)** | Retrieve one entity definition by ID. |
 | **Read (paged list)** | Paginated listing with full-text search on display name, boolean filter on `isAbstract`, and multi-tag filtering. |
 | **Update** | Modify display name, description, abstract flag, fields, and tags. Requires the current `eTag` for optimistic concurrency. Schema names of existing fields are preserved; new fields get generated schema names. Returns added/removed field lists. |
-| **Delete** | Permanently remove an entity definition and its grain state. |
+| **Delete** | Permanently remove an entity definition and its grain state. Refused while anything depends on it: other entities based on it, or relationships with other entities. |
 
 ### Schema Name Generation
 
@@ -327,7 +327,26 @@ Relationships are described in [relationships.md](../../.cursor/skills/blueprint
 
 **Response `200 OK`:** empty body.
 
-**Response `400 Bad Request`:** the entity has relationships. Remove them first. `detail` says why.
+**Response `409 Conflict`:** something depends on the entity. `blockers` lists at most 10 items, with the total. Entities based on it (`basedOn`) come first, then its relationships with other entities (`relationship`). A relationship with itself does not block.
+
+```json
+{
+  "status": 409,
+  "errorCode": "CONFLICT",
+  "detail": "The entity cannot be deleted while other things depend on it.",
+  "blockers": {
+    "total": 2,
+    "items": [
+      { "id": "<entity id>", "name": "Vip Customer", "kind": "basedOn", "relatedId": null, "relatedName": null },
+      { "id": "<relationship id>", "name": "Orders", "kind": "relationship", "relatedId": "<entity id>", "relatedName": "Order" }
+    ]
+  }
+}
+```
+
+Creating and deleting entities, and changing relationships, run one at a time in a workspace. So an entity cannot be created on a base while that base is being deleted: it waits, and is then refused because the base is gone. A change that waits more than about 10 seconds returns `409 Conflict`.
+
+A relationship name is used once within an entity, ignoring case and surrounding spaces. Adding or renaming with a taken name returns `409 Conflict`; a name left blank is numbered (`Customer 2`).
 
 **Response `404 Not Found`:** standard ProblemDetails.
 

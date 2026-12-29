@@ -76,9 +76,23 @@ public partial class EntityDefinitionGrain
             return EntityDefinitionGrainResult.Validation(MissingSideMessage);
         }
 
-        Upsert(counterpart with { Name = command.ReverseName, Description = command.ReverseDescription });
-        return await SaveReferenceAsync(side with { Name = command.Name, Description = command.Description });
+        var (forward, reverse) = WithTexts(command, side, counterpart);
+        var nameError = FindRenameClash((side, forward), (counterpart, reverse));
+        if (nameError is not null)
+        {
+            return nameError;
+        }
+
+        Upsert(reverse);
+        return await SaveReferenceAsync(forward);
     }
+
+    private static (EntityReferenceGrainDto Forward, EntityReferenceGrainDto Reverse) WithTexts(
+        UpdateEntityReferenceGrainCommand command,
+        EntityReferenceGrainDto side,
+        EntityReferenceGrainDto counterpart) =>
+        (side with { Name = command.Name, Description = command.Description },
+            counterpart with { Name = command.ReverseName, Description = command.ReverseDescription });
 
     private async Task<EntityDefinitionGrainResult> UpdateRelatedReferenceAsync(
         UpdateEntityReferenceGrainCommand command,
@@ -92,6 +106,12 @@ public partial class EntityDefinitionGrain
             return EntityDefinitionGrainResult.Validation(MissingSideMessage);
         }
 
+        var nameError = FindRenameClash((side, side with { Name = command.Name }));
+        if (nameError is not null)
+        {
+            return nameError;
+        }
+
         return await SaveBothSidesAsync(command, side, counterpart);
     }
 
@@ -101,13 +121,13 @@ public partial class EntityDefinitionGrain
         EntityReferenceGrainDto counterpart)
     {
         var reverse = counterpart with { Name = command.ReverseName, Description = command.ReverseDescription };
-        var reverseResult = await GetRelatedGrain(side.RelatedEntityDefinitionId).PutReferenceAsync(reverse);
+        var reverseResult = await GetRelatedGrain(side.RelatedEntityDefinitionId).RenameReferenceAsync(reverse);
         if (reverseResult.IsSuccess)
         {
             return await SaveOwnSideAsync(command, side, counterpart);
         }
 
-        return EntityDefinitionGrainResult.Validation(reverseResult.ErrorMessage ?? MissingSideMessage);
+        return reverseResult;
     }
 
     private async Task<EntityDefinitionGrainResult> SaveOwnSideAsync(

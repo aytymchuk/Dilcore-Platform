@@ -1029,21 +1029,21 @@ public class EntityDefinitionEndpointTests
     }
 
     [Test]
-    public async Task Delete_Parent_ShouldNotAffectChild()
+    public async Task Delete_ShouldReturn409AndKeepTheParent_WhenAnEntityIsBasedOnIt()
     {
         // Arrange
         var parent = await CreateNamedAsync("Parent To Delete");
         var child = await CreateEntityAsync(NewCreateDto(
-            displayName: $"Orphaned Child {Guid.CreateVersion7():N}",
+            displayName: $"Derived Child {Guid.CreateVersion7():N}",
             extendsEntityId: parent.Id));
 
         // Act
-        (await _client.SafeDeleteEntityDefinitionAsync(parent.Id)).IsSuccess.ShouldBeTrue();
+        var result = await _client.SafeDeleteEntityDefinitionAsync(parent.Id);
 
         // Assert
-        var childFetch = await _client.SafeGetEntityDefinitionAsync(child.Id);
-        childFetch.IsSuccess.ShouldBeTrue();
-        childFetch.Value.ExtendsEntityId.ShouldBe(parent.Id);
+        AssertFailed(result, 409);
+        (await _client.SafeGetEntityDefinitionAsync(parent.Id)).IsSuccess.ShouldBeTrue();
+        (await _client.SafeGetEntityDefinitionAsync(child.Id)).Value.ExtendsEntityId.ShouldBe(parent.Id);
     }
 
     [Test]

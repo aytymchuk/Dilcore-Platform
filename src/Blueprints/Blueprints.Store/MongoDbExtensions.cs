@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Dilcore.Blueprints.Store.Entities;
 using Dilcore.MongoDB.Abstractions;
 using Dilcore.MultiTenant.MongoDb;
@@ -62,12 +63,15 @@ public static class MongoDbExtensions
                     Collation = new Collation("en", strength: CollationStrength.Secondary),
                     PartialFilterExpression = Builders<EntityDefinitionDocument>.Filter.Eq(x => x.IsDeleted, false)
                 }),
-            new CreateIndexModel<EntityDefinitionDocument>(
-                Builders<EntityDefinitionDocument>.IndexKeys.Ascending(x => x.DisplayName)),
-            new CreateIndexModel<EntityDefinitionDocument>(
-                Builders<EntityDefinitionDocument>.IndexKeys.Ascending(x => x.Metadata.Tags))
+            Ascending(x => x.DisplayName),
+            Ascending(x => x.Metadata.Tags),
+            Ascending(x => x.ExtendsEntityId)
         ];
     }
+
+    private static CreateIndexModel<EntityDefinitionDocument> Ascending(
+        Expression<Func<EntityDefinitionDocument, object?>> field) =>
+        new(Builders<EntityDefinitionDocument>.IndexKeys.Ascending(field));
 
     /// <summary>
     /// Default camelCase unique index replaced by the partial schema-name index.

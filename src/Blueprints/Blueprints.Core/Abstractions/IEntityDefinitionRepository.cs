@@ -8,6 +8,10 @@ public interface IEntityDefinitionRepository
 
     Task<Result<IReadOnlyList<EntityDefinition>>> GetByIdsAsync(
         IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
+    /// <summary>The definitions that are based on the given one.</summary>
+    Task<Result<IReadOnlyList<EntityDefinition>>> GetByExtendsEntityIdAsync(
+        Guid entityId, CancellationToken cancellationToken = default);
+
     Task<Result> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
     Task<Result<bool>> ExistsBySchemaNameAsync(string schemaName, CancellationToken cancellationToken = default);
 

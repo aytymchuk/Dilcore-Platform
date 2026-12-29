@@ -27,4 +27,7 @@ public sealed record EntityReferenceGrainDto : Dilcore.Blueprints.Domain.Entitie
 
     [Id(7)]
     public string? Description { get; init; }
+
+    [Id(8)]
+    public Guid? RelationshipId { get; init; }
 }

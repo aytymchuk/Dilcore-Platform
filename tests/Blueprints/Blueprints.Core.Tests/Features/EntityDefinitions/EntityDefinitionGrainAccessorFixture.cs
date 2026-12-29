@@ -43,6 +43,13 @@ internal sealed class EntityDefinitionGrainAccessorFixture
             .Returns(grain);
     }
 
+    public void SetupModelLock(IEntityModelLockGrain modelLock)
+    {
+        GrainFactory
+            .Setup(factory => factory.GetGrain<IEntityModelLockGrain>(TenantGrainKey.Format(TenantId), null))
+            .Returns(modelLock);
+    }
+
     public void VerifyNeverCalled()
     {
         GrainFactory.Verify(

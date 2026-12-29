@@ -9,4 +9,7 @@ internal static partial class LoggerExtensions
         this ILogger logger,
         Guid entityDefinitionId,
         string reason);
+
+    [LoggerMessage(LogLevel.Error, "The model lock was not renewed while a change was running.")]
+    public static partial void LogModelLockNotRenewed(this ILogger logger, Exception? exception);
 }

@@ -58,7 +58,8 @@ public static class EntityReferenceCommandExtensions
             RelatedEntitySchemaName = command.RelatedEntitySchemaName,
             ReverseSchemaName = command.ReverseSchemaName,
             OwnsLink = command.OwnsLink,
-            Name = command.Name ?? command.RelatedEntityDisplayName ?? command.RelatedEntitySchemaName,
-            Description = command.Description
+            Name = command.Name,
+            Description = command.Description,
+            RelationshipId = Guid.CreateVersion7()
         };
 }

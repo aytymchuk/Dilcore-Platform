@@ -2,6 +2,7 @@ namespace Dilcore.Blueprints.Contracts.EntityDefinitions;
 
 public class EntityReferenceDto
 {
+    public Guid Id { get; set; }
     public string SchemaName { get; set; } = string.Empty;
     public string ReferenceType { get; set; } = string.Empty;
     public Guid RelatedEntityDefinitionId { get; set; }

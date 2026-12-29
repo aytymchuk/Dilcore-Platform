@@ -23,4 +23,7 @@ public interface IEntityDefinitionGrain : IGrainWithGuidCompoundKey
 
     /// <summary>Saves this side exactly as given. Never calls the related entity.</summary>
     Task<EntityDefinitionGrainResult> PutReferenceAsync(EntityReferenceGrainDto reference);
+
+    /// <summary>Saves new texts of an existing side, unless it takes a name in use. Never calls the related entity.</summary>
+    Task<EntityDefinitionGrainResult> RenameReferenceAsync(EntityReferenceGrainDto reference);
 }

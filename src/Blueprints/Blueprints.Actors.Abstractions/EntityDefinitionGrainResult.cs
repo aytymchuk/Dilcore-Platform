@@ -8,6 +8,7 @@ public sealed record EntityDefinitionGrainResult
     public const string AlreadyExistsCode = "ALREADY_EXISTS";
     public const string ETagMismatchCode = "ETAG_MISMATCH";
     public const string ValidationErrorCode = "VALIDATION_ERROR";
+    public const string NameTakenCode = "NAME_TAKEN";
 
     [Id(0)]
     public bool IsSuccess { get; init; }
@@ -52,6 +53,9 @@ public sealed record EntityDefinitionGrainResult
 
     public static EntityDefinitionGrainResult ETagMismatch(string error) =>
         new() { IsSuccess = false, ErrorMessage = error, ErrorCode = ETagMismatchCode };
+
+    public static EntityDefinitionGrainResult NameTaken(string error) =>
+        new() { IsSuccess = false, ErrorMessage = error, ErrorCode = NameTakenCode };
 
     public static EntityDefinitionGrainResult Validation(string error) =>
         new() { IsSuccess = false, ErrorMessage = error, ErrorCode = ValidationErrorCode };

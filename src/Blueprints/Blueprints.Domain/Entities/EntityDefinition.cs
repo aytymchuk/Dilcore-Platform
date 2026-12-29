@@ -65,6 +65,18 @@ public record EntityDefinition : BaseDomain
     /// <summary>Whether this side stores the link of one of its own references. Exactly one side of a relationship does.</summary>
     public bool IsLinkOwner(EntityReference reference) => reference.OwnsLink ?? DeriveLinkOwnership(reference);
 
+    /// <summary>The id of one of its own relationship sides. An old side gets the same derived one on every read.</summary>
+    public Guid IdOf(EntityReference reference) =>
+        reference.RelationshipId ?? RelationshipIds.Derive(Id, reference.SchemaName);
+
+    /// <summary>A copy whose relationship sides all carry their id.</summary>
+    public EntityDefinition WithRelationshipIds()
+    {
+        return WithReferences(References.Select(Identify));
+
+        EntityReference Identify(EntityReference side) => side with { RelationshipId = IdOf(side) };
+    }
+
     public void AddReference(EntityReference reference)
     {
         _references.Add(reference);

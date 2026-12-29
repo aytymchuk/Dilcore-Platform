@@ -56,7 +56,8 @@ public class RelationshipDescriber
     {
         return entity.WithReferences(entity.References.Select(Describe));
 
-        EntityReference Describe(EntityReference side) => DescribeSide(entity, side, known);
+        EntityReference Describe(EntityReference side) =>
+            DescribeSide(entity, side, known) with { RelationshipId = entity.IdOf(side) };
     }
 
     private static EntityReference DescribeSide(

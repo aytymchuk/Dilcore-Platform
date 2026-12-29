@@ -1,6 +1,8 @@
+using Dilcore.Blueprints.Core.Abstractions;
+
 namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.AddReference;
 
-public record AddEntityReferenceCommand : ICommand<EntityDefinition>
+public record AddEntityReferenceCommand : ICommand<EntityDefinition>, IEntityModelChange
 {
     public required Guid EntityDefinitionId { get; init; }
     public string? SchemaName { get; init; }

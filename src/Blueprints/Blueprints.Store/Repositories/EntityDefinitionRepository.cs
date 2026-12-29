@@ -91,6 +91,20 @@ public sealed class EntityDefinitionRepository : IEntityDefinitionRepository
         return MapList(result);
     }
 
+    public async Task<Result<IReadOnlyList<EntityDefinition>>> GetByExtendsEntityIdAsync(
+        Guid entityId, CancellationToken cancellationToken = default)
+    {
+        var indexes = await EnsureIndexesAsync(cancellationToken);
+        if (indexes.IsFailed)
+        {
+            return indexes.ToResult<IReadOnlyList<EntityDefinition>>();
+        }
+
+        var filter = Builders<EntityDefinitionDocument>.Filter.Eq(x => x.ExtendsEntityId, entityId);
+        var result = await _repository.GetListAsync(filter, cancellationToken);
+        return MapList(result);
+    }
+
     public async Task<Result> DeleteAsync(
         Guid id, CancellationToken cancellationToken = default)
     {

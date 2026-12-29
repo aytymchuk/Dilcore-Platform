@@ -68,7 +68,8 @@ public class EntityDefinitionStateMappingProfile : Profile
             ReverseSchemaName = dto.ReverseSchemaName,
             OwnsLink = dto.OwnsLink,
             Name = dto.Name,
-            Description = dto.Description
+            Description = dto.Description,
+            RelationshipId = dto.RelationshipId
         };
 
     private static List<EntityReferenceGrainDto> MapReferences(IReadOnlyList<EntityReference> references) =>
@@ -84,7 +85,8 @@ public class EntityDefinitionStateMappingProfile : Profile
             ReverseSchemaName = reference.ReverseSchemaName,
             OwnsLink = reference.OwnsLink,
             Name = reference.Name,
-            Description = reference.Description
+            Description = reference.Description,
+            RelationshipId = reference.RelationshipId
         };
 
     private static List<FieldDefinition> MapFieldDtos(List<FieldDefinitionGrainDto> dtos) =>

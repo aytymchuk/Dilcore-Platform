@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Dilcore.Results.Abstractions;
 using FluentResults;
 using Microsoft.AspNetCore.Http;
@@ -50,6 +51,25 @@ public class ResultExtensionsTests
         problem.ProblemDetails.Title.ShouldBe("Validation Error");
         problem.ProblemDetails.Detail.ShouldBe("Invalid input");
         problem.ProblemDetails.Extensions["errorCode"].ShouldBe("VALIDATION_ERROR");
+    }
+
+    [Test]
+    public void ToMinimalApiResult_BlockedError_ReturnsConflictWithTheBlockers()
+    {
+        // Arrange
+        var blocker = new Blocker(Guid.CreateVersion7(), "Order", "basedOn");
+        var result = Result.Fail(new BlockedError("Blocked", [blocker], 3));
+
+        // Act
+        var apiResult = result.ToMinimalApiResult();
+
+        // Assert
+        var problem = apiResult.ShouldBeOfType<ProblemHttpResult>();
+        problem.StatusCode.ShouldBe(StatusCodes.Status409Conflict);
+        problem.ProblemDetails.Extensions["errorCode"].ShouldBe("CONFLICT");
+        var json = JsonSerializer.Serialize(problem.ProblemDetails.Extensions["blockers"], JsonSerializerOptions.Web);
+        json.ShouldContain("\"total\":3");
+        json.ShouldContain("\"name\":\"Order\"");
     }
 
     [Test]

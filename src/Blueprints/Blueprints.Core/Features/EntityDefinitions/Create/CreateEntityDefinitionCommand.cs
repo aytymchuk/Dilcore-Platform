@@ -1,6 +1,8 @@
+using Dilcore.Blueprints.Core.Abstractions;
+
 namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.Create;
 
-public record CreateEntityDefinitionCommand : ICommand<EntityDefinition>, IEntityDefinitionFieldsCommand
+public record CreateEntityDefinitionCommand : ICommand<EntityDefinition>, IEntityDefinitionFieldsCommand, IEntityModelChange
 {
     public string? SchemaName { get; init; }
     public required string DisplayName { get; init; }

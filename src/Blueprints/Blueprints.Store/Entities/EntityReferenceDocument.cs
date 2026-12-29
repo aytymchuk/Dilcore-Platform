@@ -10,4 +10,5 @@ public sealed class EntityReferenceDocument
     public bool? OwnsLink { get; set; }
     public string? Name { get; set; }
     public string? Description { get; set; }
+    public Guid? RelationshipId { get; set; }
 }

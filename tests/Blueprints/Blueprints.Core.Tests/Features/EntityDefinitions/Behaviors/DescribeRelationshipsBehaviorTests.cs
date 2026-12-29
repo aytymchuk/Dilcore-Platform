@@ -1,9 +1,13 @@
+using AutoMapper;
+using Dilcore.Blueprints.Contracts.EntityDefinitions;
 using Dilcore.Blueprints.Core.Abstractions;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Behaviors;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.GetById;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.GetList;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.UpdateReference;
+using Dilcore.Blueprints.Core.Profiles;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.Behaviors;
@@ -62,7 +66,9 @@ public class DescribeRelationshipsBehaviorTests
         var result = await sut.Handle(command, Next, CancellationToken.None);
 
         // Assert
-        result.Value.ShouldBe(saved);
+        result.Value.Id.ShouldBe(saved.Id);
+        var sent = ToDto(result.Value).References.ShouldHaveSingleItem();
+        sent.Id.ShouldBe(saved.IdOf(saved.References.Single()));
         Task<Result<EntityDefinition>> Next(CancellationToken token) => Task.FromResult(Result.Ok(saved));
     }
 
@@ -95,6 +101,16 @@ public class DescribeRelationshipsBehaviorTests
         // Assert
         result.IsFailed.ShouldBeTrue();
     }
+
+    private static EntityDefinitionDto ToDto(EntityDefinition entity)
+    {
+        var loggerFactory = new LoggerFactory([NullLoggerProvider.Instance]);
+        var config = new MapperConfiguration(AddCoreMappingProfile, loggerFactory);
+        return config.CreateMapper().Map<EntityDefinitionDto>(entity);
+    }
+
+    private static void AddCoreMappingProfile(IMapperConfigurationExpression config) =>
+        config.AddProfile<EntityDefinitionMappingProfile>();
 
     private Task<Result<EntityDefinition>> SendQueryAsync(Result<EntityDefinition> response)
     {

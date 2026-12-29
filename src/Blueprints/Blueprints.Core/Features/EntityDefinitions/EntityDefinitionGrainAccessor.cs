@@ -29,6 +29,10 @@ public class EntityDefinitionGrainAccessor
     public IEntityRelationshipGrain GetRelationships() =>
         _grainFactory.GetGrain<IEntityRelationshipGrain>(TenantGrainKey.Format(ResolveTenantId()));
 
+    /// <summary>The tenant's lock for changes to its model.</summary>
+    public IEntityModelLockGrain GetModelLock() =>
+        _grainFactory.GetGrain<IEntityModelLockGrain>(TenantGrainKey.Format(ResolveTenantId()));
+
     private Guid ResolveTenantId()
     {
         var tenant = _tenantContextResolver.Resolve();

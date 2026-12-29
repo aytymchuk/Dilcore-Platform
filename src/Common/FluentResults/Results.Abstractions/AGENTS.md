@@ -1,6 +1,6 @@
 # Results.Abstractions
 
-Platform result and error types built on FluentResults: `AppError`, `ErrorType`, typed errors, and Problem Details helpers. Handlers, grains, and the API client use these types so failures have one vocabulary. Request validation failures use the Problem Details `errorCode` `DATA_VALIDATION_FAILED`.
+Platform result and error types built on FluentResults: `AppError`, `ErrorType`, typed errors, and Problem Details helpers. `BlockedError` is a conflict that lists what is in the way, as `Blocker` items with a total. Handlers, grains, and the API client use these types so failures have one vocabulary. Request validation failures use the Problem Details `errorCode` `DATA_VALIDATION_FAILED`.
 
 Terms: [../../../../GLOSSARY.md](../../../../GLOSSARY.md)
 
