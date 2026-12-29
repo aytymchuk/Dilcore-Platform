@@ -2,6 +2,7 @@ using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Blueprints.Core.Abstractions;
 using Dilcore.Results.Abstractions;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.Behaviors;
 
@@ -15,11 +16,16 @@ public class SerializeModelChangesBehavior<TRequest, TResponse>
 
     private readonly EntityDefinitionGrainAccessor _grains;
     private readonly ModelLockWait _wait;
+    private readonly ILogger<SerializeModelChangesBehavior<TRequest, TResponse>> _logger;
 
-    public SerializeModelChangesBehavior(EntityDefinitionGrainAccessor grains, ModelLockWait wait)
+    public SerializeModelChangesBehavior(
+        EntityDefinitionGrainAccessor grains,
+        ModelLockWait wait,
+        ILogger<SerializeModelChangesBehavior<TRequest, TResponse>> logger)
     {
         _grains = grains;
         _wait = wait;
+        _logger = logger;
     }
 
     public async Task<TResponse> Handle(
@@ -35,19 +41,49 @@ public class SerializeModelChangesBehavior<TRequest, TResponse>
         return new TResponse().WithError(new ConflictError(BusyMessage));
     }
 
-    private static async Task<TResponse> RunHoldingAsync(
+    private async Task<TResponse> RunHoldingAsync(
         IEntityModelLockGrain modelLock,
         Guid holder,
         RequestHandlerDelegate<TResponse> next,
         CancellationToken cancellationToken)
     {
+        using var finished = new CancellationTokenSource();
+        var renewal = RenewUntilAsync(modelLock, holder, finished.Token);
         try
         {
             return await next(cancellationToken);
         }
         finally
         {
+            await finished.CancelAsync();
+            await renewal;
             await modelLock.ReleaseAsync(holder);
+        }
+    }
+
+    // Not tied to the request: a command that was cancelled can still be saving.
+    private async Task RenewUntilAsync(IEntityModelLockGrain modelLock, Guid holder, CancellationToken finished)
+    {
+        while (await IsRenewalDueAsync(finished))
+        {
+            await RenewAsync(modelLock, holder);
+        }
+    }
+
+    private async Task<bool> IsRenewalDueAsync(CancellationToken finished)
+    {
+        await Task.Delay(_wait.RenewEvery, finished).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        return finished.IsCancellationRequested == false;
+    }
+
+    // A failed renewal must not fail a command that may have saved; the next one is tried in time.
+    private async Task RenewAsync(IEntityModelLockGrain modelLock, Guid holder)
+    {
+        var renewal = modelLock.RenewAsync(holder);
+        await renewal.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (renewal.IsFaulted)
+        {
+            _logger.LogModelLockNotRenewed(renewal.Exception);
         }
     }
 

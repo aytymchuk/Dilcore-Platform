@@ -1,6 +1,6 @@
 namespace Dilcore.Blueprints.Actors;
 
-/// <summary>Who holds the lock. A holder that never releases it loses it when the lease runs out.</summary>
+/// <summary>Who holds the lock. A holder that stops renewing it loses it when the lease runs out.</summary>
 internal class ModelLease
 {
     internal static readonly TimeSpan Duration = TimeSpan.FromMinutes(2);
@@ -26,6 +26,15 @@ internal class ModelLease
         _holder = holder;
         _expiresAt = now + Duration;
         return true;
+    }
+
+    /// <summary>Extends the lease. Does nothing once another holder has the lock.</summary>
+    public void Renew(Guid holder)
+    {
+        if (_holder == holder)
+        {
+            _expiresAt = _timeProvider.GetUtcNow() + Duration;
+        }
     }
 
     public void Release(Guid holder)

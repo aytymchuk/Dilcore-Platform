@@ -56,6 +56,40 @@ public class ModelLeaseTests
     }
 
     [Test]
+    public void Renew_ByTheHolder_ShouldKeepTheLockPastTheFirstExpiry()
+    {
+        // Arrange
+        var holder = Guid.CreateVersion7();
+        _sut.TryAcquire(holder);
+        _time.Advance(ModelLease.Duration / 2);
+
+        // Act
+        _sut.Renew(holder);
+        _time.Advance(ModelLease.Duration / 2);
+
+        // Assert
+        _sut.TryAcquire(Guid.CreateVersion7()).ShouldBeFalse();
+    }
+
+    [Test]
+    public void Renew_AfterAnotherTookTheLock_ShouldNotTakeItBack()
+    {
+        // Arrange
+        var late = Guid.CreateVersion7();
+        var next = Guid.CreateVersion7();
+        _sut.TryAcquire(late);
+        _time.Advance(ModelLease.Duration);
+        _sut.TryAcquire(next);
+
+        // Act
+        _sut.Renew(late);
+        _sut.Release(next);
+
+        // Assert
+        _sut.TryAcquire(Guid.CreateVersion7()).ShouldBeTrue();
+    }
+
+    [Test]
     public void TryAcquire_AfterTheLeaseRanOut_ShouldSucceed()
     {
         // Arrange

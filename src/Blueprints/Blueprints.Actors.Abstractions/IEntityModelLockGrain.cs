@@ -9,5 +9,8 @@ public interface IEntityModelLockGrain : IGrainWithStringKey
     /// <summary>False while another holder has the lock.</summary>
     Task<bool> TryAcquireAsync(Guid holder);
 
+    /// <summary>Keeps the lock for a holder that is still working.</summary>
+    Task RenewAsync(Guid holder);
+
     Task ReleaseAsync(Guid holder);
 }
