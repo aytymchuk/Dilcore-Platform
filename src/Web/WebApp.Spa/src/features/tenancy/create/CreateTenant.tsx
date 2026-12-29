@@ -3,16 +3,7 @@ import { Plus } from 'lucide-react'
 import { CancelButton } from '@/shared/forms/CancelButton'
 import { LoadingButton } from '@/shared/forms/LoadingButton'
 import { LockableForm } from '@/shared/forms/LockableForm'
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/shared/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogTrigger } from '@/shared/ui/dialog'
 
 import { CreateTenantFields } from './CreateTenantFields'
 import { useCreateTenantForm } from './useCreateTenantForm'
@@ -22,16 +13,20 @@ function CreateTenantActions({ isSending, canCancel }: { isSending: boolean; can
   const isCancelLocked = isSending && !canCancel
 
   return (
-    <DialogFooter>
+    <>
       <DialogClose asChild>
         <CancelButton disabled={isCancelLocked} />
       </DialogClose>
       <LoadingButton type="submit" isLoading={isSending} loadingLabel="Creating">
         Create workspace
       </LoadingButton>
-    </DialogFooter>
+    </>
   )
 }
+
+const title = 'Create workspace'
+const intro =
+  'A workspace keeps your data, pages and team in one place. Name it after your company or project.'
 
 // A card that opens the form. It fills the space it is given.
 export function CreateTenant({ onSettled }: { onSettled: () => void }) {
@@ -44,14 +39,9 @@ export function CreateTenant({ onSettled }: { onSettled: () => void }) {
         Create workspace
       </DialogTrigger>
       <DialogContent isLocked={form.isSending}>
-        <DialogHeader>
-          <DialogTitle>Create workspace</DialogTitle>
-          <DialogDescription>
-            The system name is made from the name and has to be unique.
-          </DialogDescription>
-        </DialogHeader>
         <LockableForm
-          className="grid gap-4"
+          title={title}
+          intro={intro}
           onSubmit={form.submit}
           isLocked={form.isSending}
           isSlow={form.canCancel}
