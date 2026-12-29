@@ -5,7 +5,12 @@ import type { Mediator } from '@/shared/mediator/mediator'
 import { defineQuery } from '@/shared/mediator/requestType'
 import { type AppError, type Result, success } from '@/shared/result/result'
 
-const profileSchema = z.object({ email: z.string(), firstName: z.string(), lastName: z.string() })
+const profileSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  firstName: z.string(),
+  lastName: z.string(),
+})
 
 export type Profile = z.infer<typeof profileSchema>
 

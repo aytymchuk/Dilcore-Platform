@@ -39,5 +39,11 @@ export const signedInFetch: typeof fetch = async (input, init) => {
     return currentTenant(init)
   }
 
+  if (path === '/api/users/me/permissions') {
+    const tenant = new Headers(init?.headers).get('x-tenant')
+
+    return Response.json({ tenant, permissions: ['workspace.admin.access'] })
+  }
+
   return Response.json(path.startsWith('/bff/') ? sessionBody : profileBody)
 }

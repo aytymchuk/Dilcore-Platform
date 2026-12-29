@@ -62,3 +62,20 @@ describe('import boundaries', () => {
     )
   })
 })
+
+describe('Admin code', () => {
+  test.each([
+    ['Relative', 'src/app/probe.ts', './admin/AdminArea'],
+    ['Alias', 'src/app/layouts/probe.ts', '@/app/admin/AdminArea'],
+    ['FromBelow', 'src/app/layouts/probe.ts', '../admin/AdminArea'],
+  ])('AdminImport_%sStatic_Rejects', async (_, filePath, target) => {
+    // Act & Assert
+    expect(await boundaryRules(filePath, `import '${target}'`)).toEqual(['no-restricted-imports'])
+  })
+
+  test('AdminImport_Dynamic_Allows', async () => {
+    // Act & Assert
+    const code = "export const load = () => import('./admin/AdminArea')"
+    expect(await boundaryRules('src/app/probe.ts', code)).toEqual([])
+  })
+})

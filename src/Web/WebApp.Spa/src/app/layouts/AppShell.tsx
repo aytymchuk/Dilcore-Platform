@@ -1,20 +1,27 @@
+import { cn } from 'cn'
 import type { ReactNode } from 'react'
-
-import { ThemeToggle } from '@/shared/theme/ThemeToggle'
 
 import { CurrentUserMenu } from '../CurrentUserMenu'
 
-export function AppShell({ title, children }: { title: ReactNode; children: ReactNode }) {
+type Props = {
+  title: ReactNode
+  // What stands before the account button.
+  actions?: ReactNode
+  className?: string
+  children: ReactNode
+}
+
+export function AppShell({ title, actions, className, children }: Props) {
   return (
-    <div className="min-h-svh">
-      <header className="flex h-14 items-center justify-between gap-4 border-b bg-card px-4">
+    <div className={cn('flex flex-col', className)}>
+      <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b bg-card px-3 md:gap-4 md:px-4">
         {title}
-        <div className="flex items-center gap-2">
-          <ThemeToggle />
+        <div className="flex shrink-0 items-center gap-2">
+          {actions}
           <CurrentUserMenu />
         </div>
       </header>
-      <main className="mx-auto w-full max-w-7xl px-4 py-8">{children}</main>
+      {children}
     </div>
   )
 }

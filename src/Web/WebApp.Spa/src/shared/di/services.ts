@@ -18,6 +18,8 @@ export type Services = {
   themeStore: ThemeStore
   systemTheme: SystemTheme
   menuStore: MenuStore
+  // Starts the app again, as a browser refresh does.
+  reloadPage: () => void
 }
 
 // A slice exports one of these from its index.ts to register its request handlers.

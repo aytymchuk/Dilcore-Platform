@@ -41,6 +41,7 @@ export function testServices(overrides: Partial<Services> = {}): Services {
     getTenant: () => undefined,
     themeStore: { load: () => saved, save: (theme) => void (saved = theme) },
     systemTheme: fakeSystemTheme(),
+    reloadPage: vi.fn(),
     menuStore: {
       isCollapsed: (userId) => collapsed.get(userId) ?? false,
       setCollapsed: (userId, value) => void collapsed.set(userId, value),

@@ -53,6 +53,24 @@ export default defineConfig(
     },
   },
   {
+    // Admin code is loaded only when Admin is opened, which a static import would undo.
+    files: ['src/app/**/*.{ts,tsx}'],
+    ignores: ['src/app/admin/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(\\./|(\\.\\./)+|@/app/)admin/',
+              message: 'Load Admin code with import(), as app/AdminRoute.tsx does.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Tests the two files of the page that are not modules of any layer.
     files: ['src/app/bootLoader.test.tsx'],
     rules: { 'boundaries/no-unknown-dependencies': 'off' },

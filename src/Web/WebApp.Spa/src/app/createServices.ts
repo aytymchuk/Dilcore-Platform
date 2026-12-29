@@ -78,5 +78,6 @@ export function createServices(overrides: ServiceOverrides = {}): Services {
     themeStore: overrides.themeStore ?? createThemeStore(() => window.localStorage),
     systemTheme: overrides.systemTheme ?? createSystemTheme((query) => window.matchMedia(query)),
     menuStore: overrides.menuStore ?? createMenuStore(() => window.localStorage),
+    reloadPage: overrides.reloadPage ?? (() => window.location.reload()),
   }
 }

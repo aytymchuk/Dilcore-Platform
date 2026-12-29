@@ -28,6 +28,6 @@ test('WorkspaceLayout_LongTenantNameOnNarrowScreen_CutsItToOneLine', async () =>
   expect(name.element().getBoundingClientRect().height).toBeLessThan(header.height / 2)
   expect(name.element().scrollWidth).toBeGreaterThan(name.element().clientWidth)
   expect(name.element().getAttribute('title')).toBe(tenant)
-  const toggle = screen.getByRole('button', { name: /Switch to/ }).element()
-  expect(toggle.getBoundingClientRect().right).toBeLessThanOrEqual(360)
+  const account = screen.getByRole('button', { name: 'User menu' }).element()
+  expect(account.getBoundingClientRect().right).toBeLessThanOrEqual(360)
 })

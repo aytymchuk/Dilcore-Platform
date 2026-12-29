@@ -1,5 +1,6 @@
-import { LogOut } from 'lucide-react'
+import { LogOut, Moon, Sun } from 'lucide-react'
 
+import { useTheme } from '@/shared/theme/themeContext'
 import { Button } from '@/shared/ui/button'
 import {
   DropdownMenu,
@@ -9,6 +10,18 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu'
+
+function ThemeItem() {
+  const { theme, toggle } = useTheme()
+  const Icon = theme === 'dark' ? Sun : Moon
+
+  return (
+    <DropdownMenuItem onSelect={toggle}>
+      <Icon />
+      {theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+    </DropdownMenuItem>
+  )
+}
 
 export function UserMenu({ name, email }: { name: string; email: string }) {
   return (
@@ -24,6 +37,7 @@ export function UserMenu({ name, email }: { name: string; email: string }) {
           <span className="block truncate text-xs font-normal text-muted-foreground">{email}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <ThemeItem />
         <DropdownMenuItem asChild>
           <a href="/bff/logout">
             <LogOut />

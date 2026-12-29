@@ -5,13 +5,16 @@ import { AppShell } from './AppShell'
 export function MainLayout() {
   return (
     <AppShell
+      className="min-h-svh"
       title={
         <Link to="/" className="font-semibold">
           Dilcore
         </Link>
       }
     >
-      <Outlet />
+      <main className="mx-auto w-full max-w-7xl px-4 py-8">
+        <Outlet />
+      </main>
     </AppShell>
   )
 }

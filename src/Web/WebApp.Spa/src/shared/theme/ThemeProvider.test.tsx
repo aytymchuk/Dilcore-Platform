@@ -3,7 +3,13 @@ import { expect, test } from 'vitest'
 import { fakeSystemTheme, renderWithServices, testServices } from '@/shared/testing/services'
 
 import { ThemeProvider } from './ThemeProvider'
-import { ThemeToggle } from './ThemeToggle'
+import { useTheme } from './themeContext'
+
+function ThemeToggle() {
+  const { theme, toggle } = useTheme()
+
+  return <button onClick={toggle}>Switch to {theme === 'dark' ? 'light' : 'dark'} theme</button>
+}
 
 const isDark = () => document.documentElement.classList.contains('dark')
 

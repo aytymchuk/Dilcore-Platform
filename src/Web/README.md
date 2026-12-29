@@ -103,6 +103,33 @@ Moving to another screen inside the app drops a query that nothing shows any mor
 
 Cancel means that the app stops waiting. It does not undo what the server has already done: a cancelled "create" may still have created.
 
+## Areas and the main menu
+
+A workspace has two areas. **App**, at `/workspaces/:tenant`, is for working with data. **Admin**, at `/workspaces/:tenant/admin`, is for setting the workspace up and needs `workspace.admin.access`. Everyone lands in App.
+
+Admin pages are routes in `app/admin/AdminArea.tsx`. Import nothing from `app/admin` elsewhere: a static import would put its code in the first download, and `make lint` rejects it.
+
+The menu of an area is data, in `app/areaMenus.ts`:
+
+```ts
+const menu: MenuGroup[] = [
+  {
+    heading: 'Operations',
+    items: [
+      {
+        id: 'customers',
+        label: 'Customers',
+        icon: Users, // every top-level item needs one, for the collapsed menu
+        to: '/workspaces/acme/customers', // leave out for an item that only holds others
+        items: [{ id: 'new', label: 'New this month', to: '/workspaces/acme/new' }],
+      },
+    ],
+  },
+]
+```
+
+The current item is the one with the longest `to` that the address is at or below. Set `end` when addresses below `to` belong to other items, as for a home.
+
 ## Loading and forms
 
 [Loading and forms](../../.rules/loading.md) says which to use when.
@@ -225,6 +252,6 @@ Every service can be replaced. `renderWithServices` and `testServices` in `share
 
 Components come from [shadcn/ui](https://ui.shadcn.com). Its CLI copies their source into `shared/ui`, so you can change them. Run `npx shadcn@latest add <name>` in `WebApp.Spa` to add one, then `npm run format`. Add only what you use, because unused code counts against the coverage limits.
 
-There are two local changes. `shared/ui/sonner.tsx` takes the theme from the app, not from `next-themes`. `shared/ui/dialog.tsx` has `isLocked` on `DialogContent`, and dims the close button then. If you overwrite one of these files, make its change again, and remove `next-themes`.
+There are two local changes. `shared/ui/sonner.tsx` takes the theme from the app, not from `next-themes`. `shared/ui/dialog.tsx` has `isLocked` on `DialogContent`, and dims the close button then. If you overwrite one of these files, make its change again, and remove `next-themes`. `tooltip.tsx` and `popover.tsx` are written in the same style, without the animations.
 
 Colors are CSS variables in `shared/styles/global.css`. The app follows the system's light or dark setting until the user picks one.
