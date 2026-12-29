@@ -92,8 +92,7 @@ public class EntityDefinitionGrainFailedSaveTests
         await Should.ThrowAsync<OrleansException>(ActAsync);
 
         // Assert
-        (await SideAsync(order, "buyer")).Name.ShouldBe("Buyer");
-        (await SideAsync(customer, "paidOrders")).Name.ShouldBe("Paid orders");
+        await AssertOriginalTextsAsync(order, customer);
 
         Task ActAsync() => order.UpdateReferenceAsync(command);
     }
@@ -112,9 +111,18 @@ public class EntityDefinitionGrainFailedSaveTests
         await Should.ThrowAsync<OrleansException>(ActAsync);
 
         // Assert
-        (await SideAsync(order, "buyer")).Name.ShouldBe("Buyer");
-        (await SideAsync(customer, "paidOrders")).Name.ShouldBe("Paid orders");
+        await AssertOriginalTextsAsync(order, customer);
 
         Task ActAsync() => order.UpdateReferenceAsync(command);
+    }
+
+    private static async Task AssertOriginalTextsAsync(IEntityDefinitionGrain order, IEntityDefinitionGrain customer)
+    {
+        var forward = await SideAsync(order, "buyer");
+        forward.Name.ShouldBe("Buyer");
+        forward.Description.ShouldBe("Who pays");
+        var reverse = await SideAsync(customer, "paidOrders");
+        reverse.Name.ShouldBe("Paid orders");
+        reverse.Description.ShouldBe("Orders to pay");
     }
 }

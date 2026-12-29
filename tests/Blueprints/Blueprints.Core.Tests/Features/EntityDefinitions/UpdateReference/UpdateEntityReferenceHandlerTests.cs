@@ -32,7 +32,9 @@ public class UpdateEntityReferenceHandlerTests
 
         // Assert
         _relationships.Verify(x => x.UpdateAsync(command.EntityDefinitionId, It.Is<UpdateEntityReferenceGrainCommand>(
-            sent => sent.SchemaName == "buyer" && sent.ETag == 3 && sent.Name == "Payer" && sent.ReverseName == "Bills")));
+            sent => sent.SchemaName == "buyer" && sent.ETag == 3
+                && sent.Name == "Payer" && sent.Description == "Pays"
+                && sent.ReverseName == "Bills" && sent.ReverseDescription == "To pay")));
     }
 
     [Test]
@@ -61,6 +63,8 @@ public class UpdateEntityReferenceHandlerTests
         SchemaName = schemaName,
         ETag = 3,
         Name = "Payer",
-        ReverseName = "Bills"
+        Description = "Pays",
+        ReverseName = "Bills",
+        ReverseDescription = "To pay"
     };
 }

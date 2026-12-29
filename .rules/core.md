@@ -26,6 +26,8 @@ Inject the scoped `IUserContext` and `ITenantContext` and read them from the ins
 
 Business invariants belong in the grain. Handlers orchestrate. State changes go through grain methods.
 
+Add, remove, or edit a relationship through `IEntityRelationshipGrain`, not on the entity grain, so that two entity grains never wait for each other.
+
 ## Exceptions
 
 Do not catch infrastructure exceptions around grain calls. Return business failures as `Result`. Keep handlers limited to mapping and returning results.

@@ -2,7 +2,7 @@ using MediatR;
 
 namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.GetList;
 
-public sealed class DescribePagedRelationshipsBehavior
+public class DescribePagedRelationshipsBehavior
     : IPipelineBehavior<GetEntityDefinitionsQuery, Result<PagedEntityDefinitions>>
 {
     private readonly RelationshipDescriber _describer;

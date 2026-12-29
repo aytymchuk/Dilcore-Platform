@@ -1,16 +1,26 @@
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.Behaviors;
 
-public sealed class DescribeRelationshipsBehavior<TRequest>
+/// <summary>
+/// Adds the related values to a returned definition. A command has already saved by then, so when they cannot
+/// be read its success is returned without them. A query fails instead.
+/// </summary>
+public class DescribeRelationshipsBehavior<TRequest>
     : IPipelineBehavior<TRequest, Result<EntityDefinition>>
     where TRequest : notnull
 {
     private readonly RelationshipDescriber _describer;
 
-    public DescribeRelationshipsBehavior(RelationshipDescriber describer)
+    private readonly ILogger<DescribeRelationshipsBehavior<TRequest>> _logger;
+
+    public DescribeRelationshipsBehavior(
+        RelationshipDescriber describer,
+        ILogger<DescribeRelationshipsBehavior<TRequest>> logger)
     {
         _describer = describer;
+        _logger = logger;
     }
 
     public async Task<Result<EntityDefinition>> Handle(
@@ -21,21 +31,33 @@ public sealed class DescribeRelationshipsBehavior<TRequest>
         var result = await next(cancellationToken);
         if (result.IsSuccess)
         {
-            return await DescribeAsync(result.Value, cancellationToken);
+            return await DescribeAsync(request, result.Value, cancellationToken);
         }
 
         return result;
     }
 
     private async Task<Result<EntityDefinition>> DescribeAsync(
-        EntityDefinition entity, CancellationToken cancellationToken)
+        TRequest request, EntityDefinition entity, CancellationToken cancellationToken)
     {
         var described = await _describer.DescribeAsync([entity], cancellationToken);
-        if (described.IsFailed)
+        if (described.IsSuccess)
         {
-            return described.ToResult<EntityDefinition>();
+            return Result.Ok(described.Value[0]);
         }
 
-        return Result.Ok(described.Value[0]);
+        return ResultWithout(request, entity, described);
+    }
+
+    private Result<EntityDefinition> ResultWithout(
+        TRequest request, EntityDefinition entity, Result<IReadOnlyList<EntityDefinition>> described)
+    {
+        if (request is ICommand<EntityDefinition>)
+        {
+            _logger.LogRelationshipsNotDescribed(entity.Id, described.Errors[0].Message);
+            return Result.Ok(entity);
+        }
+
+        return described.ToResult<EntityDefinition>();
     }
 }

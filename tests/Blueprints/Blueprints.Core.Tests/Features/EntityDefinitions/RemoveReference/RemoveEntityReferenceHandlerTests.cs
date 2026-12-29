@@ -52,7 +52,7 @@ public class RemoveEntityReferenceHandlerTests
         // Assert
         result.IsSuccess.ShouldBeTrue();
         _grainMock.Verify(
-            x => x.RemoveAsync(It.IsAny<Guid>(), It.Is<RemoveEntityReferenceGrainCommand>(c => c.SchemaName == "customer")),
+            x => x.RemoveAsync(entityId, It.Is<RemoveEntityReferenceGrainCommand>(c => c.SchemaName == "customer")),
             Times.Once);
     }
 
@@ -117,7 +117,7 @@ public class RemoveEntityReferenceHandlerTests
     private void SetupSuccessfulRemove(Guid entityId)
     {
         _grainMock
-            .Setup(x => x.RemoveAsync(It.IsAny<Guid>(), It.Is<RemoveEntityReferenceGrainCommand>(c => c.SchemaName == "customer")))
+            .Setup(x => x.RemoveAsync(entityId, It.Is<RemoveEntityReferenceGrainCommand>(c => c.SchemaName == "customer")))
             .ReturnsAsync(EntityDefinitionGrainResult.Success(CreateGrainDto(entityId), CreateRemovedReference()));
     }
 

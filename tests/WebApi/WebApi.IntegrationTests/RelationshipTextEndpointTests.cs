@@ -125,7 +125,8 @@ public class RelationshipTextEndpointTests
         var customer = await CreateNamedAsync("Customer");
         var order = await CreateNamedAsync("Order");
         var added = await AddAsync(order.Id, Named(customer.Id, "buyer", "Buyer", "purchases"));
-        await _client.SafeUpdateEntityReferenceAsync(order.Id, "buyer", Texts(added.ETag));
+        var first = await _client.SafeUpdateEntityReferenceAsync(order.Id, "buyer", Texts(added.ETag));
+        first.IsSuccess.ShouldBeTrue();
 
         // Act
         var result = await _client.SafeUpdateEntityReferenceAsync(order.Id, "buyer", Texts(added.ETag));

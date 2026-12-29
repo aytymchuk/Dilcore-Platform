@@ -1,4 +1,5 @@
 using Dilcore.Blueprints.Contracts.EntityDefinitions.Update;
+using Shouldly;
 
 namespace Dilcore.Blueprints.Contracts.Tests.EntityDefinitions;
 
@@ -57,6 +58,26 @@ public class RelationshipTextValidatorTests
         result.ShouldHaveValidationErrorFor(x => x.Description);
         result.ShouldHaveValidationErrorFor(x => x.ReverseDescription);
         result.ShouldHaveValidationErrorFor(x => x.ReverseSchemaName);
+    }
+
+    [TestCase("!!!", false)]
+    [TestCase("Order Items", true)]
+    [TestCase("", true)]
+    public void Create_ReverseSchemaName_ShouldNeedALetterOrDigit(string name, bool isValid)
+    {
+        // Arrange
+        var dto = new CreateEntityReferenceDto
+        {
+            ReferenceType = "OneToOne",
+            RelatedEntityDefinitionId = Guid.CreateVersion7(),
+            ReverseSchemaName = name
+        };
+
+        // Act
+        var result = new CreateEntityReferenceDtoValidator().TestValidate(dto);
+
+        // Assert
+        result.IsValid.ShouldBe(isValid);
     }
 
     [TestCase("")]

@@ -39,5 +39,10 @@ public class CreateEntityReferenceDtoValidator : AbstractValidator<CreateEntityR
         RuleFor(x => x.ReverseSchemaName)
             .MaximumLength(ValidationConstants.SchemaNameMaxLength)
             .WithMessage($"ReverseSchemaName must not exceed {ValidationConstants.SchemaNameMaxLength} characters.");
+
+        RuleFor(x => x.ReverseSchemaName)
+            .Matches(ValidationConstants.AlphanumericRequiredPattern)
+            .WithMessage("ReverseSchemaName must contain at least one alphanumeric character.")
+            .When(x => !string.IsNullOrWhiteSpace(x.ReverseSchemaName));
     }
 }

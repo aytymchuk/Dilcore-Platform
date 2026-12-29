@@ -31,7 +31,7 @@ public class AddEntityReferenceHandlerTests
         var updatedDto = CreateUpdatedDto(entityId, relatedId);
         var expectedEntity = new EntityDefinition(fields: null) { Id = entityId, SchemaName = "order", DisplayName = "Order" };
         SetupExistingTarget(entityId, relatedId);
-        SetupAddReferenceResult(EntityDefinitionGrainResult.Success(updatedDto));
+        SetupAddReferenceResult(entityId, EntityDefinitionGrainResult.Success(updatedDto));
         _mapperMock
             .Setup(x => x.Map<EntityDefinition>(updatedDto))
             .Returns(expectedEntity);
@@ -51,7 +51,7 @@ public class AddEntityReferenceHandlerTests
         var entityId = Guid.CreateVersion7();
         var relatedId = Guid.CreateVersion7();
         SetupExistingTarget(entityId, relatedId);
-        SetupAddReferenceResult(EntityDefinitionGrainResult.Success(CreateUpdatedDto(entityId, relatedId)));
+        SetupAddReferenceResult(entityId, EntityDefinitionGrainResult.Success(CreateUpdatedDto(entityId, relatedId)));
 
         // Act
         await _sut.Handle(CreateNamedCommand(entityId, relatedId), CancellationToken.None);
@@ -84,7 +84,7 @@ public class AddEntityReferenceHandlerTests
         var relatedId = Guid.CreateVersion7();
 
         SetupExistingTarget(entityId, relatedId);
-        SetupAddReferenceResult(EntityDefinitionGrainResult.NotFound("Entity definition not found."));
+        SetupAddReferenceResult(entityId, EntityDefinitionGrainResult.NotFound("Entity definition not found."));
 
         // Act
         var result = await _sut.Handle(CreateCommand(entityId, relatedId), CancellationToken.None);
@@ -101,7 +101,7 @@ public class AddEntityReferenceHandlerTests
         var relatedId = Guid.CreateVersion7();
 
         SetupExistingTarget(entityId, relatedId);
-        SetupAddReferenceResult(EntityDefinitionGrainResult.Validation("Reference limit exceeded."));
+        SetupAddReferenceResult(entityId, EntityDefinitionGrainResult.Validation("Reference limit exceeded."));
 
         // Act
         var result = await _sut.Handle(CreateCommand(entityId, relatedId), CancellationToken.None);
@@ -119,7 +119,7 @@ public class AddEntityReferenceHandlerTests
         var relatedId = Guid.CreateVersion7();
 
         SetupExistingTarget(entityId, relatedId);
-        SetupAddReferenceResult(new EntityDefinitionGrainResult { IsSuccess = true });
+        SetupAddReferenceResult(entityId, new EntityDefinitionGrainResult { IsSuccess = true });
 
         // Act
         var result = await _sut.Handle(CreateCommand(entityId, relatedId), CancellationToken.None);
@@ -161,10 +161,10 @@ public class AddEntityReferenceHandlerTests
         _grains.SetupGrain(relatedId, _targetGrainMock.Object);
     }
 
-    private void SetupAddReferenceResult(EntityDefinitionGrainResult result)
+    private void SetupAddReferenceResult(Guid entityId, EntityDefinitionGrainResult result)
     {
         _relationshipsMock
-            .Setup(x => x.AddAsync(It.IsAny<Guid>(), It.IsAny<AddEntityReferenceGrainCommand>()))
+            .Setup(x => x.AddAsync(entityId, It.IsAny<AddEntityReferenceGrainCommand>()))
             .ReturnsAsync(result);
     }
 
