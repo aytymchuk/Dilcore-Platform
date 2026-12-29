@@ -2,7 +2,7 @@
 - **Page**: /register | **Category**: negative | **Priority**: P1
 
 ## Preconditions
-- User authenticated via Auth0
+- User authenticated via Clerk
 - Register page loaded
 
 ## Steps

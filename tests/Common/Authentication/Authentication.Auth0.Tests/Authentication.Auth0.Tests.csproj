@@ -1,7 +1,0 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
-
-  <ItemGroup>
-    <ProjectReference Include="..\..\..\..\src\Common\Authentication\Authentication.Auth0\Authentication.Auth0.csproj" />
-  </ItemGroup>
-
-</Project>

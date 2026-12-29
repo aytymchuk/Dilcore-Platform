@@ -5,7 +5,7 @@
 - User "alice@example.com" already exists in database
 
 ## Steps
-1. Login via Auth0 with alice@example.com claims
+1. Login via Clerk with alice@example.com claims
 2. Attempt to submit registration with same email
 
 ## Expected Results

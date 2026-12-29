@@ -1,6 +1,6 @@
 # WebApi
 
-API and Orleans host. `Program` composes authentication, tenant resolution, correlation, OpenAPI, Scalar, telemetry, module endpoints, and the co-hosted silo. Host-specific pieces include `UserTenantAuthorizeMiddleware`, `UserClaimsTransformation`, `GlobalExceptionHandler`, `OrleansTenantStore`, and `MongoDbSettings`. MongoDB is configured from `MongoDbSettings:ConnectionString`. The host accepts Auth0 and Clerk access tokens. Development docs sign in through Clerk when `AuthenticationSettings:Clerk:DocsClientId` is set.
+API and Orleans host. `Program` composes authentication, tenant resolution, correlation, OpenAPI, Scalar, telemetry, module endpoints, and the co-hosted silo. Host-specific pieces include `UserTenantAuthorizeMiddleware`, `UserClaimsTransformation`, `GlobalExceptionHandler`, `OrleansTenantStore`, and `MongoDbSettings`. MongoDB is configured from `MongoDbSettings:ConnectionString`. The host accepts Clerk access tokens only. Development docs sign in through Clerk when `AuthenticationSettings:Clerk:DocsClientId` is set.
 
 `UserClaimsTransformation` removes every tenant, role and permission claim that came with a token, then adds them from the stored membership. A token proves who the caller is and grants nothing. A failed authorization policy answers 403 with `errorCode` `FORBIDDEN`, also when a protected endpoint is called without a tenant.
 

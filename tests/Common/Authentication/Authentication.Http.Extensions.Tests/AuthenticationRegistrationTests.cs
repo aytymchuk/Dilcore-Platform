@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authentication;
+﻿using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
@@ -9,22 +9,7 @@ namespace Dilcore.Authentication.Http.Extensions.Tests;
 public class AuthenticationRegistrationTests
 {
     [Test]
-    public async Task AddPlatformAuthentication_Auth0Only_RegistersAuth0AndSelector()
-    {
-        // Arrange
-        var services = CreateServices(CreateAuth0OnlyConfiguration());
-
-        // Act
-        var schemes = await GetSchemeNamesAsync(services);
-
-        // Assert
-        schemes.ShouldContain(AuthenticationSchemeConstants.Selector);
-        schemes.ShouldContain(AuthenticationSchemeConstants.Auth0);
-        schemes.ShouldNotContain(AuthenticationSchemeConstants.Clerk);
-    }
-
-    [Test]
-    public async Task AddPlatformAuthentication_ClerkOnly_RegistersClerkAndSelector()
+    public async Task AddPlatformAuthentication_ClerkSettings_RegistersOnlyClerk()
     {
         // Arrange
         var services = CreateServices(CreateClerkOnlyConfiguration());
@@ -33,39 +18,39 @@ public class AuthenticationRegistrationTests
         var schemes = await GetSchemeNamesAsync(services);
 
         // Assert
-        schemes.ShouldContain(AuthenticationSchemeConstants.Selector);
-        schemes.ShouldContain(AuthenticationSchemeConstants.Clerk);
-        schemes.ShouldNotContain(AuthenticationSchemeConstants.Auth0);
+        schemes.ShouldBe([AuthenticationSchemeConstants.Clerk]);
     }
 
     [Test]
-    public async Task AddPlatformAuthentication_BothProviders_RegistersBothSchemes()
+    public async Task AddPlatformAuthentication_ClerkSettings_MakesClerkTheDefaultScheme()
     {
         // Arrange
-        var services = CreateServices(CreateBothProvidersConfiguration());
+        await using var provider = CreateServices(CreateClerkOnlyConfiguration()).BuildServiceProvider();
+        var schemes = provider.GetRequiredService<IAuthenticationSchemeProvider>();
 
         // Act
-        var schemes = await GetSchemeNamesAsync(services);
+        var authenticate = await schemes.GetDefaultAuthenticateSchemeAsync();
+        var challenge = await schemes.GetDefaultChallengeSchemeAsync();
 
         // Assert
-        schemes.ShouldContain(AuthenticationSchemeConstants.Auth0);
-        schemes.ShouldContain(AuthenticationSchemeConstants.Clerk);
-        schemes.ShouldContain(AuthenticationSchemeConstants.Selector);
+        authenticate?.Name.ShouldBe(AuthenticationSchemeConstants.Clerk);
+        challenge?.Name.ShouldBe(AuthenticationSchemeConstants.Clerk);
     }
 
     [Test]
-    public void AddPlatformAuthentication_PartialAuth0Settings_Throws()
+    public void AddPlatformAuthentication_Auth0SettingsOnly_Throws()
     {
         // Arrange
         var configuration = CreateConfiguration(new Dictionary<string, string?>
         {
-            ["AuthenticationSettings:Auth0:Domain"] = "test.auth0.com"
+            ["AuthenticationSettings:Auth0:Domain"] = "test.auth0.com",
+            ["AuthenticationSettings:Auth0:Audience"] = "test-audience"
         });
 
         // Act & Assert
-        Should.Throw<InvalidOperationException>(RegisterPartialAuth0);
+        Should.Throw<InvalidOperationException>(RegisterAuth0Only);
 
-        void RegisterPartialAuth0() => CreateServices(configuration);
+        void RegisterAuth0Only() => CreateServices(configuration);
     }
 
     [Test]
@@ -115,43 +100,13 @@ public class AuthenticationRegistrationTests
         return scheme.Name;
     }
 
-    private static IConfiguration CreateAuth0OnlyConfiguration()
-    {
-        return CreateConfiguration(CreateAuth0Values());
-    }
-
     private static IConfiguration CreateClerkOnlyConfiguration()
     {
-        return CreateConfiguration(CreateClerkValues());
-    }
-
-    private static IConfiguration CreateBothProvidersConfiguration()
-    {
-        var values = CreateAuth0Values();
-        foreach (var pair in CreateClerkValues())
-        {
-            values[pair.Key] = pair.Value;
-        }
-
-        return CreateConfiguration(values);
-    }
-
-    private static Dictionary<string, string?> CreateAuth0Values()
-    {
-        return new Dictionary<string, string?>
-        {
-            ["AuthenticationSettings:Auth0:Domain"] = "test.auth0.com",
-            ["AuthenticationSettings:Auth0:Audience"] = "test-audience"
-        };
-    }
-
-    private static Dictionary<string, string?> CreateClerkValues()
-    {
-        return new Dictionary<string, string?>
+        return CreateConfiguration(new Dictionary<string, string?>
         {
             ["AuthenticationSettings:Clerk:Authority"] = "https://clerk.example.com",
             ["AuthenticationSettings:Clerk:Audience"] = "https://localhost:7191"
-        };
+        });
     }
 
     private static IConfiguration CreateConfiguration(Dictionary<string, string?> values)

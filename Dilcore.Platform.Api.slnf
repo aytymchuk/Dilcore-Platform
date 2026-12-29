@@ -3,7 +3,6 @@
     "path": "Dilcore.Platform.sln",
     "projects": [
       "src/Common/Authentication/Authentication.Abstractions/Authentication.Abstractions.csproj",
-      "src/Common/Authentication/Authentication.Auth0/Authentication.Auth0.csproj",
       "src/Common/Authentication/Authentication.Http.Extensions/Authentication.Http.Extensions.csproj",
       "src/Common/Authentication/Authentication.Orleans.Extensions/Authentication.Orleans.Extensions.csproj",
       "src/Common/Configuration/Configuration.AspNetCore/Configuration.AspNetCore.csproj",
@@ -53,7 +52,6 @@
       "src/Blueprints/Blueprints.Store/Blueprints.Store.csproj",
       "src/Blueprints/Blueprints.WebApi/Blueprints.WebApi.csproj",
       "src/WebApi/WebApi.csproj",
-      "tests/Common/Authentication/Authentication.Auth0.Tests/Authentication.Auth0.Tests.csproj",
       "tests/Common/Authentication/Authentication.Http.Extensions.Tests/Authentication.Http.Extensions.Tests.csproj",
       "tests/Common/Authentication/Authentication.Orleans.Extensions.Tests/Authentication.Orleans.Extensions.Tests.csproj",
       "tests/Common/Configuration/Configuration.Extensions.Tests/Configuration.Extensions.Tests.csproj",

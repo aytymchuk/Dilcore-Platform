@@ -1,6 +1,6 @@
 # Authentication.Http.Extensions
 
-HTTP user-context provider and authentication registration for ASP.NET hosts. The API host uses this to resolve `IUserContext` from the current request and to accept Auth0 and Clerk bearer tokens. `AddPlatformAuthentication` registers each configured provider and a selector scheme that forwards by token issuer. Clerk settings live in `ClerkSettings`. Endpoints declare what they need with `RequirePermission`.
+HTTP user-context provider and authentication registration for ASP.NET hosts. The API host uses this to resolve `IUserContext` from the current request and to accept Clerk bearer tokens. `AddPlatformAuthentication` registers the Clerk JWT scheme as the default and fails at startup without `Authority` and `Audience`. Clerk settings live in `ClerkSettings`. Endpoints declare what they need with `RequirePermission`.
 
 Terms: [../../../../GLOSSARY.md](../../../../GLOSSARY.md)
 

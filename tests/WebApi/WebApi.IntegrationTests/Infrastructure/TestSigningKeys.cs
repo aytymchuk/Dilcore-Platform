@@ -5,7 +5,7 @@ namespace Dilcore.WebApi.IntegrationTests.Infrastructure;
 
 internal static class TestSigningKeys
 {
-    public static RsaSecurityKey Auth0 { get; } = CreateKey("auth0-test-key");
+    public static RsaSecurityKey Unknown { get; } = CreateKey("unknown-test-key");
 
     public static RsaSecurityKey Clerk { get; } = CreateKey("clerk-test-key");
 
