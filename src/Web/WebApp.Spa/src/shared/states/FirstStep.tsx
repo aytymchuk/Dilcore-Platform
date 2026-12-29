@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { FirstStepArea } from './FirstStepArea'
 import { NoRecordsPicture } from './pictures'
 
 type Props = {
@@ -7,8 +8,8 @@ type Props = {
   title: string
   // One sentence that says what it is for, or who can do it.
   description: string
-  // The first step: a short form, things to pick from, or one button that leads to it. Leave it
-  // out for a person who may not create anything, who gets a picture instead.
+  // The first step: things to pick from, or one button that leads to it. Leave it out for a person
+  // who may not create anything, who gets a picture instead. A form goes in `FirstStepArea`.
   children?: ReactNode
 }
 
@@ -25,10 +26,10 @@ function Heading({ title, description }: Omit<Props, 'children'>) {
 export function FirstStep({ children, ...texts }: Props) {
   if (children) {
     return (
-      <div className="m-auto grid w-full max-w-md grid-cols-1 gap-6">
+      <FirstStepArea>
         <Heading {...texts} />
         {children}
-      </div>
+      </FirstStepArea>
     )
   }
 

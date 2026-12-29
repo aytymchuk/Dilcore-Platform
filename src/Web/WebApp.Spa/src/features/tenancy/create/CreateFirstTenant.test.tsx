@@ -10,6 +10,8 @@ import { CreateFirstTenant, registerCreateTenant } from '.'
 
 afterEach(() => void vi.restoreAllMocks())
 
+const intro =
+  'A workspace keeps your data, pages and team in one place. Name it after your company or project.'
 const created = () => Response.json(tenantBody('Acme Corp', 'acme-corp'), { status: 201 })
 const never = () => new Promise<Response>(() => {})
 
@@ -37,10 +39,12 @@ test('CreateFirstTenant_Shown_HasTheFormWithoutAPopup', async () => {
   const title = step.screen.getByRole('heading', { name: 'Create your first workspace' })
   await expect.element(title).toBeVisible()
   await expect
-    .element(step.screen.getByText('It holds your data, your pages and your team.'))
-    .toBeVisible()
+    .element(step.screen.getByRole('form', { name: 'Create your first workspace' }))
+    .toHaveAccessibleDescription(intro)
   await expect.element(step.name).toHaveAttribute('placeholder', 'Olive & Oak')
-  await expect.element(step.description).toHaveAccessibleDescription('Optional. What is it for?')
+  await expect
+    .element(step.description)
+    .toHaveAccessibleDescription('Optional. Say what this workspace is for.')
   expect(step.screen.getByRole('dialog').query()).toBeNull()
   expect(step.screen.getByRole('button', { name: 'Cancel' }).query()).toBeNull()
 })

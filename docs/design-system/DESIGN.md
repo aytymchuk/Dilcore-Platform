@@ -152,6 +152,7 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 | Disabled button | `accent` fill, `muted-foreground` text. |
 | Choice button | Outlined; when chosen, `primary-soft` fill and `primary` border. |
 | Form field | `label` above, one short hint below, `input` border, `radius-md`. Errors say how to fix the problem. |
+| Popup | Title and intro, then the fields, then the buttons, separated by `border` lines. 520px wide; below 768px a sheet at the bottom. The close button is an X without a border or fill, `control-height` square and `control-height-touch` on phones, with the accessible name "Close", an `accent` fill on hover and an outline on keyboard focus. A popup taller than the screen scrolls its fields, and the title and buttons stay. |
 | Card | 1px `border`, `radius-md`, `space-3` padding, `edge-highlight`. |
 | Status header | A strip on `card` at the top of a card: an 8px dot and words. |
 | List row | Name, one line of detail, one action, divided by `border` lines. |
@@ -195,7 +196,7 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 
 A page whose list is empty shows the first step itself, in the middle of the page: a short form, or a few things to pick from.
 
-- The title says what to do, such as "Create your first workspace", not the name of the list. One sentence says what it is for.
+- The title says what to do, such as "Create your first workspace", not the name of the list. The intro under it says what it is for: see [Form intros](#form-intros) for a form, and one sentence otherwise.
 - Search, filters and other controls of the list are not shown while there is nothing in it. As soon as the list has one item, the normal page is shown.
 - It appears only after loading has finished successfully. It never flashes before the list, and a failed load shows the error instead.
 - The first field is not focused on a touch screen, so that the keyboard does not cover the page.
@@ -206,6 +207,18 @@ A page whose list is empty shows the first step itself, in the middle of the pag
 | A search or filter without a result | An illustration, what was searched for and an outlined "Clear search". It never offers to create the first item. |
 | A person who may not create anything | An illustration, a title and a short explanation of who can. No form and no button. |
 | An empty part of a page that has other content | One line and an outlined button, without a picture. |
+
+## Form intros
+
+Every form that asks the person to do something has an intro under its title: in a popup, on a page and on the first step of an empty page.
+
+- One or two short sentences that say what to do or why it matters.
+- It does not repeat the title, explain how the system works or use technical words.
+- It says what cannot be changed later, when there is such a thing.
+- Advice about one field stays in the hint below that field.
+- In a popup that asks to confirm, the message about what will happen is the intro.
+- Search, filters and single switches need none.
+- It stays readable while the form is locked, and screen readers read it with the title.
 
 ## Loading and saving
 

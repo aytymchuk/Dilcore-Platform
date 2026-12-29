@@ -1,7 +1,7 @@
 import { CancelButton } from '@/shared/forms/CancelButton'
 import { hasFinePointer } from '@/shared/forms/hasFinePointer'
 import { LoadingButton } from '@/shared/forms/LoadingButton'
-import { FirstStep } from '@/shared/states/FirstStep'
+import { FirstStepArea } from '@/shared/states/FirstStepArea'
 
 import { CreateTenantForm } from './CreateTenantForm'
 import { useCreateTenantForm } from './useCreateTenantForm'
@@ -13,7 +13,7 @@ function FirstTenantActions({ form }: { form: ReturnType<typeof useCreateTenantF
     <>
       <LoadingButton
         type="submit"
-        className="max-md:h-11"
+        className="max-md:h-11 md:flex-1"
         isLoading={form.isSending}
         loadingLabel="Creating"
       >
@@ -32,15 +32,13 @@ export function CreateFirstTenant({ onCreated, onSettled }: Props) {
   })
 
   return (
-    <FirstStep
-      title="Create your first workspace"
-      description="It holds your data, your pages and your team."
-    >
+    <FirstStepArea>
       <CreateTenantForm
+        title="Create your first workspace"
         form={form}
         startsInName={hasFinePointer()}
         actions={<FirstTenantActions form={form} />}
       />
-    </FirstStep>
+    </FirstStepArea>
   )
 }

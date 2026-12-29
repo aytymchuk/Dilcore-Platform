@@ -36,8 +36,8 @@ export function CreateTenantFields({ values, errors, change, startsInName }: Pro
       <Field
         id="description"
         label="Description"
+        hint="Optional. Say what this workspace is for."
         errors={errors.description}
-        hint="Optional. What is it for?"
       >
         {(control) => (
           <Textarea

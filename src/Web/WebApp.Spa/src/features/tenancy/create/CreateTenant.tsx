@@ -3,16 +3,7 @@ import { useState } from 'react'
 
 import { CancelButton } from '@/shared/forms/CancelButton'
 import { LoadingButton } from '@/shared/forms/LoadingButton'
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/shared/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogTrigger } from '@/shared/ui/dialog'
 
 import { CreateTenantForm } from './CreateTenantForm'
 import { useCreateTenantForm } from './useCreateTenantForm'
@@ -22,14 +13,14 @@ function CreateTenantActions({ isSending, canCancel }: { isSending: boolean; can
   const isCancelLocked = isSending && !canCancel
 
   return (
-    <DialogFooter>
+    <>
       <DialogClose asChild>
         <CancelButton disabled={isCancelLocked} />
       </DialogClose>
       <LoadingButton type="submit" isLoading={isSending} loadingLabel="Creating">
         Create workspace
       </LoadingButton>
-    </DialogFooter>
+    </>
   )
 }
 
@@ -71,13 +62,8 @@ export function CreateTenant({ onSettled }: { onSettled: () => void }) {
         Create workspace
       </DialogTrigger>
       <DialogContent isLocked={form.isSending}>
-        <DialogHeader>
-          <DialogTitle>Create workspace</DialogTitle>
-          <DialogDescription>
-            The system name is made from the name and has to be unique.
-          </DialogDescription>
-        </DialogHeader>
         <CreateTenantForm
+          title="Create workspace"
           form={form}
           actions={<CreateTenantActions isSending={form.isSending} canCancel={form.canCancel} />}
         />

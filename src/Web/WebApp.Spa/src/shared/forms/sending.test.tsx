@@ -29,6 +29,8 @@ function Form({ onSuccess }: Outside) {
 
   return (
     <LockableForm
+      title="Edit the name"
+      intro="Others see it."
       isLocked={command.isSending}
       isSlow={command.canCancel}
       onSubmit={(event) => {

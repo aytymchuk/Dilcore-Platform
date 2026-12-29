@@ -123,6 +123,8 @@ A form sends with `useSendCommand` and locks itself while it does:
 const command = useSendCommand(saveName, { successMessage: 'Name saved.', onSuccess: close })
 
 <LockableForm
+  title="Rename workspace"
+  intro="Your team sees this name. Choose one they will recognise."
   onSubmit={submit} // calls event.preventDefault() and command.send(input)
   isLocked={command.isSending}
   isSlow={command.canCancel} // says the server is waking up, and what Cancel leaves
@@ -139,6 +141,8 @@ const command = useSendCommand(saveName, { successMessage: 'Name saved.', onSucc
   {/* fields */}
 </LockableForm>
 ```
+
+`LockableForm` shows the title and intro with `FormHeader`. In a popup, put the form straight into `DialogContent`: the header names and describes the popup, the fields scroll and `actions` stay in view. On a page, the header is a heading that names and describes the form. A `Field` takes advice about itself in `hint`.
 
 `features/tenancy/create` is the example for a popup, and `features/identity/register` for a page. A button outside a form, such as Delete, uses `useSendCommand` and `LoadingButton` the same way, with `onClick` calling `send`.
 
@@ -242,6 +246,6 @@ Every service can be replaced. `renderWithServices` and `testServices` in `share
 
 Components come from [shadcn/ui](https://ui.shadcn.com). Its CLI copies their source into `shared/ui`, so you can change them. Run `npx shadcn@latest add <name>` in `WebApp.Spa` to add one, then `npm run format`. Add only what you use, because unused code counts against the coverage limits.
 
-There are two local changes. `shared/ui/sonner.tsx` takes the theme from the app, not from `next-themes`. `shared/ui/dialog.tsx` has `isLocked` on `DialogContent`, and dims the close button then. If you overwrite one of these files, make its change again, and remove `next-themes`.
+There are two local changes. `shared/ui/sonner.tsx` takes the theme from the app, not from `next-themes`. `shared/ui/dialog.tsx` is laid out for forms: a sheet on a phone, no padding of its own, a larger close button, `isLocked` on `DialogContent` which dims that button, and `InDialogContext` from `shared/ui/dialogContext.ts`. It has no `DialogHeader` or `DialogFooter`. If you overwrite one of these files, make its change again, and remove `next-themes`.
 
 Colors are CSS variables in `shared/styles/global.css`. The app follows the system's light or dark setting until the user picks one.
