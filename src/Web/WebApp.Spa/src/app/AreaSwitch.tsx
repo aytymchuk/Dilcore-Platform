@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 
 import { Button } from '@/shared/ui/button'
 
-import { workspaceAddress } from './areaMenus'
+import { adminAddress, workspaceAddress } from './areaMenus'
 import { useArea } from './useArea'
 
 const size = 'h-11 md:h-9'
@@ -23,7 +23,7 @@ function BackToApp({ tenant }: { tenant: string }) {
 function ManageWorkspace({ tenant }: { tenant: string }) {
   return (
     <Button asChild variant="outline" className={size}>
-      <Link to={`${workspaceAddress(tenant)}/admin`} aria-label="Manage workspace">
+      <Link to={adminAddress(tenant)} aria-label="Manage workspace">
         <SlidersVertical />
         <span>
           Manage<span className="hidden md:inline"> workspace</span>

@@ -18,7 +18,7 @@ export function AdminRoute() {
       {(granted) =>
         granted.includes(adminAccess) ? (
           <Suspense fallback={<LoadingState />}>
-            <AdminArea />
+            <AdminArea granted={granted} />
           </Suspense>
         ) : (
           <AccessDeniedState />
