@@ -6,3 +6,6 @@ export type ScreenRequest = { title?: string; onCancel?: () => void }
 export type AskForLoader = (request: ScreenRequest) => () => void
 
 export const LoaderContext = createContext<AskForLoader | null>(null)
+
+// Whether the loader covers the screen, so that nothing under it can take the focus.
+export const CoveredContext = createContext(false)

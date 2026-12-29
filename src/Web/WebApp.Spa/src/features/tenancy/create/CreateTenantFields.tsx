@@ -1,18 +1,22 @@
 import type { FieldErrors } from '@/shared/forms/fieldErrors'
 import { Field } from '@/shared/forms/Field'
 import { UnplacedErrors } from '@/shared/forms/UnplacedErrors'
+import { useStartFocus } from '@/shared/loading/useStartFocus'
 import { Input } from '@/shared/ui/input'
 import { Textarea } from '@/shared/ui/textarea'
 
 import type { NewTenant } from './tenantSchema'
 
 type Props = {
+  startsInName?: boolean
   values: NewTenant
   errors: FieldErrors
   change: (field: keyof NewTenant, value: string) => void
 }
 
-export function CreateTenantFields({ values, errors, change }: Props) {
+export function CreateTenantFields({ values, errors, change, startsInName }: Props) {
+  const nameRef = useStartFocus<HTMLInputElement>(startsInName)
+
   return (
     <>
       <Field id="name" label="Name" errors={errors.name}>
@@ -20,13 +24,21 @@ export function CreateTenantFields({ values, errors, change }: Props) {
           <Input
             {...control}
             required
+            ref={nameRef}
             autoComplete="off"
+            placeholder="Olive & Oak"
+            className="max-md:h-11"
             value={values.name}
             onChange={(event) => change('name', event.target.value)}
           />
         )}
       </Field>
-      <Field id="description" label="Description" errors={errors.description}>
+      <Field
+        id="description"
+        label="Description"
+        hint="Optional. Say what this workspace is for."
+        errors={errors.description}
+      >
         {(control) => (
           <Textarea
             {...control}

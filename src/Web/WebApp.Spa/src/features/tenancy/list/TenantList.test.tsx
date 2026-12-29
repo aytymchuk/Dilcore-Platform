@@ -15,7 +15,11 @@ const tenants = [
 
 function renderList(respond: () => Response | Promise<Response>) {
   return renderSlice(
-    <TenantList createCard={<button>Add workspace</button>} />,
+    <TenantList
+      header={<h1>Select workspace</h1>}
+      createCard={<button>Add workspace</button>}
+      firstStep={<button>Create the first one</button>}
+    />,
     registerTenantList,
     respond,
   )
@@ -31,17 +35,21 @@ test('TenantList_WithTenants_LinksEachCardToItsWorkspace', async () => {
   await expect.element(acme.getByText('Rockets and anvils.')).toBeVisible()
   await expect.element(screen.getByRole('link', { name: /Beta Labs/ })).toBeVisible()
   await expect.element(screen.getByRole('button', { name: 'Add workspace' })).toBeVisible()
+  await expect.element(screen.getByRole('heading', { name: 'Select workspace' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Create the first one' }).query()).toBeNull()
   expect(screen.getByText(/projects|members|Owner/).query()).toBeNull()
   expect(fetch).toHaveBeenCalledWith('/api/tenants', expect.anything())
 })
 
-test('TenantList_NoTenants_OffersOnlyTheCreateCard', async () => {
+test('TenantList_NoTenants_ShowsTheFirstStepInPlaceOfThePage', async () => {
   // Act
   const { screen } = await renderList(() => Response.json([]))
 
   // Assert
-  await expect.element(screen.getByRole('button', { name: 'Add workspace' })).toBeVisible()
-  expect(screen.getByRole('link').query()).toBeNull()
+  await expect.element(screen.getByRole('button', { name: 'Create the first one' })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Select workspace' }).query()).toBeNull()
+  expect(screen.getByRole('button', { name: 'Add workspace' }).query()).toBeNull()
+  expect(screen.getByRole('list').query()).toBeNull()
 })
 
 test('TenantList_WhileLoading_SaysSo', async () => {
@@ -61,6 +69,7 @@ test('TenantList_Failure_ShowsTheErrorAndLoadsAgainOnRetry', async () => {
       : Response.json(tenants.slice(0, 1)),
   )
   await expect.element(screen.getByText(/Reference: abc/)).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Create the first one' }).query()).toBeNull()
 
   // Act
   await screen.getByRole('button', { name: 'Try again' }).click()

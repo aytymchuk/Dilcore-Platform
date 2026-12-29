@@ -12,7 +12,8 @@ export function MainLayout() {
         </Link>
       }
     >
-      <main className="mx-auto w-full max-w-7xl px-4 py-8">
+      {/* A column, so that a page can put its content in the middle. */}
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-8">
         <Outlet />
       </main>
     </AppShell>

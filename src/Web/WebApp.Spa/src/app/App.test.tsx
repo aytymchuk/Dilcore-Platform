@@ -153,6 +153,45 @@ test('App_WorkspaceCreated_ShowsItInTheList', async () => {
   await expect.element(screen.getByRole('link', { name: /Gamma/ })).toBeVisible()
 })
 
+// A server without workspaces until one is created.
+function firstWorkspaceFetch(): typeof globalThis.fetch {
+  const tenants: { name: string; systemName: string; description: null }[] = []
+
+  return async (input, init) => {
+    const path = String(input)
+    const gamma = { name: 'Gamma', systemName: 'gamma', description: null }
+    if (path === '/api/tenants/current') {
+      return Response.json(gamma)
+    }
+
+    if (path === '/api/tenants' && init?.method === 'POST') {
+      tenants.push(gamma)
+
+      return Response.json(gamma, { status: 201 })
+    }
+
+    return path === '/api/tenants' ? Response.json(tenants) : signedInFetch(input, init)
+  }
+}
+
+test('App_FirstWorkspaceCreated_OpensItAndShowsTheListAfterwards', async () => {
+  // Arrange
+  const fetch = firstWorkspaceFetch()
+  const { router, rendered } = renderApp('/', routes, createServices({ fetch }))
+  const screen = await rendered
+  await screen.getByLabelText('Name').fill('Gamma')
+
+  // Act
+  await screen.getByRole('button', { name: 'Create workspace' }).click()
+
+  // Assert
+  await expect.poll(() => router.state.location.pathname).toBe('/workspaces/gamma')
+  await expect.element(screen.getByText('Workspace created')).toBeVisible()
+  await router.navigate('/')
+  await expect.element(screen.getByRole('link', { name: /Gamma/ })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Create your first workspace' }).query()).toBeNull()
+})
+
 test.each(['/missing', '/workspaces/acme/missing'])(
   'App_UnknownPath%s_ShowsNotFoundWithWayHome',
   async (path) => {
@@ -251,6 +290,10 @@ test('App_UnregisteredUser_RegistersAndArrivesHome', async () => {
     const path = String(input)
     if (path === '/bff/session') {
       return Response.json(sessionBody)
+    }
+
+    if (path === '/api/tenants') {
+      return Response.json(tenantsBody)
     }
 
     registered ||= path === '/api/users/register'

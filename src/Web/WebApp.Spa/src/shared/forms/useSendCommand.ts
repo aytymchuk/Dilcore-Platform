@@ -6,10 +6,10 @@ import { useIsSlow } from '@/shared/loading/useIsSlow'
 import { mayBeDone } from '@/shared/mediator/errorToastBehavior'
 import type { RequestType } from '@/shared/mediator/requestType'
 
-type Options<TInput> = {
+type Options<TInput, TOutput> = {
   successMessage: string
   successDetail?: (input: TInput) => string
-  onSuccess?: () => void
+  onSuccess?: (output: TOutput) => void
   onSettled?: () => void
 }
 
@@ -17,7 +17,7 @@ type Options<TInput> = {
 // gets a toast, and after a while the wait can be given up. Failures get theirs from the mediator.
 export function useSendCommand<TInput, TOutput>(
   type: RequestType<TInput, TOutput>,
-  { successMessage, successDetail, onSuccess, onSettled }: Options<TInput>,
+  { successMessage, successDetail, onSuccess, onSettled }: Options<TInput, TOutput>,
 ) {
   const { notifier } = useServices()
   const command = useRequestCommand(type)
@@ -25,9 +25,9 @@ export function useSendCommand<TInput, TOutput>(
   const sending = useRef(false)
   const canCancel = useIsSlow(command.isPending ? command.submittedAt : undefined)
 
-  function succeed(input: TInput) {
+  function succeed(input: TInput, output: TOutput) {
     notifier.success(successMessage, successDetail?.(input))
-    onSuccess?.()
+    onSuccess?.(output)
   }
 
   function settle() {
@@ -41,7 +41,7 @@ export function useSendCommand<TInput, TOutput>(
     }
 
     sending.current = true
-    command.mutate(input, { onSuccess: () => succeed(input), onSettled: settle })
+    command.mutate(input, { onSuccess: (output) => succeed(input, output), onSettled: settle })
   }
 
   // Forgets the last attempt, and gives up one that is under way.

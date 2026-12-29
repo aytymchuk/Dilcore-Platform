@@ -28,6 +28,13 @@ type Props<T> = {
   Frame?: ComponentType<{ children: ReactNode }>
   // Says what could not be shown, when that is more than a part of a page.
   errorTitle?: string
+  // A list with nothing in it shows this in place of the page.
+  empty?: { when: (data: T) => boolean; show: ReactNode }
+}
+
+// Kept from before and being asked for again, so it may not be what the server has now.
+function isFromBefore({ isFetching, isFetchedAfterMount }: UseQueryResult) {
+  return isFetching && isFetchedAfterMount === false
 }
 
 function placeholders(onCancel?: () => void) {
@@ -40,6 +47,7 @@ export function QueryState<T>({
   loading = placeholders,
   Frame = Fragment,
   errorTitle,
+  empty,
 }: Props<T>) {
   // Cancelling leaves a query with no data and nothing under way.
   const isCancelled = query.isPending && query.fetchStatus === 'idle'
@@ -77,6 +85,11 @@ export function QueryState<T>({
         />
       </Frame>
     )
+  }
+
+  if (empty?.when(query.data)) {
+    // An empty page must not flash before the list.
+    return isFromBefore(query) ? loading(query.cancel) : empty.show
   }
 
   return children(query.data)
