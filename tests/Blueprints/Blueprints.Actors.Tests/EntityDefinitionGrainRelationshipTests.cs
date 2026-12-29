@@ -121,6 +121,38 @@ public class EntityDefinitionGrainRelationshipTests
         AssertSelfPair(created.Entity!.References);
     }
 
+    [Test]
+    public async Task AddReferenceAsync_SelfReferenceWithLongestName_ShouldShortenTheCounterpart()
+    {
+        // Arrange
+        var name = new string('a', 64);
+        var (entity, entityId) = await CreateEntityAsync(Cluster, name);
+
+        // Act
+        var result = await EntityDefinitionGrainSetup.AddReferenceAsync(entity, entityId, name, "OneToOne", name);
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        (await ReadNamesAsync(entity)).ShouldBe([name, $"{name[..63]}2"]);
+    }
+
+    [Test]
+    public async Task CreateAsync_InvalidReferenceType_ShouldLeaveTheEntityUncreated()
+    {
+        // Arrange
+        var (_, customerId) = await CreateEntityAsync(Cluster, "Customer");
+        var order = EntityDefinitionGrainSetup.GetGrain(Cluster);
+
+        // Act
+        var result = await order.CreateAsync(EntityDefinitionGrainCommands.Create(
+            displayName: "Order", references: [Parameter(customerId, "invalid")]));
+
+        // Assert
+        result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.ValidationErrorCode);
+        (await order.GetAsync()).ShouldBeNull();
+        (await order.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "Order"))).IsSuccess.ShouldBeTrue();
+    }
+
     [TestCase("order", "payer", "order2")]
     [TestCase("order2", "buyer", "order")]
     public async Task RemoveReferenceAsync_FromTheOtherSide_ShouldKeepTheOtherRelationship(

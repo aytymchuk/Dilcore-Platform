@@ -1,3 +1,4 @@
+using System.Globalization;
 using Dilcore.Blueprints.Domain;
 using Dilcore.MultiTenant.Abstractions;
 using Microsoft.Extensions.Logging;
@@ -51,6 +52,7 @@ public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         }
         catch (ArgumentException ex)
         {
+            RollbackCreateStateAfterReferenceFailure(grainId, _state.State.SchemaName);
             return EntityDefinitionGrainResult.Validation(ex.Message);
         }
     }
@@ -1110,7 +1112,9 @@ public class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         string baseSchemaName,
         int suffix)
     {
-        var candidate = $"{baseSchemaName}{suffix}";
+        var number = suffix.ToString(CultureInfo.InvariantCulture);
+        var room = EntityDefinitionLimits.SchemaNameMaxLength - number.Length;
+        var candidate = $"{baseSchemaName[..Math.Min(baseSchemaName.Length, room)]}{number}";
         if (!SchemaNameGenerator.IsValid(candidate) || _state.State.References.ContainsSchemaName(candidate))
         {
             return FindUniqueReferenceSchemaNameWithSuffix(baseSchemaName, suffix + 1);
