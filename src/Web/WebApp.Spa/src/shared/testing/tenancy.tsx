@@ -27,5 +27,5 @@ export async function renderSlice(
   const services = testServices({ mediator, notifier })
   const screen = await renderWithServices(<MemoryRouter>{ui}</MemoryRouter>, services)
 
-  return { screen, fetch, notifier }
+  return { screen, fetch, notifier, services }
 }

@@ -1,4 +1,5 @@
+// The title says what happened; the detail, when there is one, says more about it.
 export type Notifier = {
-  error(message: string): void
-  success(message: string): void
+  error(title: string, detail?: string): void
+  success(title: string, detail?: string): void
 }

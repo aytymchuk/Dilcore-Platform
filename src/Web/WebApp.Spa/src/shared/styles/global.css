@@ -48,6 +48,7 @@
 
 @theme inline {
   --font-sans: 'Inter Variable', sans-serif;
+  --animate-loader-line: loader-line 1.4s ease-in-out infinite;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -72,6 +73,16 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+
+  @keyframes loader-line {
+    from {
+      transform: translateX(-100%);
+    }
+
+    to {
+      transform: translateX(250%);
+    }
+  }
 }
 
 @layer base {

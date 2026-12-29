@@ -44,22 +44,59 @@ test('App_AtWorkspace_ShowsTheDisplayNameInTheHeaderAndOnThePage', async () => {
   await expect.element(screen.getByText('Rockets and anvils.')).toBeVisible()
 })
 
-test('App_AtUnknownWorkspace_KeepsTheSwitcherAndAWayBack', async () => {
+test('App_AtUnknownWorkspace_SaysSoOnceAndKeepsTheSwitcher', async () => {
   // Arrange
-  const { router, rendered } = renderApp('/workspaces/nobody')
+  const { router, rendered } = renderApp('/workspaces/nobody/missing')
   const screen = await rendered
-  await expect
-    .element(screen.getByRole('heading', { name: 'Workspace not available' }))
-    .toBeVisible()
-  await expect
-    .element(screen.getByRole('button', { name: 'nobody, switch workspace' }))
-    .toBeVisible()
+  const heading = screen.getByRole('heading', { name: 'Workspace not available' })
+  await expect.element(heading).toBeVisible()
+  expect(screen.getByRole('main').getByRole('link').query()).toBeNull()
+  expect(screen.getByText('There is nothing at this address.').query()).toBeNull()
 
   // Act
-  await screen.getByRole('link', { name: 'Back to workspaces' }).click()
+  await screen.getByRole('button', { name: 'nobody, switch workspace' }).click()
+  await screen.getByRole('menuitem', { name: 'Beta Labs' }).click()
 
   // Assert
-  await expect.poll(() => router.state.location.pathname).toBe('/')
+  await expect.poll(() => router.state.location.pathname).toBe('/workspaces/beta')
+})
+
+test('App_AtRefusedWorkspace_MarksItsPermissionsForReload', async () => {
+  // Arrange
+  const fetch: typeof globalThis.fetch = async (input, init) =>
+    String(input) === '/api/tenants/current'
+      ? Response.json({ errorCode: 'FORBIDDEN' }, { status: 403 })
+      : signedInFetch(input, init)
+  const services = createServices({ fetch, getPath: () => '/workspaces/acme' })
+  const permissions = ['identity/getPermissions', 'acme', 'acme']
+  services.queryClient.setQueryData(permissions, ['workspace.admin.access'])
+
+  // Act
+  await renderApp('/workspaces/acme', routes, services).rendered
+
+  // Assert
+  await expect.poll(() => services.queryClient.getQueryState(permissions)?.isInvalidated).toBe(true)
+})
+
+// A refusal that says nothing about the workspace, so the page shows it.
+const refusingFetch: typeof fetch = async (input, init) =>
+  String(input) === '/api/tenants/current'
+    ? Response.json({ errorCode: 'OTHER' }, { status: 403 })
+    : signedInFetch(input, init)
+
+test('App_RefusedPage_SaysSoInPlaceWithTheTopBar', async () => {
+  // Arrange
+  const services = createServices({ fetch: refusingFetch, getPath: () => '/workspaces/acme' })
+
+  // Act
+  const { router, rendered } = renderApp('/workspaces/acme', routes, services)
+  const screen = await rendered
+
+  // Assert
+  const main = screen.getByRole('main')
+  await expect.element(main.getByRole('heading', { name: 'Access denied' })).toBeVisible()
+  await expect.element(screen.getByRole('banner')).toBeVisible()
+  expect(router.state.location.pathname).toBe('/workspaces/acme')
 })
 
 test('App_CardOnTheHomePage_OpensItsWorkspace', async () => {
@@ -110,7 +147,7 @@ test('App_WorkspaceCreated_ShowsItInTheList', async () => {
   await screen.getByLabelText('Name').fill('Gamma')
 
   // Act
-  await screen.getByRole('button', { name: 'Create', exact: true }).click()
+  await screen.getByRole('dialog').getByRole('button', { name: 'Create workspace' }).click()
 
   // Assert
   await expect.element(screen.getByRole('link', { name: /Gamma/ })).toBeVisible()
@@ -166,7 +203,7 @@ test('App_SignedOut_StartsLogin', async () => {
 
   // Assert
   await expect.poll(() => login.start.mock.calls.length).toBe(1)
-  await expect.element(screen.getByRole('status')).toBeVisible()
+  await expect.element(screen.getByText('Loading', { exact: true })).toBeInTheDocument()
 })
 
 test('App_ApiAnswers401_StartsLoginThroughTheMediator', async () => {

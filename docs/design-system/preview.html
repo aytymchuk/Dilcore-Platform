@@ -107,6 +107,12 @@ tr[aria-selected=true] td:first-child{box-shadow:inset 2px 0 0 var(--primary)}
 }
 .parts{display:grid;gap:var(--space-5);grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));align-items:start}
 .parts section{display:grid;gap:var(--space-3)}
+.line{width:192px;height:2px;overflow:hidden;background:var(--border)}.line i{display:block;width:33%;height:100%;background:var(--primary);animation:run 1.2s ease-in-out infinite}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:turn 1s linear infinite;display:inline-block}
+.ph{height:16px;border-radius:var(--radius-md);background:var(--accent)}
+@keyframes run{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
+@keyframes turn{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.line i,.spin{animation:none}.line i{margin:0 auto}}
 .swatch{width:88px;font-size:var(--text-caption)} .swatch i{display:block;height:40px;border-radius:var(--radius-sm);border:1px solid var(--border)}
 </style>
 </head>
@@ -224,7 +230,14 @@ tr[aria-selected=true] td:first-child{box-shadow:inset 2px 0 0 var(--primary)}
         <div class="card"><div class="status ok">Saved</div><p>Added Payment method to Customer.</p><div class="row"><button class="btn out">Undo</button></div></div>
         <div class="card"><div class="status" style="color:var(--destructive-text)">Not saved</div><p>Nothing changed. The connection dropped.</p><div class="row"><button class="btn">Try again</button><button class="btn text">Discard</button></div></div>
         <div class="card waiting"><div class="status">Nothing has changed yet</div><p>This removes 12 customers and their details.</p><label class="row" style="font-weight:400"><input type="checkbox" id="sure">I understand this cannot be undone</label><button class="btn danger" id="del" disabled>Delete 12 customers</button></div>
+        <h2>Loading the app or a workspace</h2><div class="card" style="justify-items:center;text-align:center;padding:var(--space-6)"><h2>Acme Studio</h2><div class="line"><i></i></div><p class="muted">The server is waking up.<br>This can take a minute.</p><button class="btn out">Cancel</button></div>
+        <h2>Loading content</h2><div class="card"><div class="ph" style="width:33%"></div><div class="ph"></div><div class="ph" style="width:66%"></div></div>
+        <h2>Saving a form</h2><div class="card"><label>Workspace name<input type="text" value="Acme Studio" disabled></label><p class="muted">The server is waking up. This can take a minute. If you cancel, the workspace may still be created.</p><div class="row"><button class="btn out">Cancel</button><button class="btn row" aria-disabled="true"><span class="spin" aria-hidden="true"></span>Creating</button></div></div>
         <h2>Empty</h2><div class="card" style="justify-items:center;text-align:center"><p>No orders yet.</p><button class="btn">Add your first order</button></div></section>
+      <section><h2>Failed and refused</h2>
+        <p class="small muted">A load that failed: offer to try again.</p><div class="card" style="justify-items:center;text-align:center"><h3>Something did not work</h3><p class="muted">The connection was lost. Check your network.</p><button class="btn">Try again</button></div>
+        <p class="small muted">A refused page or component: no button, in place.</p><div class="card" role="alert" style="justify-items:center;text-align:center"><h3>Access denied</h3><p class="muted">You do not have permission for this. Ask a workspace owner.</p></div>
+        <p class="small muted">A refused save or action: a toast, the form stays.</p><div class="card">Access denied</div></section>
     </div>
   </div>
 </div>

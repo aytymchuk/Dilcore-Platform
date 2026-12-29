@@ -29,6 +29,11 @@ export default defineConfig(
     languageOptions: { globals: globals.node },
   },
   {
+    // Served to the browser as it is.
+    files: ['public/**/*.js'],
+    languageOptions: { sourceType: 'script', globals: globals.browser },
+  },
+  {
     files: ['src/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat.recommended],
     languageOptions: { globals: globals.browser },
@@ -46,6 +51,11 @@ export default defineConfig(
       'boundaries/no-unknown-dependencies': ['error', { require: 'element' }],
       'boundaries/no-unknown-files': 'error',
     },
+  },
+  {
+    // Tests the two files of the page that are not modules of any layer.
+    files: ['src/app/bootLoader.test.tsx'],
+    rules: { 'boundaries/no-unknown-dependencies': 'off' },
   },
   prettier,
 )

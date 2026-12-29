@@ -4,9 +4,105 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Dilcore Platform</title>
+    <script src="/theme.js"></script>
+    <!-- The loader until the app's code arrives. shared/loading/FullScreenLoader.tsx replaces it. -->
+    <style>
+      html.dark {
+        background-color: #09090b;
+      }
+
+      #boot-loader {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1.25rem;
+        background-color: #ffffff;
+        color: #0f172a;
+        font-family: sans-serif;
+        visibility: hidden;
+        animation: boot-appear 0s 200ms forwards;
+      }
+
+      #boot-loader p {
+        margin: 0;
+        font-size: 1.25rem;
+        line-height: 1.75rem;
+        font-weight: 600;
+      }
+
+      #boot-loader .boot-line {
+        width: 15rem;
+        height: 2px;
+        overflow: hidden;
+        background-color: #e4e4e7;
+      }
+
+      #boot-loader .boot-line div {
+        width: 40%;
+        height: 100%;
+        background-color: #5e6ad2;
+        animation: boot-line 1.4s ease-in-out infinite;
+      }
+
+      #boot-loader .boot-still {
+        display: none;
+        font-size: 0.875rem;
+        font-weight: 400;
+      }
+
+      .dark #boot-loader {
+        background-color: #09090b;
+        color: #fafafa;
+      }
+
+      .dark #boot-loader .boot-line {
+        background-color: #27272a;
+      }
+
+      @media (width < 40rem) {
+        #boot-loader .boot-line {
+          width: 13.75rem;
+        }
+      }
+
+      @keyframes boot-appear {
+        to {
+          visibility: visible;
+        }
+      }
+
+      @keyframes boot-line {
+        from {
+          transform: translateX(-100%);
+        }
+
+        to {
+          transform: translateX(250%);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        #boot-loader .boot-line div {
+          margin: 0 auto;
+          animation: none;
+        }
+
+        #boot-loader .boot-still {
+          display: block;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="boot-loader" role="status">
+      <p>Dilcore</p>
+      <div class="boot-line" aria-hidden="true"><div></div></div>
+      <p class="boot-still">Loading…</p>
+    </div>
     <script type="module" src="/src/app/main.tsx"></script>
   </body>
 </html>

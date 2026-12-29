@@ -5,6 +5,8 @@ export type RequestType<TInput, TOutput> = {
   readonly name: string
   // The form shows the field errors next to its fields, so they get no toast.
   readonly showsFieldErrors?: boolean
+  // What did not happen when a command fails, as the title of its toast.
+  readonly failureTitle?: string
   // Never set. It carries the input and output types from the definition to `send`.
   readonly types?: (input: TInput) => TOutput
 }
@@ -15,7 +17,7 @@ export function defineQuery<TInput, TOutput>(name: string): RequestType<TInput, 
 
 export function defineCommand<TInput, TOutput>(
   name: string,
-  { showsFieldErrors = false } = {},
+  options: Pick<RequestType<TInput, TOutput>, 'showsFieldErrors' | 'failureTitle'> = {},
 ): RequestType<TInput, TOutput> {
-  return { kind: 'command', name, showsFieldErrors }
+  return { kind: 'command', name, showsFieldErrors: false, ...options }
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 
+import { serverIsWaking, takesAMinute } from '@/shared/loading/wakingUp'
 import { Button } from '@/shared/ui/button'
 import { Skeleton } from '@/shared/ui/skeleton'
 
@@ -20,7 +21,9 @@ function useIsSlow() {
 function SlowNotice({ onCancel }: { onCancel?: () => void }) {
   return (
     <div className="flex flex-col items-start gap-3 pt-3">
-      <p className="text-muted-foreground">Waking up the server, this can take a minute.</p>
+      <p className="text-muted-foreground">
+        {serverIsWaking} {takesAMinute}
+      </p>
       {onCancel && (
         <Button variant="outline" onClick={onCancel}>
           Cancel

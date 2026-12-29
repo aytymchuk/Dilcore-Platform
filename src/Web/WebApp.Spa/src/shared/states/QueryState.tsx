@@ -1,9 +1,10 @@
 import type { UseQueryResult } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { type ComponentType, Fragment, type ReactNode } from 'react'
 
-import { genericErrorMessage, RequestError } from '@/shared/data/RequestError'
+import { genericErrorMessage, isRefused, RequestError } from '@/shared/data/RequestError'
 import { ErrorCodes } from '@/shared/result/result'
 
+import { AccessDeniedState } from './AccessDeniedState'
 import { CancelledState } from './CancelledState'
 import { ErrorState } from './ErrorState'
 import { LoadingState } from './LoadingState'
@@ -18,29 +19,64 @@ function isSigningIn(error: Error | null) {
   return error instanceof RequestError && error.errors.some((e) => e.code === ErrorCodes.signingIn)
 }
 
+type Props<T> = {
+  query: UseQueryResult<T> & { cancel?: () => void }
+  children: (data: T) => ReactNode
+  // What shows while the answer is on its way.
+  loading?: (onCancel?: () => void) => ReactNode
+  // What surrounds a message that takes the data's place.
+  Frame?: ComponentType<{ children: ReactNode }>
+  // Says what could not be shown, when that is more than a part of a page.
+  errorTitle?: string
+}
+
+function placeholders(onCancel?: () => void) {
+  return <LoadingState onCancel={onCancel} />
+}
+
 export function QueryState<T>({
   query,
   children,
-}: {
-  query: UseQueryResult<T> & { cancel?: () => void }
-  children: (data: T) => ReactNode
-}) {
+  loading = placeholders,
+  Frame = Fragment,
+  errorTitle,
+}: Props<T>) {
   // Cancelling leaves a query with no data and nothing under way.
   const isCancelled = query.isPending && query.fetchStatus === 'idle'
   if (isCancelled) {
-    return <CancelledState onRetry={() => void query.refetch()} />
+    return (
+      <Frame>
+        <CancelledState onRetry={() => void query.refetch()} />
+      </Frame>
+    )
   }
 
   if (query.isPending) {
-    return <LoadingState onCancel={query.cancel} />
+    return loading(query.cancel)
   }
 
   if (isSigningIn(query.error)) {
-    return <LoadingState />
+    return loading()
+  }
+
+  if (isRefused(query.error)) {
+    return (
+      <Frame>
+        <AccessDeniedState />
+      </Frame>
+    )
   }
 
   if (query.isError) {
-    return <ErrorState message={userMessage(query.error)} onRetry={() => void query.refetch()} />
+    return (
+      <Frame>
+        <ErrorState
+          title={errorTitle}
+          message={userMessage(query.error)}
+          onRetry={() => void query.refetch()}
+        />
+      </Frame>
+    )
   }
 
   return children(query.data)

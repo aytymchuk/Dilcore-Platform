@@ -45,6 +45,8 @@ HOW lives only in rules:
 - [Conditions](.rules/conditions.md)
 - [Architecture](.rules/architecture.md)
 - [Core patterns](.rules/core.md)
+- [Loading and forms](.rules/loading.md)
 - [Testing](.rules/testing.md)
+- [React app](.rules/react.md)
 
 Cursor loads those policies through `.cursor/rules/`. Claude Code loads them through `.claude/rules/`. CodeRabbit reviews against the same `.rules/` files, nested `AGENTS.md` guides, and `GLOSSARY.md`.
