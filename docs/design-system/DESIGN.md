@@ -4,7 +4,7 @@
 
 **Themes:** light and dark
 **Density:** compact
-**Status:** proposed design. The React and Blazor apps do not implement all of it yet.
+**Status:** proposed design. The React app does not implement all of it yet.
 
 ## Rules for the design agent
 
@@ -43,7 +43,7 @@ Follow these before anything else in this file. If a request conflicts with a MU
 
 ## Colors
 
-The palette comes from `FutureSlateTheme.cs` and the React app. Tokens marked "Proposed addition" add readable shades.
+The palette comes from the React app. Tokens marked "Proposed addition" add readable shades.
 
 | Token | Light | Dark | Role |
 |---|---|---|---|

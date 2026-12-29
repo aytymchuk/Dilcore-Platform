@@ -1,11 +1,11 @@
 # Web
 
-The new web app has two parts:
+The web app has two parts:
 
 - `WebApp.Spa` is the user interface: React and TypeScript, built with Vite. It runs in the browser.
 - `WebApp.Bff` is an ASP.NET Core host, the backend for frontend (BFF). The browser talks only to it.
 
-`WebApp` and `WebApp.Components` are the Blazor app that these will replace. To run the new app, see [React app](../../README.md#react-app-in-progress).
+To run the app, see [React app](../../README.md#react-app).
 
 The BFF forwards `/api/users/**` and `/api/tenants/**` to the Platform API and adds the user's access token. Other `/api` paths return 404. Under `make dev`, run the Platform API too and set `ApiSettings:BaseUrl`, as below.
 
@@ -15,7 +15,7 @@ Users sign in on Clerk's hosted pages. The BFF keeps the tokens, and the browser
 
 After the first sign-in, a user has no Platform account yet. `GET /api/users/me` answers 404 with `NOT_FOUND`, and `RequireProfile` sends them to `/register`. The form is prefilled from the Clerk claims that `/bff/session` returns. Registered users who open `/register` are sent home.
 
-To sign in locally, put the client of the Development instance in the BFF's user secrets. `Dilcore client development` is managed in `Dilcore-Shared-InfraAsCode`. The local API address is the same key WebApp uses, `ApiSettings:BaseUrl`.
+To sign in locally, put the client of the Development instance in the BFF's user secrets. `Dilcore client development` is managed in `Dilcore-Shared-InfraAsCode`. The local API address is the `ApiSettings:BaseUrl` key.
 
 ```bash
 cd src/Web/WebApp.Bff
@@ -32,7 +32,7 @@ A deployed BFF does not use those secrets. It loads Azure App Configuration: the
 
 ## Development and container
 
-Under `make dev`, the BFF forwards pages to the Vite dev server, because its launch profile sets `SpaDevServerSettings:Url`. Without that setting it serves the built files from `wwwroot` and sends security headers. The [Dockerfile](WebApp.Bff/Dockerfile) puts both parts into one image; the [root README](../../README.md#react-app-in-progress) lists the commands.
+Under `make dev`, the BFF forwards pages to the Vite dev server, because its launch profile sets `SpaDevServerSettings:Url`. Without that setting it serves the built files from `wwwroot` and sends security headers. The [Dockerfile](WebApp.Bff/Dockerfile) puts both parts into one image; the [root README](../../README.md#react-app) lists the commands.
 
 The content security policy allows scripts, styles, fonts and requests from the app's own address only, plus inline styles for the toast library. A new library or external service can break it, and only the container shows that, so run `make docker-smoke` after adding one.
 

@@ -16,7 +16,7 @@
 
 - Button changes to "PROCESSING" with spinner
 - No page reload (URL stays /register, no query string)
-- Blazor handles form submission via OnClick
+- The React app handles form submission without a browser navigation
 
 ## Status
 

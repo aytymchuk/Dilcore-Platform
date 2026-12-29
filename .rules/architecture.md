@@ -26,18 +26,8 @@ A module may reference another module only through that module's `Actors.Abstrac
 ## Hosts and client
 
 - `src/WebApi` is the API and Orleans host. It composes module WebApi, Actors, and Common packages.
-- `src/Web/WebApp` is the Blazor host, which is [read-only](#blazor-app-is-read-only). It talks to the API through `WebApi.Client`.
-- `src/Web/WebApp.Bff` is the host of the React app in `src/Web/WebApp.Spa`. In the SPA, `app` may import `features` and `shared`, `features` may import `shared`, and nothing imports upward. A slice does not import another slice, and `app` imports a slice only through its `index.ts`.
+- `src/Web/WebApp.Bff` is the host of the React app in `src/Web/WebApp.Spa`. Build UI features and fixes in these two projects. In the SPA, `app` may import `features` and `shared`, `features` may import `shared`, and nothing imports upward. A slice does not import another slice, and `app` imports a slice only through its `index.ts`.
 - `src/WebApi.Client` may depend only on Contracts projects and `Results.Abstractions`. It must not depend on WebApi, Core, Domain, Actors, or Infrastructure. Client types in the clients namespace are public interfaces.
-
-## Blazor app is read-only
-
-The React app (`src/Web/WebApp.Spa`) and its BFF (`src/Web/WebApp.Bff`) are replacing the Blazor app: `src/Web/WebApp`, `src/Web/WebApp.Components` and `tests/Web/WebApp.Tests`.
-
-- Read those projects to learn how a feature behaves. Do not change them.
-- Build new features and fixes in the React app and the BFF.
-- When a change elsewhere cannot be made without editing them, ask first.
-- Remove them from the repository once all their functionality has been migrated.
 
 ## Common
 

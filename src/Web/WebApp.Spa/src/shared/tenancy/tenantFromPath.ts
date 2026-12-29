@@ -1,4 +1,4 @@
-// Tenant pages live under /workspaces/{tenant}, as in the Blazor app.
+// Tenant pages live under /workspaces/{tenant}.
 const workspacePath = /^\/workspaces\/([^/]+)/i
 
 // Decoded like the router's `tenant` parameter. A malformed escape is kept as it is.

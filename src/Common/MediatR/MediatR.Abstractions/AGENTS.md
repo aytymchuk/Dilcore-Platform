@@ -1,6 +1,6 @@
 # MediatR.Abstractions
 
-CQRS markers `ICommand`, `ICommand<T>`, `IQuery<T>` and their handlers, all returning FluentResults. Module Core projects and WebApp features depend on these markers instead of raw MediatR requests.
+CQRS markers `ICommand`, `ICommand<T>`, `IQuery<T>` and their handlers, all returning FluentResults. Module Core projects depend on these markers instead of raw MediatR requests.
 
 Terms: [../../../../GLOSSARY.md](../../../../GLOSSARY.md)
 

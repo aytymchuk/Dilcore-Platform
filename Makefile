@@ -58,7 +58,7 @@ $(CERT):
 docker-run: $(CERT)
 	@test -f .env || { echo "Missing .env. Run: cp .env.example .env"; exit 1; }
 	@docker rm -f $(DOCKER_NAME) >/dev/null 2>&1 || true
-	@python3 -c 'import socket, sys; s = socket.socket(); sys.exit(s.connect_ex(("localhost", $(DOCKER_PORT))) == 0)' || { echo "Port $(DOCKER_PORT) is in use. Stop make dev or the Blazor app first."; exit 1; }
+	@python3 -c 'import socket, sys; s = socket.socket(); sys.exit(s.connect_ex(("localhost", $(DOCKER_PORT))) == 0)' || { echo "Port $(DOCKER_PORT) is in use. Stop make dev first."; exit 1; }
 	docker run -d --name $(DOCKER_NAME) -p 127.0.0.1:$(DOCKER_PORT):$(DOCKER_PORT) --env-file .env \
 		-e ASPNETCORE_HTTP_PORTS= -e ASPNETCORE_URLS=https://+:$(DOCKER_PORT) \
 		-e ASPNETCORE_Kestrel__Certificates__Default__Path=/https/localhost.pem \
