@@ -297,3 +297,137 @@ test('MainMenu_ExpandedWhileHeld_StaysExpanded', async () => {
   // Assert
   await expect.element(button('Collapse menu')).toBeVisible()
 })
+
+async function renderPhone(path = '/') {
+  await page.viewport(390, 700)
+
+  return renderMenu(path)
+}
+
+const sheet = () => page.getByRole('dialog', { name: 'Menu' })
+
+test('MainMenu_Phone_MovesTheFirstThreeItemsToABottomBar', async () => {
+  // Act
+  const { nav } = await renderPhone()
+
+  // Assert
+  await expect.element(nav.getByRole('link', { name: 'Orders' })).toBeVisible()
+  await expect.element(nav.getByRole('button', { name: 'More' })).toBeVisible()
+  expect(nav.getByRole('button', { name: 'Deliveries' }).query()).toBeNull()
+  expect(button('Collapse menu').query()).toBeNull()
+  const barBox = nav.element().getBoundingClientRect()
+  expect(barBox.top).toBeGreaterThan(heading('/').element().getBoundingClientRect().bottom)
+})
+
+test('MainMenu_PhoneBarItemWithAPage_OpensThePage', async () => {
+  // Arrange
+  const { nav } = await renderPhone()
+
+  // Act
+  await nav.getByRole('link', { name: 'Customers' }).click()
+
+  // Assert
+  await expect.element(heading('/customers')).toBeVisible()
+  await expect
+    .element(nav.getByRole('link', { name: 'Customers' }))
+    .toHaveAttribute('aria-current', 'page')
+  expect(sheet().query()).toBeNull()
+})
+
+test('MainMenu_PhoneMore_OpensTheWholeMenuWithNestedItems', async () => {
+  // Arrange
+  const { nav } = await renderPhone()
+
+  // Act
+  await nav.getByRole('button', { name: 'More' }).click()
+
+  // Assert
+  await sheet().getByRole('button', { name: 'Items in Customers' }).click()
+  await expect.element(sheet().getByRole('link', { name: 'New this month' })).toBeVisible()
+  await expect.element(sheet().getByText('Operations')).toBeVisible()
+  await expect.element(sheet().getByRole('button', { name: 'Deliveries' })).toBeVisible()
+})
+
+test('MainMenu_PhoneLinkInTheSheet_OpensThePageAndClosesIt', async () => {
+  // Arrange
+  const { nav } = await renderPhone()
+  await nav.getByRole('button', { name: 'More' }).click()
+
+  // Act
+  await sheet().getByRole('link', { name: 'Orders' }).click()
+
+  // Assert
+  await expect.element(heading('/orders')).toBeVisible()
+  await expect.element(sheet()).not.toBeInTheDocument()
+})
+
+test.each([
+  ['Escape', () => userEvent.keyboard('{Escape}')],
+  ['CloseButton', () => sheet().getByRole('button', { name: 'Close' }).click()],
+])('MainMenu_PhoneSheetClosedWith%s_ReturnsTheFocus', async (_, close) => {
+  // Arrange
+  const { nav } = await renderPhone()
+  const more = nav.getByRole('button', { name: 'More' })
+  await more.click()
+  await expect.element(sheet()).toBeVisible()
+
+  // Act
+  await close()
+
+  // Assert
+  await expect.element(sheet()).not.toBeInTheDocument()
+  await expect.element(more).toHaveFocus()
+})
+
+test('MainMenu_PhoneBarItemWithoutAPage_OpensTheMenuAtItsBranch', async () => {
+  // Arrange
+  await page.viewport(390, 700)
+  const deliveries = [{ items: [menu[1].items[0]] }]
+  const element = (
+    <MenuStateProvider userId="ada">
+      <MainMenu label="App" menu={deliveries}>
+        <Page />
+      </MainMenu>
+    </MenuStateProvider>
+  )
+  const router = createMemoryRouter([{ path: '*', element }])
+  const screen = await renderWithServices(<RouterProvider router={router} />)
+
+  // Act
+  await screen.getByRole('button', { name: 'Deliveries' }).click()
+
+  // Assert
+  await expect.element(sheet().getByRole('link', { name: 'Routes' })).toBeVisible()
+  await expect.element(sheet().getByRole('button', { name: 'Deliveries' })).toHaveFocus()
+})
+
+test('MainMenu_PhoneAtAPageOutsideTheBar_MarksMore', async () => {
+  // Act
+  const { nav } = await renderPhone('/routes')
+
+  // Assert
+  await expect
+    .element(nav.getByRole('button', { name: 'More' }))
+    .toHaveAttribute('aria-current', 'true')
+})
+
+test('MainMenu_PhoneMenuThatFitsTheBar_HasNoMore', async () => {
+  // Arrange
+  await page.viewport(390, 700)
+  const home = [{ items: [menu[0].items[0]] }]
+  const element = (
+    <MenuStateProvider userId="ada">
+      <MainMenu label="App" menu={home}>
+        <Page />
+      </MainMenu>
+    </MenuStateProvider>
+  )
+  const router = createMemoryRouter([{ path: '*', element }])
+
+  // Act
+  const screen = await renderWithServices(<RouterProvider router={router} />)
+
+  // Assert
+  await expect.element(screen.getByRole('link', { name: 'Home' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'More' }).query()).toBeNull()
+})
