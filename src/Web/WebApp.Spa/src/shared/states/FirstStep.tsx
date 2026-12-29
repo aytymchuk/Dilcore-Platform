@@ -17,7 +17,7 @@ function Heading({ title, description }: Omit<Props, 'children'>) {
   return (
     <div className="grid gap-1">
       <h1 className="text-2xl font-semibold">{title}</h1>
-      <p className="text-muted-foreground">{description}</p>
+      <p className="wrap-anywhere text-muted-foreground">{description}</p>
     </div>
   )
 }
