@@ -1,7 +1,11 @@
+using System.Text.Json.Serialization;
+
 namespace Dilcore.Blueprints.Contracts.EntityDefinitions.Update;
 
 public class UpdateEntityDefinitionDto
 {
+    // A 64-bit value exceeds JavaScript's safe integer range, so it travels as a string.
+    [JsonNumberHandling(JsonNumberHandling.WriteAsString | JsonNumberHandling.AllowReadingFromString)]
     public long ETag { get; set; }
     public string? DisplayName { get; set; }
     public string? Description { get; set; }

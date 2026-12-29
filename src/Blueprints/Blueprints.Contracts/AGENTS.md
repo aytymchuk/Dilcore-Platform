@@ -1,6 +1,6 @@
 # Blueprints.Contracts
 
-HTTP contracts for entity-definition create, update, list, and reference operations, plus FluentValidation and `ValidationConstants`. `PagedResult` is the Contracts pagination wrapper. The client and Blueprints WebApi share these DTOs.
+HTTP contracts for entity-definition create, update, list, and reference operations, plus FluentValidation and `ValidationConstants`. `PagedResult` is the Contracts pagination wrapper. The client and Blueprints WebApi share these DTOs. `ETag` travels as a JSON string.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 
