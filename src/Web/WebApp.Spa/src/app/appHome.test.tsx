@@ -77,6 +77,31 @@ test('AppHome_WithoutAdminAccess_SaysNothingIsSetUpAndHasNoButton', async () => 
   expect(heading('Set up your workspace').query()).toBeNull()
 })
 
+const longName = 'A'.repeat(100)
+
+function withLongName(fetch: typeof globalThis.fetch): typeof globalThis.fetch {
+  return async (input, init) =>
+    String(input) === '/bff/workspaces/acme'
+      ? Response.json({ name: longName, systemName: 'acme' })
+      : fetch(input, init)
+}
+
+test.each([
+  ['WithAdminAccess', owner],
+  ['WithoutAdminAccess', member],
+])('AppHome_LongName%s_WrapsOnAPhone', async (_, fetch) => {
+  // Arrange
+  await page.viewport(390, 780)
+
+  // Act
+  await renderApp(withLongName(fetch))
+
+  // Assert
+  await expect.element(main().getByText(new RegExp(longName))).toBeVisible()
+  const content = main().element()
+  expect(content.scrollWidth).toBe(content.clientWidth)
+})
+
 test('AppHome_PermissionsOnTheirWay_ShowsNeitherText', async () => {
   // Arrange
   let answer: (response: Response) => void = () => {}

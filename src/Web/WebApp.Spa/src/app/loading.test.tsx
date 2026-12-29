@@ -102,6 +102,23 @@ test('App_SwitchingWorkspace_ShowsTheLoaderWithItsName', async () => {
   expect(router.state.location.pathname).toBe('/workspaces/beta')
 })
 
+test('App_SwitchingToAWorkspaceAsAMember_ShowsThatNothingIsSetUp', async () => {
+  // Arrange
+  const fetch: typeof globalThis.fetch = async (input, init) =>
+    String(input) === '/bff/workspaces/beta/permissions'
+      ? Response.json({ tenant: 'beta', permissions: [] })
+      : signedInFetch(input, init)
+  const screen = await renderApp('/workspaces/acme', fetch).rendered
+  await screen.getByRole('button', { name: 'Acme Corp, switch workspace' }).click()
+
+  // Act
+  await screen.getByRole('menuitem', { name: 'Beta Labs' }).click()
+
+  // Assert
+  await expect.element(screen.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible()
+  await expect.element(screen.getByText(/^The owner of Beta Labs/)).toBeVisible()
+})
+
 test('App_PageInsideTheWorkspace_DoesNotUseTheLoader', async () => {
   // Arrange
   const fetch = vi.fn(signedInFetch)
