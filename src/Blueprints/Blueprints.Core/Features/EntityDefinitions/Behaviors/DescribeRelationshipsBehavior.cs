@@ -55,7 +55,7 @@ public class DescribeRelationshipsBehavior<TRequest>
         if (request is ICommand<EntityDefinition>)
         {
             _logger.LogRelationshipsNotDescribed(entity.Id, described.Errors[0].Message);
-            return Result.Ok(entity);
+            return Result.Ok(entity.WithRelationshipIds());
         }
 
         return described.ToResult<EntityDefinition>();

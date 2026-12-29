@@ -69,6 +69,14 @@ public record EntityDefinition : BaseDomain
     public Guid IdOf(EntityReference reference) =>
         reference.RelationshipId ?? RelationshipIds.Derive(Id, reference.SchemaName);
 
+    /// <summary>A copy whose relationship sides all carry their id.</summary>
+    public EntityDefinition WithRelationshipIds()
+    {
+        return WithReferences(References.Select(Identify));
+
+        EntityReference Identify(EntityReference side) => side with { RelationshipId = IdOf(side) };
+    }
+
     public void AddReference(EntityReference reference)
     {
         _references.Add(reference);

@@ -62,7 +62,8 @@ public class DescribeRelationshipsBehaviorTests
         var result = await sut.Handle(command, Next, CancellationToken.None);
 
         // Assert
-        result.Value.ShouldBe(saved);
+        result.Value.Id.ShouldBe(saved.Id);
+        result.Value.References.Single().RelationshipId.ShouldBe(saved.IdOf(saved.References.Single()));
         Task<Result<EntityDefinition>> Next(CancellationToken token) => Task.FromResult(Result.Ok(saved));
     }
 
