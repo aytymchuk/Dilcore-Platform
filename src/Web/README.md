@@ -155,7 +155,7 @@ export const adminSections = defineAdminSections([
 ])
 ```
 
-`path` is made of words in lower case, such as `general` or `data/entities`. Two sections with the same path fail the tests with a message that names both. Sections of a group show in the order of the list.
+`path` is made of words in lower case, such as `general` or `data/entities`. Two sections with the same path, or with one path under the other such as `data` and `data/entities`, fail the tests with a message that names both. Sections of a group show in the order of the list.
 
 The page owns every address under its path, so it can have `Routes` of its own. A person without `permission` sees no menu item and no row, and the address shows **Access denied**. The API has to refuse them too. A group without a section to show is left out.
 

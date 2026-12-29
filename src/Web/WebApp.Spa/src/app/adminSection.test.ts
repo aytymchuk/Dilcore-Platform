@@ -55,7 +55,11 @@ test('allowedGroups_GroupWithoutAnAllowedSection_LeavesItOut', () => {
 
 test('defineAdminSections_DifferentRoutes_ReturnsThem', () => {
   // Arrange
-  const sections = [section('General', 'general'), section('Entities', 'data/entities')]
+  const sections = [
+    section('General', 'general'),
+    section('Entities', 'data/entities'),
+    section('Database', 'database'),
+  ]
 
   // Act & Assert
   expect(defineAdminSections(sections)).toBe(sections)
@@ -68,6 +72,19 @@ test('defineAdminSections_SameRouteTwice_FailsNamingBoth', () => {
   // Act & Assert
   expect(() => defineAdminSections(sections)).toThrow(
     'Admin sections "General" and "Settings" have the same route "general".',
+  )
+})
+
+test.each([
+  ['AfterItsParent', 'data', 'data/entities'],
+  ['BeforeItsParent', 'data/entities', 'data'],
+])('defineAdminSections_RouteRegistered%s_FailsNamingBoth', (_, first, second) => {
+  // Arrange
+  const sections = [section('First', first), section('Second', second)]
+
+  // Act & Assert
+  expect(() => defineAdminSections(sections)).toThrow(
+    `Admin sections "First" and "Second" have overlapping routes "${first}" and "${second}".`,
   )
 })
 

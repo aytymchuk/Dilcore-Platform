@@ -32,25 +32,30 @@ function checkRoute({ label, path }: AdminSection) {
   throw new Error(`Admin section "${label}" has an invalid route "${path}".`)
 }
 
-function checkUnique(section: AdminSection, taken: Map<string, string>) {
-  const other = taken.get(section.path)
-  if (other === undefined) {
-    taken.set(section.path, section.label)
+function isUnder(path: string, parent: string) {
+  return path.startsWith(`${parent}/`)
+}
 
-    return
+// A page owns every address under its route, so no other route may be the same or lie there.
+function checkApart({ label, path }: AdminSection, earlier: AdminSection[]) {
+  const same = earlier.find((other) => other.path === path)
+  if (same) {
+    throw new Error(`Admin sections "${same.label}" and "${label}" have the same route "${path}".`)
   }
 
-  throw new Error(
-    `Admin sections "${other}" and "${section.label}" have the same route "${section.path}".`,
-  )
+  const near = earlier.find((other) => isUnder(path, other.path) || isUnder(other.path, path))
+  if (near) {
+    throw new Error(
+      `Admin sections "${near.label}" and "${label}" have overlapping routes "${near.path}" and "${path}".`,
+    )
+  }
 }
 
 // Fails when the app or a test loads the list, before a person can meet the mistake.
 export function defineAdminSections(sections: AdminSection[]) {
-  const taken = new Map<string, string>()
-  for (const section of sections) {
+  for (const [index, section] of sections.entries()) {
     checkRoute(section)
-    checkUnique(section, taken)
+    checkApart(section, sections.slice(0, index))
   }
 
   return sections
