@@ -42,4 +42,8 @@ public sealed record AddEntityReferenceGrainCommand
 
     [Id(12)]
     public string? RelatedEntityDisplayName { get; init; }
+
+    /// <summary>The platform chose the schema name, so a retired one gets the next number instead of a rejection.</summary>
+    [Id(13)]
+    public bool IsSchemaNameSuggested { get; init; }
 }

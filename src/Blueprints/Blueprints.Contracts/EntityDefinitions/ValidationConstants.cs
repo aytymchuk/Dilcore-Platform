@@ -16,6 +16,6 @@ public static class ValidationConstants
 
     public const int SchemaNameMaxLength = 64;
 
-    public const string AlphanumericRequiredPattern = @"[a-zA-Z0-9]";
+    public const string AlphanumericRequiredPattern = @"[\p{L}\p{Nd}]";
     public const string TagFormatPattern = @"^[a-zA-Z0-9_-]+$";
 }

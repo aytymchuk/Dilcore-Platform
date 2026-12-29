@@ -600,11 +600,11 @@ public class EntityDefinitionGrainTests
         var createResult = await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "NestedDupUpdate"));
         var result = await grain.UpdateAsync(CreateFieldsUpdate(
             createResult.Entity!.ETag,
-            [Field("root", "Root", "Object", [Field("root", "Sub Root")])]));
+            [Field("root", "Root", "Object", [Field("sub", "Sub"), Field("sub", "Sub Again")])]));
 
         // Assert
         result.IsSuccess.ShouldBeFalse();
-        result.ErrorMessage!.ShouldContain("Duplicate field schema name 'root'");
+        result.ErrorMessage!.ShouldContain("Duplicate field schema name 'sub'");
     }
 
     [Test]

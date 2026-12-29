@@ -77,9 +77,14 @@ Schema names are the stable, storage-safe identifiers for entities and fields. T
 | `My CRM Entity` | `myCrmEntity` |
 
 **Rules:**
+- Letters are converted to their closest English form first: `Zamówienie` gives `zamowienie`, `Łódź` gives `lodz`, `Замовлення` gives `zamovlennya`. Ukrainian, Polish and accented Latin letters are covered. The display name is stored as typed.
+- A name with no usable letter or digit, such as `订单`, needs an explicit `schemaName`.
+- A generated name is cut to 64 characters.
 - Non-alphanumeric characters are treated as word separators.
 - First word is fully lowercased; subsequent words are PascalCased.
 - Schema names are immutable after creation. On update, existing fields keep their schema names; only newly added fields get generated names.
+- A removed field or relationship side retires its schema name on that entity: fields by path (`address.city`), relationships by name. A generated name that is retired gets the next number (`price2`); asking for a retired name is rejected.
+- The type of a saved field cannot change. Remove the field and add a new one.
 - The following names are **reserved** and cannot be used as field schema names: `id`, `eTag`, `createdAt`, `updatedAt`, `isDeleted`, `tenantId`, `schemaName`, `type`.
 
 ### Field Types
@@ -100,7 +105,7 @@ Schema names are the stable, storage-safe identifiers for entities and fields. T
 | Constraint | Value |
 |---|---|
 | Display name length | 2 – 128 characters |
-| Display name content | Must contain at least one alphanumeric character |
+| Display name content | Must contain at least one letter or digit, in any language |
 | Description length | Max 200 characters (entity, field and relationship side) |
 | Top-level fields per entity | Max 100 |
 | Nested fields per level | Max 50 |
@@ -108,7 +113,7 @@ Schema names are the stable, storage-safe identifiers for entities and fields. T
 | Tags per entity | Max 20 |
 | Tag length | Max 64 characters |
 | Tag format | `^[a-zA-Z0-9_-]+$` |
-| Schema name duplicates | Not allowed within the same level |
+| Schema name duplicates | Not allowed within the same level; a field may share a name with its parent or entity |
 | Schema name reserved words | Rejected at any depth |
 | `Object`/`Array` fields | Must have ≥ 1 nested field |
 | Primitive fields | Must not have nested fields |
@@ -259,7 +264,7 @@ Relationships are described in [relationships.md](../../.cursor/skills/blueprint
 
 | Property | Type | Required | Notes |
 |---|---|---|---|
-| `displayName` | string | Yes | 2–128 chars, must contain at least one alphanumeric character |
+| `displayName` | string | Yes | 2–128 chars, must contain at least one letter or digit |
 | `description` | string | No | Max 200 chars |
 | `isAbstract` | bool | No | Defaults to `false` |
 | `extendsEntityId` | GUID | No | ID of the parent entity definition (must exist) |
@@ -302,7 +307,7 @@ Relationships are described in [relationships.md](../../.cursor/skills/blueprint
 | `displayName` | string | No | If provided, 2–128 chars |
 | `description` | string | No | Max 200 chars; pass `null` to clear |
 | `isAbstract` | bool | No | |
-| `fields` | array | No | Full replacement of the field tree. Existing fields (matched by `schemaName`) preserve their schema names. New fields get auto-generated schema names. |
+| `fields` | array | No | Full replacement of the field tree; omit it to keep the fields, send `[]` to remove them all. Existing fields (matched by `schemaName`) preserve their schema names and types. |
 | `tags` | array | No | Full replacement |
 
 **Response `200 OK`:** `EntityDefinitionDto`.

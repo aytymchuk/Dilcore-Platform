@@ -14,58 +14,52 @@ internal static class FieldSchemaProcessor
         }).ToList();
 
     /// <summary>
-    /// Merges incoming fields with existing fields. Existing fields (matched by SchemaName)
-    /// preserve their SchemaName. New fields get SchemaNames generated from DisplayName.
+    /// Merges incoming fields with existing fields. A field matched by SchemaName keeps it. A new field gets
+    /// its given name, or one generated from its DisplayName that no removed field has used.
     /// </summary>
     public static List<FieldDefinitionGrainDto> MergeWithExisting(
         IReadOnlyList<FieldDefinitionGrainDto> incoming,
-        IReadOnlyList<FieldDefinitionGrainDto> existing)
+        IReadOnlyList<FieldDefinitionGrainDto> existing,
+        IReadOnlyCollection<string>? retiredPaths = null) =>
+        MergeLevel(incoming, FieldLevel.Root(existing, retiredPaths ?? []));
+
+    public static string? FindDuplicate(IReadOnlyList<FieldDefinitionGrainDto> fields)
     {
-        var existingBySchema = existing
-            .GroupBy(GetSchemaName, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(GetGroupKey, GetFirstField, StringComparer.OrdinalIgnoreCase);
-        return incoming.Select(MergeIncomingField).ToList();
-
-        FieldDefinitionGrainDto MergeIncomingField(FieldDefinitionGrainDto field) =>
-            MergeField(field, existingBySchema);
-    }
-
-    public static string? FindDuplicate(IReadOnlyList<FieldDefinitionGrainDto> fields, HashSet<string>? seen = null) =>
-        FindDuplicateRecursive(fields, seen ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase));
-
-    private static string? FindDuplicateRecursive(IReadOnlyList<FieldDefinitionGrainDto> fields, HashSet<string> seen)
-    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         return fields
-            .Select(FindSeenDuplicate)
+            .Select(FindDuplicateHereOrBelow)
             .FirstOrDefault(duplicate => duplicate is not null);
 
-        string? FindSeenDuplicate(FieldDefinitionGrainDto field) => FindDuplicateInField(field, seen);
+        string? FindDuplicateHereOrBelow(FieldDefinitionGrainDto field) => FindDuplicateInField(field, seen);
     }
 
-    private static string GetSchemaName(FieldDefinitionGrainDto field) => field.SchemaName;
+    private static List<FieldDefinitionGrainDto> MergeLevel(
+        IReadOnlyList<FieldDefinitionGrainDto> incoming,
+        FieldLevel level)
+    {
+        return incoming.Select(MergeIncomingField).ToList();
 
-    private static string GetGroupKey(IGrouping<string, FieldDefinitionGrainDto> group) => group.Key;
-
-    private static FieldDefinitionGrainDto GetFirstField(IGrouping<string, FieldDefinitionGrainDto> group) => group.First();
+        FieldDefinitionGrainDto MergeIncomingField(FieldDefinitionGrainDto field) => MergeField(field, level);
+    }
 
     private static string? FindDuplicateInField(FieldDefinitionGrainDto field, HashSet<string> seen)
     {
-        if (!seen.Add(field.SchemaName))
+        if (seen.Add(field.SchemaName))
         {
-            return field.SchemaName;
+            return FindDuplicateInNestedFields(field);
         }
 
-        return FindDuplicateInNestedFields(field, seen);
+        return field.SchemaName;
     }
 
-    private static string? FindDuplicateInNestedFields(FieldDefinitionGrainDto field, HashSet<string> seen)
+    private static string? FindDuplicateInNestedFields(FieldDefinitionGrainDto field)
     {
-        if (field.Fields is not { Length: > 0 })
+        if (field.Fields is { Length: > 0 })
         {
-            return null;
+            return FindDuplicate(field.Fields);
         }
 
-        return FindDuplicateRecursive(field.Fields, seen);
+        return null;
     }
 
     public static string? FindReserved(IReadOnlyList<FieldDefinitionGrainDto> fields) =>
@@ -94,17 +88,14 @@ internal static class FieldSchemaProcessor
     }
 
     /// <summary>
-    /// Validates field schema name integrity: checks for duplicates and reserved names in one pass.
-    /// Also checks for collisions with the entity's own schema name.
+    /// Validates field schema name integrity: duplicates within one level and reserved names at any depth.
     /// Returns a validation error message or <c>null</c> if all names are valid.
     /// </summary>
-    public static string? ValidateSchemaNames(IReadOnlyList<FieldDefinitionGrainDto> fields, string? entitySchemaName = null)
+    public static string? ValidateSchemaNames(IReadOnlyList<FieldDefinitionGrainDto> fields)
     {
-        var seen = CreateSeenSchemaNames(entitySchemaName);
-        var duplicate = FindDuplicate(fields, seen);
-        if (duplicate is not null)
+        if (FindDuplicate(fields) is { } duplicate)
         {
-            return FormatDuplicateSchemaNameError(duplicate, entitySchemaName);
+            return $"Duplicate field schema name '{duplicate}'.";
         }
 
         return FormatReservedSchemaNameError(FindReserved(fields));
@@ -154,78 +145,38 @@ internal static class FieldSchemaProcessor
         CollectSchemaNamesRecursive(field.Fields, result);
     }
 
-    private static FieldDefinitionGrainDto MergeField(
-        FieldDefinitionGrainDto field,
-        Dictionary<string, FieldDefinitionGrainDto> existingBySchema)
+    private static FieldDefinitionGrainDto MergeField(FieldDefinitionGrainDto field, FieldLevel level)
     {
-        var schemaName = ResolveSchemaName(field, existingBySchema);
-        var nestedExisting = GetNestedExisting(schemaName, existingBySchema);
+        var schemaName = ResolveSchemaName(field, level);
 
         return field with
         {
             SchemaName = schemaName,
             Fields = field.Fields is { Length: > 0 }
-                ? MergeWithExisting(field.Fields, nestedExisting).ToArray()
+                ? MergeLevel(field.Fields, level.Below(schemaName)).ToArray()
                 : field.Fields
         };
     }
 
-    private static string ResolveSchemaName(
-        FieldDefinitionGrainDto field,
-        Dictionary<string, FieldDefinitionGrainDto> existingBySchema)
+    private static string ResolveSchemaName(FieldDefinitionGrainDto field, FieldLevel level)
     {
         if (string.IsNullOrWhiteSpace(field.SchemaName))
         {
-            return SchemaNameGenerator.Generate(field.DisplayName);
+            return level.Suggest(SchemaNameGenerator.Generate(field.DisplayName), field.DisplayName);
         }
 
-        return ResolveExistingOrNormalizedSchemaName(field.SchemaName, existingBySchema);
+        return ResolveGivenSchemaName(field.SchemaName, level);
     }
 
-    private static string ResolveExistingOrNormalizedSchemaName(
-        string schemaName,
-        Dictionary<string, FieldDefinitionGrainDto> existingBySchema)
+    private static string ResolveGivenSchemaName(string schemaName, FieldLevel level)
     {
-        if (existingBySchema.TryGetValue(schemaName, out var existingField))
+        if (level.Find(schemaName) is { } existing)
         {
-            return existingField.SchemaName;
+            return existing.SchemaName;
         }
 
-        var normalized = SchemaNameGenerator.Generate(schemaName);
-        if (existingBySchema.TryGetValue(normalized, out var existingByNormalized))
-        {
-            return existingByNormalized.SchemaName;
-        }
-
-        return normalized;
-    }
-
-    private static FieldDefinitionGrainDto[] GetNestedExisting(
-        string schemaName,
-        Dictionary<string, FieldDefinitionGrainDto> existingBySchema) =>
-        existingBySchema.TryGetValue(schemaName, out var match) && match.Fields is not null
-            ? match.Fields
-            : [];
-
-    private static HashSet<string> CreateSeenSchemaNames(string? entitySchemaName)
-    {
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (!string.IsNullOrEmpty(entitySchemaName))
-        {
-            seen.Add(entitySchemaName);
-        }
-
-        return seen;
-    }
-
-    private static string FormatDuplicateSchemaNameError(string duplicate, string? entitySchemaName)
-    {
-        if (duplicate.Equals(entitySchemaName, StringComparison.OrdinalIgnoreCase))
-        {
-            return $"Field schema name '{duplicate}' collides with entity schema name.";
-        }
-
-        return $"Duplicate field schema name '{duplicate}'.";
+        var resolved = SchemaNameGenerator.Resolve(schemaName, schemaName);
+        return level.Find(resolved)?.SchemaName ?? resolved;
     }
 
     private static string? FormatReservedSchemaNameError(string? reserved)

@@ -21,6 +21,7 @@ public static class EntityReferenceCommandExtensions
         return new AddEntityReferenceGrainCommand
         {
             SchemaName = sourceSchemaName,
+            IsSchemaNameSuggested = true,
             ReferenceType = inverseType.ToString(),
             RelatedEntityDefinitionId = sourceEntityId,
             RelatedEntitySchemaName = sourceSchemaName,

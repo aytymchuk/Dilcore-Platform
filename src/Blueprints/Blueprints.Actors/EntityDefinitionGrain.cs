@@ -144,7 +144,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
             return schemaResolution.Error;
         }
 
-        var fieldError = ValidateCreateFields(fields, schemaResolution.SchemaName!);
+        var fieldError = ValidateCreateFields(fields);
         if (fieldError is not null)
         {
             return fieldError;
@@ -178,12 +178,10 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         return (null, entitySchemaName);
     }
 
-    private static EntityDefinitionGrainResult? ValidateCreateFields(
-        List<FieldDefinitionGrainDto> fields,
-        string entitySchemaName)
+    private static EntityDefinitionGrainResult? ValidateCreateFields(List<FieldDefinitionGrainDto> fields)
     {
         var fieldError = EntityDefinitionValidator.ValidateFields(fields)
-            ?? FieldSchemaProcessor.ValidateSchemaNames(fields, entitySchemaName);
+            ?? FieldSchemaProcessor.ValidateSchemaNames(fields);
 
         if (fieldError is not null)
         {
@@ -519,7 +517,12 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         {
             var targetGrain = GetRelatedGrain(targetGrainId);
             await targetGrain.RemoveReferenceAsync(
-                new RemoveEntityReferenceGrainCommand { SchemaName = schemaName, SkipReverseReference = true });
+                new RemoveEntityReferenceGrainCommand
+                {
+                    SchemaName = schemaName,
+                    SkipReverseReference = true,
+                    KeepsNameFree = true
+                });
         }
         catch (Exception ex)
         {
@@ -596,7 +599,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         UpdateEntityDefinitionGrainCommand command,
         Guid grainId)
     {
-        var newFields = FieldSchemaProcessor.MergeWithExisting(command.Fields, _state.State.Fields);
+        var newFields = MergeUpdatedFields(command.Fields);
         var fieldError = ValidateUpdatedFields(newFields);
         if (fieldError is not null)
         {
@@ -605,17 +608,30 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
 
         LastFieldChanges = FieldSchemaProcessor.ComputeChanges(_state.State.Fields, newFields);
         ApplyUpdatedState(command, newFields);
-        await _state.WriteStateAsync();
+        await WriteOrUndoAsync(KeepRelatedAsync);
         _logger.LogEntityDefinitionUpdated(grainId, _state.State.SchemaName);
 
         return EntityDefinitionGrainResult.Success(
             _state.State.ToGrainDto(), LastFieldChanges.Added, LastFieldChanges.Removed);
     }
 
+    // An update that sends no fields keeps them. Only an empty list removes them all.
+    private List<FieldDefinitionGrainDto> MergeUpdatedFields(FieldDefinitionGrainDto[]? incoming)
+    {
+        if (incoming is null)
+        {
+            return _state.State.Fields;
+        }
+
+        return FieldSchemaProcessor.MergeWithExisting(incoming, _state.State.Fields, _state.State.RetiredFieldPaths);
+    }
+
     private EntityDefinitionGrainResult? ValidateUpdatedFields(List<FieldDefinitionGrainDto> newFields)
     {
-        var fieldError = EntityDefinitionValidator.ValidateFields(newFields)
-            ?? FieldSchemaProcessor.ValidateSchemaNames(newFields, _state.State.SchemaName);
+        var fieldError = FieldSafetyRules.FindChangedType(newFields, _state.State.Fields)
+            ?? FieldSafetyRules.FindRetiredName(newFields, _state.State.RetiredFieldPaths)
+            ?? EntityDefinitionValidator.ValidateFields(newFields)
+            ?? FieldSchemaProcessor.ValidateSchemaNames(newFields);
 
         if (fieldError is not null)
         {
@@ -634,6 +650,8 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
 
         _state.State.Description = command.Description;
         _state.State.IsAbstract = command.IsAbstract;
+        _state.State.RetiredFieldPaths = FieldSafetyRules.Retire(
+            _state.State.Fields, newFields, _state.State.RetiredFieldPaths);
         _state.State.Fields = newFields;
         _state.State.Tags = command.Tags.ToList();
         _state.State.TouchUpdatedAt(_timeProvider);
@@ -863,6 +881,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         Guid grainId)
     {
         _state.State.References.Remove(removedReference);
+        RetireRemovedName(command, removedReference.SchemaName);
         RemoveSelfReverseReferenceIfNeeded(command, removedReference, grainId);
 
         _state.State.TouchUpdatedAt(_timeProvider);
@@ -872,6 +891,16 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         return EntityDefinitionGrainResult.Success(_state.State.ToGrainDto(), removedReference);
 
         Task UndoAsync() => RestoreCounterpartAsync(removedReference.RelatedEntityDefinitionId, counterpart);
+    }
+
+    private void RetireRemovedName(RemoveEntityReferenceGrainCommand command, string schemaName)
+    {
+        if (command.KeepsNameFree)
+        {
+            return;
+        }
+
+        _state.State.Retire(schemaName);
     }
 
     private void RemoveSelfReverseReferenceIfNeeded(
@@ -901,6 +930,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
     {
         if (reverseIndex >= 0)
         {
+            _state.State.Retire(_state.State.References[reverseIndex].SchemaName);
             _state.State.References.RemoveAt(reverseIndex);
         }
     }
@@ -1083,7 +1113,21 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
             return (EntityDefinitionGrainResult.Validation(schemaNameResult.Errors[0].Message), null);
         }
 
-        return FindUniqueReferenceSchemaName(schemaNameResult.Value);
+        return ResolveRequestedReferenceSchemaName(command, schemaNameResult.Value);
+    }
+
+    private (EntityDefinitionGrainResult? Error, string? SchemaName) ResolveRequestedReferenceSchemaName(
+        AddEntityReferenceGrainCommand command,
+        string schemaName)
+    {
+        var asksForRetiredName = command.IsSchemaNameSuggested == false && _state.State.IsRetired(schemaName);
+        if (asksForRetiredName)
+        {
+            return (EntityDefinitionGrainResult.Validation(
+                $"Reference schema name '{schemaName}' was used by a removed relationship and cannot be used again."), null);
+        }
+
+        return FindUniqueReferenceSchemaName(schemaName);
     }
 
     private (EntityDefinitionGrainResult? Error, string? SchemaName) FindUniqueReferenceSchemaName(string baseSchemaName)
@@ -1094,7 +1138,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
                 $"Reference schema name '{baseSchemaName}' is not valid. Schema names must be camelCase starting with a lowercase letter and cannot use reserved names."), null);
         }
 
-        if (!_state.State.References.ContainsSchemaName(baseSchemaName))
+        if (_state.State.IsTaken(baseSchemaName) == false)
         {
             return (null, baseSchemaName);
         }
@@ -1106,7 +1150,9 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         string baseSchemaName,
         int suffix)
     {
-        if (suffix > EntityDefinitionLimits.MaxReferencesPerEntity)
+        // Every taken name can use up one number, so one more than their count is always enough.
+        var highestSuffix = _state.State.References.Count + _state.State.RetiredReferenceSchemaNames.Count + 2;
+        if (suffix > highestSuffix)
         {
             return (EntityDefinitionGrainResult.Validation(
                 $"Unable to generate a unique schema name for reference '{baseSchemaName}'."), null);
@@ -1122,7 +1168,8 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         var number = suffix.ToString(CultureInfo.InvariantCulture);
         var room = EntityDefinitionLimits.SchemaNameMaxLength - number.Length;
         var candidate = $"{baseSchemaName[..Math.Min(baseSchemaName.Length, room)]}{number}";
-        if (!SchemaNameGenerator.IsValid(candidate) || _state.State.References.ContainsSchemaName(candidate))
+        var isUnusable = SchemaNameGenerator.IsValid(candidate) == false || _state.State.IsTaken(candidate);
+        if (isUnusable)
         {
             return FindUniqueReferenceSchemaNameWithSuffix(baseSchemaName, suffix + 1);
         }

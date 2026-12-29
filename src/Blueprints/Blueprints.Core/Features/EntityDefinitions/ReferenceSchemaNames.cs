@@ -11,6 +11,6 @@ internal static class ReferenceSchemaNames
             return schemaName ?? string.Empty;
         }
 
-        return SchemaNameGenerator.Resolve(schemaName, schemaName);
+        return SchemaNameGenerator.SafeResolve(schemaName, schemaName).ValueOrDefault ?? schemaName;
     }
 }

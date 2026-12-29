@@ -144,14 +144,16 @@ public class FieldSchemaProcessorTests
     }
 
     [Test]
-    public void ValidateSchemaNames_WhenCollisionWithEntitySchemaName_ShouldReturnError()
+    public void ValidateSchemaNames_WhenSameNameOnDifferentLevels_ShouldReturnNull()
     {
+        // Arrange
+        var fields = new[] { Field("city", "City"), Field("address", "Address", "Object", [Field("city", "City")]) };
+
         // Act
-        var fields = new[] { Field("myEntity", "My Entity") };
-        var result = FieldSchemaProcessor.ValidateSchemaNames(fields, "myEntity");
+        var result = FieldSchemaProcessor.ValidateSchemaNames(fields);
 
         // Assert
-        result.ShouldContain("collides with entity schema name");
+        result.ShouldBeNull();
     }
 
     [Test]
@@ -170,7 +172,7 @@ public class FieldSchemaProcessorTests
     {
         // Act
         var fields = new[] { Field("validField", "Valid") };
-        var result = FieldSchemaProcessor.ValidateSchemaNames(fields, "myEntity");
+        var result = FieldSchemaProcessor.ValidateSchemaNames(fields);
 
         // Assert
         result.ShouldBeNull();
@@ -223,7 +225,7 @@ public class FieldSchemaProcessorTests
         var merged = FieldSchemaProcessor.MergeWithExisting(incoming, existing);
 
         // Assert
-        FieldSchemaProcessor.ValidateSchemaNames(merged, "customer").ShouldBeNull();
+        FieldSchemaProcessor.ValidateSchemaNames(merged).ShouldBeNull();
         AssertNestedAddressChanges(FieldSchemaProcessor.ComputeChanges(existing, merged));
     }
 

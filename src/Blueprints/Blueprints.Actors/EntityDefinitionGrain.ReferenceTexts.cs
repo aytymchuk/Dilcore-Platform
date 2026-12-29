@@ -31,6 +31,7 @@ public partial class EntityDefinitionGrain
     private async Task<EntityDefinitionGrainResult> SaveReferenceAsync(EntityReferenceGrainDto reference)
     {
         Upsert(reference);
+        _state.State.Free(reference.SchemaName);
         _state.State.TouchUpdatedAt(_timeProvider);
         await WriteOrUndoAsync(KeepRelatedAsync);
 

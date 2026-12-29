@@ -13,7 +13,7 @@ public sealed class ValidateFieldSchemaNamesBehavior<TRequest>
         RequestHandlerDelegate<Result<EntityDefinition>> next,
         CancellationToken cancellationToken)
     {
-        var invalidName = FindFirstInvalidSchemaName(request.Fields);
+        var invalidName = FindFirstInvalidSchemaName(request.Fields ?? []);
 
         if (invalidName is not null)
         {
@@ -54,7 +54,7 @@ public sealed class ValidateFieldSchemaNamesBehavior<TRequest>
 
         try
         {
-            var normalized = SchemaNameGenerator.Generate(schemaName);
+            var normalized = SchemaNameGenerator.Resolve(schemaName, schemaName);
             return SchemaNameGenerator.IsValid(normalized);
         }
         catch (ArgumentException)
@@ -93,7 +93,7 @@ public sealed class ValidateFieldSchemaNamesBehavior<TRequest>
 
     private static string? GetReservedNormalizedMessage(string invalidName)
     {
-        var normalized = SchemaNameGenerator.Generate(invalidName);
+        var normalized = SchemaNameGenerator.Resolve(invalidName, invalidName);
         if (!SchemaNameGenerator.IsReserved(normalized))
         {
             return null;
