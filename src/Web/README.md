@@ -107,9 +107,9 @@ Cancel means that the app stops waiting. It does not undo what the server has al
 
 A workspace has two areas. **App**, at `/workspaces/:tenant`, is for working with data. **Admin**, at `/workspaces/:tenant/admin`, is for setting the workspace up and needs `workspace.admin.access`. Everyone lands in App.
 
-Admin pages are routes in `app/admin/AdminArea.tsx`. Import nothing from `app/admin` elsewhere: a static import would put its code in the first download, and `make lint` rejects it.
+Admin pages are sections, [registered](#add-an-admin-section) in `app/adminSections.ts`. Import nothing from `app/admin` elsewhere: a static import would put its code in the first download, and `make lint` rejects it.
 
-The menu of an area is data, in `app/areaMenus.ts`:
+The menu of an area is data, built in `app/areaMenus.ts`:
 
 ```ts
 const menu: MenuGroup[] = [
@@ -129,6 +129,41 @@ const menu: MenuGroup[] = [
 ```
 
 The current item is the one with the longest `to` that the address is at or below. Set `end` when addresses below `to` belong to other items, as for a home.
+
+## Add an Admin section
+
+A section gets its menu item, route, permission check and row on the Admin home by being registered. Nothing else in the shell changes.
+
+1. Create the slice for the operation, as in [Add a feature](#add-a-feature). Export its page from `index.ts`, and add its registration function to `app/features.ts`.
+2. Add `app/admin/<Name>Page.tsx`, whose default export shows that page.
+3. Add an entry to the list in `app/adminSections.ts`:
+
+```ts
+import { SlidersVertical } from 'lucide-react'
+import { lazy } from 'react'
+
+export const adminSections = defineAdminSections([
+  {
+    group: 'Workspace', // or 'Data setup' or 'People', which show in that order
+    label: 'General',
+    description: 'Name, description and web address', // shown on the Admin home
+    icon: SlidersVertical,
+    path: 'general', // under /workspaces/:tenant/admin/
+    permission: 'workspace.settings.update',
+    Page: lazy(() => import('./admin/GeneralPage')),
+  },
+])
+```
+
+`path` is made of words in lower case, such as `general` or `data/entities`. Two sections with the same path, or with one path under the other such as `data` and `data/entities`, fail the tests with a message that names both. Sections of a group show in the order of the list.
+
+The page owns every address under its path, so it can have `Routes` of its own. A person without `permission` sees no menu item and no row, and the address shows **Access denied**. The API has to refuse them too. A group without a section to show is left out.
+
+Register a section only when it is ready: there is no "coming soon".
+
+For something left to set up, add `SetupStep`, a component that the Admin home shows above the sections to people who have the permission. It decides itself whether there is anything left, and renders nothing when there is not. It is part of the first download, so keep it small or load it with `lazy` inside its own `Suspense`.
+
+`app/adminSections.test.tsx` shows a fake section at work: `App` takes `adminSections` in place of the registered list.
 
 ## Loading and forms
 
