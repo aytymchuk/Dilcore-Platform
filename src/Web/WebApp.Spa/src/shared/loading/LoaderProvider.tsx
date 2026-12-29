@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { FullScreenLoader } from './FullScreenLoader'
-import { LoaderContext } from './loaderContext'
+import { CoveredContext, LoaderContext } from './loaderContext'
 import { useLoader } from './useLoader'
 
 // Owns the only full-screen loader, so that it stays one loader over several requests.
@@ -11,7 +11,9 @@ export function LoaderProvider({ children }: { children: ReactNode }) {
 
   return (
     <LoaderContext value={ask}>
-      <div inert={isShown}>{children}</div>
+      <CoveredContext value={isShown}>
+        <div inert={isShown}>{children}</div>
+      </CoveredContext>
       {/* Always there, so that screen readers hear what appears in it. */}
       <div role="status">
         {isShown && (

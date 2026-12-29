@@ -10,6 +10,9 @@ import { QueryState } from './QueryState'
 
 const orders = defineQuery<void, string>('test/orders')
 const totals = defineQuery<void, string>('test/totals')
+const list = defineQuery<void, string[]>('test/list')
+
+const isEmpty = (items: string[]) => items.length === 0
 
 const refused = () => failure({ code: 'FORBIDDEN', message: 'Forbidden.', status: 403 })
 
@@ -64,4 +67,79 @@ test('QueryState_RefusedOnReload_HidesTheDataLoadedBefore', async () => {
   // Assert
   await expect.element(screen.getByRole('heading', { name: 'Access denied' })).toBeVisible()
   expect(screen.getByText('3 orders').query()).toBeNull()
+})
+
+function List({ staleTime = 0 }) {
+  const query = useRequestQuery(list, undefined, { staleTime })
+
+  return (
+    <QueryState query={query} empty={{ when: isEmpty, show: <p>First step</p> }}>
+      {(items) => <p>{items.join()}</p>}
+    </QueryState>
+  )
+}
+
+function listServices(answer: () => Promise<Result<string[]>>) {
+  const mediator = new Mediator()
+  mediator.register(list, answer)
+
+  return testServices({ mediator })
+}
+
+test.each([
+  [[], 'First step'],
+  [['Order'], 'Order'],
+])('QueryState_List%j_Shows%s', async (items, shown) => {
+  // Act
+  const screen = await renderWithServices(
+    <List />,
+    listServices(async () => success(items)),
+  )
+
+  // Assert
+  await expect.element(screen.getByText(shown)).toBeVisible()
+})
+
+test('QueryState_FailedList_ShowsTheErrorAndNoFirstStep', async () => {
+  // Arrange
+  const failed = () => failure({ code: 'UNEXPECTED', message: 'It broke.', status: 500 })
+
+  // Act
+  const screen = await renderWithServices(
+    <List />,
+    listServices(async () => failed()),
+  )
+
+  // Assert
+  await expect.element(screen.getByText('It broke.')).toBeVisible()
+  expect(screen.getByText('First step').query()).toBeNull()
+})
+
+test('QueryState_EmptyListFromBefore_WaitsForTheNewAnswer', async () => {
+  // Arrange: what was kept says there is nothing, and the server now has one
+  let answer: (result: Result<string[]>) => void = () => {}
+  const asked = new Promise<Result<string[]>>((resolve) => (answer = resolve))
+  const services = listServices(() => asked)
+  services.queryClient.setQueryData([list.name, null, undefined], [])
+
+  // Act
+  const screen = await renderWithServices(<List />, services)
+
+  // Assert
+  await expect.element(screen.getByRole('status', { name: 'Loading' })).toBeVisible()
+  expect(screen.getByText('First step').query()).toBeNull()
+  answer(success(['Order']))
+  await expect.element(screen.getByText('Order')).toBeVisible()
+})
+
+test('QueryState_EmptyListStillFresh_ShowsTheFirstStepAtOnce', async () => {
+  // Arrange
+  const services = listServices(async () => success([]))
+  services.queryClient.setQueryData([list.name, null, undefined], [])
+
+  // Act
+  const screen = await renderWithServices(<List staleTime={60_000} />, services)
+
+  // Assert
+  await expect.element(screen.getByText('First step')).toBeVisible()
 })

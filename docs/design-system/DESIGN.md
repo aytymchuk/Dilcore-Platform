@@ -168,7 +168,7 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 | Question card | A card with `primary` border: status, question, choice buttons, "Something else" input, Cancel. |
 | Proposal card | A card with `primary` border: status, summary and preview on `primary-soft`. Its actions sit in the action bar. |
 | Receipt | A card: outcome status, one sentence, Undo or Try again. |
-| Empty state | One illustration, one sentence, one button. |
+| Empty state | A page or a part of one with nothing in it shows the first step. See [Empty pages](#empty-pages). |
 | Error state | A title, what went wrong and "Try again", where the data would be. For a load that failed and may work next time. |
 | Access denied state | "Access denied" and "You do not have permission for this. Ask a workspace owner.", announced as an alert. No button and no illustration. It takes the place of what was refused: the content area for a page, only the component otherwise. |
 | Toast | For the result of saving or an action. For a refused save or action, the form or popup stays as it was, with everything typed. |
@@ -190,6 +190,22 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 - A refused save or action shows a toast that says "Access denied".
 - Data loaded before the refusal is removed.
 - A workspace that does not exist and one the person does not belong to show the same message, once, in the content area.
+
+## Empty pages
+
+A page whose list is empty shows the first step itself, in the middle of the page: a short form, or a few things to pick from.
+
+- The title says what to do, such as "Create your first workspace", not the name of the list. One sentence says what it is for.
+- Search, filters and other controls of the list are not shown while there is nothing in it. As soon as the list has one item, the normal page is shown.
+- It appears only after loading has finished successfully. It never flashes before the list, and a failed load shows the error instead.
+- The first field is not focused on a touch screen, so that the keyboard does not cover the page.
+- When the first step is in another place, or needs a larger form, the page shows one sentence and one button that leads there.
+
+| Other empty case | What it shows |
+|---|---|
+| A search or filter without a result | An illustration, what was searched for and an outlined "Clear search". It never offers to create the first item. |
+| A person who may not create anything | An illustration, a title and a short explanation of who can. No form and no button. |
+| An empty part of a page that has other content | One line and an outlined button, without a picture. |
 
 ## Loading and saving
 
@@ -216,7 +232,7 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 
 - **Logo:** a proposal, in [assets/Logos](assets/Logos/README.md). Agree it before using it in a product.
 - **Icons:** Lucide, in [assets/Icons](assets/Icons/README.md). `lucide-react` in code. Always beside a word, except in the collapsed menu, where a tooltip and an accessible name give the word.
-- **Illustrations:** one per empty or error state, in [assets/Illustrations](assets/Illustrations/README.md).
+- **Illustrations:** for a search without a result, a person who may not create, an error state and an empty assistant panel, in [assets/Illustrations](assets/Illustrations/README.md). A first step has none.
 - No stock photos, 3D renders or decorative gradients.
 
 ## Do and don't

@@ -66,7 +66,9 @@ test('CreateTenant_ApiValidationErrors_ShowsThemByTheirFields', async () => {
 
   // Assert
   await expect.element(form.name).toHaveAccessibleDescription('Name is odd.')
-  await expect.element(form.description).toHaveAccessibleDescription('Too odd.')
+  await expect
+    .element(form.description)
+    .toHaveAccessibleDescription('Too odd. Optional. What is it for?')
   await expect.element(form.screen.getByRole('alert')).toHaveTextContent('Not today.')
   expect(form.notifier.error).not.toHaveBeenCalled()
 })

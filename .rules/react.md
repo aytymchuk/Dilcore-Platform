@@ -12,3 +12,18 @@ A 403 is shown in place by the shared code, never by a redirect or a separate pa
 - A handler may turn a 403 into a value when it means something else, such as a workspace that is not available.
 
 The states and messages are described in [DESIGN.md](../docs/design-system/DESIGN.md).
+
+## Empty lists
+
+A page or part with nothing in it gets its empty state from `shared/states`, and gives only the texts and the first step.
+
+| Case | Use |
+|---|---|
+| A page whose list is empty | `empty` on `QueryState`, showing a `FirstStep` with the step as its child |
+| A person who may not create anything | `FirstStep` without a child |
+| A search or filter without a result | `NoMatch` |
+| An empty part of a page that has other content | `EmptySection` |
+
+Do not check the length of a list beside `QueryState`: `empty` also keeps a list kept from before from showing the first step while it is asked for again. The first field of a first step is focused only when `hasFinePointer()` says so, and through `useStartFocus`: `autoFocus` does nothing under the full-screen loader.
+
+The rules for the texts and the layout are in [DESIGN.md](../docs/design-system/DESIGN.md#empty-pages).
