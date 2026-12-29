@@ -211,6 +211,7 @@ public static class EndpointExtensions
         .WithName("DeleteEntityDefinition")
         .RequirePermission(Permissions.WorkspaceBlueprintsManage)
         .Produces(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status401Unauthorized);
     }

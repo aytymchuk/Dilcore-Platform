@@ -57,6 +57,25 @@ public class DeleteEntityDefinitionHandlerTests
         result.Errors.ShouldHaveSingleItem().ShouldBeOfType<NotFoundError>().Message.ShouldContain("does not exist");
     }
 
+    [Test]
+    public async Task Handle_WhenGrainReturnsValidation_ShouldMapToValidationError()
+    {
+        // Arrange
+        var entityId = Guid.CreateVersion7();
+
+        SetupGrain(entityId);
+
+        _grainMock
+            .Setup(x => x.DeleteAsync())
+            .ReturnsAsync(EntityDefinitionGrainResult.Validation("Cannot delete while references exist."));
+
+        // Act
+        var result = await _sut.Handle(new DeleteEntityDefinitionCommand(entityId), CancellationToken.None);
+
+        // Assert
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>().Message.ShouldContain("references exist");
+    }
+
     private void SetupGrain(Guid entityId)
     {
         _grains.SetupGrain(entityId, _grainMock.Object);

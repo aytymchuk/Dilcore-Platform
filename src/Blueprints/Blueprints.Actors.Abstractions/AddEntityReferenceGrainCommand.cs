@@ -18,4 +18,10 @@ public sealed record AddEntityReferenceGrainCommand
 
     [Id(4)]
     public bool SkipReverseReference { get; init; }
+
+    [Id(5)]
+    public string? ReverseSchemaName { get; init; }
+
+    [Id(6)]
+    public bool? OwnsLink { get; init; }
 }

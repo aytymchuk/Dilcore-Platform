@@ -64,7 +64,8 @@ public class EntityDefinitionStateMappingProfile : Profile
             ReferenceType = Enum.Parse<EntityReferenceType>(dto.ReferenceType, ignoreCase: true),
             RelatedEntityDefinitionId = dto.RelatedEntityDefinitionId,
             RelatedEntitySchemaName = dto.RelatedEntitySchemaName,
-            ReverseSchemaName = dto.ReverseSchemaName
+            ReverseSchemaName = dto.ReverseSchemaName,
+            OwnsLink = dto.OwnsLink
         };
 
     private static List<EntityReferenceGrainDto> MapReferences(IReadOnlyList<EntityReference> references) =>
@@ -77,7 +78,8 @@ public class EntityDefinitionStateMappingProfile : Profile
             ReferenceType = reference.ReferenceType.ToString(),
             RelatedEntityDefinitionId = reference.RelatedEntityDefinitionId,
             RelatedEntitySchemaName = reference.RelatedEntitySchemaName,
-            ReverseSchemaName = reference.ReverseSchemaName
+            ReverseSchemaName = reference.ReverseSchemaName,
+            OwnsLink = reference.OwnsLink
         };
 
     private static List<FieldDefinition> MapFieldDtos(List<FieldDefinitionGrainDto> dtos) =>

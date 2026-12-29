@@ -76,7 +76,8 @@ public class EntityDefinitionMappingProfile : Profile
             ReferenceType = Enum.Parse<EntityReferenceType>(reference.ReferenceType, true),
             RelatedEntityDefinitionId = reference.RelatedEntityDefinitionId,
             RelatedEntitySchemaName = reference.RelatedEntitySchemaName,
-            ReverseSchemaName = reference.ReverseSchemaName
+            ReverseSchemaName = reference.ReverseSchemaName,
+            OwnsLink = reference.OwnsLink
         };
     }
 

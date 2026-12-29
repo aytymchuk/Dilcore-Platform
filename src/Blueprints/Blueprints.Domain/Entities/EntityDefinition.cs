@@ -43,6 +43,9 @@ public record EntityDefinition : BaseDomain
         _fields.RemoveAll(f => f.SchemaName == schemaName);
     }
 
+    /// <summary>Whether this side stores the link of one of its own references. Exactly one side of a relationship does.</summary>
+    public bool IsLinkOwner(EntityReference reference) => reference.OwnsLink ?? DeriveLinkOwnership(reference);
+
     public void AddReference(EntityReference reference)
     {
         _references.Add(reference);
@@ -52,4 +55,29 @@ public record EntityDefinition : BaseDomain
     {
         _references.RemoveAll(r => r.SchemaName == schemaName);
     }
+
+    private bool DeriveLinkOwnership(EntityReference reference)
+    {
+        var isOneToOne = reference.ReferenceType == EntityReferenceType.OneToOne;
+        var isSelfOneToOne = isOneToOne && reference.RelatedEntityDefinitionId == Id;
+        if (isSelfOneToOne)
+        {
+            return IsFirstOfSelfPair(reference);
+        }
+
+        return reference.ReferenceType.OwnsLink(isDeclaringSide: reference.ReverseSchemaName is { });
+    }
+
+    private bool IsFirstOfSelfPair(EntityReference reference)
+    {
+        return ReferenceEquals(_references.FirstOrDefault(BelongsToPair), reference);
+
+        bool BelongsToPair(EntityReference candidate) =>
+            ReferenceEquals(candidate, reference) || IsCounterpart(candidate, reference);
+    }
+
+    private bool IsCounterpart(EntityReference candidate, EntityReference reference) =>
+        candidate.RelatedEntityDefinitionId == Id
+        && candidate.SchemaName == reference.ReverseSchemaName
+        && candidate.ReverseSchemaName == reference.SchemaName;
 }
