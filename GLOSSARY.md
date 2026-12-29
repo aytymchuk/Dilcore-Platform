@@ -76,7 +76,7 @@ Informal name for a tenant's Blueprints schema. Not a separate stored thing.
 
 **Entity definition**
 
-The schema for one business object type: display name, schema name, fields, tags, whether it is abstract, an optional parent type, and relationships. Synonyms: entity, entity type.
+The schema for one business object type: display name, schema name, fields, tags, whether it is abstract, an optional parent type, and relationships. Synonyms: entity, entity type. Screens say **Entity**.
 
 **Field**
 
@@ -84,19 +84,11 @@ A typed member of an entity definition. Object and array fields can contain nest
 
 **Relationship**
 
-A link from one entity definition to another. Each side has its own name and description, and the name is used once within its entity definition. Cardinality is one-to-one, one-to-many, or many-to-one. Synonyms: reference, entity reference.
-
-**Record type**
-
-**Proposed** screen word for an entity definition. Screens still say entity definition today.
-
-**Link**
-
-**Proposed** screen word for a relationship.
+A link from one entity definition to another. Each side has its own name and description, and the name is used once within its entity definition. Cardinality is one-to-one, one-to-many, or many-to-one. Synonyms: reference, entity reference. Screens say **Relationship**.
 
 **Data setup**
 
-**Proposed** screen name for the place where a tenant works on its Blueprints.
+The group of the Admin menu where a workspace works on its Blueprints.
 
 **Schema name**
 

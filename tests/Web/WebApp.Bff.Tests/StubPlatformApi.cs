@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using Dilcore.Blueprints.Contracts;
+using Dilcore.Blueprints.Contracts.EntityDefinitions;
 using Dilcore.Identity.Contracts.Permissions;
 using Dilcore.Identity.Contracts.Profile;
 using Dilcore.Tenancy.Contracts.Tenants;
@@ -34,6 +36,8 @@ internal sealed class StubPlatformApi : IAsyncDisposable
 
     public static UserPermissionsDto Permissions { get; } =
         new() { Tenant = "acme", Permissions = ["workspace.settings.update"] };
+
+    public static PagedResult<EntityDefinitionDto> Entities { get; } = new() { Items = [Customer()], TotalCount = 21 };
 
     public string Url => _app.Urls.First();
 
@@ -89,9 +93,30 @@ internal sealed class StubPlatformApi : IAsyncDisposable
             ("POST", "/tenants") => TypedResults.Created("/tenants/current", Tenant),
             ("PUT", "/tenants/current") => TypedResults.Ok(Tenant),
             ("GET", "/users/me/permissions") => TypedResults.Ok(Permissions),
+            ("GET", "/blueprints/entity-definitions") => TypedResults.Ok(Entities),
             _ => TypedResults.NotFound()
         };
 
         return result.ExecuteAsync(context);
     }
+
+    private static EntityDefinitionDto Customer() => new()
+    {
+        Id = Guid.Parse("33333333-3333-3333-3333-333333333333"),
+        ETag = 5,
+        SchemaName = "customer",
+        DisplayName = "Customer",
+        Description = "People we sell to",
+        IsAbstract = true,
+        Fields = [new() { SchemaName = "name", DisplayName = "Name" }, new() { SchemaName = "email", DisplayName = "Email" }],
+        References = [Side("Order"), Side("Order"), new() { RelatedEntitySchemaName = "address" }],
+        Tags = ["sales"]
+    };
+
+    private static EntityReferenceDto Side(string related) => new()
+    {
+        RelatedEntityDefinitionId = Guid.Parse("44444444-4444-4444-4444-444444444444"),
+        RelatedEntitySchemaName = "order",
+        RelatedEntityDisplayName = related
+    };
 }

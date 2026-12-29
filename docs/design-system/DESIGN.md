@@ -26,7 +26,7 @@ Follow these before anything else in this file. If a request conflicts with a MU
 ### Simplicity
 
 11. Design for a person who does not know what a database is.
-12. MUST NOT show diagrams, graphs of relationships, code, identifiers or schema names.
+12. MUST NOT show diagrams, graphs of relationships, code, identifiers or schema names. The one exception: in Admin, a schema name may stand beside the name of an entity, field or relationship, small and muted.
 13. At most two panels side by side: the work and the assistant. The main menu is not a panel, and it collapses while the assistant is open. Avoid two columns inside a panel.
 14. One level of boxes. A card never holds a card.
 15. One filled button per view: the next thing the person should do.
@@ -240,7 +240,7 @@ Every form that asks the person to do something has an intro under its title: in
 - Name the action and its size: "Add 2 fields", "Delete 12 customers". Never "OK", "Yes" or "Apply".
 - Say relationships as sentences: "Each order belongs to one customer."
 - Field types: Text, Number, Money, Date, Yes or no, Choice, Link.
-- Screen words: Workspace (tenant) is a glossary synonym. Record type (entity definition), Link (relationship) and Data setup (Blueprints) are **proposed** in [GLOSSARY.md](../../GLOSSARY.md). Never show schema names.
+- Screen words: Workspace (tenant) is a glossary synonym. Entity (entity definition), Relationship and Data setup (Blueprints) are in [GLOSSARY.md](../../GLOSSARY.md). Schema names show only as rule 12 allows.
 
 ## Assets
 
@@ -264,7 +264,7 @@ Every form that asks the person to do something has an intro under its title: in
 
 Use these as starting prompts.
 
-1. **Data setup screen:** "A record type called Customer as a list of field rows, with an 'Add field' outlined button and the assistant panel at the right. The assistant shows a question card with no choice selected."
+1. **Data setup screen:** "An entity called Customer as a list of field rows, with an 'Add field' outlined button and the assistant panel at the right. The assistant shows a question card with no choice selected."
 2. **Data screen:** "A customer table with search. The assistant shows a proposal to update two customers, both rows highlighted on primary-soft, and an 'Update 2 customers' button."
 3. **Phone:** "The same screen at 390px: rows instead of a table, the assistant as a bottom sheet, and the main menu as a bottom bar."
 
