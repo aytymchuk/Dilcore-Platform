@@ -7,6 +7,6 @@ public record UpdateEntityDefinitionCommand : ICommand<EntityDefinition>, IEntit
     public string? DisplayName { get; init; }
     public string? Description { get; init; }
     public bool IsAbstract { get; init; }
-    public IReadOnlyList<FieldDefinitionParameters> Fields { get; init; } = [];
+    public IReadOnlyList<FieldDefinitionParameters>? Fields { get; init; }
     public IReadOnlyList<string> Tags { get; init; } = [];
 }

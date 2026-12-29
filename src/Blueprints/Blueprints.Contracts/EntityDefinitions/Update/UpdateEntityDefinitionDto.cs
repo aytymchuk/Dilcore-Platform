@@ -10,6 +10,7 @@ public class UpdateEntityDefinitionDto
     public string? DisplayName { get; set; }
     public string? Description { get; set; }
     public bool IsAbstract { get; set; }
-    public List<FieldDefinitionDto> Fields { get; set; } = [];
+    /// <summary>The whole field tree. Leave it out to keep the fields; send an empty list to remove them all.</summary>
+    public List<FieldDefinitionDto>? Fields { get; set; }
     public List<string> Tags { get; set; } = [];
 }

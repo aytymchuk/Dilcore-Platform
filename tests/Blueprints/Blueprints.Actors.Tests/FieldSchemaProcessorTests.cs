@@ -144,14 +144,16 @@ public class FieldSchemaProcessorTests
     }
 
     [Test]
-    public void ValidateSchemaNames_WhenCollisionWithEntitySchemaName_ShouldReturnError()
+    public void ValidateSchemaNames_WhenSameNameOnDifferentLevels_ShouldReturnNull()
     {
+        // Arrange
+        var fields = new[] { Field("city", "City"), Field("address", "Address", "Object", [Field("city", "City")]) };
+
         // Act
-        var fields = new[] { Field("myEntity", "My Entity") };
-        var result = FieldSchemaProcessor.ValidateSchemaNames(fields, "myEntity");
+        var result = FieldSchemaProcessor.ValidateSchemaNames(fields);
 
         // Assert
-        result.ShouldContain("collides with entity schema name");
+        result.ShouldBeNull();
     }
 
     [Test]
@@ -170,7 +172,7 @@ public class FieldSchemaProcessorTests
     {
         // Act
         var fields = new[] { Field("validField", "Valid") };
-        var result = FieldSchemaProcessor.ValidateSchemaNames(fields, "myEntity");
+        var result = FieldSchemaProcessor.ValidateSchemaNames(fields);
 
         // Assert
         result.ShouldBeNull();
@@ -223,8 +225,38 @@ public class FieldSchemaProcessorTests
         var merged = FieldSchemaProcessor.MergeWithExisting(incoming, existing);
 
         // Assert
-        FieldSchemaProcessor.ValidateSchemaNames(merged, "customer").ShouldBeNull();
+        FieldSchemaProcessor.ValidateSchemaNames(merged).ShouldBeNull();
         AssertNestedAddressChanges(FieldSchemaProcessor.ComputeChanges(existing, merged));
+    }
+
+    [Test]
+    public void MergeWithExisting_WhenNumberedNameDiffersInCase_ShouldKeepTheSavedOne()
+    {
+        // Arrange
+        var existing = new[] { Field("totalprice2", "TOTAL Price") };
+        var incoming = new[] { Field("", "Total price") };
+
+        // Act
+        var result = FieldSchemaProcessor.MergeWithExisting(incoming, existing, ["totalPrice"]);
+
+        // Assert
+        AssertSingleSchemaName(result, "totalprice2");
+    }
+
+    [Test]
+    public void ComputeChanges_WhenTheSameNameStaysOnAnotherLevel_ShouldReportTheRemovedField()
+    {
+        // Arrange
+        var street = Field("street", "Street");
+        var city = Field("city", "City");
+        var oldFields = new[] { city, Field("address", "Address", "Object", [city, street]) };
+        var newFields = new[] { city, Field("address", "Address", "Object", [street]) };
+
+        // Act
+        var result = FieldSchemaProcessor.ComputeChanges(oldFields, newFields);
+
+        // Assert
+        result.Removed.ShouldBe(["city"]);
     }
 
     private static FieldDefinitionGrainDto Field(

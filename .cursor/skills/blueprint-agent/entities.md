@@ -138,7 +138,7 @@ This recursion is what allows rich, structured business data — an "Order" enti
 | Property | Type | Required on Create | Required on Update | Description |
 |---|---|---|---|---|
 | `schemaName` | string | No | No (recommended for existing fields) | Immutable storage identifier for this field, auto-generated from `displayName` if omitted. On updates, include the existing `schemaName` to preserve field identity — omitting it causes a new schema name to be generated, effectively creating a new field. |
-| `displayName` | string | Yes | Yes | Human-readable name for the field. Used to generate `schemaName` when it is not provided. 2–128 characters, must contain at least one alphanumeric character. |
+| `displayName` | string | Yes | Yes | Human-readable name for the field. Used to generate `schemaName` when it is not provided. 2–128 characters, must contain at least one letter or digit. |
 | `description` | string | No | No | What the field means, also for nested fields. Max 200 characters. An update replaces the field list, so a field sent without it has its description cleared. |
 | `type` | string | Yes | Yes | Determines what kind of data this field holds. See [Field Types](#field-types). |
 | `fields` | array or null | Only for Object/Array | Only for Object/Array | Nested field definitions. Required (at least 1 item) for complex types. Must be null or absent for primitives. |
@@ -166,6 +166,8 @@ Schema names exist to give every entity and field a stable, machine-readable ide
 
 ### How Schema Names Are Generated
 
+- A display name can be in any language and is kept as typed; nothing is translated
+- A name with letters or digits that are not English (`Café`, `Замовлення`) needs an explicit `schemaName`
 - Non-alphanumeric characters are treated as word separators
 - First word is fully lowercased, subsequent words are capitalized (camelCase)
 
@@ -181,6 +183,9 @@ Schema names exist to give every entity and field a stable, machine-readable ide
 - On update, fields with a matching `schemaName` preserve their identity
 - Only newly added fields (without a `schemaName`) get auto-generated names
 - Renaming a `displayName` does not change the `schemaName`
+- Field names are unique within one level
+- A removed field's name is never used again on that entity: a new one gets a number (`price2`), and asking for the old name is rejected
+- The type of a saved field cannot change; remove the field and add a new one
 
 ### Reserved Schema Names
 
@@ -197,7 +202,7 @@ These names are used by the platform internally and cannot be used as field sche
 | Constraint | Value | Why |
 |---|---|---|
 | Display name length | 2–128 characters | Ensures meaningful but concise naming |
-| Display name content | Must contain at least one alphanumeric character | Prevents empty or symbol-only names |
+| Display name content | Must contain at least one letter or digit, in any language | Prevents empty or symbol-only names |
 | Description length | Max 200 characters | Keeps descriptions brief and scannable |
 | Top-level fields per entity | Max 100 | Prevents excessively wide schemas that degrade performance |
 | References per entity | Max 50 | Prevents relationship explosion on a single entity type |
@@ -334,7 +339,7 @@ Modifies an existing entity type. Requires the current `eTag` to prevent conflic
 | `displayName` | string | No | New human-readable name. Does not change the schema name. |
 | `description` | string | No | Pass `null` to clear. |
 | `isAbstract` | boolean | No | |
-| `fields` | array | No | Full replacement of the field tree. See below. |
+| `fields` | array | No | Full replacement of the field tree. Omit it to keep the fields; `[]` removes them all. See below. |
 | `tags` | array | No | Full replacement of tags. |
 
 ### Field Update Behavior
@@ -342,7 +347,8 @@ Modifies an existing entity type. Requires the current `eTag` to prevent conflic
 The field tree is a **full replacement** with schema name preservation:
 - Fields that include a `schemaName` matching an existing field keep that schema name (field identity is preserved)
 - Fields without a `schemaName` are treated as new additions and get auto-generated schema names
-- Fields present in the old tree but absent in the new tree are removed
+- Fields present in the old tree but absent in the new tree are removed, and their schema names are retired
+- Changing the `type` of an existing field is rejected
 
 This means: to rename a field's display name without breaking integrations, include its existing `schemaName` in the update payload.
 

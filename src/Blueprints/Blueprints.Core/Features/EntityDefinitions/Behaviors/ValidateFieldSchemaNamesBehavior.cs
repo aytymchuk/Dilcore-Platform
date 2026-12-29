@@ -13,7 +13,7 @@ public sealed class ValidateFieldSchemaNamesBehavior<TRequest>
         RequestHandlerDelegate<Result<EntityDefinition>> next,
         CancellationToken cancellationToken)
     {
-        var invalidName = FindFirstInvalidSchemaName(request.Fields);
+        var invalidName = FindFirstInvalidSchemaName(request.Fields ?? []);
 
         if (invalidName is not null)
         {

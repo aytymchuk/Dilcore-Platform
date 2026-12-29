@@ -41,4 +41,10 @@ public sealed class EntityDefinitionState
 
     [Id(12)]
     public List<EntityReferenceGrainDto> References { get; set; } = [];
+
+    [Id(13)]
+    public List<string> RetiredFieldPaths { get; set; } = [];
+
+    [Id(14)]
+    public List<string> RetiredReferenceSchemaNames { get; set; } = [];
 }

@@ -116,6 +116,69 @@ public class EntityDefinitionGrainFailedSaveTests
         Task ActAsync() => order.UpdateReferenceAsync(command);
     }
 
+    [Test]
+    public async Task AddReferenceAsync_WhenOwnSaveFails_ShouldNotRetireTheNames()
+    {
+        // Arrange
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
+        var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
+        FailingWrites.FailNext(orderId);
+        await Should.ThrowAsync<OrleansException>(ActAsync);
+
+        // Act
+        var result = await ActAsync();
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue(result.ErrorMessage);
+        (await ReadNamesAsync(customer)).ShouldBe(["paidOrders"]);
+
+        Task<EntityDefinitionGrainResult> ActAsync() =>
+            order.AddReferenceAsync(Add(customerId, "Customer", "buyer").Named());
+    }
+
+    [Test]
+    public async Task RemoveReferenceAsync_WhenOwnSaveFails_ShouldFreeTheRestoredName()
+    {
+        // Arrange
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
+        var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
+        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer").Named());
+        FailingWrites.FailNext(orderId);
+        await Should.ThrowAsync<OrleansException>(ActAsync);
+
+        // Act
+        var command = Add(customerId, "Customer", "second") with { RequestedReverseSchemaName = "paidOrders" };
+        var result = await order.AddReferenceAsync(command);
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue(result.ErrorMessage);
+        (await ReadNamesAsync(customer)).ShouldBe(["paidOrders", "paidOrders2"]);
+
+        Task ActAsync() => RemoveAsync(order, "buyer");
+    }
+
+    [Test]
+    public async Task UpdateAsync_WhenSaveFails_ShouldNotRetireTheRemovedField()
+    {
+        // Arrange
+        var id = Guid.CreateVersion7();
+        var grain = EntityDefinitionGrainSetup.GetGrain(Cluster, id);
+        FieldDefinitionGrainDto[] fields = [FieldDefinitionGrainDtoFactory.Create("price", "Price", "Number")];
+        await grain.CreateAsync(EntityDefinitionGrainCommands.Create(fields: fields));
+        var eTag = await ETagAsync(grain);
+        FailingWrites.FailNext(id);
+        await Should.ThrowAsync<OrleansException>(RemoveFieldAsync);
+
+        // Act
+        var result = await grain.UpdateAsync(new UpdateEntityDefinitionGrainCommand { ETag = eTag, Fields = fields });
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue(result.ErrorMessage);
+
+        Task RemoveFieldAsync() =>
+            grain.UpdateAsync(new UpdateEntityDefinitionGrainCommand { ETag = eTag, Fields = [] });
+    }
+
     private static async Task AssertOriginalTextsAsync(IEntityDefinitionGrain order, IEntityDefinitionGrain customer)
     {
         var forward = await SideAsync(order, "buyer");

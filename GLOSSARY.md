@@ -100,7 +100,7 @@ A link from one entity definition to another. Each side has its own name and des
 
 **Schema name**
 
-The stable camelCase name of an entity definition or field, generated from the display name. Display names can change; schema names stay the same.
+The stable camelCase name of an entity definition, field or relationship side, in English letters. Display names can change; schema names stay the same, and a removed one is not used again on that entity.
 
 ## Actions
 

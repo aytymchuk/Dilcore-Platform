@@ -80,9 +80,26 @@ public class RelationshipTextValidatorTests
         result.IsValid.ShouldBe(isValid);
     }
 
+    [TestCase("Замовлення")]
+    [TestCase("订单")]
+    [TestCase("Łódź")]
+    [TestCase("٤٢")]
+    public void Update_WithNamesInAnyLanguage_ShouldPass(string name)
+    {
+        // Arrange
+        var dto = new UpdateEntityReferenceDto { Name = name, ReverseName = name };
+
+        // Act
+        var result = new UpdateEntityReferenceDtoValidator().TestValidate(dto);
+
+        // Assert
+        result.ShouldNotHaveAnyValidationErrors();
+    }
+
     [TestCase("")]
     [TestCase("a")]
     [TestCase("!!!")]
+    [TestCase("😀📦")]
     public void Update_WithInvalidNames_ShouldFail(string name)
     {
         // Arrange

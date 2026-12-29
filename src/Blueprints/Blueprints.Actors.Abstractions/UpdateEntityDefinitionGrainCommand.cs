@@ -17,7 +17,7 @@ public sealed record UpdateEntityDefinitionGrainCommand
     public string? DisplayName { get; init; }
 
     [Id(4)]
-    public FieldDefinitionGrainDto[] Fields { get; init; } = [];
+    public FieldDefinitionGrainDto[]? Fields { get; init; }
 
     [Id(5)]
     public string[] Tags { get; init; } = [];

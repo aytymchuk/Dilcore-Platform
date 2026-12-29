@@ -24,4 +24,6 @@ public sealed class EntityDefinitionDocument : IDocumentEntity<Guid>, IHasConcur
     public List<FieldDefinitionDocument> Fields { get; set; } = [];
     public List<EntityReferenceDocument> References { get; set; } = [];
     public EntityMetadataDocument Metadata { get; set; } = new();
+    public List<string> RetiredFieldPaths { get; set; } = [];
+    public List<string> RetiredReferenceSchemaNames { get; set; } = [];
 }

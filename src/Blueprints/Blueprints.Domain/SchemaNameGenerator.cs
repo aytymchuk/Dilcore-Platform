@@ -21,13 +21,14 @@ public static partial class SchemaNameGenerator
             throw new ArgumentException("Display name cannot be null or empty.", nameof(displayName));
         }
 
-        var words = EntityDefinitionLimits.NonAlphanumericRegex()
-            .Replace(displayName, " ")
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        RejectOtherLetters(displayName);
+
+        var words = SplitIntoWords(displayName);
 
         if (words.Length == 0)
         {
-            throw new ArgumentException("Display name must contain at least one alphanumeric character.", nameof(displayName));
+            throw new ArgumentException(
+                $"'{displayName}' has no alphanumeric character that a schema name can use. Enter a schema name.");
         }
 
         return BuildCamelCaseName(words);
@@ -79,6 +80,22 @@ public static partial class SchemaNameGenerator
 
     public static bool IsReserved(string schemaName) =>
         EntityDefinitionLimits.ReservedSchemaNames.Contains(schemaName);
+
+    private static string[] SplitIntoWords(string name) =>
+        EntityDefinitionLimits.NonAlphanumericRegex()
+            .Replace(name, " ")
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+    // Skipping such a letter would cut the word apart, so the caller has to choose the schema name.
+    private static void RejectOtherLetters(string name)
+    {
+        var composed = name.Normalize(NormalizationForm.FormC);
+        if (EntityDefinitionLimits.NonEnglishLetterOrDigitRegex().IsMatch(composed))
+        {
+            throw new ArgumentException(
+                $"'{name}' has letters or digits that are not English. Enter a schema name.");
+        }
+    }
 
     private static string BuildCamelCaseName(string[] words)
     {

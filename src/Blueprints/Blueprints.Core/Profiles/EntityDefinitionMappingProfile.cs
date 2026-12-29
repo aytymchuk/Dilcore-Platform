@@ -31,6 +31,8 @@ public class EntityDefinitionMappingProfile : Profile
             .ForCtorParam("fields", MapFieldsFromGrain)
             .ForCtorParam("references", MapReferencesFromGrain)
             .ForMember(dest => dest.Metadata, MapMetadataFromGrain)
+            .ForMember(dest => dest.RetiredFieldPaths, IgnoreMember)
+            .ForMember(dest => dest.RetiredReferenceSchemaNames, IgnoreMember)
             .ForMember(dest => dest.Fields, IgnoreMember)
             .ForMember(dest => dest.References, IgnoreMember);
 
@@ -44,9 +46,11 @@ public class EntityDefinitionMappingProfile : Profile
     private void MapCommands()
     {
         CreateMap<CreateEntityDefinitionCommand, CreateEntityDefinitionGrainCommand>();
-        CreateMap<UpdateEntityDefinitionCommand, UpdateEntityDefinitionGrainCommand>();
+        CreateMap<UpdateEntityDefinitionCommand, UpdateEntityDefinitionGrainCommand>()
+            .ForMember(dest => dest.Fields, AllowNullFields);
         CreateMap<CreateEntityDefinitionDto, CreateEntityDefinitionCommand>();
-        CreateMap<UpdateEntityDefinitionDto, UpdateEntityDefinitionCommand>();
+        CreateMap<UpdateEntityDefinitionDto, UpdateEntityDefinitionCommand>()
+            .ForMember(dest => dest.Fields, AllowNullFields);
         MapReferenceParameters();
         MapReferenceCommands();
         MapReferenceUpdate();
@@ -122,7 +126,12 @@ public class EntityDefinitionMappingProfile : Profile
 
     private static string? ResolveOptionalSchemaName(string? schemaName)
     {
-        return string.IsNullOrWhiteSpace(schemaName) ? schemaName : SchemaNameGenerator.Resolve(schemaName, schemaName);
+        if (string.IsNullOrWhiteSpace(schemaName))
+        {
+            return schemaName;
+        }
+
+        return SchemaNameGenerator.SafeResolve(schemaName, schemaName).ValueOrDefault ?? schemaName;
     }
 
     private static string? NormalizeText(string? text) =>
@@ -195,6 +204,11 @@ public class EntityDefinitionMappingProfile : Profile
     private static void MapUpdatedReverseDescription(
         IMemberConfigurationExpression<UpdateEntityReferenceDto, UpdateEntityReferenceCommand, string?> opt) =>
         opt.MapFrom(src => NormalizeText(src.ReverseDescription));
+
+    // Without this AutoMapper turns "no fields" into an empty list, which removes them all.
+    private static void AllowNullFields<TSource, TDestination, TMember>(
+        IMemberConfigurationExpression<TSource, TDestination, TMember> opt) =>
+        opt.AllowNull();
 
     private static void IgnoreMember<TSource, TDestination, TMember>(
         IMemberConfigurationExpression<TSource, TDestination, TMember> opt) =>

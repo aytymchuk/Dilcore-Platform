@@ -1,8 +1,10 @@
 using AutoMapper;
 using Dilcore.Blueprints.Contracts.EntityDefinitions;
 using Dilcore.Blueprints.Contracts.EntityDefinitions.Create;
+using Dilcore.Blueprints.Contracts.EntityDefinitions.Update;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.AddReference;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Create;
+using Dilcore.Blueprints.Core.Features.EntityDefinitions.Update;
 using Dilcore.Blueprints.Core.Profiles;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -39,6 +41,38 @@ public class EntityDefinitionTextMappingTests
         // Assert
         grainCommand.Fields.Single().Description.ShouldBe("Free text");
         AssertTexts(grainCommand.References.Single());
+    }
+
+    [Test]
+    public void Map_UpdateWithoutFields_ShouldStayWithoutThemAtBothSteps()
+    {
+        // Arrange
+        var request = new UpdateEntityDefinitionDto { Fields = null };
+
+        // Act
+        var command = _mapper.Map<UpdateEntityDefinitionCommand>(request);
+        var grainCommand = _mapper.Map<UpdateEntityDefinitionGrainCommand>(
+            new UpdateEntityDefinitionCommand { Id = Guid.CreateVersion7(), ETag = 1, Fields = null });
+
+        // Assert
+        command.Fields.ShouldBeNull();
+        grainCommand.Fields.ShouldBeNull();
+    }
+
+    [Test]
+    public void Map_UpdateWithAnEmptyFieldList_ShouldStayEmptyAtBothSteps()
+    {
+        // Arrange
+        var request = new UpdateEntityDefinitionDto { Fields = [] };
+
+        // Act
+        var command = _mapper.Map<UpdateEntityDefinitionCommand>(request);
+        var grainCommand = _mapper.Map<UpdateEntityDefinitionGrainCommand>(
+            new UpdateEntityDefinitionCommand { Id = Guid.CreateVersion7(), ETag = 1, Fields = [] });
+
+        // Assert
+        command.Fields.ShouldNotBeNull().ShouldBeEmpty();
+        grainCommand.Fields.ShouldNotBeNull().ShouldBeEmpty();
     }
 
     private static void AssertTexts(EntityReferenceGrainParameter reference)

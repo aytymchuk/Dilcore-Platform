@@ -17,7 +17,8 @@ public record EntityDefinition : BaseDomain
             field = value;
             if (string.IsNullOrWhiteSpace(SchemaName))
             {
-                SchemaName = SchemaNameGenerator.Generate(value);
+                // A name that gives no schema name keeps the schema name empty: the caller has to give one.
+                SchemaName = SchemaNameGenerator.SafeResolve(null, value).ValueOrDefault ?? string.Empty;
             }
         }
     }
@@ -28,6 +29,12 @@ public record EntityDefinition : BaseDomain
     public IReadOnlyList<FieldDefinition> Fields => _fields.AsReadOnly();
     public IReadOnlyList<EntityReference> References => _references.AsReadOnly();
     public EntityMetadata Metadata { get; init; } = new();
+
+    /// <summary>Paths of removed fields, such as <c>address.city</c>. They are never used again.</summary>
+    public IReadOnlyList<string> RetiredFieldPaths { get; init; } = [];
+
+    /// <summary>Schema names of removed relationship sides. They are never used again.</summary>
+    public IReadOnlyList<string> RetiredReferenceSchemaNames { get; init; } = [];
 
     public EntityDefinition(IEnumerable<FieldDefinition>? fields = null, IEnumerable<EntityReference>? references = null)
     {

@@ -83,6 +83,8 @@ The values about the related entity are read when the definition is returned, so
 | Relationship schema name format | camelCase, lowercase start, alphanumeric only | Preserves stable machine-readable identifiers |
 | Relationship schema name uniqueness (per source entity) | Must be unique, case-insensitive | Prevents ambiguous relationship targeting |
 
+Removing a relationship retires the schema name of each side on its entity. A generated name skips retired ones; asking for a retired name is rejected.
+
 ### Generated Schema Name Behavior
 
 When `schemaName` is not provided:

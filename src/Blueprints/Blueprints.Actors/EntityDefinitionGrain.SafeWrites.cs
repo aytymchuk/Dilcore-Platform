@@ -74,7 +74,12 @@ public partial class EntityDefinitionGrain
         if (side.ReverseSchemaName is { } schemaName)
         {
             return GetRelatedGrain(side.RelatedEntityDefinitionId).RemoveReferenceAsync(
-                new RemoveEntityReferenceGrainCommand { SchemaName = schemaName, SkipReverseReference = true });
+                new RemoveEntityReferenceGrainCommand
+                {
+                    SchemaName = schemaName,
+                    SkipReverseReference = true,
+                    KeepsNameFree = true
+                });
         }
 
         return Task.CompletedTask;

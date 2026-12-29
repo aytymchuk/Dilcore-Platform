@@ -16,6 +16,7 @@ internal static class RequestedSideExtensions
         reverse with
         {
             SchemaName = requested.SchemaName ?? reverse.SchemaName,
+            IsSchemaNameSuggested = requested.SchemaName is null,
             Name = requested.Name ?? sourceDisplayName,
             Description = requested.Description
         };
