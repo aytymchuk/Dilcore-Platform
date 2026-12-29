@@ -34,7 +34,7 @@ export function FirstStep({ children, ...texts }: Props) {
   }
 
   return (
-    <div className="m-auto flex max-w-md flex-col items-center gap-4 text-center">
+    <div data-first-step className="m-auto flex max-w-md flex-col items-center gap-4 text-center">
       <NoRecordsPicture />
       <Heading {...texts} />
     </div>
