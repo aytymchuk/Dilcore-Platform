@@ -1,3 +1,4 @@
+import { registerEntities } from '@/features/blueprints/entities'
 import { registerPermissions } from '@/features/identity/permissions'
 import { registerProfile } from '@/features/identity/profile'
 import { registerRegistration } from '@/features/identity/register'
@@ -18,4 +19,5 @@ export const featureRegistrations: RegisterFeature[] = [
   registerCreateTenant,
   registerCurrentTenant,
   registerWorkspaceSettings,
+  registerEntities,
 ]

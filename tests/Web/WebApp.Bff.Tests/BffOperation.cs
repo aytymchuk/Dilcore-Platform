@@ -13,7 +13,8 @@ public sealed record BffOperation(string Method, string Path, string ApiMethod, 
         new("POST", "/bff/workspaces", "POST", "/tenants", new { name = "Acme" }),
         new("GET", "/bff/workspaces/acme", "GET", "/tenants/current"),
         new("PUT", "/bff/workspaces/acme", "PUT", "/tenants/current", new { name = "Acme", eTag = "7" }),
-        new("GET", "/bff/workspaces/acme/permissions", "GET", "/users/me/permissions")
+        new("GET", "/bff/workspaces/acme/permissions", "GET", "/users/me/permissions"),
+        new("GET", "/bff/workspaces/acme/entities", "GET", "/blueprints/entity-definitions")
     ];
 
     public HttpRequestMessage ToRequest()

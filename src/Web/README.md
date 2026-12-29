@@ -22,6 +22,7 @@ The React app calls only `/bff/**`, and every `/api` path returns 404. Under `ma
 | `GET /bff/workspaces/{workspace}` | `GET /tenants/current` |
 | `PUT /bff/workspaces/{workspace}` | `PUT /tenants/current` |
 | `GET /bff/workspaces/{workspace}/permissions` | `GET /users/me/permissions` |
+| `GET /bff/workspaces/{workspace}/entities?page=` | `GET /blueprints/entity-definitions` |
 
 The browser never sends `x-tenant`. The BFF sets it from `{workspace}` in the address, and the API checks that the user belongs to it. Registration uses the email of the signed-in session; only a session without one takes the email the user types, and the form then lets them.
 

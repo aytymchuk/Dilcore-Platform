@@ -13,6 +13,7 @@ It signs users in through Clerk and keeps their tokens on the server. It answers
 | `/bff/workspaces` | Lists and creates workspaces |
 | `/bff/workspaces/{workspace}` | Reads and changes one workspace |
 | `/bff/workspaces/{workspace}/permissions` | Reads the user's permissions there |
+| `/bff/workspaces/{workspace}/entities` | Lists the entities there, 20 to a `page` |
 | `/api/**` | 404 |
 | `/signin-oidc`, `/signout-callback-oidc` | Clerk redirects here. The sign-out callback always returns to `/`, with or without `state` |
 | `/health` | Health check |

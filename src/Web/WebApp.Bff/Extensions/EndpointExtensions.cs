@@ -1,5 +1,6 @@
 using Dilcore.WebApp.Bff.Access;
 using Dilcore.WebApp.Bff.Constants;
+using Dilcore.WebApp.Bff.Features.Blueprints.ListEntities;
 using Dilcore.WebApp.Bff.Features.Identity.GetPermissions;
 using Dilcore.WebApp.Bff.Features.Identity.GetProfile;
 using Dilcore.WebApp.Bff.Features.Identity.Login;
@@ -60,5 +61,6 @@ internal static class EndpointExtensions
         workspace.MapGet(RouteConstants.Workspace, GetWorkspaceEndpoint.HandleAsync);
         workspace.MapPut(RouteConstants.Workspace, UpdateWorkspaceEndpoint.HandleAsync);
         workspace.MapGet(RouteConstants.Permissions, GetPermissionsEndpoint.HandleAsync);
+        workspace.MapGet(RouteConstants.Entities, ListEntitiesEndpoint.HandleAsync);
     }
 }
