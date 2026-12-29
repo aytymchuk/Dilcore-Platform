@@ -7,7 +7,9 @@ export function ErrorState({ title = 'Something did not work', message, onRetry 
     <div role="alert" className="flex flex-col items-center gap-3 py-12 text-center">
       <h2 className="text-xl font-semibold">{title}</h2>
       <p className="text-muted-foreground">{message}</p>
-      <Button onClick={onRetry}>Try again</Button>
+      <Button type="button" onClick={onRetry}>
+        Try again
+      </Button>
     </div>
   )
 }

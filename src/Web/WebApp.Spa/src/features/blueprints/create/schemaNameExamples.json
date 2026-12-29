@@ -1,0 +1,39 @@
+{
+  "generated": [
+    { "name": "Order", "schemaName": "order" },
+    { "name": "Address book", "schemaName": "addressBook" },
+    { "name": "  Order   LINE item ", "schemaName": "orderLineItem" },
+    { "name": "Osoba kontaktowa", "schemaName": "osobaKontaktowa" },
+    { "name": "e-mail_address", "schemaName": "eMailAddress" },
+    { "name": "Q&A (2024)", "schemaName": "qA2024" },
+    { "name": "Rocket 🚀", "schemaName": "rocket" },
+    { "name": "2024 orders", "schemaName": "2024Orders" },
+    { "name": "Type", "schemaName": "type" },
+    { "name": "Zamówienie", "schemaName": null },
+    { "name": "Zamo\u0301wienie", "schemaName": null },
+    { "name": "Заказ", "schemaName": null },
+    { "name": "Order ١", "schemaName": null },
+    { "name": "&&&", "schemaName": null },
+    { "name": "   ", "schemaName": null }
+  ],
+  "validity": [
+    { "schemaName": "order", "isValid": true },
+    { "schemaName": "orderLine2", "isValid": true },
+    {
+      "schemaName": "a234567890123456789012345678901234567890123456789012345678901234",
+      "isValid": true
+    },
+    {
+      "schemaName": "a2345678901234567890123456789012345678901234567890123456789012345",
+      "isValid": false
+    },
+    { "schemaName": "Order", "isValid": false },
+    { "schemaName": "2024Orders", "isValid": false },
+    { "schemaName": "order line", "isValid": false },
+    { "schemaName": "zamówienie", "isValid": false },
+    { "schemaName": "type", "isValid": false },
+    { "schemaName": "eTag", "isValid": false },
+    { "schemaName": "tenantid", "isValid": false },
+    { "schemaName": "", "isValid": false }
+  ]
+}

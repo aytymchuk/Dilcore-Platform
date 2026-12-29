@@ -11,6 +11,7 @@ internal static class ApiErrorTranslation
     private const string NetworkCode = "NETWORK_ERROR";
     private const string CancelledCode = "CANCELLED";
     private const string ErrorsKey = "errors";
+    private const string BlockersKey = "blockers";
     private const int ClientClosedRequest = 499;
 
     /// <summary>Errors that the person can act on, so the text of the API is kept.</summary>
@@ -21,6 +22,7 @@ internal static class ApiErrorTranslation
         ProblemDetailsConstants.InvalidRequest,
         ProblemDetailsConstants.NotFound,
         ProblemDetailsConstants.Conflict,
+        ProblemDetailsConstants.EntitySchemaNameTaken,
         ProblemDetailsConstants.TenantNotResolved
     ];
 
@@ -78,10 +80,28 @@ internal static class ApiErrorTranslation
         var hasApiText = CodesWithApiText.Contains(code) && StatusesWithApiText.Contains(error.StatusCode);
         if (hasApiText)
         {
-            return new BffError(error.StatusCode, code, error.Message) { FieldErrors = FieldErrors(error) };
+            return Explained(error, code);
         }
 
         return new BffError(error.StatusCode, ProblemDetailsConstants.UnexpectedError, ErrorMessages.General);
+    }
+
+    private static BffError Explained(ApiError error, string code) => new(error.StatusCode, code, error.Message)
+    {
+        FieldErrors = FieldErrors(error),
+        Blockers = Blockers(error)
+    };
+
+    // Read into the BFF's own model, so that nothing else the API says reaches the browser.
+    private static BlockerList? Blockers(ApiError error)
+    {
+        var blockers = error.Extensions?.GetValueOrDefault(BlockersKey);
+        if (blockers is JsonElement { ValueKind: JsonValueKind.Object } list)
+        {
+            return list.Deserialize<BlockerList>(JsonSerializerOptions.Web);
+        }
+
+        return null;
     }
 
     // The API sends `errors` per field for a rejected request, and as a list for other failures.

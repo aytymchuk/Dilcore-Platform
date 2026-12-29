@@ -2,9 +2,12 @@ using Dilcore.Blueprints.Contracts.EntityDefinitions;
 using Dilcore.Blueprints.Contracts.EntityDefinitions.Create;
 using Dilcore.Blueprints.Contracts.EntityDefinitions.Update;
 using Dilcore.Blueprints.Domain;
+using Dilcore.Results.Abstractions;
 using Dilcore.WebApi.Client.Clients;
+using Dilcore.WebApi.Client.Errors;
 using Dilcore.WebApi.Client.Extensions;
 using Dilcore.WebApi.IntegrationTests.Infrastructure;
+using FluentResults;
 using Shouldly;
 using static Dilcore.WebApi.IntegrationTests.EntityDefinitionEndpointAssertions;
 using static Dilcore.WebApi.IntegrationTests.EntityDefinitionEndpointDtos;
@@ -87,6 +90,22 @@ public class EntityDefinitionEndpointTests
         created.Fields.Count.ShouldBe(1);
         created.Fields[0].SchemaName.ShouldBe("phoneNumber", "Hyphenated schema name should be camelCased");
         created.Fields[0].DisplayName.ShouldBe("User Phone");
+    }
+
+    [TestCase("orderItem", "orderItem")]
+    [TestCase("shipItem", "shipitem")]
+    public async Task Create_ShouldReturn409WithItsOwnCode_WhenSchemaNameTaken(string first, string second)
+    {
+        // Arrange
+        await CreateWithSchemaNameAsync(first);
+
+        // Act
+        var taken = await CreateWithSchemaNameAsync(second);
+
+        // Assert
+        var error = taken.Errors.OfType<ApiError>().Single();
+        error.StatusCode.ShouldBe(409);
+        error.ReportedCode.ShouldBe(ProblemDetailsConstants.EntitySchemaNameTaken);
     }
 
     [Test]
@@ -1228,6 +1247,14 @@ public class EntityDefinitionEndpointTests
     {
         updated.Fields.Count.ShouldBe(1);
         updated.Fields[0].SchemaName.ShouldBe("keepMe");
+    }
+
+    private Task<Result<EntityDefinitionDto>> CreateWithSchemaNameAsync(string schemaName)
+    {
+        var dto = NewCreateDto(displayName: schemaName);
+        dto.SchemaName = schemaName;
+
+        return _client.SafeCreateEntityDefinitionAsync(dto);
     }
 
     private async Task AddOneToOneReferencesAsync(Guid sourceId, List<Guid> targetIds)

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { page } from 'vitest/browser'
@@ -34,7 +35,14 @@ function pageBody(items: unknown[], totalCount = items.length) {
   return Response.json({ items, totalCount, pageSize: 20 })
 }
 
-type Options = { respond?: (path: string) => Response; at?: string; isViewOnly?: boolean }
+const create = <button type="button">Create entity</button>
+
+type Options = {
+  respond?: (path: string) => Response
+  at?: string
+  isViewOnly?: boolean
+  create?: ReactNode
+}
 
 async function renderList(options: Options = {}) {
   const { respond = () => pageBody([customer, contact]), at = '/', isViewOnly = false } = options
@@ -42,7 +50,7 @@ async function renderList(options: Options = {}) {
   const mediator = new Mediator()
   registerEntities(mediator, { bff: createApiClient({ fetch }) })
   const services = testServices({ mediator, getTenant: () => 'acme' })
-  const list = <EntityList tenant="acme" isViewOnly={isViewOnly} />
+  const list = <EntityList tenant="acme" isViewOnly={isViewOnly} create={options.create} />
   const router = createMemoryRouter([{ path: '/', element: list }], { initialEntries: [at] })
   await renderWithServices(<RouterProvider router={router} />, services)
 
@@ -87,15 +95,38 @@ test('EntityList_UsedOnlyAsABase_IsMarkedAndShowsNoConnections', async () => {
   ).toBeNull()
 })
 
-test('EntityList_WithoutAny_ShowsTheEmptyPageWithoutButtons', async () => {
+test('EntityList_WithoutAnyViewOnly_ShowsTheEmptyPageWithoutButtons', async () => {
   // Act
-  await renderList({ respond: () => pageBody([]) })
+  await renderList({ respond: () => pageBody([]), isViewOnly: true, create })
 
   // Assert
   const title = page.getByRole('heading', { name: 'Nothing to keep track of yet' })
   await expect.element(title).toBeVisible()
   expect(page.getByRole('button').elements()).toHaveLength(0)
   expect(page.getByRole('heading', { name: 'Entities' }).query()).toBeNull()
+})
+
+test('EntityList_WithoutAny_AsksWhatToKeepTrackOfWithOneButton', async () => {
+  // Act
+  await renderList({ respond: () => pageBody([]), create })
+
+  // Assert
+  const title = page.getByRole('heading', { name: 'What do you want to keep track of?' })
+  await expect.element(title).toBeVisible()
+  await expect
+    .element(page.getByText('Start with one thing. You add its fields next.'))
+    .toBeVisible()
+  expect(page.getByRole('button').elements()).toHaveLength(1)
+  expect(page.getByRole('textbox').query()).toBeNull()
+})
+
+test('EntityList_WithEntities_HasTheButtonAndLinksEachToItsPage', async () => {
+  // Act
+  await renderList({ create })
+
+  // Assert
+  await expect.element(page.getByRole('button', { name: 'Create entity' })).toBeVisible()
+  await expect.element(link('Customer')).toHaveAttribute('href', '/id-Customer')
 })
 
 test.each([true, false])('EntityList_ViewOnly%s_SaysSoOnlyThen', async (isViewOnly) => {

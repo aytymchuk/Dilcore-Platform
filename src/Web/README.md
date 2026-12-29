@@ -23,10 +23,15 @@ The React app calls only `/bff/**`, and every `/api` path returns 404. Under `ma
 | `PUT /bff/workspaces/{workspace}` | `PUT /tenants/current` |
 | `GET /bff/workspaces/{workspace}/permissions` | `GET /users/me/permissions` |
 | `GET /bff/workspaces/{workspace}/entities?page=` | `GET /blueprints/entity-definitions` |
+| `POST /bff/workspaces/{workspace}/entities` | `POST /blueprints/entity-definitions` |
+| `GET /bff/workspaces/{workspace}/entities/{id}` | `GET /blueprints/entity-definitions/{id}`, twice when it is based on another |
+| `PUT /bff/workspaces/{workspace}/entities/{id}` | `PUT /blueprints/entity-definitions/{id}`, without fields, so that they are kept |
+| `DELETE /bff/workspaces/{workspace}/entities/{id}` | `DELETE /blueprints/entity-definitions/{id}` |
+| `GET /bff/workspaces/{workspace}/entity-bases` | `GET /blueprints/entity-definitions`, every page |
 
 The browser never sends `x-tenant`. The BFF sets it from `{workspace}` in the address, and the API checks that the user belongs to it. Registration uses the email of the signed-in session; only a session without one takes the email the user types, and the form then lets them.
 
-An error answer is problem details with a safe `detail`, a known `errorCode`, field `errors` and the API's `traceId`. The API's text is kept for invalid input, a missing record, a conflict and an unknown tenant. Anything else gets the BFF's own text, and the original is logged without tokens or email addresses.
+An error answer is problem details with a safe `detail`, a known `errorCode`, field `errors` and the API's `traceId`. The API's text is kept for invalid input, a missing record, a conflict (a taken schema name included) and an unknown tenant. A blocked deletion also keeps its `blockers`. Anything else gets the BFF's own text, and the original is logged without tokens or email addresses.
 
 ### Add an operation
 

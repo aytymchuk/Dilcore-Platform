@@ -60,9 +60,7 @@ public class UniqueSchemaNameBehaviorTests
             DisplayName = "My Entity",
             Fields = []
         };
-        _repositoryMock
-            .Setup(x => x.ExistsBySchemaNameAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Ok(true));
+        SetupSchemaNameExists(true);
 
         // Act
         var result = await _sut.Handle(command, NextAsync, CancellationToken.None);
@@ -71,6 +69,7 @@ public class UniqueSchemaNameBehaviorTests
         result.IsFailed.ShouldBeTrue();
         result.Errors.ShouldHaveSingleItem().Message.ShouldContain("already exists");
         _nextCalled.ShouldBeFalse();
+        result.Errors.OfType<ConflictError>().Single().Code.ShouldBe(ProblemDetailsConstants.EntitySchemaNameTaken);
     }
 
     [Test]

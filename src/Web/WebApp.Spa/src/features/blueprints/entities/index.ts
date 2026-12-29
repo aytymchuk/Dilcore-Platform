@@ -1,2 +1,2 @@
 export { EntityList } from './EntityList'
-export { registerEntities } from './getEntities'
+export { refreshEntities, registerEntities } from './getEntities'

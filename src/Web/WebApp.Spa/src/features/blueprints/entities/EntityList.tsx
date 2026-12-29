@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
 
 import { useRequestQuery } from '@/shared/data/useRequest'
@@ -13,28 +14,45 @@ type Props = {
   tenant: string
   // The person may look at the entities and change nothing.
   isViewOnly: boolean
+  // The button that creates an entity, for a person who may.
+  create?: ReactNode
 }
 
 function hasNone({ totalCount }: EntityPage) {
   return totalCount === 0
 }
 
-// The first step comes with the popup that creates an entity.
-const firstStep = (
-  <FirstStep
-    title="Nothing to keep track of yet"
-    description="The things you keep track of, such as customers and orders, show here."
-  />
-)
+function firstStep({ isViewOnly, create }: Pick<Props, 'isViewOnly' | 'create'>) {
+  if (isViewOnly) {
+    return (
+      <FirstStep
+        title="Nothing to keep track of yet"
+        description="The things you keep track of, such as customers and orders, show here."
+      />
+    )
+  }
 
-function Header({ isViewOnly }: { isViewOnly: boolean }) {
+  return (
+    <FirstStep
+      title="What do you want to keep track of?"
+      description="Start with one thing. You add its fields next."
+    >
+      <div>{create}</div>
+    </FirstStep>
+  )
+}
+
+function Header({ isViewOnly, create }: Pick<Props, 'isViewOnly' | 'create'>) {
   return (
     <>
-      <div>
-        <h1 className="text-2xl font-semibold">Entities</h1>
-        <p className="text-muted-foreground">
-          The things you keep track of, such as customers and orders.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">Entities</h1>
+          <p className="text-muted-foreground">
+            The things you keep track of, such as customers and orders.
+          </p>
+        </div>
+        {isViewOnly === false && create}
       </div>
       {isViewOnly && (
         <p className="rounded-md border bg-card p-3">
@@ -67,7 +85,7 @@ function Entities({ items, totalCount, pageSize, page }: EntityPage & { page: nu
   )
 }
 
-export function EntityList({ tenant, isViewOnly }: Props) {
+export function EntityList({ tenant, isViewOnly, create }: Props) {
   const [search] = useSearchParams()
   const page = readPage(search)
   const entities = useRequestQuery(getEntities, { tenant, page })
@@ -76,11 +94,11 @@ export function EntityList({ tenant, isViewOnly }: Props) {
     <QueryState
       query={entities}
       errorTitle="Entities could not be loaded"
-      empty={{ when: hasNone, show: firstStep }}
+      empty={{ when: hasNone, show: firstStep({ isViewOnly, create }) }}
     >
       {(answer) => (
         <div className="flex flex-col gap-6">
-          <Header isViewOnly={isViewOnly} />
+          <Header isViewOnly={isViewOnly} create={create} />
           <Entities {...answer} page={page} />
         </div>
       )}

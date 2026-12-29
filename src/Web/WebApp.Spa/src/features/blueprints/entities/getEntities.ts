@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 
 import type { ApiClient } from '@/shared/http/apiClient'
@@ -29,6 +30,11 @@ export type EntityPage = z.infer<typeof entityPageSchema>
 type Input = { tenant: string; page: number }
 
 export const getEntities = defineQuery<Input, EntityPage>('blueprints/getEntities')
+
+// The list is wrong once an entity is created, changed or deleted.
+export function refreshEntities(queryClient: QueryClient) {
+  queryClient.removeQueries({ queryKey: [getEntities.name] })
+}
 
 export function registerEntities(mediator: Mediator, { bff }: { bff: ApiClient }) {
   mediator.register(getEntities, ({ tenant, page }, signal) =>

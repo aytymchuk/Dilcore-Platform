@@ -22,6 +22,17 @@ internal sealed class ApiAnswers(ILogger<ApiAnswers> logger)
         return Result.Fail<TModel>(BffErrors.UnreadableAnswer());
     }
 
+    /// <summary>For an operation that answers with success and nothing else.</summary>
+    public Result<TModel> Read<TModel>(Result answer, TModel model)
+    {
+        if (answer.IsFailed)
+        {
+            return Result.Fail<TModel>(Translate(answer.Errors.OfType<ApiError>().First()));
+        }
+
+        return Result.Ok(model);
+    }
+
     private BffError Translate(ApiError error)
     {
         var detail = LogRedaction.Redact(error.Message);

@@ -25,7 +25,7 @@ function SlowNotice({ onCancel }: { onCancel?: () => void }) {
         {serverIsWaking} {takesAMinute}
       </p>
       {onCancel && (
-        <Button variant="outline" onClick={onCancel}>
+        <Button type="button" variant="outline" onClick={onCancel}>
           Cancel
         </Button>
       )}

@@ -26,6 +26,7 @@ export type ApiClient = {
     schema: z.ZodType<T>,
     signal?: AbortSignal,
   ): Promise<Result<T>>
+  delete<T>(path: string, schema: z.ZodType<T>, signal?: AbortSignal): Promise<Result<T>>
 }
 
 const unreadable = Symbol('unreadable')
@@ -124,5 +125,6 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       send(path, schema, { method: 'POST', body: JSON.stringify(body), signal }),
     put: (path, body, schema, signal) =>
       send(path, schema, { method: 'PUT', body: JSON.stringify(body), signal }),
+    delete: (path, schema, signal) => send(path, schema, { method: 'DELETE', signal }),
   }
 }

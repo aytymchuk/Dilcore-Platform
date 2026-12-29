@@ -5,6 +5,9 @@ namespace Dilcore.WebApp.Bff.Tests;
 /// <summary>A BFF endpoint and the Platform API operation behind it.</summary>
 public sealed record BffOperation(string Method, string Path, string ApiMethod, string ApiPath, object? Body = null)
 {
+    private const string Customer = "33333333-3333-3333-3333-333333333333";
+    private const string Definitions = "/blueprints/entity-definitions";
+
     public static readonly BffOperation[] All =
     [
         new("GET", "/bff/profile", "GET", "/users/me"),
@@ -14,7 +17,12 @@ public sealed record BffOperation(string Method, string Path, string ApiMethod, 
         new("GET", "/bff/workspaces/acme", "GET", "/tenants/current"),
         new("PUT", "/bff/workspaces/acme", "PUT", "/tenants/current", new { name = "Acme", eTag = "7" }),
         new("GET", "/bff/workspaces/acme/permissions", "GET", "/users/me/permissions"),
-        new("GET", "/bff/workspaces/acme/entities", "GET", "/blueprints/entity-definitions")
+        new("GET", "/bff/workspaces/acme/entities", "GET", "/blueprints/entity-definitions"),
+        new("GET", "/bff/workspaces/acme/entity-bases", "GET", "/blueprints/entity-definitions"),
+        new("GET", $"/bff/workspaces/acme/entities/{Customer}", "GET", $"{Definitions}/{Customer}"),
+        new("POST", "/bff/workspaces/acme/entities", "POST", Definitions, new { name = "Customer" }),
+        new("PUT", $"/bff/workspaces/acme/entities/{Customer}", "PUT", $"{Definitions}/{Customer}", new { eTag = "5" }),
+        new("DELETE", $"/bff/workspaces/acme/entities/{Customer}", "DELETE", $"{Definitions}/{Customer}")
     ];
 
     public HttpRequestMessage ToRequest()

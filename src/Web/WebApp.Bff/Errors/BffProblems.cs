@@ -8,6 +8,7 @@ internal static class BffProblems
 {
     private const string TraceIdKey = "traceId";
     private const string ErrorsKey = "errors";
+    private const string BlockersKey = "blockers";
 
     public static IResult Create(HttpContext context, BffError error)
     {
@@ -28,6 +29,11 @@ internal static class BffProblems
         if (error.FieldErrors is { } fieldErrors)
         {
             extensions[ErrorsKey] = fieldErrors;
+        }
+
+        if (error.Blockers is { } blockers)
+        {
+            extensions[BlockersKey] = blockers;
         }
 
         return extensions;

@@ -16,6 +16,8 @@ internal static class RouteConstants
     public const string Workspace = "/workspaces/{workspace}";
     public const string Permissions = "/workspaces/{workspace}/permissions";
     public const string Entities = "/workspaces/{workspace}/entities";
+    public const string Entity = "/workspaces/{workspace}/entities/{id:guid}";
+    public const string EntityBases = "/workspaces/{workspace}/entity-bases";
     public const string PageQuery = "page";
     public const string Home = "/";
     public const string LoginFailed = "/login-failed";

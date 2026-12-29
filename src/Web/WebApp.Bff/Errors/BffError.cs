@@ -15,4 +15,6 @@ internal sealed class BffError(int statusCode, string code, string detail) : App
     public string? TraceId { get; set; }
 
     public IReadOnlyDictionary<string, string[]>? FieldErrors { get; set; }
+
+    public BlockerList? Blockers { get; set; }
 }
