@@ -2,12 +2,12 @@ import { z } from 'zod'
 
 import { validate } from '@/shared/forms/fieldErrors'
 
-// The limits and rules of CreateTenantDtoValidator in Tenancy.Contracts.
+// The limits and rules of TenantTextRules in Tenancy.Contracts.
 const minNameLength = 2
 const maxNameLength = 100
 const maxDescriptionLength = 500
 
-const tenantSchema = z.object({
+const textsSchema = z.object({
   name: z
     .string()
     .trim()
@@ -24,8 +24,8 @@ const tenantSchema = z.object({
     ),
 })
 
-export type NewTenant = z.infer<typeof tenantSchema>
+export type WorkspaceTexts = z.infer<typeof textsSchema>
 
-export function validateTenant(input: NewTenant) {
-  return validate(tenantSchema, input)
+export function validateWorkspaceTexts(input: WorkspaceTexts) {
+  return validate(textsSchema, input)
 }

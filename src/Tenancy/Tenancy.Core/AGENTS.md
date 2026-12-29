@@ -1,6 +1,6 @@
 # Tenancy.Core
 
-Tenancy use cases: create tenant, get tenant, and list tenants. `ITenantRepository` is the read and query abstraction. `VerifyUserRegisteredBehavior` uses Identity Actors.Abstractions so a tenant is created only for a registered user.
+Tenancy use cases: create tenant, get tenant, update tenant, and list tenants. An update based on an outdated version fails with a conflict. `ITenantRepository` is the read and query abstraction. `VerifyUserRegisteredBehavior` uses Identity Actors.Abstractions so a tenant is created only for a registered user.
 
 Core maps HTTP Contracts to grain commands and maps grain results back to Contracts.
 

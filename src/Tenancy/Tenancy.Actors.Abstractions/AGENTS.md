@@ -1,6 +1,6 @@
 # Tenancy.Actors.Abstractions
 
-`ITenantGrain` and grain contracts such as `CreateTenantGrainCommand`, `TenantDto`, and `TenantCreationResult`. The grain key is the tenant system name. The API host uses this surface, including tenant lookup for Finbuckle through `OrleansTenantStore`.
+`ITenantGrain` and grain contracts such as `CreateTenantGrainCommand`, `UpdateTenantGrainCommand`, `TenantDto`, `TenantCreationResult`, and `TenantUpdateResult`. The grain key is the tenant system name. The API host uses this surface, including tenant lookup for Finbuckle through `OrleansTenantStore`.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

@@ -1,4 +1,4 @@
 export { AvailableWorkspace } from './AvailableWorkspace'
 export { registerCurrentTenant } from './getCurrentTenant'
-export { useCurrentTenant } from './useCurrentTenant'
+export { useCurrentTenant, useRefreshCurrentTenant } from './useCurrentTenant'
 export { WorkspacePage } from './WorkspacePage'

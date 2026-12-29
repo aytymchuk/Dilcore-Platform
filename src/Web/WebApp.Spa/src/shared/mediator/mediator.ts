@@ -8,7 +8,10 @@ export type Handler<TInput, TOutput> = (
 ) => Promise<Result<TOutput>>
 
 export type BehaviorContext = {
-  type: Pick<RequestType<unknown, unknown>, 'kind' | 'name' | 'showsFieldErrors' | 'failureTitle'>
+  type: Pick<
+    RequestType<unknown, unknown>,
+    'kind' | 'name' | 'showsFieldErrors' | 'failureTitle' | 'isShownByForm'
+  >
   input: unknown
   signal?: AbortSignal
 }

@@ -5,13 +5,13 @@ import { useStartFocus } from '@/shared/loading/useStartFocus'
 import { Input } from '@/shared/ui/input'
 import { Textarea } from '@/shared/ui/textarea'
 
-import type { NewTenant } from './tenantSchema'
+import type { WorkspaceTexts } from '@/shared/tenancy/workspaceTexts'
 
 type Props = {
   startsInName?: boolean
-  values: NewTenant
+  values: WorkspaceTexts
   errors: FieldErrors
-  change: (field: keyof NewTenant, value: string) => void
+  change: (field: keyof WorkspaceTexts, value: string) => void
 }
 
 export function CreateTenantFields({ values, errors, change, startsInName }: Props) {

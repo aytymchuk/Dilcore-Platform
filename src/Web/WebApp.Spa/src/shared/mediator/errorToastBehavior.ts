@@ -36,10 +36,14 @@ function toastText(error: AppError, type: BehaviorContext['type']): [string, str
   return type.failureTitle ? [type.failureTitle, message] : [message]
 }
 
-function isToast(error: AppError, type: BehaviorContext['type']) {
-  const isShownByForm = type.showsFieldErrors === true && error.fieldErrors !== undefined
+function isShownByForm(error: AppError, type: BehaviorContext['type']) {
+  const isByField = type.showsFieldErrors === true && error.fieldErrors !== undefined
 
-  return !silent.includes(error.code) && !isShownByForm
+  return isByField || type.isShownByForm?.(error) === true
+}
+
+function isToast(error: AppError, type: BehaviorContext['type']) {
+  return !silent.includes(error.code) && !isShownByForm(error, type)
 }
 
 function toastsFor(result: Result<unknown>, type: BehaviorContext['type']) {

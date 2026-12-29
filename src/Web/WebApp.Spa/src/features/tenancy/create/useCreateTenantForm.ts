@@ -4,7 +4,7 @@ import { useFormValues } from '@/shared/forms/useFormValues'
 import { useSendCommand } from '@/shared/forms/useSendCommand'
 
 import { createTenant } from './createTenant'
-import { validateTenant } from './tenantSchema'
+import { validateWorkspaceTexts } from '@/shared/tenancy/workspaceTexts'
 
 const empty = { name: '', description: '' }
 const successMessage = 'Workspace created'
@@ -23,7 +23,7 @@ export function useCreateTenantForm({ onSuccess, onSettled }: Options) {
     onSuccess,
     onSettled,
   })
-  const form = useFormValues(empty, validateTenant, command.error)
+  const form = useFormValues(empty, validateWorkspaceTexts, command.error)
 
   // Forgets what was typed, and gives up what is being sent.
   function reset() {
