@@ -103,7 +103,18 @@ public static class ResultExtensions
         return new Dictionary<string, object?>
         {
             { ProblemDetailsFields.ErrorCode, code },
-            { ProblemDetailsFields.Errors, result.Errors.Select(e => new { e.Message }).ToArray() }
+            { ProblemDetailsFields.Errors, DescribeErrors(result) }
         };
+    }
+
+    // An error about one value is listed under its place, so that an app can show it there.
+    private static object DescribeErrors(ResultBase result)
+    {
+        if (result.Errors[0] is ValidationError { Path: { } path } located)
+        {
+            return new Dictionary<string, string[]> { [path] = [located.Message] };
+        }
+
+        return result.Errors.Select(e => new { e.Message }).ToArray();
     }
 }

@@ -45,7 +45,7 @@ public class UpdateEntityDefinitionHandler
             EntityDefinitionGrainResult.ETagMismatchCode =>
                 new ConflictError(result.ErrorMessage ?? "ETag mismatch."),
             EntityDefinitionGrainResult.ValidationErrorCode =>
-                new ValidationError(result.ErrorMessage ?? "Validation failed."),
+                new ValidationError(result.ErrorMessage ?? "Validation failed.") { Path = result.ErrorPath },
             _ => new NotFoundError(result.ErrorMessage ?? "Entity definition not found.")
         };
     }

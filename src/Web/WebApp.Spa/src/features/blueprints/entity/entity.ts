@@ -7,6 +7,20 @@ import { defineCommand, defineQuery } from '@/shared/mediator/requestType'
 import type { AppError, Blockers } from '@/shared/result/result'
 import { workspacePath } from '@/shared/tenancy/workspacePath'
 
+import type { SavedField } from './fieldDraft'
+import type { SentField } from './fieldPayload'
+import { fieldTypeNames } from './fieldTypes'
+
+const fieldSchema: z.ZodType<SavedField> = z.lazy(() =>
+  z.object({
+    schemaName: z.string(),
+    name: z.string(),
+    type: z.enum(fieldTypeNames),
+    description: z.string().nullish(),
+    fields: z.array(fieldSchema).nullish(),
+  }),
+)
+
 const entitySchema = z.object({
   id: z.string(),
   // Text, because it has more digits than a number in the browser can hold.
@@ -17,6 +31,7 @@ const entitySchema = z.object({
   tags: z.array(z.string()),
   baseOnly: z.boolean(),
   fieldCount: z.number(),
+  fields: z.array(fieldSchema),
   basedOn: z.object({ id: z.string(), name: z.string() }).nullish(),
 })
 
@@ -32,6 +47,8 @@ export type EntityChange = Address & {
   description: string
   tags: string[]
   baseOnly: boolean
+  // The whole tree. Without it the fields are kept as they are.
+  fields?: SentField[]
 }
 
 // Someone else saved after the version that the change is based on.

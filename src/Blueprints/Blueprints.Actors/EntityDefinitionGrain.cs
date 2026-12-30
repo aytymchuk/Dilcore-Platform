@@ -54,7 +54,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         catch (ArgumentException ex)
         {
             RollbackCreateStateAfterReferenceFailure(grainId, _state.State.SchemaName);
-            return EntityDefinitionGrainResult.Validation(ex.Message);
+            return Refuse(ex);
         }
     }
 
@@ -84,7 +84,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         }
         catch (ArgumentException ex)
         {
-            return EntityDefinitionGrainResult.Validation(ex.Message);
+            return Refuse(ex);
         }
     }
 
@@ -132,6 +132,9 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
 
         return await RemoveExistingReferenceAsync(command, grainId);
     }
+
+    private static EntityDefinitionGrainResult Refuse(ArgumentException cause) =>
+        EntityDefinitionGrainResult.Validation(cause.Message, (cause as FieldSchemaNameException)?.Path);
 
     private async Task<EntityDefinitionGrainResult> CreateEntityDefinitionAsync(
         CreateEntityDefinitionGrainCommand command,
@@ -185,7 +188,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
 
         if (fieldError is not null)
         {
-            return EntityDefinitionGrainResult.Validation(fieldError);
+            return EntityDefinitionGrainResult.Validation(fieldError.Message, fieldError.Path);
         }
 
         return null;
@@ -653,7 +656,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
 
         if (fieldError is not null)
         {
-            return EntityDefinitionGrainResult.Validation(fieldError);
+            return EntityDefinitionGrainResult.Validation(fieldError.Message, fieldError.Path);
         }
 
         return null;

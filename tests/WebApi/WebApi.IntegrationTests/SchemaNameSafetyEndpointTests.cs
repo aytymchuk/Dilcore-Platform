@@ -1,6 +1,8 @@
+using System.Text.Json;
 using Dilcore.Blueprints.Contracts.EntityDefinitions;
 using Dilcore.Blueprints.Contracts.EntityDefinitions.Update;
 using Dilcore.WebApi.Client.Clients;
+using Dilcore.WebApi.Client.Errors;
 using Dilcore.WebApi.Client.Extensions;
 using Dilcore.WebApi.IntegrationTests.Infrastructure;
 using Shouldly;
@@ -81,6 +83,28 @@ public class SchemaNameSafetyEndpointTests
         // Assert
         AssertFailed(result, 400);
     }
+
+    [TestCase("City", "City")]
+    [TestCase("City", "Замовлення")]
+    public async Task RejectedNestedField_ShouldBeNamedByItsPlace(string first, string second)
+    {
+        // Arrange
+        var entity = await CreateAsync($"Depot {Guid.CreateVersion7():N}", Field("Code", "String"));
+        var group = Field("Address", "Object", fields: [Field(first, "String"), Field(second, "String")]);
+        var request = new UpdateEntityDefinitionDto { ETag = entity.ETag, Fields = [Field("Code", "String"), group] };
+
+        // Act
+        var result = await _client.SafeUpdateEntityDefinitionAsync(entity.Id, request);
+
+        // Assert
+        AssertFailed(result, 400);
+        ErrorKeys(result.Errors.OfType<ApiError>().Single()).ShouldBe(["fields[1].fields[1]"]);
+    }
+
+    private static IEnumerable<string> ErrorKeys(ApiError error) =>
+        ((JsonElement)error.Extensions!["errors"]).EnumerateObject().Select(NameOf);
+
+    private static string NameOf(JsonProperty property) => property.Name;
 
     [Test]
     public async Task NonEnglishNameWithoutASchemaName_ShouldReturn400()

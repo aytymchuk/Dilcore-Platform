@@ -1,3 +1,4 @@
+using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Blueprints.Domain;
 using Dilcore.Results.Abstractions;
 using MediatR;
@@ -13,33 +14,37 @@ public sealed class ValidateFieldSchemaNamesBehavior<TRequest>
         RequestHandlerDelegate<Result<EntityDefinition>> next,
         CancellationToken cancellationToken)
     {
-        var invalidName = FindFirstInvalidSchemaName(request.Fields ?? []);
+        var invalid = FindFirstInvalidSchemaName(request.Fields ?? [], string.Empty);
 
-        if (invalidName is not null)
+        if (invalid is not null)
         {
-            return Task.FromResult(
-                Result.Fail<EntityDefinition>(
-                    new ValidationError(GetValidationMessage(invalidName))));
+            var error = new ValidationError(GetValidationMessage(invalid.Name)) { Path = invalid.Location };
+            return Task.FromResult(Result.Fail<EntityDefinition>(error));
         }
 
         return next(cancellationToken);
     }
 
-    private static string? FindFirstInvalidSchemaName(IReadOnlyList<FieldDefinitionParameters> fields)
+    private static InvalidSchemaName? FindFirstInvalidSchemaName(
+        IReadOnlyList<FieldDefinitionParameters> fields,
+        string parent)
     {
-        return fields.Select(FindInvalidSchemaName).FirstOrDefault(name => name is not null);
+        return fields.Select(FindAt).FirstOrDefault(invalid => invalid is not null);
+
+        InvalidSchemaName? FindAt(FieldDefinitionParameters field, int index) =>
+            FindInvalidSchemaName(field, FieldLocation.At(parent, index));
     }
 
-    private static string? FindInvalidSchemaName(FieldDefinitionParameters field)
+    private static InvalidSchemaName? FindInvalidSchemaName(FieldDefinitionParameters field, string location)
     {
         if (!string.IsNullOrWhiteSpace(field.SchemaName) && !IsValidOrNormalizable(field.SchemaName))
         {
-            return field.SchemaName;
+            return new InvalidSchemaName(field.SchemaName, location);
         }
 
         if (field.Fields is { Count: > 0 })
         {
-            return FindFirstInvalidSchemaName(field.Fields);
+            return FindFirstInvalidSchemaName(field.Fields, location);
         }
 
         return null;

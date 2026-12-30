@@ -1,7 +1,6 @@
 import { validateEntityTexts } from '@/shared/blueprints/entityTexts'
+import { generateSchemaName, isSchemaName, schemaNameError } from '@/shared/blueprints/schemaName'
 import type { FieldErrors } from '@/shared/forms/fieldErrors'
-
-import { generateSchemaName, isSchemaName } from './schemaName'
 
 export type Draft = {
   name: string
@@ -29,16 +28,9 @@ export function needsSchemaName({ name, schemaName }: Draft, isEditing: boolean)
 }
 
 function schemaNameErrors(draft: Draft, isEditing: boolean): FieldErrors {
-  if (needsSchemaName(draft, isEditing) === false || isSchemaName(draft.schemaName)) {
-    return {}
-  }
+  const message = needsSchemaName(draft, isEditing) ? schemaNameError(draft.schemaName) : undefined
 
-  const message =
-    draft.schemaName === ''
-      ? 'Schema name is required.'
-      : 'Start with a small letter and use only English letters and digits, up to 64. Words such as id and type are taken.'
-
-  return { schemaName: [message] }
+  return message ? { schemaName: [message] } : {}
 }
 
 export function checkDraft(draft: Draft, isEditing: boolean) {

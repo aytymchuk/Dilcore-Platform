@@ -5,13 +5,7 @@ namespace Dilcore.Blueprints.Actors;
 internal static class FieldSchemaProcessor
 {
     public static List<FieldDefinitionGrainDto> GenerateSchemaNames(IReadOnlyList<FieldDefinitionGrainDto> fields) =>
-        fields.Select(f => f with
-        {
-            SchemaName = SchemaNameGenerator.Resolve(f.SchemaName, f.DisplayName),
-            Fields = f.Fields is { Length: > 0 }
-                ? GenerateSchemaNames(f.Fields).ToArray()
-                : f.Fields
-        }).ToList();
+        GenerateLevel(fields, string.Empty);
 
     /// <summary>
     /// Merges incoming fields with existing fields. A field matched by SchemaName keeps it. A new field gets
@@ -21,81 +15,29 @@ internal static class FieldSchemaProcessor
         IReadOnlyList<FieldDefinitionGrainDto> incoming,
         IReadOnlyList<FieldDefinitionGrainDto> existing,
         IReadOnlyCollection<string>? retiredPaths = null) =>
-        MergeLevel(incoming, FieldLevel.Root(existing, retiredPaths ?? []));
+        MergeLevel(incoming, FieldLevel.Root(existing, retiredPaths ?? []), string.Empty);
 
-    public static string? FindDuplicate(IReadOnlyList<FieldDefinitionGrainDto> fields)
+    /// <summary>The first field whose schema name another field of its level already has.</summary>
+    public static FieldEntry? FindDuplicate(IReadOnlyList<FieldDefinitionGrainDto> fields)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        return fields
-            .Select(FindDuplicateHereOrBelow)
-            .FirstOrDefault(duplicate => duplicate is not null);
+        return FieldPaths.Walk(fields).FirstOrDefault(IsRepeated);
 
-        string? FindDuplicateHereOrBelow(FieldDefinitionGrainDto field) => FindDuplicateInField(field, seen);
+        bool IsRepeated(FieldEntry entry) => seen.Add(entry.Path) == false;
     }
 
-    private static List<FieldDefinitionGrainDto> MergeLevel(
-        IReadOnlyList<FieldDefinitionGrainDto> incoming,
-        FieldLevel level)
-    {
-        return incoming.Select(MergeIncomingField).ToList();
-
-        FieldDefinitionGrainDto MergeIncomingField(FieldDefinitionGrainDto field) => MergeField(field, level);
-    }
-
-    private static string? FindDuplicateInField(FieldDefinitionGrainDto field, HashSet<string> seen)
-    {
-        if (seen.Add(field.SchemaName))
-        {
-            return FindDuplicateInNestedFields(field);
-        }
-
-        return field.SchemaName;
-    }
-
-    private static string? FindDuplicateInNestedFields(FieldDefinitionGrainDto field)
-    {
-        if (field.Fields is { Length: > 0 })
-        {
-            return FindDuplicate(field.Fields);
-        }
-
-        return null;
-    }
-
-    public static string? FindReserved(IReadOnlyList<FieldDefinitionGrainDto> fields) =>
-        fields
-            .Select(FindReservedInField)
-            .FirstOrDefault(reserved => reserved is not null);
-
-    private static string? FindReservedInField(FieldDefinitionGrainDto field)
-    {
-        if (SchemaNameGenerator.IsReserved(field.SchemaName))
-        {
-            return field.SchemaName;
-        }
-
-        return FindReservedInNestedFields(field);
-    }
-
-    private static string? FindReservedInNestedFields(FieldDefinitionGrainDto field)
-    {
-        if (field.Fields is not { Length: > 0 })
-        {
-            return null;
-        }
-
-        return FindReserved(field.Fields);
-    }
+    public static FieldEntry? FindReserved(IReadOnlyList<FieldDefinitionGrainDto> fields) =>
+        FieldPaths.Walk(fields).FirstOrDefault(IsReserved);
 
     /// <summary>
     /// Validates field schema name integrity: duplicates within one level and reserved names at any depth.
-    /// Returns a validation error message or <c>null</c> if all names are valid.
+    /// Returns a validation error or <c>null</c> if all names are valid.
     /// </summary>
-    public static string? ValidateSchemaNames(IReadOnlyList<FieldDefinitionGrainDto> fields)
+    public static FieldError? ValidateSchemaNames(IReadOnlyList<FieldDefinitionGrainDto> fields)
     {
         if (FindDuplicate(fields) is { } duplicate)
         {
-            return $"Duplicate field schema name '{duplicate}'.";
+            return new FieldError(duplicate.Location, $"Duplicate field schema name '{duplicate.Field.SchemaName}'.");
         }
 
         return FormatReservedSchemaNameError(FindReserved(fields));
@@ -107,6 +49,54 @@ internal static class FieldSchemaProcessor
         IReadOnlyList<FieldDefinitionGrainDto> newFields) =>
         new(Added: NamesMissingFrom(newFields, oldFields), Removed: NamesMissingFrom(oldFields, newFields));
 
+    private static List<FieldDefinitionGrainDto> GenerateLevel(
+        IReadOnlyList<FieldDefinitionGrainDto> fields,
+        string parent)
+    {
+        return fields.Select(GenerateField).ToList();
+
+        FieldDefinitionGrainDto GenerateField(FieldDefinitionGrainDto field, int index) =>
+            GenerateNames(field, FieldLocation.At(parent, index));
+    }
+
+    private static FieldDefinitionGrainDto GenerateNames(FieldDefinitionGrainDto field, string location)
+    {
+        return field with
+        {
+            SchemaName = NameAt(location, ResolveName),
+            Fields = field.Fields is { Length: > 0 }
+                ? GenerateLevel(field.Fields, location).ToArray()
+                : field.Fields
+        };
+
+        string ResolveName() => SchemaNameGenerator.Resolve(field.SchemaName, field.DisplayName);
+    }
+
+    private static string NameAt(string location, Func<string> resolve)
+    {
+        try
+        {
+            return resolve();
+        }
+        catch (ArgumentException ex)
+        {
+            throw new FieldSchemaNameException(location, ex);
+        }
+    }
+
+    private static List<FieldDefinitionGrainDto> MergeLevel(
+        IReadOnlyList<FieldDefinitionGrainDto> incoming,
+        FieldLevel level,
+        string parent)
+    {
+        return incoming.Select(MergeIncomingField).ToList();
+
+        FieldDefinitionGrainDto MergeIncomingField(FieldDefinitionGrainDto field, int index) =>
+            MergeField(field, level, FieldLocation.At(parent, index));
+    }
+
+    private static bool IsReserved(FieldEntry entry) => SchemaNameGenerator.IsReserved(entry.Field.SchemaName);
+
     private static List<string> NamesMissingFrom(
         IReadOnlyList<FieldDefinitionGrainDto> fields,
         IReadOnlyList<FieldDefinitionGrainDto> others)
@@ -114,24 +104,26 @@ internal static class FieldSchemaProcessor
         var otherPaths = FieldPaths.Walk(others).Select(PathOf).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return FieldPaths.Walk(fields).Where(IsMissing).Select(NameOf).ToList();
 
-        bool IsMissing((string Path, FieldDefinitionGrainDto Field) entry) => otherPaths.Contains(entry.Path) == false;
+        bool IsMissing(FieldEntry entry) => otherPaths.Contains(entry.Path) == false;
     }
 
-    private static string PathOf((string Path, FieldDefinitionGrainDto Field) entry) => entry.Path;
+    private static string PathOf(FieldEntry entry) => entry.Path;
 
-    private static string NameOf((string Path, FieldDefinitionGrainDto Field) entry) => entry.Field.SchemaName;
+    private static string NameOf(FieldEntry entry) => entry.Field.SchemaName;
 
-    private static FieldDefinitionGrainDto MergeField(FieldDefinitionGrainDto field, FieldLevel level)
+    private static FieldDefinitionGrainDto MergeField(FieldDefinitionGrainDto field, FieldLevel level, string location)
     {
-        var schemaName = ResolveSchemaName(field, level);
+        var schemaName = NameAt(location, ResolveName);
 
         return field with
         {
             SchemaName = schemaName,
             Fields = field.Fields is { Length: > 0 }
-                ? MergeLevel(field.Fields, level.Below(schemaName)).ToArray()
+                ? MergeLevel(field.Fields, level.Below(schemaName), location).ToArray()
                 : field.Fields
         };
+
+        string ResolveName() => ResolveSchemaName(field, level);
     }
 
     private static string ResolveSchemaName(FieldDefinitionGrainDto field, FieldLevel level)
@@ -155,11 +147,11 @@ internal static class FieldSchemaProcessor
         return level.Find(resolved)?.SchemaName ?? resolved;
     }
 
-    private static string? FormatReservedSchemaNameError(string? reserved)
+    private static FieldError? FormatReservedSchemaNameError(FieldEntry? reserved)
     {
         if (reserved is not null)
         {
-            return $"Field schema name '{reserved}' is reserved.";
+            return new FieldError(reserved.Location, $"Field schema name '{reserved.Field.SchemaName}' is reserved.");
         }
 
         return null;

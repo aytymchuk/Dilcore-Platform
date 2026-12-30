@@ -25,9 +25,13 @@ The React app calls only `/bff/**`, and every `/api` path returns 404. Under `ma
 | `GET /bff/workspaces/{workspace}/entities?page=` | `GET /blueprints/entity-definitions` |
 | `POST /bff/workspaces/{workspace}/entities` | `POST /blueprints/entity-definitions` |
 | `GET /bff/workspaces/{workspace}/entities/{id}` | `GET /blueprints/entity-definitions/{id}`, twice when it is based on another |
-| `PUT /bff/workspaces/{workspace}/entities/{id}` | `PUT /blueprints/entity-definitions/{id}`, without fields, so that they are kept |
+| `PUT /bff/workspaces/{workspace}/entities/{id}` | `PUT /blueprints/entity-definitions/{id}`, with the whole field tree, or without fields, so that they are kept |
 | `DELETE /bff/workspaces/{workspace}/entities/{id}` | `DELETE /blueprints/entity-definitions/{id}` |
 | `GET /bff/workspaces/{workspace}/entity-bases` | `GET /blueprints/entity-definitions`, every page |
+
+An entity is read and answered with its own `fields`, in their saved order, as `{ schemaName, name, type, description, fields }`. `type` is `String`, `Number`, `Boolean`, `DateTime`, `Object`, `Array`, `File` or `Identifier`, and `fields` holds the fields of an `Object` or `Array`, and is `null` for the other types. Inherited fields are not included, and `fieldCount` counts the top level only.
+
+A `PUT` may send `fields` as `{ schemaName?, name, type, description?, fields? }`. It is the whole tree: a saved field that is left out is removed. Leave `fields` out to keep them. A field without a `schemaName` is new, and the API makes its name. `null` in the place of a field is refused with 400. `name`, `description`, `tags`, `baseOnly` and `eTag` are sent as for any change. A refused field comes back in `errors` under its place, such as `fields[2].fields[0]`; the keys of the request validators look like `fields[0].DisplayName` or `fields[0].Fields[1].Type`, so read them without regard to case.
 
 The browser never sends `x-tenant`. The BFF sets it from `{workspace}` in the address, and the API checks that the user belongs to it. Registration uses the email of the signed-in session; only a session without one takes the email the user types, and the form then lets them.
 
@@ -276,7 +280,7 @@ const command = useSendCommand(saveName, { successMessage: 'Name saved.', onSucc
 `features/tenancy/settings` is the example for a page that changes what is already saved:
 
 - `isUnavailable` on `LoadingButton` holds Save back until something changed and is valid. The button keeps the focus, as it does while sending.
-- `LeaveGuard` asks before unsaved changes are lost, on moving inside the app and on closing the tab. It needs a data router, so a test renders the page with `createMemoryRouter`.
+- `LeaveGuard` asks before unsaved changes are lost, on moving inside the app and on closing the tab. It needs a data router, so a test renders the page with `createMemoryRouter`. Its `kept` prop is for changes held above the sections of a page, which moving below `within` does not lose. `features/blueprints/entity` is the example of a list changed as a draft and saved together.
 - The command sends the `eTag` that the form started from. A command names the failures that its form explains with `isShownByForm` in `defineCommand`, and they get no toast. Here that is the 409 for a change made by someone else.
 - A form with nothing typed follows the latest data. One with changes keeps its version until **Load latest**, which keeps the fields that were changed and takes the others. A button outside a form, such as Delete, uses `useSendCommand` and `LoadingButton` the same way, with `onClick` calling `send`.
 

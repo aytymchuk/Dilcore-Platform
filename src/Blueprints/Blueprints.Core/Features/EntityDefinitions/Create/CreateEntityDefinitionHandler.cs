@@ -49,7 +49,7 @@ public class CreateEntityDefinitionHandler
         return result.ErrorCode switch
         {
             EntityDefinitionGrainResult.ValidationErrorCode =>
-                new ValidationError(result.ErrorMessage ?? "Validation failed."),
+                new ValidationError(result.ErrorMessage ?? "Validation failed.") { Path = result.ErrorPath },
             EntityDefinitionGrainResult.NameTakenCode =>
                 new ConflictError(result.ErrorMessage ?? "The relationship name is taken."),
             EntityDefinitionGrainResult.AlreadyExistsCode =>

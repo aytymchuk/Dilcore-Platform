@@ -150,7 +150,9 @@ public class ValidateFieldSchemaNamesBehaviorTests
 
         // Assert
         result.IsFailed.ShouldBeTrue();
-        result.Errors.ShouldHaveSingleItem().Message.ShouldContain("123city");
+        var error = result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>();
+        error.Message.ShouldContain("123city");
+        error.Path.ShouldBe("fields[0].fields[0]");
         _nextCalled.ShouldBeFalse();
     }
 

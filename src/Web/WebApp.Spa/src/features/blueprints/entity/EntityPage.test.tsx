@@ -19,6 +19,7 @@ const order = {
   tags: ['sales'],
   baseOnly: false,
   fieldCount: 0,
+  fields: [] as object[],
   basedOn: null as null | { id: string; name: string },
 }
 
@@ -98,7 +99,7 @@ test('EntityPage_Opened_ShowsTheEntityAndItsSections', async () => {
   await expect.element(heading('Order')).toBeVisible()
   await expect.element(page.getByText('order', { exact: true })).toBeVisible()
   await expect.element(page.getByText('What a customer asked us to deliver')).toBeVisible()
-  await expect.element(page.getByText(/^No fields yet\./)).toBeVisible()
+  await expect.element(heading('Add the first field')).toBeVisible()
   expect(fetch.mock.calls[0]?.[0]).toBe('/bff/workspaces/acme/entities/o')
 })
 
@@ -115,17 +116,6 @@ test('EntityPage_Sections_HaveTheirOwnAddresses', async () => {
   await page.getByRole('link', { name: 'Settings' }).click()
   await expect.element(name()).toHaveValue('Order')
   expect(router.state.location.pathname).toBe('/entities/o/settings')
-})
-
-test.each([
-  [1, '1 field'],
-  [3, '3 fields'],
-])('EntityPage_With%sFields_CountsThem', async (fieldCount, text) => {
-  // Act
-  await open({ at: 'fields', respond: answer({ ...order, fieldCount }) })
-
-  // Assert
-  await expect.element(page.getByText(text, { exact: true })).toBeVisible()
 })
 
 test.each([
@@ -167,7 +157,7 @@ test('EntityPage_ViewOnlyWithoutFields_DoesNotOfferToAddOne', async () => {
   await open({ at: 'fields', isViewOnly: true })
 
   // Assert
-  await expect.element(page.getByText(/^No fields yet\. Fields hold/)).toBeVisible()
+  await expect.element(heading('No fields yet')).toBeVisible()
   expect(page.getByRole('button', { name: /field/i }).query()).toBeNull()
 })
 

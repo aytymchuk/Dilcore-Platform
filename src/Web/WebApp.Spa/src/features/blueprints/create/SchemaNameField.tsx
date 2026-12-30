@@ -1,8 +1,8 @@
+import { isSchemaName, noSchemaNameHint } from '@/shared/blueprints/schemaName'
 import { Field } from '@/shared/forms/Field'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 
-import { isSchemaName } from './schemaName'
 import type { CreateEntityFormState } from './useCreateEntityForm'
 
 const muted = 'text-[13px] text-muted-foreground'
@@ -10,9 +10,7 @@ const muted = 'text-[13px] text-muted-foreground'
 function hint({ generated, values }: CreateEntityFormState) {
   const hasNone = values.name.trim() !== '' && isSchemaName(generated ?? '') === false
 
-  return hasNone
-    ? 'We cannot make one from this name. Type one, in English letters and digits.'
-    : 'It cannot be changed after the entity is created.'
+  return hasNone ? noSchemaNameHint : 'It cannot be changed after the entity is created.'
 }
 
 // Follows the name, until the person wants another one or none can be made from it.

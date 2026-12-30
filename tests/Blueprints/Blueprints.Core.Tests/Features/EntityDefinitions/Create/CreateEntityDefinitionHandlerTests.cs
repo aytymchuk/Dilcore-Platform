@@ -107,6 +107,20 @@ public class CreateEntityDefinitionHandlerTests
         result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ConflictError>().Message.ShouldContain("already exists");
     }
 
+    [Test]
+    public async Task Handle_WhenGrainNamesTheRejectedField_ShouldKeepItsPath()
+    {
+        // Arrange
+        SetupGrainFactory();
+        SetupCreateResult(EntityDefinitionGrainResult.Validation("Taken.", "fields[1]"));
+
+        // Act
+        var result = await _sut.Handle(CreateCommand(), CancellationToken.None);
+
+        // Assert
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>().Path.ShouldBe("fields[1]");
+    }
+
     private void SetupGrainFactory()
     {
         _grains.SetupAnyGrain(_grainMock.Object);

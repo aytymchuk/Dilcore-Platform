@@ -15,7 +15,8 @@ internal sealed record EntityResponse(
     IReadOnlyList<string> Tags,
     bool BaseOnly,
     int FieldCount,
-    BasedOnEntity? BasedOn)
+    BasedOnEntity? BasedOn,
+    IReadOnlyList<EntityField> Fields)
 {
     public static EntityResponse From(EntityDefinitionDto entity, BasedOnEntity? basedOn) => new(
         entity.Id,
@@ -26,5 +27,6 @@ internal sealed record EntityResponse(
         entity.Tags,
         entity.IsAbstract,
         entity.Fields.Count,
-        basedOn);
+        basedOn,
+        entity.Fields.Select(EntityField.From).ToList());
 }

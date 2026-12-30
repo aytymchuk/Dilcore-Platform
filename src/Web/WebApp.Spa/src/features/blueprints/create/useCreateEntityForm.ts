@@ -1,12 +1,12 @@
 import { type FormEvent, useState } from 'react'
 
+import { generateSchemaName } from '@/shared/blueprints/schemaName'
 import { RequestError } from '@/shared/data/RequestError'
 import { useFormValues } from '@/shared/forms/useFormValues'
 import { useSendCommand } from '@/shared/forms/useSendCommand'
 
 import { createEntity, isTakenError, type NewEntity } from './createEntity'
 import { checkDraft, type Draft, emptyDraft, needsSchemaName } from './draft'
-import { generateSchemaName } from './schemaName'
 
 type Options = { workspace: string; onSuccess: (id: string) => void }
 

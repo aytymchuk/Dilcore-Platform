@@ -47,7 +47,7 @@ internal sealed class StubPlatformApi : IAsyncDisposable
         SchemaName = "vip",
         DisplayName = "Vip",
         ExtendsEntityId = Guid.Parse("33333333-3333-3333-3333-333333333333"),
-        Fields = [new() { SchemaName = "name", DisplayName = "Name" }, new() { SchemaName = "level", DisplayName = "Level" }]
+        Fields = [Text("name", "Name"), Text("level", "Level")]
     };
 
     public string Url => _app.Urls.First();
@@ -129,10 +129,22 @@ internal sealed class StubPlatformApi : IAsyncDisposable
         DisplayName = "Customer",
         Description = "People we sell to",
         IsAbstract = true,
-        Fields = [new() { SchemaName = "name", DisplayName = "Name" }, new() { SchemaName = "email", DisplayName = "Email" }],
+        Fields = [Text("name", "Name"), Contact()],
         References = [Side("Order"), Side("Order"), new() { RelatedEntitySchemaName = "address" }],
         Tags = ["sales"]
     };
+
+    private static FieldDefinitionDto Contact() => new()
+    {
+        SchemaName = "contact",
+        DisplayName = "Contact",
+        Type = FieldDefinitionDto.TypeObject,
+        Description = "How to reach them",
+        Fields = [Text("email", "Email")]
+    };
+
+    private static FieldDefinitionDto Text(string schemaName, string displayName) =>
+        new() { SchemaName = schemaName, DisplayName = displayName, Type = FieldDefinitionDto.TypeString };
 
     private static EntityReferenceDto Side(string related) => new()
     {
