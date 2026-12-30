@@ -94,7 +94,7 @@ When `schemaName` is not provided:
 
 ### Names along inheritance
 
-A side cannot newly take a `name` or `schemaName` used by a side of a base of its entity, or of an entity based on it. This applies to both sides when a relationship is added, also with a new entity, and to a changed name when one is edited. A name left blank and a generated schema name are numbered instead. A taken name is `409` (`RELATIONSHIP_NAME_TAKEN`, `RELATED_RELATIONSHIP_NAME_TAKEN`); a taken schema name is `400` `VALIDATION_ERROR` at `schemaName` or `reverseSchemaName` (`references[n].schemaName` for a new entity). The message names the entity that uses it. Read `bases` first and do not send a name that is there.
+A side cannot newly take a `name` or `schemaName` used by a side of a base of its entity, or of an entity based on it. This applies to both sides when a relationship is added, also with a new entity, and to a changed name when one is edited. A name left blank and a generated schema name are numbered instead. A taken name is `409` (`RELATIONSHIP_NAME_TAKEN`, `RELATED_RELATIONSHIP_NAME_TAKEN`); a taken schema name is `400` `VALIDATION_ERROR` at `schemaName` or `reverseSchemaName` (`references[n].schemaName` or `references[n].reverseSchemaName` for a new entity). The message names the entity that uses it. Read `bases` first and do not send a name that is there.
 
 ---
 

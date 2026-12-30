@@ -15,6 +15,7 @@ import {
   relationship,
   sampleEntity,
   type Server,
+  text,
 } from './relationshipSamples'
 
 const agreement = () =>
@@ -302,4 +303,23 @@ test('RemoveRelationship_OtherEntityWithDerived_SaysWhoLosesItsSide', async () =
   await expect
     .element(dialog())
     .toHaveAccessibleDescription(/ Vip is based on Customer and loses Orders to pay\.$/)
+})
+
+test('RemoveRelationship_OtherEntityNotRead_SaysSoAndAsksAgain', async () => {
+  // Arrange
+  const entities = { o: sampleEntity('o', 'Order', [relationship()]) }
+  const view = await askToRemove({ server: { entities } })
+  const unchecked = text(
+    'Could not check whether anything is based on Customer. It would lose Orders to pay too.',
+  )
+  await expect.element(unchecked).toBeVisible()
+  const derived = [{ id: 'v', name: 'Vip', relationships: [] }]
+  Object.assign(view.server.entities, { c: { ...sampleEntity('c', 'Customer'), derived } })
+
+  // Act
+  await button('Check again').click()
+
+  // Assert
+  await expect.element(dialog()).toHaveAccessibleDescription(/ Vip is based on Customer and/)
+  await expect.element(unchecked).not.toBeInTheDocument()
 })

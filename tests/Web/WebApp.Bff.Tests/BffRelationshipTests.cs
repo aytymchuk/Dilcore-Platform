@@ -76,6 +76,29 @@ public class BffRelationshipTests : BffApiTestBase
         var basis = (await response.ReadJsonAsync()).GetProperty("basedOn");
         basis.GetProperty("id").GetString().ShouldBe(CustomerId);
         basis.GetProperty("name").GetString().ShouldBeEmpty();
+        (await response.ReadJsonAsync()).GetProperty("basesIncomplete").GetBoolean().ShouldBeTrue();
+        Api.Requests.ShouldHaveSingleItem();
+    }
+
+    [TestCase("POST", Path)]
+    [TestCase("PUT", $"{Path}/orders")]
+    [TestCase("PUT", $"/bff/workspaces/acme/entities/{CustomerId}")]
+    public async Task Save_Inheritance_IsAnsweredWithTheSavedEntity(string method, string path)
+    {
+        // Arrange
+        Api.Respond = AnswerVipAsync;
+        var content = JsonContent.Create(TypedRelationship());
+        using var request = new HttpRequestMessage(new HttpMethod(method), path) { Content = content };
+
+        // Act
+        using var response = await Spa.SendAsync(request);
+
+        // Assert
+        var saved = await response.ReadJsonAsync();
+        saved.GetProperty("bases").GetArrayLength().ShouldBe(1);
+        saved.GetProperty("derived")[0].GetProperty("name").GetString().ShouldBe("Gold");
+        saved.GetProperty("basesIncomplete").GetBoolean().ShouldBeFalse();
+        Api.Requests.ShouldHaveSingleItem();
     }
 
     [TestCase(409, "RELATIONSHIP_NAME_TAKEN")]
@@ -95,6 +118,9 @@ public class BffRelationshipTests : BffApiTestBase
         var problem = await response.ShouldBeProblemAsync((HttpStatusCode)status, code);
         problem.GetProperty("detail").GetString().ShouldBe("Refused.");
     }
+
+    private static Task AnswerVipAsync(HttpContext context) =>
+        TypedResults.Ok(StubPlatformApi.Vip).ExecuteAsync(context);
 
     private static Task AnswerSavedWithoutBasisAsync(HttpContext context)
     {

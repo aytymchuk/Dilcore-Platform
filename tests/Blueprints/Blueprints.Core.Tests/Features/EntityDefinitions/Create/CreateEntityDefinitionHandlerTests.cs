@@ -162,6 +162,37 @@ public class CreateEntityDefinitionHandlerTests
         result.Errors.ShouldHaveSingleItem().ShouldBeAssignableTo<AppError>()!.Path.ShouldBe("references[1]");
     }
 
+    [Test]
+    public async Task Handle_WhenTheBaseCannotBeRead_ShouldNotCreate()
+    {
+        // Arrange
+        var baseId = Guid.CreateVersion7();
+        _stored.FailReadOf(baseId);
+
+        // Act
+        var result = await _sut.Handle(CreateCommand() with { ExtendsEntityId = baseId }, CancellationToken.None);
+
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        _grains.VerifyNeverCalled();
+    }
+
+    [Test]
+    public async Task Handle_WhenARelatedChainCannotBeRead_ShouldNotCreate()
+    {
+        // Arrange
+        var relatedId = Guid.CreateVersion7();
+        _stored.FailReadOf(relatedId);
+        SetupMappedReference(relatedId);
+
+        // Act
+        var result = await _sut.Handle(CreateCommand(), CancellationToken.None);
+
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        _grains.VerifyNeverCalled();
+    }
+
     private void SetupGrainFactory()
     {
         _grains.SetupAnyGrain(_grainMock.Object);
@@ -175,6 +206,23 @@ public class CreateEntityDefinitionHandlerTests
         _mapperMock
             .Setup(x => x.Map<CreateEntityDefinitionGrainCommand>(It.IsAny<CreateEntityDefinitionCommand>()))
             .Returns(new CreateEntityDefinitionGrainCommand { DisplayName = "My Entity", Fields = [] });
+    }
+
+    private void SetupMappedReference(Guid relatedId)
+    {
+        var reference = new EntityReferenceGrainParameter
+        {
+            RelatedEntityDefinitionId = relatedId,
+            ReferenceType = "ManyToOne"
+        };
+        _mapperMock
+            .Setup(x => x.Map<CreateEntityDefinitionGrainCommand>(It.IsAny<CreateEntityDefinitionCommand>()))
+            .Returns(new CreateEntityDefinitionGrainCommand
+            {
+                DisplayName = "My Entity",
+                Fields = [],
+                References = [reference]
+            });
     }
 
     private void SetupCreateMapping(EntityDefinitionGrainDto dto, EntityDefinition expectedEntity)

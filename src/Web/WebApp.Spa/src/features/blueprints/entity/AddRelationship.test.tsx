@@ -681,7 +681,11 @@ test('AddRelationship_SavedWithoutTheDerivedEntities_KeepsTheOnesItHad', async (
     o: { ...sampleEntity('o', 'Order'), derived },
     c: sampleEntity('c', 'Customer'),
   }
-  const change: Server['change'] = () => Response.json({ ...entities.o, eTag: '8', derived: [] })
+  const change: Server['change'] = (_method, _body, server) => {
+    server.entities.o = { ...server.entities.o, eTag: '8' }
+
+    return Response.json({ ...server.entities.o, derived: [] })
+  }
   const view = await openNames({ server: { entities, change } })
 
   // Act
@@ -690,4 +694,26 @@ test('AddRelationship_SavedWithoutTheDerivedEntities_KeepsTheOnesItHad', async (
   // Assert
   await expect.element(dialog()).not.toBeInTheDocument()
   expect(view.queryClient.getQueryData(orderKey)).toMatchObject({ eTag: '8', derived })
+})
+
+test('AddRelationship_DerivedEntitiesGoneSinceTheRead_AreCleared', async () => {
+  // Arrange
+  const entities = {
+    o: { ...sampleEntity('o', 'Order'), derived: [{ id: 'd', name: 'Rush order' }] },
+    c: sampleEntity('c', 'Customer'),
+  }
+  const change: Server['change'] = (_method, _body, server) => {
+    server.entities.o = { ...server.entities.o, eTag: '8', derived: [] }
+
+    return Response.json(server.entities.o)
+  }
+  const view = await openNames({ server: { entities, change } })
+
+  // Act
+  await add().click()
+
+  // Assert
+  await expect
+    .poll(() => view.queryClient.getQueryData(orderKey))
+    .toMatchObject({ eTag: '8', derived: [] })
 })

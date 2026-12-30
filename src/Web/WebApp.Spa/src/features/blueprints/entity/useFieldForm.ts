@@ -54,6 +54,13 @@ function atName({ name, schemaName, ...errors }: FieldErrors): FieldErrors {
   return both.length > 0 ? { ...errors, name: both } : errors
 }
 
+// A clash with a base stands beside what else is wrong with the name.
+function withBaseErrors(shown: FieldErrors, fromBase: FieldErrors): FieldErrors {
+  const names = [...new Set([...(shown.name ?? []), ...(fromBase.name ?? [])])]
+
+  return names.length > 0 ? { ...shown, name: names } : shown
+}
+
 export function useFieldForm({ field, level, bases = [], errors, onDone }: Options) {
   const start = field ?? empty
   const [values, setValues] = useState<FieldValues>(start)
@@ -98,7 +105,7 @@ export function useFieldForm({ field, level, bases = [], errors, onDone }: Optio
     isNew,
     isTyped,
     generated,
-    errors: { ...shown, ...isFromBase },
+    errors: withBaseErrors(shown, isFromBase),
   }
 }
 

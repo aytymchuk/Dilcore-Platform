@@ -232,7 +232,7 @@ Relationships are described in [relationships.md](../../.cursor/skills/blueprint
 |---|---|
 | `bases` | Every base, nearest first, with its own fields and relationships. A relationship of a base is described as the base's own |
 | `basesIncomplete` | A base does not exist, cannot be read, or the chain loops. A read never fails because of a base |
-| `derived` | Every entity based on this one, at all levels, nearest level first, then by name, each with the names and schema names of its own relationships, which this entity cannot newly take |
+| `derived` | Every entity based on this one, at all levels, nearest level first, then by name, each with the names and schema names of its own relationships, which this entity cannot newly take. When the derived entities cannot be read after a change has been saved, `derived` is empty and nothing marks it, so an empty list in the answer to a change is not proof that there are none. |
 
 Get, update, add relationship and change relationship fill these. Create and the list leave them empty.
 
@@ -370,7 +370,7 @@ For a derived entity the message is `"Person", which is based on this entity, al
 
 A relationship side cannot newly take a name or schema name that a side of a base of its entity, or of an entity based on it, already uses. Names ignore case and surrounding spaces, schema names ignore case. This applies to both sides when a relationship is added, also with a new entity, and to a changed name when one is edited, so names that already clash can still be saved. It also covers two sides of one request that end up along one chain, such as a relationship between an entity and its base. A name left blank and a generated schema name are not refused but numbered. A base that does not exist is skipped; when storage cannot be read, the change fails.
 
-A taken name is answered like one the entity itself uses: `409` with `RELATIONSHIP_NAME_TAKEN` or `RELATED_RELATIONSHIP_NAME_TAKEN`. A taken schema name is answered like that of a field: `400` `VALIDATION_ERROR`, with `schemaName` or `reverseSchemaName` as the key (`references[n].schemaName` for a new entity). When both are taken, the name is said. The message names the entity that uses it:
+A taken name is answered like one the entity itself uses: `409` with `RELATIONSHIP_NAME_TAKEN` or `RELATED_RELATIONSHIP_NAME_TAKEN`. A taken schema name is answered like that of a field: `400` `VALIDATION_ERROR`, with `schemaName` or `reverseSchemaName` as the key (`references[n].schemaName` or `references[n].reverseSchemaName` for a new entity). When both are taken, the name is said. The message names the entity that uses it:
 
 ```json
 { "status": 409, "errorCode": "RELATIONSHIP_NAME_TAKEN", "detail": "\"Contact\" already has a relationship called \"Employer\"." }

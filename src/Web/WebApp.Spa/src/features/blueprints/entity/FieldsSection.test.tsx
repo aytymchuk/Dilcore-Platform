@@ -1079,6 +1079,24 @@ test('FieldPopup_TypedSchemaNameOfAFurtherBase_IsRefusedUntilChanged', async () 
   await expect.element(row('Remark')).toBeVisible()
 })
 
+test('FieldPopup_NoNameAndASchemaNameOfABase_SaysBothAtTheName', async () => {
+  // Arrange
+  await open({ fields: own, bases: [contact, party] })
+  await button('Add field').click()
+  await nameBox().fill('Remark')
+  await button('Edit schema name').click()
+  await dialog().getByRole('textbox', { name: 'Schema name' }).fill('Note')
+  await nameBox().fill('')
+
+  // Act
+  await inDialog('Add to the list').click()
+
+  // Assert
+  await expect
+    .element(nameBox())
+    .toHaveAccessibleDescription(/Name is required.*"Party" already has a field/)
+})
+
 test('FieldPopup_InheritedNameInsideAGroup_IsAllowed', async () => {
   // Arrange
   const group = savedField('Delivery', 'Object', { fields: [savedField('City')] })
