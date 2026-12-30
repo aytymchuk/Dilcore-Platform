@@ -1,9 +1,9 @@
 import { z } from 'zod'
 
+import { isTakenEntityError } from '@/shared/blueprints/entityTexts'
 import type { ApiClient } from '@/shared/http/apiClient'
 import type { Mediator } from '@/shared/mediator/mediator'
 import { defineCommand, defineQuery } from '@/shared/mediator/requestType'
-import type { AppError } from '@/shared/result/result'
 import { workspacePath } from '@/shared/tenancy/workspacePath'
 
 const createdSchema = z.object({ id: z.string() })
@@ -21,17 +21,13 @@ export type NewEntity = {
   basedOn?: string
 }
 
-export function isTakenError({ code }: AppError) {
-  return code === 'ENTITY_SCHEMA_NAME_TAKEN'
-}
-
 export const createEntity = defineCommand<
   NewEntity & { workspace: string },
   z.infer<typeof createdSchema>
 >('blueprints/createEntity', {
   showsFieldErrors: true,
   failureTitle: 'Entity was not created',
-  isShownByForm: isTakenError,
+  isShownByForm: isTakenEntityError,
 })
 
 // What another entity can be based on.

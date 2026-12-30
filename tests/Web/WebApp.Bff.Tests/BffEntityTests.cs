@@ -29,13 +29,13 @@ public class BffEntityTests : BffApiTestBase
         "\"relationships\":[" +
         "{\"schemaName\":\"orders\",\"type\":\"OneToMany\",\"entityId\":\"44444444-4444-4444-4444-444444444444\"," +
         "\"entityName\":\"Order\",\"name\":\"Orders\",\"description\":\"What they bought\"," +
-        "\"reverseSchemaName\":\"buyer\",\"reverseName\":\"Buyer\",\"reverseDescription\":\"Who bought it\"}," +
+        "\"reverseSchemaName\":\"buyer\",\"reverseName\":\"Buyer\",\"reverseDescription\":\"Who bought it\",\"leadsTo\":null}," +
         "{\"schemaName\":\"\",\"type\":\"\",\"entityId\":\"44444444-4444-4444-4444-444444444444\"," +
         "\"entityName\":\"Order\",\"name\":null,\"description\":null," +
-        "\"reverseSchemaName\":null,\"reverseName\":null,\"reverseDescription\":null}," +
+        "\"reverseSchemaName\":null,\"reverseName\":null,\"reverseDescription\":null,\"leadsTo\":null}," +
         "{\"schemaName\":\"\",\"type\":\"\",\"entityId\":\"00000000-0000-0000-0000-000000000000\"," +
         "\"entityName\":null,\"name\":null,\"description\":null," +
-        "\"reverseSchemaName\":null,\"reverseName\":null,\"reverseDescription\":null}]}";
+        "\"reverseSchemaName\":null,\"reverseName\":null,\"reverseDescription\":null,\"leadsTo\":null}],\"connects\":[]}";
 
     [Test]
     public async Task Get_Entity_HasWhatItsPageShows()

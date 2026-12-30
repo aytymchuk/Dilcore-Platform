@@ -7,6 +7,7 @@ namespace Dilcore.WebApp.Bff.Features.Blueprints.GetEntity;
 /// <param name="EntityId">The entity at the other end.</param>
 /// <param name="Name">What this entity calls the other one.</param>
 /// <param name="ReverseName">What the other entity calls this one.</param>
+/// <param name="LeadsTo">Set when the entity at <c>EntityId</c> is in between: the one reached through it.</param>
 internal sealed record EntityRelationship(
     string SchemaName,
     string Type,
@@ -16,7 +17,8 @@ internal sealed record EntityRelationship(
     string? Description,
     string? ReverseSchemaName,
     string? ReverseName,
-    string? ReverseDescription)
+    string? ReverseDescription,
+    LeadsToEntity? LeadsTo)
 {
     public static EntityRelationship From(EntityReferenceDto reference) => new(
         reference.SchemaName,
@@ -27,5 +29,6 @@ internal sealed record EntityRelationship(
         reference.Description,
         reference.ReverseSchemaName,
         reference.ReverseName,
-        reference.ReverseDescription);
+        reference.ReverseDescription,
+        LeadsToEntity.From(reference.LeadsTo));
 }

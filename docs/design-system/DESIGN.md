@@ -177,7 +177,7 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 | Empty state | A page or a part of one with nothing in it shows the first step. See [Empty pages](#empty-pages). |
 | Error state | A title, what went wrong and "Try again", where the data would be. For a load that failed and may work next time. |
 | Access denied state | "Access denied" and "You do not have permission for this. Ask a workspace owner.", announced as an alert. No button and no illustration. It takes the place of what was refused: the content area for a page, only the component otherwise. |
-| Toast | For the result of saving or an action. For a refused save or action, the form or popup stays as it was, with everything typed. |
+| Toast | For the result of saving or an action. For a refused save or action, the form or popup stays as it was, with everything typed. It may offer one button for the next step, such as "Add fields". The same step stays reachable without it. |
 
 ### Proposal states
 
@@ -243,6 +243,7 @@ Every form that asks the person to do something has an intro under its title: in
 - Short sentences. "You" is the person, "I" is the assistant.
 - Name the action and its size: "Add 2 fields", "Delete 12 customers". Never "OK", "Yes" or "Apply".
 - Say relationships as sentences: "Each order belongs to one customer."
+- Never say "many-to-many". Say "Each order can have many products, and the other way round", explain the entity in between before it is created, and then say "through Order product".
 - Field types: Text, Number, Yes or no, Date and time, File, ID or code, Group of fields, List of items.
 - Screen words: Workspace (tenant) is a glossary synonym. Entity (entity definition), Relationship and Data setup (Blueprints) are in [GLOSSARY.md](../../GLOSSARY.md). Schema names show only as rule 12 allows.
 

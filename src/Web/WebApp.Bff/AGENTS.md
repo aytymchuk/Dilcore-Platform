@@ -13,7 +13,7 @@ It signs users in through Clerk and keeps their tokens on the server. It answers
 | `/bff/workspaces` | Lists and creates workspaces |
 | `/bff/workspaces/{workspace}` | Reads and changes one workspace |
 | `/bff/workspaces/{workspace}/permissions` | Reads the user's permissions there |
-| `/bff/workspaces/{workspace}/entities` | Lists the entities there, 20 to a `page`, and creates one |
+| `/bff/workspaces/{workspace}/entities` | Lists the entities there, 20 to a `page`, and creates one, with its first relationships if any |
 | `/bff/workspaces/{workspace}/entities/{id}` | Reads, changes and deletes one entity, with its tree of fields. A change without `fields` keeps them |
 | `/bff/workspaces/{workspace}/entities/{id}/relationships` | Connects an entity to another one, or to itself |
 | `/bff/workspaces/{workspace}/entities/{id}/relationships/{schemaName}` | Changes the texts of a relationship, or removes it |

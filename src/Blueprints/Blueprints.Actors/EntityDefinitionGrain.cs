@@ -295,7 +295,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         var addError = await AddForwardReferenceAsync(references[index], entitySchemaName, grainId);
         if (addError is not null)
         {
-            return addError;
+            return addError.AtReference(index);
         }
 
         return await AddForwardReferenceAtIndexAsync(references, entitySchemaName, grainId, index + 1);
@@ -384,10 +384,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
     }
 
     private async Task ProcessReverseReferenceAtIndexAsync(
-        EntityReferenceGrainParameter[] references,
-        int index,
-        string entitySchemaName,
-        Guid grainId,
+        EntityReferenceGrainParameter[] references, int index, string entitySchemaName, Guid grainId,
         List<EntityDefinitionGrainResult> errors,
         List<(int ForwardReferenceIndex, Guid TargetGrainId, string SchemaName)> addedReverseRefs,
         HashSet<int> consumedForwardReferenceIndexes)
@@ -397,10 +394,21 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
             return;
         }
 
+        var failuresBefore = errors.Count;
         await ProcessOneReverseReferenceFromCreateAsync(
             references[index], entitySchemaName, grainId, errors, addedReverseRefs, consumedForwardReferenceIndexes);
+        MarkNewFailures(errors, failuresBefore, index);
         await ProcessReverseReferenceAtIndexAsync(
             references, index + 1, entitySchemaName, grainId, errors, addedReverseRefs, consumedForwardReferenceIndexes);
+    }
+
+    private static void MarkNewFailures(
+        List<EntityDefinitionGrainResult> errors, int failuresBefore, int referenceIndex)
+    {
+        for (var failure = failuresBefore; failure < errors.Count; failure++)
+        {
+            errors[failure] = errors[failure].AtReference(referenceIndex);
+        }
     }
 
     private async Task ProcessOneReverseReferenceFromCreateAsync(
@@ -478,15 +486,6 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         return EntityDefinitionGrainResult.Validation(message);
     }
 
-    // One failure keeps its kind, so that the caller still learns what was refused and on which side.
-    private static EntityDefinitionGrainResult CombineFailures(List<EntityDefinitionGrainResult> failures)
-    {
-        var message = string.Join("; ", failures.Select(MessageOf));
-        return failures[0] with { ErrorMessage = message };
-
-        static string? MessageOf(EntityDefinitionGrainResult failure) => failure.ErrorMessage;
-    }
-
     private AddEntityReferenceGrainCommand ToRequestedReverse(
         int index,
         EntityReferenceGrainParameter reference,
@@ -504,7 +503,8 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         if (collection.Errors.Count > 0)
         {
             await CompensateAddedReverseReferencesAsync(collection.AddedReverseRefs, grainId);
-            return (CombineFailures(collection.Errors), null);
+            // The first refusal alone, so that its message, code and reference stay about one thing.
+            return (collection.Errors[0], null);
         }
 
         ApplyReverseSchemaNames(collection.AddedReverseRefs);

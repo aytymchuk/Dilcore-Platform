@@ -112,8 +112,15 @@ public class ValidateCreateEntityReferencesBehaviorTests
 
         // Assert
         result.IsFailed.ShouldBeTrue();
-        result.Errors.ShouldHaveSingleItem().Message.ShouldContain(missingId.ToString());
+        AssertMissing(result, missingId, "references[1]");
         _nextCalled.ShouldBeFalse();
+    }
+
+    private static void AssertMissing(Result<EntityDefinition> result, Guid missingId, string path)
+    {
+        var error = result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>();
+        error.Message.ShouldContain(missingId.ToString());
+        error.Path.ShouldBe(path);
     }
 
     private Task<Result<EntityDefinition>> NextAsync(CancellationToken _)

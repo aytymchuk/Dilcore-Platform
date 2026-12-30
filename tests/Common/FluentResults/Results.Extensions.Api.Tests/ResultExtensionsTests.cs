@@ -67,6 +67,23 @@ public class ResultExtensionsTests
     }
 
     [Test]
+    public void ToMinimalApiResult_ConflictErrorWithPath_KeepsItsStatusAndReturnsTheErrorsByPath()
+    {
+        // Arrange
+        var result = Result.Fail(new ConflictError("Taken.", "NAME_TAKEN") { Path = "references[1]" });
+
+        // Act
+        var apiResult = result.ToMinimalApiResult();
+
+        // Assert
+        var problem = apiResult.ShouldBeOfType<ProblemHttpResult>();
+        problem.StatusCode.ShouldBe(StatusCodes.Status409Conflict);
+        problem.ProblemDetails.Extensions["errorCode"].ShouldBe("NAME_TAKEN");
+        JsonSerializer.Serialize(problem.ProblemDetails.Extensions["errors"])
+            .ShouldBe("""{"references[1]":["Taken."]}""");
+    }
+
+    [Test]
     public void ToMinimalApiResult_ValidationErrorWithoutPath_ReturnsTheErrorsAsAList()
     {
         // Arrange

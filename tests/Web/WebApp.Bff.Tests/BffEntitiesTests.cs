@@ -9,7 +9,7 @@ public class BffEntitiesTests : BffApiTestBase
     private const string Customer =
         "{\"id\":\"33333333-3333-3333-3333-333333333333\",\"schemaName\":\"customer\",\"name\":\"Customer\"," +
         "\"description\":\"People we sell to\",\"tags\":[\"sales\"],\"fieldCount\":2," +
-        "\"connectsTo\":[\"Order\",\"address\"],\"baseOnly\":true}";
+        "\"connectsTo\":[\"Order\",\"address\"],\"connects\":[],\"baseOnly\":true}";
 
     [Test]
     public async Task Get_Entities_HasOnlyWhatARowShows()

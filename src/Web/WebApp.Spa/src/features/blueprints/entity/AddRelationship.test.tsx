@@ -31,7 +31,8 @@ beforeEach(async () => {
 
 // Saves what was sent as the only relationship of the order.
 const saves: Server['change'] = (_method, body, server) => {
-  const saved = { ...body, entityName: 'Customer' } as unknown as ReturnType<typeof relationship>
+  const added = { ...body, entityName: 'Customer', leadsTo: null }
+  const saved = added as unknown as ReturnType<typeof relationship>
   server.entities.o = { ...server.entities.o, eTag: '8', relationships: [saved] }
 
   return Response.json(server.entities.o)
@@ -126,7 +127,7 @@ test('AddRelationship_EntitiesNotLoaded_SaysWhy', async () => {
   await expect.element(heading('Access denied')).toBeVisible()
 })
 
-test('AddRelationship_EntityPicked_OffersTheThreeRulesWithNoneChosen', async () => {
+test('AddRelationship_EntityPicked_OffersTheFourRulesWithNoneChosen', async () => {
   // Arrange
   await openAdd()
 
@@ -138,8 +139,12 @@ test('AddRelationship_EntityPicked_OffersTheThreeRulesWithNoneChosen', async () 
     [belongs, 'Each customer can have many orders'],
     ['Each order can have many customers', 'Each customer belongs to one order'],
     ['Each order has one customer', 'Each customer has one order'],
+    [
+      'Each order can have many customers, and the other way round',
+      'Each customer can be in many orders',
+    ],
   ]
-  expect(page.getByRole('radio').elements()).toHaveLength(3)
+  expect(page.getByRole('radio').elements()).toHaveLength(4)
   for (const [sentence, other] of rules) {
     await expect.element(rule(sentence)).not.toBeChecked()
     await expect.element(rule(sentence)).toHaveAccessibleDescription(other)
@@ -443,13 +448,13 @@ test('AddRelationship_NameWithoutASchemaName_AsksForOne', async () => {
     .toHaveAccessibleDescription(/We cannot make one from this name\./)
 })
 
-test('AddRelationship_ToItself_OffersTwoRulesAndAsksWhoIsWho', async () => {
+test('AddRelationship_ToItself_OffersThreeRulesAndAsksWhoIsWho', async () => {
   // Arrange
   const view = await openAdd({ id: 'p', server: { change: saves } })
   await pick('Person')
   await expect.element(rule('Each person belongs to one other person')).toBeVisible()
   await expect.element(rule('Each person has one other person')).toBeVisible()
-  expect(page.getByRole('radio').elements()).toHaveLength(2)
+  expect(page.getByRole('radio').elements()).toHaveLength(3)
   await rule('Each person belongs to one other person').click()
 
   // Act

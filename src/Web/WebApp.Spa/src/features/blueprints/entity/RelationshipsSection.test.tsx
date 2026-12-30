@@ -161,3 +161,42 @@ test.each(['light', 'dark'])('RelationshipsSection_Phone%s_FitsTheScreen', async
   await expect.element(button('Add relationship')).toBeVisible()
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390)
 })
+
+const through = relationship({
+  schemaName: 'products',
+  type: 'OneToMany',
+  entityId: 'op',
+  entityName: 'Order product',
+  name: 'Products',
+  leadsTo: { entityId: 'r', entityName: 'Product' },
+})
+
+test('RelationshipsSection_ThroughAnEntityInBetween_SaysWhatItLeadsTo', async () => {
+  // Act
+  await openRelationships({ relationships: [through] })
+
+  // Assert
+  await expect
+    .element(rows().first())
+    .toMatchTextContent(/Each order can have many products, through Order product/)
+  await expect
+    .element(page.getByRole('link', { name: 'products', exact: true }))
+    .toHaveAttribute('href', '/entities/r/relationships')
+  await expect
+    .element(page.getByRole('link', { name: 'Order product', exact: true }))
+    .toHaveAttribute('href', '/entities/op/relationships')
+  await expect.element(button('Edit Products')).toBeVisible()
+})
+
+test('RelationshipsSection_ThroughAnEntityToItself_SaysOther', async () => {
+  // Arrange
+  const self = { ...through, leadsTo: { entityId: 'o', entityName: 'Order' } }
+
+  // Act
+  await openRelationships({ relationships: [self] })
+
+  // Assert
+  await expect
+    .element(rows().first())
+    .toMatchTextContent(/Each order can have many other orders, through Order product/)
+})

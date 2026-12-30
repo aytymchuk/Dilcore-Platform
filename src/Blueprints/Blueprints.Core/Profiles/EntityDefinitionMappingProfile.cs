@@ -103,7 +103,9 @@ public class EntityDefinitionMappingProfile : Profile
             .ForMember(dest => dest.ReferenceType, MapContractReferenceType)
             .ForMember(dest => dest.RelatedEntityDisplayName, MapRelatedDisplayName)
             .ForMember(dest => dest.ReverseName, MapRelatedName)
-            .ForMember(dest => dest.ReverseDescription, MapRelatedDescription);
+            .ForMember(dest => dest.ReverseDescription, MapRelatedDescription)
+            .ForMember(dest => dest.LeadsTo, MapRelatedLeadsTo);
+        CreateMap<LinkedEntity, LeadsToDto>();
         CreateMap<FieldDefinition, ContractFieldDto>()
             .ForMember(dest => dest.Type, MapContractFieldType)
             .ForMember(dest => dest.Fields, MapContractNestedFields);
@@ -201,6 +203,10 @@ public class EntityDefinitionMappingProfile : Profile
     private static void MapRelatedDescription(
         IMemberConfigurationExpression<EntityReference, EntityReferenceDto, string?> opt) =>
         opt.MapFrom(src => src.Related == null ? null : src.Related.Description);
+
+    private static void MapRelatedLeadsTo(
+        IMemberConfigurationExpression<EntityReference, EntityReferenceDto, LeadsToDto?> opt) =>
+        opt.MapFrom(src => src.Related == null ? null : src.Related.LeadsTo);
 
     private static void MapUpdatedDescription(
         IMemberConfigurationExpression<UpdateEntityReferenceDto, UpdateEntityReferenceCommand, string?> opt) =>

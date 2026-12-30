@@ -41,6 +41,9 @@ public sealed record EntityDefinitionGrainResult
     /// <summary>The refusal is about the other side of the relationship, not this one.</summary>
     public bool IsAboutRelatedSide => ErrorCode is RelatedNameTakenCode or RelatedRetiredSchemaNameCode;
 
+    /// <summary>The place of one reference of a create command, as <see cref="ErrorPath"/> names it.</summary>
+    public static string ReferencePath(int index) => $"references[{index}]";
+
     public static EntityDefinitionGrainResult Success(EntityDefinitionGrainDto entity) =>
         new() { IsSuccess = true, Entity = entity };
 
@@ -72,6 +75,9 @@ public sealed record EntityDefinitionGrainResult
 
     public static EntityDefinitionGrainResult Validation(string error, string? path = null) =>
         new() { IsSuccess = false, ErrorMessage = error, ErrorCode = ValidationErrorCode, ErrorPath = path };
+
+    /// <summary>A refusal that is about one reference of a create command.</summary>
+    public EntityDefinitionGrainResult AtReference(int index) => this with { ErrorPath = ReferencePath(index) };
 
     /// <summary>A refusal that depends on the side, said of the other one. Any other result stays as it is.</summary>
     public EntityDefinitionGrainResult AsRelated() => ErrorCode switch

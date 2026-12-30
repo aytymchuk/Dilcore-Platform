@@ -13,4 +13,6 @@ public class EntityReferenceDto
     public string? RelatedEntityDisplayName { get; set; }
     public string? ReverseName { get; set; }
     public string? ReverseDescription { get; set; }
+    // Set when the related entity is in between: the entity this side reaches through it.
+    public LeadsToDto? LeadsTo { get; set; }
 }

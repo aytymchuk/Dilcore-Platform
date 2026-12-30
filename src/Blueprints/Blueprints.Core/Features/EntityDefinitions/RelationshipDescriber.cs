@@ -18,20 +18,39 @@ public class RelationshipDescriber
     public async Task<Result<IReadOnlyList<EntityDefinition>>> DescribeAsync(
         IReadOnlyList<EntityDefinition> entities, CancellationToken cancellationToken)
     {
-        var related = await LoadRelatedAsync(entities, cancellationToken);
+        var related = await LoadUnknownAsync(entities, entities, cancellationToken);
         if (related.IsFailed)
         {
-            return related.ToResult<IReadOnlyList<EntityDefinition>>();
+            return related;
         }
 
-        return Result.Ok<IReadOnlyList<EntityDefinition>>(DescribeAll(entities, related.Value));
+        return await DescribeWithFarAsync(entities, [.. entities, .. related.Value], cancellationToken);
     }
 
-    private async Task<Result<IReadOnlyList<EntityDefinition>>> LoadRelatedAsync(
-        IReadOnlyList<EntityDefinition> entities, CancellationToken cancellationToken)
+    // An entity in between is followed one step further, to name what is on the other side of it.
+    private async Task<Result<IReadOnlyList<EntityDefinition>>> DescribeWithFarAsync(
+        IReadOnlyList<EntityDefinition> entities,
+        List<EntityDefinition> loaded,
+        CancellationToken cancellationToken)
     {
-        var loaded = entities.Select(IdOf).ToHashSet();
-        var missing = entities.SelectMany(ReferencesOf).Select(RelatedIdOf).Distinct().Where(IsMissing).ToList();
+        var between = loaded.Where(IsInBetween).ToList();
+        var far = await LoadUnknownAsync(between, loaded, cancellationToken);
+        if (far.IsFailed)
+        {
+            return far;
+        }
+
+        return Result.Ok<IReadOnlyList<EntityDefinition>>(DescribeAll(entities, [.. loaded, .. far.Value]));
+    }
+
+    // The entities that the sources refer to and that are not loaded yet.
+    private async Task<Result<IReadOnlyList<EntityDefinition>>> LoadUnknownAsync(
+        IReadOnlyList<EntityDefinition> sources,
+        IReadOnlyList<EntityDefinition> loaded,
+        CancellationToken cancellationToken)
+    {
+        var known = loaded.Select(IdOf).ToHashSet();
+        var missing = sources.SelectMany(ReferencesOf).Select(RelatedIdOf).Distinct().Where(IsMissing).ToList();
         if (missing.Count == 0)
         {
             return Result.Ok<IReadOnlyList<EntityDefinition>>([]);
@@ -39,13 +58,13 @@ public class RelationshipDescriber
 
         return await _repository.GetByIdsAsync(missing, cancellationToken);
 
-        bool IsMissing(Guid id) => loaded.Contains(id) is false;
+        bool IsMissing(Guid id) => known.Contains(id) is false;
     }
 
     private static List<EntityDefinition> DescribeAll(
-        IReadOnlyList<EntityDefinition> entities, IReadOnlyList<EntityDefinition> related)
+        IReadOnlyList<EntityDefinition> entities, IReadOnlyList<EntityDefinition> loaded)
     {
-        var known = entities.Concat(related).ToDictionary(IdOf);
+        var known = loaded.ToDictionary(IdOf);
         return entities.Select(Describe).ToList();
 
         EntityDefinition Describe(EntityDefinition entity) => DescribeEntity(entity, known);
@@ -65,14 +84,17 @@ public class RelationshipDescriber
     {
         if (known.TryGetValue(side.RelatedEntityDefinitionId, out var related))
         {
-            return WithOtherSide(entity, side, related);
+            return WithOtherSide(entity, side, related, known);
         }
 
         return side with { Name = side.Name ?? side.RelatedEntitySchemaName };
     }
 
     private static EntityReference WithOtherSide(
-        EntityDefinition entity, EntityReference side, EntityDefinition related)
+        EntityDefinition entity,
+        EntityReference side,
+        EntityDefinition related,
+        Dictionary<Guid, EntityDefinition> known)
     {
         var other = related.References.FindCounterpart(side, entity.Id, entity.SchemaName);
         return side with
@@ -83,10 +105,34 @@ public class RelationshipDescriber
             {
                 EntityDisplayName = related.DisplayName,
                 Name = other is null ? null : other.Name ?? entity.DisplayName,
-                Description = other?.Description
+                Description = other?.Description,
+                LeadsTo = FindLeadsTo(related, other, known)
             }
         };
     }
+
+    private static LinkedEntity? FindLeadsTo(
+        EntityDefinition related, EntityReference? nearSide, Dictionary<Guid, EntityDefinition> known)
+    {
+        if (related.FindFarSide(nearSide) is { } far)
+        {
+            return FindLinked(far.RelatedEntityDefinitionId, known);
+        }
+
+        return null;
+    }
+
+    private static LinkedEntity? FindLinked(Guid id, Dictionary<Guid, EntityDefinition> known)
+    {
+        if (known.TryGetValue(id, out var target))
+        {
+            return new LinkedEntity(target.Id, target.DisplayName);
+        }
+
+        return null;
+    }
+
+    private static bool IsInBetween(EntityDefinition entity) => entity.IsInBetween();
 
     private static Guid IdOf(EntityDefinition entity) => entity.Id;
 

@@ -22,6 +22,7 @@ export function relationship(more: Partial<Relationship> = {}): Relationship {
     reverseSchemaName: 'ordersToPay',
     reverseName: 'Orders to pay',
     reverseDescription: 'Orders this customer pays for',
+    leadsTo: null,
     ...more,
   }
 }
@@ -37,6 +38,7 @@ export function sampleEntity(id: string, name: string, relationships: Relationsh
     fieldCount: 0,
     fields: [] as object[],
     relationships,
+    connects: [] as string[],
   }
 }
 

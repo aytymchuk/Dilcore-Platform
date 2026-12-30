@@ -19,6 +19,7 @@ function entity(name: string, overrides = {}) {
     tags: [],
     fieldCount: 0,
     connectsTo: [],
+    connects: [],
     baseOnly: false,
     ...overrides,
   }
@@ -230,4 +231,19 @@ test.each(['light', 'dark'])('EntityList_Phone%s_FitsTheScreen', async (theme) =
   await expect.element(rows().first()).toBeVisible()
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390)
   document.documentElement.classList.remove('dark')
+})
+
+test('EntityList_EntityInBetween_SaysWhatItConnectsInPlaceOfConnectsTo', async () => {
+  // Arrange
+  const between = entity('Order product', {
+    connectsTo: ['Order', 'Product'],
+    connects: ['Order', 'Product'],
+  })
+
+  // Act
+  await renderList({ respond: () => pageBody([between]) })
+
+  // Assert
+  await expect.element(rows().first().getByText('Connects Order and Product')).toBeVisible()
+  expect(page.getByText(/Connects to/).query()).toBeNull()
 })

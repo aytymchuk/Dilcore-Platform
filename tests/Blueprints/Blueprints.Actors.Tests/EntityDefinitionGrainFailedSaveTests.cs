@@ -60,6 +60,28 @@ public class EntityDefinitionGrainFailedSaveTests
     }
 
     [Test]
+    public async Task CreateAsync_WithTwoReferencesWhenOwnSaveFails_ShouldUndoBoth()
+    {
+        // Arrange
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
+        var (product, productId) = await CreateEntityAsync(Cluster, "Product");
+        var linkId = Guid.CreateVersion7();
+        var link = EntityDefinitionGrainSetup.GetGrain(Cluster, linkId);
+        var command = CreateLinkCommand(orderId, productId);
+        FailingWrites.FailNext(linkId);
+
+        // Act
+        await Should.ThrowAsync<OrleansException>(ActAsync);
+
+        // Assert
+        (await link.GetAsync()).ShouldBeNull();
+        (await ReadNamesAsync(order)).ShouldBeEmpty();
+        (await ReadNamesAsync(product)).ShouldBeEmpty();
+
+        Task ActAsync() => link.CreateAsync(command);
+    }
+
+    [Test]
     public async Task RemoveReferenceAsync_WhenOwnSaveFails_ShouldKeepBothSides()
     {
         // Arrange
@@ -178,6 +200,11 @@ public class EntityDefinitionGrainFailedSaveTests
         Task RemoveFieldAsync() =>
             grain.UpdateAsync(new UpdateEntityDefinitionGrainCommand { ETag = eTag, Fields = [] });
     }
+
+    private static CreateEntityDefinitionGrainCommand CreateLinkCommand(Guid firstId, Guid secondId) =>
+        EntityDefinitionGrainCommands.Create(
+            displayName: "Order product",
+            references: [Parameter(firstId, "ManyToOne", "order"), Parameter(secondId, "ManyToOne", "product")]);
 
     private static async Task AssertOriginalTextsAsync(IEntityDefinitionGrain order, IEntityDefinitionGrain customer)
     {

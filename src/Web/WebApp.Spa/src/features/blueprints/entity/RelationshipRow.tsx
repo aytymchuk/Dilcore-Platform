@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { Button } from '@/shared/ui/button'
@@ -16,15 +17,31 @@ type Props = {
 
 const muted = 'text-[13px] text-muted-foreground'
 
-// The rule, with the other entity's name as the way to it.
+type LinkProps = { listPath: string; id: string; children: ReactNode }
+
+function EntityLink({ listPath, id, children }: LinkProps) {
+  return (
+    <Link
+      to={`${listPath}/${id}/relationships`}
+      className="text-primary-text underline underline-offset-2"
+    >
+      {children}
+    </Link>
+  )
+}
+
+// The rule, with the other entity's name as the way to it. Through an entity in between, the rule
+// is about what that one leads to.
 function Sentence({ entity, relationship, listPath }: Props) {
-  const { type, entityId, entityName, reverseName } = relationship
+  const { type, entityId, entityName, reverseName, leadsTo } = relationship
   const isUnknown = !entityName
   if (isUnknown) {
     return <p>The other entity could not be found.</p>
   }
 
-  const { lead, noun } = sentenceOf(type, entity.name, entityName, entityId === entity.id)
+  const target = leadsTo ?? { entityId, entityName }
+  const isSelf = target.entityId === entity.id
+  const { lead, noun } = sentenceOf(type, entity.name, target.entityName, isSelf)
 
   const isHalf = !reverseName
 
@@ -32,12 +49,17 @@ function Sentence({ entity, relationship, listPath }: Props) {
     <>
       <p>
         {lead}{' '}
-        <Link
-          to={`${listPath}/${entityId}/relationships`}
-          className="text-primary-text underline underline-offset-2"
-        >
+        <EntityLink listPath={listPath} id={target.entityId}>
           {noun}
-        </Link>
+        </EntityLink>
+        {leadsTo && (
+          <>
+            , through{' '}
+            <EntityLink listPath={listPath} id={entityId}>
+              {entityName}
+            </EntityLink>
+          </>
+        )}
       </p>
       {isHalf && <p className={muted}>The other side is missing. Remove it and add it again.</p>}
     </>

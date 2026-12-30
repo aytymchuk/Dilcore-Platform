@@ -1,11 +1,9 @@
 import type { FormEvent } from 'react'
 
-import { CancelButton } from '@/shared/forms/CancelButton'
-import { LoadingButton } from '@/shared/forms/LoadingButton'
 import { LockableForm } from '@/shared/forms/LockableForm'
 import { UnplacedErrors } from '@/shared/forms/UnplacedErrors'
-import { Button } from '@/shared/ui/button'
 
+import { NamesActions } from './NamesActions'
 import { sideKeys } from './relationshipDraft'
 import { type Connection, sideTitles } from './relationshipNames'
 import {
@@ -69,39 +67,6 @@ function Sentences({ entity, other, isSelf, type }: Connection) {
   )
 }
 
-function Actions({ adding }: { adding: Adding }) {
-  const { isSending, canCancel, cancel } = adding.command
-
-  return (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        className="max-md:h-11"
-        disabled={isSending && canCancel === false}
-        onClick={() => {
-          if (isSending) {
-            cancel()
-          }
-
-          adding.setStep('connect')
-        }}
-      >
-        Back
-      </Button>
-      {canCancel && <CancelButton className="max-md:h-11" onClick={cancel} />}
-      <LoadingButton
-        type="submit"
-        className="max-md:h-11"
-        isLoading={isSending}
-        loadingLabel="Adding"
-      >
-        Add relationship
-      </LoadingButton>
-    </>
-  )
-}
-
 // The second step: what each of the two entities calls the relationship.
 export function NamesForm(props: Props) {
   const { adding, other, type } = props
@@ -134,7 +99,7 @@ export function NamesForm(props: Props) {
       isLocked={isSending}
       isSlow={canCancel}
       ifCancelled="the relationship may still be added"
-      actions={<Actions adding={adding} />}
+      actions={<NamesActions command={adding.command} onBack={() => adding.setStep('connect')} />}
     >
       <Sentences {...connection} />
       {(['own', 'reverse'] as const).map((side, index) => (

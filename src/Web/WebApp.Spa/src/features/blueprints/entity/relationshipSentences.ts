@@ -4,6 +4,9 @@ export const relationshipTypes = ['ManyToOne', 'OneToMany', 'OneToOne'] as const
 
 export type RelationshipType = (typeof relationshipTypes)[number]
 
+// What can be chosen. Many to many is no type of the API: it is made with an entity in between.
+export type RuleChoice = RelationshipType | 'ManyToMany'
+
 // The other entity is kept apart, so that it can be a link.
 export type Sentence = { lead: string; noun: string }
 
@@ -78,7 +81,33 @@ export function bothSentences(
   return [sentenceOf(type, entity, other, isSelf), sentenceOf(inverse[type], other, entity, isSelf)]
 }
 
+function manyToManyTexts(entity: string, other: string, isSelf: boolean): [string, string] {
+  const { lead, noun } = sentenceOf('OneToMany', entity, other, isSelf)
+  const verb = isSelf ? 'can be listed by many other' : 'can be in many'
+  const reverse = `Each ${lowerName(other)} ${verb} ${pluralName(lowerName(entity))}`
+
+  return [`${lead} ${noun}, and the other way round`, reverse]
+}
+
+// The rule as it reads from this entity, and from the other one.
+export function choiceTexts(
+  choice: RuleChoice,
+  entity: string,
+  other: string,
+  isSelf: boolean,
+): [string, string] {
+  if (choice === 'ManyToMany') {
+    return manyToManyTexts(entity, other, isSelf)
+  }
+
+  const [forward, reverse] = bothSentences(choice, entity, other, isSelf).map(textOf)
+
+  return [forward, reverse]
+}
+
 // To itself, "can have many others" is "belongs to one other" read from the other end.
-export function rulesFor(isSelf: boolean): RelationshipType[] {
-  return relationshipTypes.filter((type) => isSelf === false || type !== 'OneToMany')
+export function rulesFor(isSelf: boolean): RuleChoice[] {
+  const types = relationshipTypes.filter((type) => isSelf === false || type !== 'OneToMany')
+
+  return [...types, 'ManyToMany']
 }

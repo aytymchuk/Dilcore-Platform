@@ -44,6 +44,28 @@ public class EntityDefinitionTextMappingTests
     }
 
     [Test]
+    public void Map_SideThroughAnEntityInBetween_ShouldCarryWhereItLeads()
+    {
+        // Arrange
+        var far = new LinkedEntity(Guid.CreateVersion7(), "Product");
+        var side = new EntityReference
+        {
+            SchemaName = "lines",
+            ReferenceType = EntityReferenceType.OneToMany,
+            RelatedEntityDefinitionId = Guid.CreateVersion7(),
+            RelatedEntitySchemaName = "orderProduct",
+            Related = new RelatedSide { EntityDisplayName = "Order product", LeadsTo = far }
+        };
+
+        // Act
+        var dto = _mapper.Map<EntityReferenceDto>(side);
+
+        // Assert
+        dto.LeadsTo!.EntityId.ShouldBe(far.EntityId);
+        dto.LeadsTo.EntityDisplayName.ShouldBe("Product");
+    }
+
+    [Test]
     public void Map_UpdateWithoutFields_ShouldStayWithoutThemAtBothSteps()
     {
         // Arrange

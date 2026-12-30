@@ -38,6 +38,7 @@ function entity({ fields, eTag, name = 'Order', retiredFieldPaths }: Server) {
     basedOn: null,
     fields,
     relationships: [],
+    connects: [],
   }
 }
 

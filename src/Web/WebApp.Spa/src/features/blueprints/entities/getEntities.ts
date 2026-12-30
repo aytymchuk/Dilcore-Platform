@@ -14,6 +14,8 @@ const entitySchema = z.object({
   tags: z.array(z.string()),
   fieldCount: z.number(),
   connectsTo: z.array(z.string()),
+  // The two entities that an entity in between joins. Empty for any other.
+  connects: z.array(z.string()),
   baseOnly: z.boolean(),
 })
 

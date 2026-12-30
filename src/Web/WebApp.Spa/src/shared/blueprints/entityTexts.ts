@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { validate } from '@/shared/forms/fieldErrors'
+import type { AppError } from '@/shared/result/result'
 
 // The limits of the entity validators in Blueprints.Contracts.
 const textsSchema = z.object({
@@ -18,4 +19,15 @@ export type EntityTexts = z.infer<typeof textsSchema>
 
 export function validateEntityTexts(input: EntityTexts) {
   return validate(textsSchema, input)
+}
+
+// The API refuses a new entity whose schema name is in use.
+export function isTakenEntityError({ code }: AppError) {
+  return code === 'ENTITY_SCHEMA_NAME_TAKEN'
+}
+
+export function takenEntityMessage(name: string, schemaName: string, isTyped: boolean) {
+  return isTyped
+    ? `The schema name ${schemaName} is already used. Choose another one, or open the existing entity.`
+    : `An entity called ${name.trim()} already exists. Choose another name, or open the existing one.`
 }

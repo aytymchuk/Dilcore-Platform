@@ -1,21 +1,21 @@
 import { useId } from 'react'
 
-import { bothSentences, type RelationshipType, rulesFor, textOf } from './relationshipSentences'
+import { choiceTexts, type RuleChoice, rulesFor } from './relationshipSentences'
 
 type Props = {
   entity: string
   other: string
   isSelf: boolean
-  value?: RelationshipType
-  onChange: (type: RelationshipType) => void
+  value?: RuleChoice
+  onChange: (type: RuleChoice) => void
 }
 
-type ChoiceProps = Props & { type: RelationshipType; name: string }
+type ChoiceProps = Props & { type: RuleChoice; name: string }
 
 // The rule as a sentence, and as it reads from the other end.
 function Choice({ type, name, entity, other, isSelf, value, onChange }: ChoiceProps) {
   const id = useId()
-  const [forward, reverse] = bothSentences(type, entity, other, isSelf).map(textOf)
+  const [forward, reverse] = choiceTexts(type, entity, other, isSelf)
 
   return (
     <label className="flex cursor-pointer gap-3 rounded-md border p-3 has-checked:border-primary has-checked:bg-primary/10">
