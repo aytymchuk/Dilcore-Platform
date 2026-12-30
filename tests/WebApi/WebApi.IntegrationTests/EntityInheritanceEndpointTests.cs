@@ -1,15 +1,10 @@
 using System.Text.Json;
 using Dilcore.Blueprints.Contracts.EntityDefinitions;
-using Dilcore.Blueprints.Store;
-using Dilcore.Tenancy.Actors.Abstractions;
 using Dilcore.WebApi.Client.Clients;
 using Dilcore.WebApi.Client.Errors;
 using Dilcore.WebApi.Client.Extensions;
 using Dilcore.WebApi.IntegrationTests.Infrastructure;
 using FluentResults;
-using Microsoft.Extensions.DependencyInjection;
-using MongoDB.Bson;
-using MongoDB.Driver;
 using Shouldly;
 using static Dilcore.WebApi.IntegrationTests.EntityDefinitionEndpointAssertions;
 using static Dilcore.WebApi.IntegrationTests.EntityDefinitionEndpointDtos;
@@ -206,25 +201,8 @@ public class EntityInheritanceEndpointTests
         _client.SafeUpdateEntityDefinitionAsync(entity.Id, Update(entity.ETag, fields: [.. fields]));
 
     // Written straight to storage: the API refuses a base that does not exist.
-    private async Task PointAtMissingBaseAsync(Guid id)
-    {
-        using var scope = _factory.Services.CreateScope();
-        var grainFactory = scope.ServiceProvider.GetRequiredService<IGrainFactory>();
-        var tenant = await grainFactory.GetGrain<ITenantGrain>(_tenantId).GetAsync();
-        var client = new MongoClient(TestContainerFixture.MongoDbConnectionString);
-        var database = client.GetDatabase($"{tenant!.StorageIdentifier}_{MongoDbExtensions.DatabaseName}");
-        var collection = database.GetCollection<BsonDocument>(MongoDbExtensions.EntityDefinitionsCollectionName);
-
-        var filter = Builders<BsonDocument>.Filter.Eq("_id", ToBinary(id));
-        var update = Builders<BsonDocument>.Update.Set("extendsEntityId", ToBinary(Guid.CreateVersion7()));
-        var changed = await collection.UpdateOneAsync(filter, update);
-        changed.ModifiedCount.ShouldBe(1);
-        await DeactivateAllAsync(grainFactory);
-    }
-
-    // The grain holds the definition in memory, so it has to read the changed document again.
-    private static Task DeactivateAllAsync(IGrainFactory grainFactory) =>
-        grainFactory.GetGrain<IManagementGrain>(0).ForceActivationCollection(TimeSpan.Zero);
+    private Task PointAtMissingBaseAsync(Guid id) =>
+        EntityDefinitionStorageEdits.SetBaseAsync(_factory, _tenantId, id, Guid.CreateVersion7());
 
     private static Guid IdOf(BaseEntityDto entity) => entity.EntityId;
 
@@ -238,6 +216,4 @@ public class EntityInheritanceEndpointTests
         var errors = (JsonElement)result.Errors.OfType<ApiError>().Single().Extensions!["errors"]!;
         errors.GetProperty(key)[0].GetString().ShouldBe(message);
     }
-
-    private static BsonBinaryData ToBinary(Guid id) => new(id, GuidRepresentation.Standard);
 }

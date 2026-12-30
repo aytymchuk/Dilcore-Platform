@@ -1,3 +1,4 @@
+import { type Base, inheritedRelationshipNames } from './inherited'
 import { newSides } from './newSides'
 import type { Names } from './relationshipDraft'
 import { type Connection, suggestedNames } from './relationshipNames'
@@ -8,21 +9,38 @@ type Options = {
   // The names that this entity and the other one use.
   own: string[]
   reverse: string[]
+  bases: Base[]
+  reverseBases: Base[]
   isConnected: boolean
   typed: Typed
   error: Error | null
 }
 
+// The names that each side cannot be suggested: its entity's own, and those of its bases.
+function takenNames({ connection, own, reverse, bases, reverseBases, isConnected }: Options) {
+  return {
+    own: [...own, ...inheritedRelationshipNames(bases)],
+    reverse: connection.isSelf ? [] : [...reverse, ...inheritedRelationshipNames(reverseBases)],
+    isConnected,
+  }
+}
+
 // The two sides of a relationship between two entities.
-export function useNewSides({ connection, own, reverse, isConnected, typed, error }: Options) {
+export function useNewSides(options: Options) {
+  const { connection, own, reverse, bases, reverseBases, typed, error } = options
   const { entity, other, isSelf } = connection
-  const names: Names = { entity, other, own, ...(isSelf === false && { reverse }) }
-  const taken = { own, reverse: isSelf ? [] : reverse, isConnected }
+  const names: Names = {
+    entity,
+    other,
+    own,
+    bases,
+    ...(isSelf === false && { reverse, reverseBases }),
+  }
 
   return newSides({
     names,
-    suggested: suggestedNames(connection, taken),
+    suggested: suggestedNames(connection, takenNames(options)),
     typed,
-    refused: (values, about) => typed.apiErrors(error, values, about),
+    api: typed.apiErrors(error),
   })
 }

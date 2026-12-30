@@ -35,7 +35,9 @@ function useSides({ adding, other, type }: Props) {
   const sides = useNewSides({
     connection,
     own: entity.relationships.flatMap(({ name }) => name ?? []),
-    reverse: theirs,
+    reverse: theirs.names,
+    bases: entity.bases,
+    reverseBases: theirs.bases,
     isConnected: entity.relationships.some(({ entityId }) => entityId === other.id),
     typed: names,
     error: command.error,

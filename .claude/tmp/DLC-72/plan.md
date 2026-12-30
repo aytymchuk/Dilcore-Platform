@@ -117,3 +117,7 @@ SPA texts:
 
 ## Known limit
 Removing a relationship from the other end of a base does not name who is based on that base. The app knows only what is based on the entity it shows.
+
+## Added on 2026-12-30: relationship names along the chain
+The owner changed proposal 1: relationship names and schema names are refused too, in both directions.
+A name: 409 `RELATIONSHIP_NAME_TAKEN` or `RELATED_RELATIONSHIP_NAME_TAKEN`. A schema name: 400 `VALIDATION_ERROR` at `schemaName` or `reverseSchemaName`. Generated ones are numbered around the taken ones; the app sends the schema name it generates, numbered around those of the bases.

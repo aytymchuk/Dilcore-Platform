@@ -42,7 +42,9 @@ public class EntityDefinitionMappingProfile : Profile
         CreateMap<EntityReferenceParameters, EntityReferenceGrainParameter>()
             .ForMember(dest => dest.SchemaName, MapResolvedSchemaName)
             .ForMember(dest => dest.ReferenceType, MapReferenceTypeName)
-            .ForMember(dest => dest.RequestedReverseSchemaName, MapRequestedReverseSchemaName);
+            .ForMember(dest => dest.RequestedReverseSchemaName, MapRequestedReverseSchemaName)
+            .ForMember(dest => dest.Chain, IgnoreMember)
+            .ForMember(dest => dest.RelatedChain, IgnoreMember);
     }
 
     private void MapCommands()

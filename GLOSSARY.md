@@ -80,7 +80,7 @@ The schema for one business object type: display name, schema name, fields, tags
 
 **Base entity**
 
-An entity definition that another one is based on. The other one has the base's fields and relationships as well as its own, also those of the base's own base. They are changed on the base. A field cannot be added with the schema name of a field that is already there from a base. Screens say **Based on** and **Base of**.
+An entity definition that another one is based on. The other one has the base's fields and relationships as well as its own, also those of the base's own base. They are changed on the base. A field cannot be added with the schema name of a field that is already there from a base, and a relationship cannot take a name or schema name that one along the same bases already uses. Screens say **Based on** and **Base of**.
 
 **Field**
 

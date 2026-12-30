@@ -37,6 +37,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<RelationshipDescriber>();
         services.AddScoped<InheritanceReader>();
         services.AddScoped<TakenFieldNamesReader>();
+        services.AddScoped<ReferenceChainReader>();
         services.AddSingleton(ModelLockWait.Default);
         services.AddEntityDependencySources();
 

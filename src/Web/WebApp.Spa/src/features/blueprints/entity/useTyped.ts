@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { RequestError } from '@/shared/data/RequestError'
 import type { FieldErrors } from '@/shared/forms/fieldErrors'
 
-import { type Names, refusalErrors, type SideKey, type SideValues } from './relationshipDraft'
+import { refusalErrors, type SideKey } from './relationshipDraft'
 
 export type TypedValues = Partial<Record<SideKey, string>>
 
@@ -61,10 +61,10 @@ export function useTyped() {
   }
 
   // The API's messages, until their field is edited.
-  function apiErrors(error: Error | null, values: SideValues, names: Names): FieldErrors {
+  function apiErrors(error: Error | null): FieldErrors {
     const { errors, byField } = requestErrors(error)
 
-    return current({ ...byField, ...refusalErrors(errors, values, names) })
+    return current({ ...byField, ...refusalErrors(errors) })
   }
 
   return { typed, isSubmitted, change, outdate, submit, markSent, reset, current, apiErrors }

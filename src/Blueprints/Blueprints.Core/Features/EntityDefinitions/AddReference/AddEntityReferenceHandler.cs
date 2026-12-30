@@ -1,6 +1,7 @@
 using AutoMapper;
 using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions;
+using Dilcore.Blueprints.Core.Features.EntityDefinitions.Inheritance;
 using Dilcore.Results.Abstractions;
 
 namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.AddReference;
@@ -10,11 +11,14 @@ public class AddEntityReferenceHandler
 {
     private readonly EntityDefinitionGrainAccessor _grains;
     private readonly IMapper _mapper;
+    private readonly ReferenceChainReader _chains;
 
-    public AddEntityReferenceHandler(EntityDefinitionGrainAccessor grains, IMapper mapper)
+    public AddEntityReferenceHandler(
+        EntityDefinitionGrainAccessor grains, IMapper mapper, ReferenceChainReader chains)
     {
         _grains = grains;
         _mapper = mapper;
+        _chains = chains;
     }
 
     public async Task<Result<EntityDefinition>> Handle(
@@ -27,8 +31,21 @@ public class AddEntityReferenceHandler
                 new NotFoundError("Referenced entity definition not found."));
         }
 
-        var grainCommand = CreateGrainCommand(request, targetDto);
-        var result = await _grains.GetRelationships().AddAsync(request.EntityDefinitionId, grainCommand);
+        var chains = await _chains.ReadPairAsync(
+            request.EntityDefinitionId, request.RelatedEntityDefinitionId, cancellationToken);
+        if (chains.IsFailed)
+        {
+            return chains.ToResult<EntityDefinition>();
+        }
+
+        return await AddAsync(request.EntityDefinitionId, CreateGrainCommand(request, targetDto), chains.Value);
+    }
+
+    private async Task<Result<EntityDefinition>> AddAsync(
+        Guid entityId, AddEntityReferenceGrainCommand command, ReferenceChains chains)
+    {
+        var chained = command with { Chain = chains.Own, RelatedChain = chains.Related };
+        var result = await _grains.GetRelationships().AddAsync(entityId, chained);
         return MapAddReferenceResult(result);
     }
 

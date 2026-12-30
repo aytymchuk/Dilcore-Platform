@@ -21,7 +21,8 @@ internal sealed class InheritanceRepositoryFixture
             .Setup(x => x.GetByIdsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
             .Returns<IReadOnlyCollection<Guid>, CancellationToken>(FindManyAsync);
         Reader = new InheritanceReader(Repository.Object);
-        TakenNames = new TakenFieldNamesReader(Repository.Object, Reader);
+        TakenNames = new TakenFieldNamesReader(Reader);
+        ReferenceChains = new ReferenceChainReader(Repository.Object, Reader);
     }
 
     public Mock<IEntityDefinitionRepository> Repository { get; } = new();
@@ -29,6 +30,8 @@ internal sealed class InheritanceRepositoryFixture
     public InheritanceReader Reader { get; }
 
     public TakenFieldNamesReader TakenNames { get; }
+
+    public ReferenceChainReader ReferenceChains { get; }
 
     public EntityDefinition Store(
         string displayName, Guid? baseId = null, string? field = null, params EntityReference[] references)

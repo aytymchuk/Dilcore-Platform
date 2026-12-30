@@ -1,7 +1,7 @@
 import type { Entity } from './entity'
 import { type DraftField, fromSaved } from './fieldDraft'
 import type { FieldName } from './fieldNames'
-import { listOf } from './relationshipNames'
+import { isTakenName, listOf } from './relationshipNames'
 
 // What an entity gets from its bases, and what the entities based on it get from it. Inherited
 // fields and relationships are shown, and are never part of the draft or of what is sent.
@@ -32,6 +32,27 @@ export function inheritedNameError(schemaName: string, bases: Base[]) {
   )
 
   return base ? `"${base.name}" already has a field with this schema name.` : undefined
+}
+
+// The names that the relationships of the bases use.
+export function inheritedRelationshipNames(bases: Base[]) {
+  return bases.flatMap(({ relationships }) => relationships.flatMap(({ name }) => name ?? []))
+}
+
+// The schema names that the relationships of the bases use, in small letters.
+export function inheritedSchemaNames(bases: Base[]) {
+  return new Set(
+    bases.flatMap(({ relationships }) =>
+      relationships.map(({ schemaName }) => schemaName.toLowerCase()),
+    ),
+  )
+}
+
+// The API refuses a relationship name that a base uses, ignoring case and surrounding spaces.
+export function inheritedRelationshipError(name: string, bases: Base[]) {
+  const base = bases.find((one) => isTakenName(name, inheritedRelationshipNames([one])))
+
+  return base ? `"${base.name}" already has a relationship with this name.` : undefined
 }
 
 // Added to a removal's question: who else loses what is removed. Nothing when nobody does.

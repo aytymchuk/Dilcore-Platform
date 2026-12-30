@@ -310,7 +310,7 @@ test.each([
   ],
 ])('ConnectThroughEntity_Reference%i%s_MarksThatName', async (index, code, group, message) => {
   // Arrange
-  const view = await openNames({ server: { change: refused(index, code) } })
+  const view = await openNames({ server: { change: refused(index, code, message) } })
 
   // Act
   await add().click()
@@ -325,7 +325,7 @@ test.each([
 
 test('ConnectThroughEntity_RefusedNameChangedButNothingSent_DoesNotRefuseTheNewOne', async () => {
   // Arrange
-  const change = refused(0, 'RELATED_RELATIONSHIP_NAME_TAKEN')
+  const change = refused(0, 'RELATED_RELATIONSHIP_NAME_TAKEN', 'Order already has it.')
   const view = await openNames({ server: { change } })
   await add().click()
   await expect.element(input(onOrder, 'Name')).toHaveAccessibleDescription(/already has/)

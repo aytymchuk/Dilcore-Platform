@@ -32,6 +32,39 @@ public class InheritanceReader
         }
     }
 
+    /// <summary>
+    /// The family of a saved definition, for a change that has to check names: a missing base is skipped, and
+    /// a storage failure fails. A definition that does not exist has no family.
+    /// </summary>
+    public async Task<Result<EntityFamily>> ReadFamilyAsync(Guid entityId, CancellationToken cancellationToken)
+    {
+        var entity = await _repository.GetByIdAsync(entityId, cancellationToken);
+        if (entity.IsFailed)
+        {
+            return entity.ToResult<EntityFamily>();
+        }
+
+        if (entity.Value is { } found)
+        {
+            return await ReadAroundAsync(found, cancellationToken);
+        }
+
+        return Result.Ok(EntityFamily.None);
+    }
+
+    /// <summary>The family of a definition that is about to be created: it only has bases.</summary>
+    public async Task<Result<EntityFamily>> ReadNewFamilyAsync(Guid? baseId, CancellationToken cancellationToken)
+    {
+        // The new entity has no id yet, so no base can be the entity itself.
+        var (chain, storage) = await ReadBasesAsync(Guid.Empty, baseId, cancellationToken);
+        if (storage.IsFailed)
+        {
+            return storage.ToResult<EntityFamily>();
+        }
+
+        return Result.Ok(new EntityFamily(chain.Bases, []));
+    }
+
     /// <summary>The definitions based on this one at every level, nearest level first, then by name.</summary>
     public async Task<Result<IReadOnlyList<EntityDefinition>>> ReadDerivedAsync(
         Guid entityId, CancellationToken cancellationToken)
@@ -46,6 +79,24 @@ public class InheritanceReader
         }
 
         return level.IsFailed ? level : Result.Ok<IReadOnlyList<EntityDefinition>>(derived);
+    }
+
+    private async Task<Result<EntityFamily>> ReadAroundAsync(
+        EntityDefinition entity, CancellationToken cancellationToken)
+    {
+        var (chain, storage) = await ReadBasesAsync(entity.Id, entity.ExtendsEntityId, cancellationToken);
+        if (storage.IsFailed)
+        {
+            return storage.ToResult<EntityFamily>();
+        }
+
+        var derived = await ReadDerivedAsync(entity.Id, cancellationToken);
+        if (derived.IsFailed)
+        {
+            return derived.ToResult<EntityFamily>();
+        }
+
+        return Result.Ok(new EntityFamily(chain.Bases, derived.Value));
     }
 
     // The definitions directly based on the given ones that are not listed yet.

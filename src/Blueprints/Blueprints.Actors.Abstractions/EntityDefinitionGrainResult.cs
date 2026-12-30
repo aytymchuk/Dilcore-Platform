@@ -12,6 +12,8 @@ public sealed record EntityDefinitionGrainResult
     public const string RelatedNameTakenCode = "RELATED_NAME_TAKEN";
     public const string RetiredSchemaNameCode = "RETIRED_SCHEMA_NAME";
     public const string RelatedRetiredSchemaNameCode = "RELATED_RETIRED_SCHEMA_NAME";
+    public const string SchemaNameTakenCode = "SCHEMA_NAME_TAKEN";
+    public const string RelatedSchemaNameTakenCode = "RELATED_SCHEMA_NAME_TAKEN";
 
     [Id(0)]
     public bool IsSuccess { get; init; }
@@ -38,8 +40,13 @@ public sealed record EntityDefinitionGrainResult
     [Id(7)]
     public string? ErrorPath { get; init; }
 
+    /// <summary>The message says which entity it is about, so nothing has to be put in front of it.</summary>
+    [Id(8)]
+    public bool NamesHolder { get; init; }
+
     /// <summary>The refusal is about the other side of the relationship, not this one.</summary>
-    public bool IsAboutRelatedSide => ErrorCode is RelatedNameTakenCode or RelatedRetiredSchemaNameCode;
+    public bool IsAboutRelatedSide =>
+        ErrorCode is RelatedNameTakenCode or RelatedRetiredSchemaNameCode or RelatedSchemaNameTakenCode;
 
     /// <summary>The place of one reference of a create command, as <see cref="ErrorPath"/> names it.</summary>
     public static string ReferencePath(int index) => $"references[{index}]";
@@ -70,6 +77,9 @@ public sealed record EntityDefinitionGrainResult
     public static EntityDefinitionGrainResult NameTaken(string error) =>
         new() { IsSuccess = false, ErrorMessage = error, ErrorCode = NameTakenCode };
 
+    public static EntityDefinitionGrainResult SchemaNameTaken(string error) =>
+        new() { IsSuccess = false, ErrorMessage = error, ErrorCode = SchemaNameTakenCode };
+
     public static EntityDefinitionGrainResult RetiredSchemaName(string error) =>
         new() { IsSuccess = false, ErrorMessage = error, ErrorCode = RetiredSchemaNameCode };
 
@@ -84,6 +94,7 @@ public sealed record EntityDefinitionGrainResult
     {
         NameTakenCode => this with { ErrorCode = RelatedNameTakenCode },
         RetiredSchemaNameCode => this with { ErrorCode = RelatedRetiredSchemaNameCode },
+        SchemaNameTakenCode => this with { ErrorCode = RelatedSchemaNameTakenCode },
         _ => this
     };
 }

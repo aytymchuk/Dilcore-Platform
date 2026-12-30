@@ -1,5 +1,6 @@
 using AutoMapper;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.UpdateReference;
+using Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.Inheritance;
 
 namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.UpdateReference;
 
@@ -8,6 +9,7 @@ public class UpdateEntityReferenceHandlerTests
     private EntityDefinitionGrainAccessorFixture _grains = null!;
     private Mock<IEntityRelationshipGrain> _relationships = null!;
     private Mock<IMapper> _mapper = null!;
+    private InheritanceRepositoryFixture _stored = null!;
     private UpdateEntityReferenceHandler _sut = null!;
 
     [SetUp]
@@ -17,7 +19,24 @@ public class UpdateEntityReferenceHandlerTests
         _relationships = new Mock<IEntityRelationshipGrain>();
         _grains.SetupRelationships(_relationships.Object);
         _mapper = new Mock<IMapper>();
-        _sut = new UpdateEntityReferenceHandler(_grains.Accessor, _mapper.Object);
+        _stored = new InheritanceRepositoryFixture();
+        _sut = new UpdateEntityReferenceHandler(
+            _grains.Accessor, _mapper.Object, _stored.ReferenceChains);
+    }
+
+    [Test]
+    public async Task Handle_WhenTheChainCannotBeRead_ShouldFailWithoutSaving()
+    {
+        // Arrange
+        var command = CreateCommand("buyer");
+        _stored.FailReadOf(command.EntityDefinitionId);
+
+        // Act
+        var result = await _sut.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        _relationships.VerifyNoOtherCalls();
     }
 
     [Test]

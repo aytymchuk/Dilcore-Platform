@@ -257,7 +257,7 @@ test('AddRelationship_BackWithNothingBeingSent_ShowsNoMessage', async () => {
 
 test('AddRelationship_RefusedNameChangedButNothingSent_DoesNotRefuseTheNewOne', async () => {
   // Arrange
-  const change = () => problem(409, 'RELATIONSHIP_NAME_TAKEN')
+  const change = () => problem(409, 'RELATIONSHIP_NAME_TAKEN', 'Order already has it.')
   const view = await openNames({ server: { change } })
   await add().click()
   await expect.element(input(onOrder, 'Name')).toHaveAccessibleDescription(/already has/)
@@ -373,15 +373,19 @@ test('AddRelationship_NameTakenOnTheOtherEntity_IsSkippedAndRefused', async () =
 })
 
 test.each([
-  ['RELATIONSHIP_NAME_TAKEN', onOrder, 'Order already has a relationship called Customer.'],
+  [
+    'RELATIONSHIP_NAME_TAKEN',
+    onOrder,
+    '"Rush order", which is based on this entity, already has a relationship with this name.',
+  ],
   [
     'RELATED_RELATIONSHIP_NAME_TAKEN',
     onCustomer,
-    'Customer already has a relationship called Orders.',
+    "A relationship named 'Orders' already exists on entity 'Customer'.",
   ],
-])('AddRelationship_%s_ShowsItNextToThatName', async (code, group, message) => {
+])('AddRelationship_%s_ShowsTheReasonNextToThatName', async (code, group, message) => {
   // Arrange
-  const view = await openNames({ server: { change: () => problem(409, code) } })
+  const view = await openNames({ server: { change: () => problem(409, code, message) } })
 
   // Act
   await add().click()
@@ -390,7 +394,7 @@ test.each([
   await expect.element(input(group, 'Name')).toHaveAccessibleDescription(new RegExp(message))
   expect(view.notifier.error).not.toHaveBeenCalled()
   await input(group, 'Name').fill('Payer')
-  await expect.element(input(group, 'Name')).not.toHaveAccessibleDescription(/already has/)
+  await expect.element(input(group, 'Name')).not.toHaveAccessibleDescription(/already/)
 })
 
 test.each([
@@ -587,7 +591,9 @@ test.each(['light', 'dark'])('AddRelationship_Phone%s_FitsTheScreen', async (the
 
 async function refuseThenChangeTheRule() {
   await add().click()
-  await expect.element(input(onCustomer, 'Name')).toHaveAccessibleDescription(/already has/)
+  await expect
+    .element(input(onCustomer, 'Name'))
+    .toHaveAccessibleDescription(/Customer already has it/)
   await button('Back').click()
   await rule('Each order can have many customers').click()
   await button('Next').click()
@@ -612,7 +618,8 @@ test('AddRelationship_RuleChangedAfterRetiredSchemaName_DoesNotRefuseTheNewOne',
 
 test('AddRelationship_RuleChangedAfterRefusedTypedName_StillRefusesIt', async () => {
   // Arrange
-  await openNames({ server: { change: () => problem(409, 'RELATED_RELATIONSHIP_NAME_TAKEN') } })
+  const change = () => problem(409, 'RELATED_RELATIONSHIP_NAME_TAKEN', 'Customer already has it.')
+  await openNames({ server: { change } })
   await input(onCustomer, 'Name').fill('Bills')
 
   // Act
@@ -620,7 +627,9 @@ test('AddRelationship_RuleChangedAfterRefusedTypedName_StillRefusesIt', async ()
 
   // Assert
   await expect.element(input(onCustomer, 'Name')).toHaveValue('Bills')
-  await expect.element(input(onCustomer, 'Name')).toHaveAccessibleDescription(/already has/)
+  await expect
+    .element(input(onCustomer, 'Name'))
+    .toHaveAccessibleDescription(/Customer already has it/)
 })
 
 const orderKey = ['blueprints/getEntity', 'acme', { workspace: 'acme', id: 'o' }]

@@ -303,6 +303,7 @@ Before creation, the system enforces:
 3. **Reference target validation**: If `references` are provided, each `relatedEntityDefinitionId` must exist in the same tenant.
 4. **Bidirectional relationship consistency**: Creating references during entity creation also creates inverse references on target entities.
 5. **Inherited field names**: A new top-level field cannot take, ignoring case, a name that a base has. Rejected with 400 at `fields[n].schemaName`. Do not send inherited fields; the entity gets them from its base.
+6. **Inherited relationship names**: A relationship of the new entity, and its other side, cannot take a name or schema name used along the chain of its entity. See [relationships.md](relationships.md#names-along-inheritance).
 
 ---
 

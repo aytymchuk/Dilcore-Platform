@@ -366,6 +366,18 @@ A new top-level field cannot take, ignoring case, a name that a base has, and on
 
 For a derived entity the message is `"Person", which is based on this entity, already has a field with the schema name "email".` A base that does not exist is skipped by the check. When a base or derived entity cannot be read from storage, the save fails.
 
+#### Relationship names and inheritance
+
+A relationship side cannot newly take a name or schema name that a side of a base of its entity, or of an entity based on it, already uses. Names ignore case and surrounding spaces, schema names ignore case. This applies to both sides when a relationship is added, also with a new entity, and to a changed name when one is edited, so names that already clash can still be saved. It also covers two sides of one request that end up along one chain, such as a relationship between an entity and its base. A name left blank and a generated schema name are not refused but numbered. A base that does not exist is skipped; when storage cannot be read, the change fails.
+
+A taken name is answered like one the entity itself uses: `409` with `RELATIONSHIP_NAME_TAKEN` or `RELATED_RELATIONSHIP_NAME_TAKEN`. A taken schema name is answered like that of a field: `400` `VALIDATION_ERROR`, with `schemaName` or `reverseSchemaName` as the key (`references[n].schemaName` for a new entity). When both are taken, the name is said. The message names the entity that uses it:
+
+```json
+{ "status": 409, "errorCode": "RELATIONSHIP_NAME_TAKEN", "detail": "\"Contact\" already has a relationship called \"Employer\"." }
+```
+
+For a derived entity it is `"Person", which is based on this entity, already has a relationship called "Employer".`; about the related side, the related entity's name stands instead of "this entity".
+
 ### DELETE — Delete Entity Definition
 
 **Response `200 OK`:** empty body.
@@ -389,7 +401,7 @@ For a derived entity the message is `"Person", which is based on this entity, al
 
 Creating, updating and deleting entities, and changing relationships, run one at a time in a workspace. So an entity cannot be created on a base while that base is being deleted: it waits, and is then refused because the base is gone. A change that waits more than about 10 seconds returns `409 Conflict` with `errorCode` `MODEL_BUSY`; nothing was changed, so send it again.
 
-A relationship name is used once within an entity, ignoring case and surrounding spaces. Adding or renaming with a taken name returns `409 Conflict`; a name left blank is numbered (`Customer 2`). Asking for a schema name that a removed relationship used returns `400`.
+A relationship name is used once within an entity, ignoring case and surrounding spaces, and is kept apart from those of its bases and derived entities (see [Relationship names and inheritance](#relationship-names-and-inheritance)). Adding or renaming with a taken name returns `409 Conflict`; a name left blank is numbered (`Customer 2`). Asking for a schema name that a removed relationship used returns `400`.
 
 These two refusals say which side they are about. "Related" is the other side, the one `reverseName` and `reverseSchemaName` describe. This also applies to the `references` of a new entity.
 

@@ -9,6 +9,7 @@ public class CreateEntityDefinitionHandlerTests
     private EntityDefinitionGrainAccessorFixture _grains = null!;
     private Mock<IEntityDefinitionGrain> _grainMock = null!;
     private Mock<IMapper> _mapperMock = null!;
+    private InheritanceRepositoryFixture _stored = null!;
     private CreateEntityDefinitionHandler _sut = null!;
 
     [SetUp]
@@ -17,9 +18,10 @@ public class CreateEntityDefinitionHandlerTests
         _grains = new EntityDefinitionGrainAccessorFixture();
         _grainMock = new Mock<IEntityDefinitionGrain>();
         _mapperMock = new Mock<IMapper>();
+        _stored = new InheritanceRepositoryFixture();
 
         _sut = new CreateEntityDefinitionHandler(
-            _grains.Accessor, _mapperMock.Object, new InheritanceRepositoryFixture().TakenNames);
+            _grains.Accessor, _mapperMock.Object, _stored.TakenNames, _stored.ReferenceChains);
     }
 
     [Test]
