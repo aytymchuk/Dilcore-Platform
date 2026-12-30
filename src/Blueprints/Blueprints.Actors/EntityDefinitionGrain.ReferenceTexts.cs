@@ -76,13 +76,12 @@ public partial class EntityDefinitionGrain
             return EntityDefinitionGrainResult.Validation(MissingSideMessage);
         }
 
-        var (forward, reverse) = WithTexts(command, side, counterpart);
-        var clash = FindRenameClash((side, forward), (counterpart, reverse));
-        if (clash is not null)
+        if (FindSelfRenameRefusal(command, side, counterpart) is { } refusal)
         {
-            return RefuseSelfRename(clash, counterpart);
+            return refusal;
         }
 
+        var (forward, reverse) = WithTexts(command, side, counterpart);
         Upsert(reverse);
         return await SaveReferenceAsync(forward);
     }
@@ -120,10 +119,9 @@ public partial class EntityDefinitionGrain
             return EntityDefinitionGrainResult.Validation(MissingSideMessage);
         }
 
-        var clash = FindRenameClash((side, side with { Name = command.Name }));
-        if (clash is not null)
+        if (FindRenameRefusal(command, side, counterpart, related!.DisplayName) is { } refusal)
         {
-            return NameTaken(clash.Name!);
+            return refusal;
         }
 
         return await SaveBothSidesAsync(command, side, counterpart);

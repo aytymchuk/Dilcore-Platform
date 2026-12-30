@@ -4,11 +4,15 @@ import { Link } from 'react-router'
 import { Button } from '@/shared/ui/button'
 
 import type { Entity } from './entity'
+import { FromTag } from './FromTag'
 import type { Relationship } from './relationships'
 import { sentenceOf } from './relationshipSentences'
 
 type Props = {
-  entity: Entity
+  // The entity that the sentence is about: for a relationship from a base, the base.
+  entity: Pick<Entity, 'id' | 'name'>
+  // The base that the relationship comes from.
+  from?: string
   relationship: Relationship
   listPath: string
   // Left out for a person who may only look.
@@ -67,7 +71,7 @@ function Sentence({ entity, relationship, listPath }: Props) {
 }
 
 export function RelationshipRow(props: Props) {
-  const { relationship, onEdit } = props
+  const { relationship, from, onEdit } = props
   const { name, schemaName, description } = relationship
 
   return (
@@ -76,6 +80,7 @@ export function RelationshipRow(props: Props) {
         <p className="flex flex-wrap items-baseline gap-x-2">
           <span className="font-semibold">{name ?? schemaName}</span>
           <span className={muted}>{schemaName}</span>
+          {from && <FromTag base={from} />}
         </p>
         <Sentence {...props} />
         {description && <p className={muted}>{description}</p>}

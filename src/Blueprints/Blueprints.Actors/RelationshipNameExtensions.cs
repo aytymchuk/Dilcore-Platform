@@ -16,16 +16,19 @@ internal static class RelationshipNameExtensions
         bool IsNamed(EntityReferenceGrainDto side) => IsSameName(side.Name, name);
     }
 
-    /// <summary>The suggested name, with the first number that makes it free.</summary>
-    public static string FindFreeName(this IReadOnlyCollection<EntityReferenceGrainDto> sides, string suggested)
+    /// <summary>The suggested name, with the first number that makes it free here and along the chain.</summary>
+    public static string FindFreeName(
+        this IReadOnlyCollection<EntityReferenceGrainDto> sides, string suggested, ReferenceChain chain)
     {
         var name = suggested;
-        for (var number = 2; sides.CountNamed(name) > 0; number++)
+        for (var number = 2; IsUsed(name); number++)
         {
             name = Numbered(suggested, number);
         }
 
         return name;
+
+        bool IsUsed(string candidate) => sides.CountNamed(candidate) > 0 || chain.FindByName(candidate) is { };
     }
 
     private static string Numbered(string name, int number)

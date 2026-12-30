@@ -46,4 +46,12 @@ public sealed record AddEntityReferenceGrainCommand
     /// <summary>The platform chose the schema name, so a retired one gets the next number instead of a rejection.</summary>
     [Id(13)]
     public bool IsSchemaNameSuggested { get; init; }
+
+    /// <summary>The chain of the entity that gets this side. No new name of its sides may be one of these.</summary>
+    [Id(14)]
+    public ReferenceChain Chain { get; init; } = new();
+
+    /// <summary>The chain of the related entity, for the other side.</summary>
+    [Id(15)]
+    public ReferenceChain RelatedChain { get; init; } = new();
 }

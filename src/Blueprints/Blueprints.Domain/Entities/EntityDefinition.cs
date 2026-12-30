@@ -30,6 +30,9 @@ public record EntityDefinition : BaseDomain
     public IReadOnlyList<EntityReference> References => _references.AsReadOnly();
     public EntityMetadata Metadata { get; init; } = new();
 
+    /// <summary>Read from other definitions when a definition is returned. Never stored.</summary>
+    public EntityInheritance Inheritance { get; init; } = EntityInheritance.None;
+
     /// <summary>Paths of removed fields, such as <c>address.city</c>. They are never used again.</summary>
     public IReadOnlyList<string> RetiredFieldPaths { get; init; } = [];
 

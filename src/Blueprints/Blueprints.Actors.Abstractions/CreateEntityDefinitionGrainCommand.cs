@@ -27,4 +27,8 @@ public sealed record CreateEntityDefinitionGrainCommand
 
     [Id(7)]
     public EntityReferenceGrainParameter[] References { get; init; } = [];
+
+    /// <summary>The names no new field can have. The grain checks them, because it generates blank schema names.</summary>
+    [Id(8)]
+    public TakenFieldName[] TakenFieldNames { get; init; } = [];
 }

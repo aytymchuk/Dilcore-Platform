@@ -32,6 +32,9 @@ const order = {
   fields: [],
   relationships: [],
   connects: [],
+  bases: [],
+  basesIncomplete: false,
+  derived: [],
 }
 
 function answerEntity(path: string, method?: string) {

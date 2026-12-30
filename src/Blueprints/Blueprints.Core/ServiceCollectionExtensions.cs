@@ -12,6 +12,7 @@ using Dilcore.Blueprints.Core.Features.EntityDefinitions.Create.Behaviors;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.AddReference;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.GetById;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.GetList;
+using Dilcore.Blueprints.Core.Features.EntityDefinitions.Inheritance;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.UpdateReference;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Update;
 using Dilcore.MediatR.Extensions;
@@ -34,6 +35,9 @@ public static class ServiceCollectionExtensions
         services.AddAutoMapper(AddBlueprintsMaps);
         services.AddSingleton<EntityDefinitionGrainAccessor>();
         services.AddScoped<RelationshipDescriber>();
+        services.AddScoped<InheritanceReader>();
+        services.AddScoped<TakenFieldNamesReader>();
+        services.AddScoped<ReferenceChainReader>();
         services.AddSingleton(ModelLockWait.Default);
         services.AddEntityDependencySources();
 
@@ -64,11 +68,13 @@ public static class ServiceCollectionExtensions
         cfg.AddBehavior<ValidateReferencedEntityBehavior>();
         cfg.AddBehavior<BlockedDeletionBehavior>();
         cfg.RegisterDescriptionBehaviors();
+        cfg.RegisterInheritanceBehaviors();
     }
 
     private static void RegisterModelLockBehaviors(this MediatRServiceConfiguration cfg)
     {
         cfg.AddBehavior<SerializeModelChangesBehavior<CreateEntityDefinitionCommand, Result<EntityDefinition>>>();
+        cfg.AddBehavior<SerializeModelChangesBehavior<UpdateEntityDefinitionCommand, Result<EntityDefinition>>>();
         cfg.AddBehavior<SerializeModelChangesBehavior<AddEntityReferenceCommand, Result<EntityDefinition>>>();
         cfg.AddBehavior<SerializeModelChangesBehavior<UpdateEntityReferenceCommand, Result<EntityDefinition>>>();
         cfg.AddBehavior<SerializeModelChangesBehavior<RemoveEntityReferenceCommand, Result>>();
@@ -83,5 +89,14 @@ public static class ServiceCollectionExtensions
         cfg.AddBehavior<DescribeRelationshipsBehavior<AddEntityReferenceCommand>>();
         cfg.AddBehavior<DescribeRelationshipsBehavior<UpdateEntityReferenceCommand>>();
         cfg.AddBehavior<DescribePagedRelationshipsBehavior>();
+    }
+
+    // Not for a created definition, and not for the list.
+    private static void RegisterInheritanceBehaviors(this MediatRServiceConfiguration cfg)
+    {
+        cfg.AddBehavior<DescribeInheritanceBehavior<GetEntityDefinitionQuery>>();
+        cfg.AddBehavior<DescribeInheritanceBehavior<UpdateEntityDefinitionCommand>>();
+        cfg.AddBehavior<DescribeInheritanceBehavior<AddEntityReferenceCommand>>();
+        cfg.AddBehavior<DescribeInheritanceBehavior<UpdateEntityReferenceCommand>>();
     }
 }

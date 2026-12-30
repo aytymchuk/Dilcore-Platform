@@ -28,7 +28,8 @@ public class EntityDefinitionStoreMappingProfile : Profile
             .ForCtorParam("fields", MapDomainFields)
             .ForCtorParam("references", MapDomainReferences)
             .ForMember(dest => dest.Metadata, MapDomainMetadata)
-            .ForMember(dest => dest.Fields, IgnoreMember);
+            .ForMember(dest => dest.Fields, IgnoreMember)
+            .ForMember(dest => dest.Inheritance, IgnoreMember);
     }
 
     private void MapReferences()

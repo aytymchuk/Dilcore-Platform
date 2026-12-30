@@ -1,6 +1,7 @@
 import { cn } from 'cn'
 import { Link, NavLink } from 'react-router'
 
+import { BaseLines } from './BaseLines'
 import type { Entity } from './entity'
 import { sections } from './sections'
 
@@ -25,11 +26,17 @@ export function EntityHeader({ entity, listPath, isViewOnly }: Props) {
         <h1 className="text-2xl font-semibold break-all">{name}</h1>
         <p className="text-[13px] break-all text-muted-foreground">{schemaName}</p>
         {description && <p className="break-words">{description}</p>}
+        <BaseLines entity={entity} listPath={listPath} />
         {connects.length > 0 && <p className="break-words">Connects {connects.join(' and ')}</p>}
       </div>
       {isViewOnly && (
         <p className="rounded-md border bg-card p-3">
           You can look around here. Ask the workspace owner if you need to change something.
+        </p>
+      )}
+      {entity.basesIncomplete && (
+        <p className="rounded-md border bg-card p-3">
+          Some fields and relationships from a base are missing.
         </p>
       )}
       <nav aria-label="Parts of this entity" className="flex flex-wrap border-b">

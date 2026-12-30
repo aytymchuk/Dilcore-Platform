@@ -1,5 +1,6 @@
 using AutoMapper;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.AddReference;
+using Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.Inheritance;
 
 namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.AddReference;
 
@@ -9,6 +10,7 @@ public class AddEntityReferenceHandlerTests
     private Mock<IEntityRelationshipGrain> _relationshipsMock = null!;
     private Mock<IEntityDefinitionGrain> _targetGrainMock = null!;
     private Mock<IMapper> _mapperMock = null!;
+    private InheritanceRepositoryFixture _stored = null!;
     private AddEntityReferenceHandler _sut = null!;
 
     [SetUp]
@@ -18,8 +20,10 @@ public class AddEntityReferenceHandlerTests
         _relationshipsMock = new Mock<IEntityRelationshipGrain>();
         _targetGrainMock = new Mock<IEntityDefinitionGrain>();
         _mapperMock = new Mock<IMapper>();
+        _stored = new InheritanceRepositoryFixture();
 
-        _sut = new AddEntityReferenceHandler(_grains.Accessor, _mapperMock.Object);
+        _sut = new AddEntityReferenceHandler(
+            _grains.Accessor, _mapperMock.Object, _stored.ReferenceChains);
     }
 
     [Test]
@@ -75,6 +79,23 @@ public class AddEntityReferenceHandlerTests
             ReverseName = "Paid orders",
             ReverseDescription = "Orders to pay"
         };
+
+    [Test]
+    public async Task Handle_WhenTheChainCannotBeRead_ShouldFailWithoutSaving()
+    {
+        // Arrange
+        var entityId = Guid.CreateVersion7();
+        var relatedId = Guid.CreateVersion7();
+        SetupExistingTarget(entityId, relatedId);
+        _stored.FailReadOf(entityId);
+
+        // Act
+        var result = await _sut.Handle(CreateCommand(entityId, relatedId), CancellationToken.None);
+
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        _relationshipsMock.VerifyNoOtherCalls();
+    }
 
     [Test]
     public async Task Handle_WhenGrainReturnsNotFound_ShouldMapToNotFoundError()

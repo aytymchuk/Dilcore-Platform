@@ -26,21 +26,35 @@ public partial class EntityDefinitionGrain
     {
         if (command.Name is { } requested)
         {
-            return CheckRequestedName(requested);
+            return CheckRequestedName(requested, command);
         }
 
         var suggested = command.RelatedEntityDisplayName ?? command.RelatedEntitySchemaName;
-        return (null, _state.State.References.FindFreeName(suggested));
+        return (null, _state.State.References.FindFreeName(suggested, command.Chain));
     }
 
-    private (EntityDefinitionGrainResult? Error, string? Name) CheckRequestedName(string requested)
+    private (EntityDefinitionGrainResult? Error, string? Name) CheckRequestedName(
+        string requested, AddEntityReferenceGrainCommand command)
     {
         if (_state.State.References.CountNamed(requested) > 0)
         {
             return (NameTaken(requested), null);
         }
 
+        if (command.Chain.FindByName(requested) is { } holder)
+        {
+            return (ReferenceChainRefusals.Name(holder, DescribeSubject(command)), null);
+        }
+
         return (null, requested);
+    }
+
+    // The other side of a relationship is added to another entity, so "this entity" would mean the wrong one.
+    private string DescribeSubject(AddEntityReferenceGrainCommand command)
+    {
+        var isOtherEntity = command.SkipReverseReference
+            && command.RelatedEntityDefinitionId != this.GetPrimaryKey();
+        return isOtherEntity ? $"\"{_state.State.DisplayName}\"" : ReferenceChainRefusals.ThisEntity;
     }
 
     // Only a name that changes is checked, so that sides saved with one name can still be edited.

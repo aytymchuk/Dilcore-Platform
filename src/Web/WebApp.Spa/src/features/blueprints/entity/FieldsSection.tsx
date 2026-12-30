@@ -8,12 +8,14 @@ import { useIsWide } from '@/shared/navigation/useIsWide'
 import { FirstStep } from '@/shared/states/FirstStep'
 import { Button } from '@/shared/ui/button'
 
+import { ChangedOn } from './ChangedOn'
 import type { Entity } from './entity'
 import { moveField } from './fieldDraft'
 import { FieldList } from './FieldList'
 import { FieldPopups, type Popup } from './FieldPopups'
 import { FieldsHead } from './FieldsHead'
 import { matching } from './fieldSearch'
+import { inheritedFields, inheritedNames } from './inherited'
 import { OutdatedNotice } from './OutdatedNotice'
 import { SaveBar } from './SaveBar'
 import type { Tree } from './tree'
@@ -22,6 +24,7 @@ import { usePopup } from './usePopup'
 
 type Props = {
   entity: Entity
+  listPath: string
   fields: FieldsDraft
   isViewOnly: boolean
   // Asks the server for the entity again.
@@ -47,14 +50,17 @@ function useMove(draft: FieldsDraft) {
   }
 }
 
-function useTree({ fields: draft, isViewOnly }: Props, open: (popup: Popup) => void) {
+function useTree({ entity, fields: draft, isViewOnly }: Props, open: (popup: Popup) => void) {
   const isWide = useIsWide()
   const move = useMove(draft)
-  const isLong = draft.fields.length > longList
+  const inherited = inheritedFields(entity.bases)
+  const all = [...draft.fields, ...inherited.map(({ field }) => field)]
+  const names = new Map([...draft.names, ...inheritedNames(all.slice(draft.fields.length))])
+  const isLong = all.length > longList
   const isSearching = isLong && draft.term.trim() !== ''
-  const found = isSearching ? matching(draft.fields, draft.names, draft.term) : undefined
+  const found = isSearching ? matching(all, names, draft.term) : undefined
   const tree: Tree = {
-    names: draft.names,
+    names,
     status: draft.status,
     errors: draft.errors,
     isViewOnly,
@@ -68,7 +74,7 @@ function useTree({ fields: draft, isViewOnly }: Props, open: (popup: Popup) => v
     add: (parentKey) => open({ kind: 'add', parentKey }),
   }
 
-  return { tree, isLong }
+  return { tree, isLong, inherited, count: all.length }
 }
 
 function NoFields({ entity, onAdd }: { entity: Entity; onAdd?: () => void }) {
@@ -128,10 +134,10 @@ function Notices({ fields: draft, reload, isReloading }: Props) {
 }
 
 function Content(props: Props & { open: (popup: Popup) => void }) {
-  const { entity, fields: draft, isViewOnly, open } = props
-  const { tree, isLong } = useTree(props, open)
+  const { entity, listPath, fields: draft, isViewOnly, open } = props
+  const { tree, isLong, inherited, count } = useTree(props, open)
   const onAdd = isViewOnly ? undefined : () => open({ kind: 'add', parentKey: null })
-  if (draft.fields.length === 0) {
+  if (count === 0) {
     return <NoFields entity={entity} onAdd={onAdd} />
   }
 
@@ -139,7 +145,7 @@ function Content(props: Props & { open: (popup: Popup) => void }) {
     <>
       <FieldsHead
         entityName={entity.name}
-        count={draft.fields.length}
+        count={count}
         isLong={isLong}
         term={draft.term}
         onSearch={draft.setTerm}
@@ -148,9 +154,11 @@ function Content(props: Props & { open: (popup: Popup) => void }) {
       <FieldList
         tree={tree}
         fields={draft.fields}
+        inherited={inherited}
         term={draft.term}
         onClear={() => draft.setTerm('')}
       />
+      <ChangedOn bases={entity.bases} listPath={listPath} section="fields" />
     </>
   )
 }
