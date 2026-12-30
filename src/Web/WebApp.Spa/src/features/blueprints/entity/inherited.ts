@@ -1,7 +1,9 @@
+import { listOf } from '@/shared/blueprints/listOf'
+
 import type { Entity } from './entity'
 import { type DraftField, fromSaved } from './fieldDraft'
 import type { FieldName } from './fieldNames'
-import { isTakenName, listOf } from './relationshipNames'
+import { isTakenName } from './relationshipNames'
 
 // What an entity gets from its bases, and what the entities based on it get from it. Inherited
 // fields and relationships are shown, and are never part of the draft or of what is sent.

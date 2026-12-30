@@ -1,29 +1,9 @@
-import type { ReactNode } from 'react'
-import { createMemoryRouter, RouterProvider } from 'react-router'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { beforeEach, expect, test } from 'vitest'
 import { page } from 'vitest/browser'
 
 import '@/shared/styles/global.css'
-import { createApiClient } from '@/shared/http/apiClient'
-import { Mediator } from '@/shared/mediator/mediator'
-import { renderWithServices, testServices } from '@/shared/testing/services'
 
-import { EntityList, registerEntities } from '.'
-
-function entity(name: string, overrides = {}) {
-  return {
-    id: `id-${name}`,
-    schemaName: name.toLowerCase(),
-    name,
-    description: `About ${name}`,
-    tags: [],
-    fieldCount: 0,
-    connectsTo: [],
-    connects: [],
-    baseOnly: false,
-    ...overrides,
-  }
-}
+import { asked, create, entity, link, pageBody, renderList, rows } from './listSamples'
 
 const customer = entity('Customer', {
   tags: ['sales', 'billing'],
@@ -31,36 +11,7 @@ const customer = entity('Customer', {
   connectsTo: ['Order', 'Address book'],
 })
 const contact = entity('Contact', { description: null, fieldCount: 1, baseOnly: true })
-
-function pageBody(items: unknown[], totalCount = items.length) {
-  return Response.json({ items, totalCount, pageSize: 20 })
-}
-
-const create = <button type="button">Create entity</button>
-
-type Options = {
-  respond?: (path: string) => Response
-  at?: string
-  isViewOnly?: boolean
-  create?: ReactNode
-}
-
-async function renderList(options: Options = {}) {
-  const { respond = () => pageBody([customer, contact]), at = '/', isViewOnly = false } = options
-  const fetch = vi.fn<typeof globalThis.fetch>(async (input) => respond(String(input)))
-  const mediator = new Mediator()
-  registerEntities(mediator, { bff: createApiClient({ fetch }) })
-  const services = testServices({ mediator, getTenant: () => 'acme' })
-  const list = <EntityList tenant="acme" isViewOnly={isViewOnly} create={options.create} />
-  const router = createMemoryRouter([{ path: '/', element: list }], { initialEntries: [at] })
-  await renderWithServices(<RouterProvider router={router} />, services)
-
-  return { fetch, router }
-}
-
-const rows = () => page.getByRole('listitem')
-const link = (name: string) => page.getByRole('link', { name })
-const asked = (fetch: ReturnType<typeof vi.fn>) => fetch.mock.calls.map(([path]) => String(path))
+const both = () => pageBody([customer, contact])
 
 beforeEach(async () => {
   await page.viewport(1024, 700)
@@ -68,7 +19,7 @@ beforeEach(async () => {
 
 test('EntityList_WithEntities_ShowsWhatEachOneHolds', async () => {
   // Act
-  const { fetch } = await renderList()
+  const { fetch } = await renderList({ respond: both })
 
   // Assert
   await expect.element(page.getByRole('heading', { name: 'Entities' })).toBeVisible()
@@ -123,7 +74,7 @@ test('EntityList_WithoutAny_AsksWhatToKeepTrackOfWithOneButton', async () => {
 
 test('EntityList_WithEntities_HasTheButtonAndLinksEachToItsPage', async () => {
   // Act
-  await renderList({ create })
+  await renderList({ create, respond: both })
 
   // Assert
   await expect.element(page.getByRole('button', { name: 'Create entity' })).toBeVisible()
@@ -132,7 +83,7 @@ test('EntityList_WithEntities_HasTheButtonAndLinksEachToItsPage', async () => {
 
 test.each([true, false])('EntityList_ViewOnly%s_SaysSoOnlyThen', async (isViewOnly) => {
   // Act
-  await renderList({ isViewOnly })
+  await renderList({ isViewOnly, respond: both })
 
   // Assert
   await expect.element(rows().first()).toBeVisible()
@@ -142,7 +93,7 @@ test.each([true, false])('EntityList_ViewOnly%s_SaysSoOnlyThen', async (isViewOn
 
 test('EntityList_OnePage_HasNoPager', async () => {
   // Act
-  await renderList()
+  await renderList({ respond: both })
 
   // Assert
   await expect.element(rows().first()).toBeVisible()
@@ -181,7 +132,7 @@ test.each(['/?page=two', '/?page=0', '/?page=1.5'])(
   'EntityList_%s_ShowsTheFirstPage',
   async (at) => {
     // Act
-    const { fetch } = await renderList({ at })
+    const { fetch } = await renderList({ at, respond: both })
 
     // Assert
     await expect.element(rows().first()).toBeVisible()

@@ -15,11 +15,12 @@ internal sealed class InheritanceRepositoryFixture
             .Setup(x => x.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .Returns<Guid, CancellationToken>(FindAsync);
         Repository
-            .Setup(x => x.GetByExtendsEntityIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .Returns<Guid, CancellationToken>(FindDerivedAsync);
-        Repository
             .Setup(x => x.GetByIdsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
             .Returns<IReadOnlyCollection<Guid>, CancellationToken>(FindManyAsync);
+        Repository
+            .Setup(x => x.GetByExtendsEntityIdsAsync(
+                It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
+            .Returns<IReadOnlyCollection<Guid>, CancellationToken>(FindDerivedOfAnyAsync);
         Reader = new InheritanceReader(Repository.Object);
         TakenNames = new TakenFieldNamesReader(Reader);
         ReferenceChains = new ReferenceChainReader(Repository.Object, Reader);
@@ -56,7 +57,8 @@ internal sealed class InheritanceRepositoryFixture
 
     public void FailDerivedReads() =>
         Repository
-            .Setup(x => x.GetByExtendsEntityIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.GetByExtendsEntityIdsAsync(
+                It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Fail<IReadOnlyList<EntityDefinition>>("unavailable"));
 
     public void FailReadsOfMany() =>
@@ -70,9 +72,10 @@ internal sealed class InheritanceRepositoryFixture
     private Task<Result<EntityDefinition?>> FindAsync(Guid id, CancellationToken token) =>
         Task.FromResult(Result.Ok<EntityDefinition?>(_stored.GetValueOrDefault(id)));
 
-    private Task<Result<IReadOnlyList<EntityDefinition>>> FindDerivedAsync(Guid id, CancellationToken token)
+    private Task<Result<IReadOnlyList<EntityDefinition>>> FindDerivedOfAnyAsync(
+        IReadOnlyCollection<Guid> baseIds, CancellationToken token)
     {
-        var derived = _stored.Values.Where(x => x.ExtendsEntityId == id).ToList();
+        var derived = _stored.Values.Where(x => x.ExtendsEntityId is { } id && baseIds.Contains(id)).ToList();
         return Task.FromResult(Result.Ok<IReadOnlyList<EntityDefinition>>(derived));
     }
 

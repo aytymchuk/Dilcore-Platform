@@ -69,16 +69,30 @@ public class InheritanceReader
     public async Task<Result<IReadOnlyList<EntityDefinition>>> ReadDerivedAsync(
         Guid entityId, CancellationToken cancellationToken)
     {
-        var seen = new HashSet<Guid> { entityId };
-        var derived = new List<EntityDefinition>();
-        var level = await ReadLevelAsync([entityId], seen, cancellationToken);
-        while (level.ValueOrDefault is { Count: > 0 } found)
+        var below = await ReadDerivedAsync([entityId], cancellationToken);
+        if (below.IsFailed)
         {
-            derived.AddRange(found);
-            level = await ReadLevelAsync(found.Select(IdOf).ToList(), seen, cancellationToken);
+            return below.ToResult<IReadOnlyList<EntityDefinition>>();
         }
 
-        return level.IsFailed ? level : Result.Ok<IReadOnlyList<EntityDefinition>>(derived);
+        return Result.Ok(below.Value[entityId]);
+    }
+
+    /// <summary>The same for several definitions at once, with one read for each level.</summary>
+    public async Task<Result<IReadOnlyDictionary<Guid, IReadOnlyList<EntityDefinition>>>> ReadDerivedAsync(
+        IReadOnlyCollection<Guid> entityIds, CancellationToken cancellationToken)
+    {
+        var found = await ReadAllBelowAsync(entityIds, cancellationToken);
+        if (found.IsFailed)
+        {
+            return found.ToResult<IReadOnlyDictionary<Guid, IReadOnlyList<EntityDefinition>>>();
+        }
+
+        var byBase = found.Value.ToLookup(BaseIdOf);
+        return Result.Ok<IReadOnlyDictionary<Guid, IReadOnlyList<EntityDefinition>>>(
+            entityIds.Distinct().ToDictionary(Same, BelowOf));
+
+        IReadOnlyList<EntityDefinition> BelowOf(Guid id) => DerivedTree.Below(id, byBase);
     }
 
     private async Task<Result<EntityFamily>> ReadAroundAsync(
@@ -99,36 +113,38 @@ public class InheritanceReader
         return Result.Ok(new EntityFamily(chain.Bases, derived.Value));
     }
 
-    // The definitions directly based on the given ones that are not listed yet.
-    private async Task<Result<IReadOnlyList<EntityDefinition>>> ReadLevelAsync(
-        IReadOnlyList<Guid> baseIds, HashSet<Guid> seen, CancellationToken cancellationToken)
+    // No definition is asked about twice, so a chain that loops ends.
+    private async Task<Result<List<EntityDefinition>>> ReadAllBelowAsync(
+        IReadOnlyCollection<Guid> entityIds, CancellationToken cancellationToken)
     {
-        var reads = new List<Result<IReadOnlyList<EntityDefinition>>>();
-        foreach (var baseId in baseIds)
+        var asked = new HashSet<Guid>();
+        var found = new List<EntityDefinition>();
+        var level = Result.Ok(entityIds.Where(asked.Add).ToList());
+        while (level.ValueOrDefault is { Count: > 0 } baseIds)
         {
-            reads.Add(await _repository.GetByExtendsEntityIdAsync(baseId, cancellationToken));
+            level = await ReadLevelAsync(baseIds, asked, found, cancellationToken);
         }
 
-        if (reads.FirstOrDefault(IsFailed) is { } failed)
+        return level.IsFailed ? level.ToResult<List<EntityDefinition>>() : Result.Ok(found);
+    }
+
+    // Adds the definitions based on the given ones, and answers those to ask about next.
+    private async Task<Result<List<Guid>>> ReadLevelAsync(
+        List<Guid> baseIds, HashSet<Guid> asked, List<EntityDefinition> found, CancellationToken cancellationToken)
+    {
+        var read = await _repository.GetByExtendsEntityIdsAsync(baseIds, cancellationToken);
+        if (read.IsFailed)
         {
-            return failed;
+            return read.ToResult<List<Guid>>();
         }
 
-        return Result.Ok<IReadOnlyList<EntityDefinition>>(Unseen(reads.SelectMany(ValueOf), seen));
+        found.AddRange(read.Value);
+        return Result.Ok(read.Value.Select(IdOf).Where(asked.Add).ToList());
     }
 
-    private static bool IsFailed(Result<IReadOnlyList<EntityDefinition>> read) => read.IsFailed;
-
-    private static IReadOnlyList<EntityDefinition> ValueOf(Result<IReadOnlyList<EntityDefinition>> read) => read.Value;
-
-    private static List<EntityDefinition> Unseen(IEnumerable<EntityDefinition> found, HashSet<Guid> seen)
-    {
-        return found.Where(IsNew).OrderBy(NameOf, StringComparer.OrdinalIgnoreCase).ToList();
-
-        bool IsNew(EntityDefinition entity) => seen.Add(entity.Id);
-    }
+    private static Guid Same(Guid id) => id;
 
     private static Guid IdOf(EntityDefinition entity) => entity.Id;
 
-    private static string NameOf(EntityDefinition entity) => entity.DisplayName;
+    private static Guid BaseIdOf(EntityDefinition entity) => entity.ExtendsEntityId.GetValueOrDefault();
 }

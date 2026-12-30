@@ -20,7 +20,11 @@ internal static class RouteConstants
     public const string Relationships = "/workspaces/{workspace}/entities/{id:guid}/relationships";
     public const string Relationship = "/workspaces/{workspace}/entities/{id:guid}/relationships/{schemaName}";
     public const string EntityBases = "/workspaces/{workspace}/entity-bases";
+    public const string EntityTags = "/workspaces/{workspace}/entity-tags";
     public const string PageQuery = "page";
+    public const string SearchQuery = "search";
+    public const string TagQuery = "tag";
+    public const string BaseOnlyQuery = "baseOnly";
     public const string Home = "/";
     public const string LoginFailed = "/login-failed";
     public const string Assets = "/assets";

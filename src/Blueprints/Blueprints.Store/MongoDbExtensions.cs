@@ -60,14 +60,27 @@ public static class MongoDbExtensions
                 {
                     Name = "entity_definitions_schema_name",
                     Unique = true,
-                    Collation = new Collation("en", strength: CollationStrength.Secondary),
+                    Collation = IgnoringCase,
                     PartialFilterExpression = Builders<EntityDefinitionDocument>.Filter.Eq(x => x.IsDeleted, false)
                 }),
             Ascending(x => x.DisplayName),
+            ListOrder(),
             Ascending(x => x.Metadata.Tags),
             Ascending(x => x.ExtendsEntityId)
         ];
     }
+
+    // By name, ignoring case. The id keeps equal names in one place, so that no page repeats or misses one.
+    private static CreateIndexModel<EntityDefinitionDocument> ListOrder() =>
+        new(
+            Builders<EntityDefinitionDocument>.IndexKeys.Ascending(x => x.DisplayName).Ascending(x => x.Id),
+            new CreateIndexOptions<EntityDefinitionDocument>
+            {
+                Name = "entity_definitions_list_order",
+                Collation = IgnoringCase
+            });
+
+    internal static Collation IgnoringCase => new("en", strength: CollationStrength.Secondary);
 
     private static CreateIndexModel<EntityDefinitionDocument> Ascending(
         Expression<Func<EntityDefinitionDocument, object?>> field) =>

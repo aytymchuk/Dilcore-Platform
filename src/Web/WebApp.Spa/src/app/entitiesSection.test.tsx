@@ -19,6 +19,7 @@ const customer = {
   connectsTo: [],
   connects: [],
   baseOnly: false,
+  baseFor: [],
 }
 
 const order = {
@@ -57,8 +58,14 @@ function server(permissions: string[], items = [customer]): typeof fetch {
       return one
     }
 
+    if (path === '/bff/workspaces/acme/entity-tags') {
+      return Response.json({ tags: [] })
+    }
+
+    const hasEntities = items.length > 0
+
     return path.startsWith('/bff/workspaces/acme/entities')
-      ? Response.json({ items, totalCount: items.length, pageSize: 20 })
+      ? Response.json({ items, totalCount: items.length, pageSize: 20, hasEntities })
       : signedInFetch(input, init)
   }
 }

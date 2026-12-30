@@ -19,16 +19,25 @@ function unwrap<T>(result: Result<T>): T {
 export function useRequestQuery<TInput, TOutput>(
   type: RequestType<TInput, TOutput>,
   input: TInput,
-  { sharedByTenants = false, staleTime = 0 } = {},
+  // `keepPrevious` shows the last answer while one for another input is on its way.
+  { sharedByTenants = false, staleTime = 0, keepPrevious = false } = {},
 ) {
   const { mediator, getTenant, queryClient } = useServices()
   const tenant = sharedByTenants ? null : (getTenant() ?? null)
   // The tenant is part of the key, so that one workspace never shows another's data.
   const queryKey = [type.name, tenant, input]
 
+  // Never the answer of another workspace.
+  function previous<T>(data: T, last?: { queryKey: readonly unknown[] }) {
+    const isSameTenant = last?.queryKey[1] === tenant
+
+    return isSameTenant ? data : undefined
+  }
+
   const query = useQuery({
     queryKey,
     staleTime,
+    placeholderData: keepPrevious ? previous : undefined,
     queryFn: async ({ signal }) => unwrap(await mediator.send(type, input, signal)),
   })
   const cancel = () => void queryClient.cancelQueries({ queryKey, exact: true })

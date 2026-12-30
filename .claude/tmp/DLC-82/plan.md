@@ -1,6 +1,6 @@
 # DLC-82 Search and filter the entities of a workspace
 
-Status: planned, waiting for answers to the questions below.
+Status: approved with all five proposals, implemented.
 Story: DLC-82, epic DLC-63. Blocker DLC-67: Done.
 Mockups: artifact 3Y99h89AmgxtEEW54LEtSK, `Main`, `PhoneList`, `Member`. None for "no result": `docs/design-system/DESIGN.md`, Empty pages.
 Branch: `claude/serene-allen-j34680` (the session's branch, in place of `feature/...`).

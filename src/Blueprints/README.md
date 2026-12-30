@@ -62,7 +62,7 @@ Entity Definitions are the first (and currently the only) resource type managed 
 |---|---|
 | **Create** | Define a new entity with display name, optional description, field tree, tags, and optional parent entity (`extendsEntityId`). |
 | **Read (single)** | Retrieve one entity definition by ID. |
-| **Read (paged list)** | Paginated listing with full-text search on display name, boolean filter on `isAbstract`, and multi-tag filtering. |
+| **Read (paged list)** | Paginated listing, ordered by name, with search on display name, description and schema name, boolean filter on `isAbstract`, and multi-tag filtering. Each item names the entities based on it. |
 | **Update** | Modify display name, description, abstract flag, fields, and tags. Requires the current `eTag` for optimistic concurrency. Schema names of existing fields are preserved; new fields get generated schema names. Returns added/removed field lists. |
 | **Delete** | Permanently remove an entity definition and its grain state. Refused while anything depends on it: other entities based on it, or relationships with other entities. |
 
@@ -130,6 +130,7 @@ Schema names are the stable, storage-safe identifiers for entities and fields. T
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/blueprints/entity-definitions` | List entity definitions (paged) |
+| `GET` | `/blueprints/entity-definitions/tags` | List the tags in use |
 | `GET` | `/blueprints/entity-definitions/{id}` | Get entity definition by ID |
 | `POST` | `/blueprints/entity-definitions` | Create entity definition |
 | `PUT` | `/blueprints/entity-definitions/{id}` | Update entity definition |
@@ -148,9 +149,11 @@ Relationships are described in [relationships.md](../../.cursor/skills/blueprint
 |---|---|---|---|
 | `skip` | int | 0 | Items to skip |
 | `take` | int | 20 | Page size |
-| `search` | string | — | Full-text search on display name |
+| `search` | string | — | A part of the display name, description or schema name, ignoring case |
 | `isAbstract` | bool | — | Filter by abstract flag |
-| `tags` | string | — | Comma-separated tag filter (e.g. `crm,billing`) |
+| `tags` | string | — | Comma-separated tag filter (e.g. `crm,billing`). Matches any of them, ignoring case |
+
+Items are ordered by display name, ignoring case. Each one's `derived` names the entities based on it, at every level, without their relationships; `derivedIncomplete` says that they could not all be read.
 
 **Response `200 OK`:**
 
@@ -482,7 +485,7 @@ The sections below provide context and constraints for AI agents operating over 
 3. **Schema names are auto-generated and stable.** Users should never be asked to type schema names. Show them as read-only chips or secondary labels next to the display name.
 4. **Tags are free-form labels.** Present them as a tag input (chips with autocomplete from existing tags in the tenant).
 5. **Optimistic concurrency via `eTag`.** The front-end must read the current `eTag` before updating, and handle `409 Conflict` gracefully (e.g. "This definition was modified by another user. Reload and try again.").
-6. **Pagination and search.** The list endpoint supports `skip`/`take`, `search` on display name, `isAbstract` toggle, and comma-separated `tags` filter. Design a list view with search bar, tag filter pills, and an "Abstract only" toggle.
+6. **Pagination and search.** The list endpoint supports `skip`/`take`, `search` on display name, description and schema name, `isAbstract` toggle, and comma-separated `tags` filter. Design a list view with search bar, tag filter pills, and an "Abstract only" toggle.
 
 #### Pages and Flows to Design
 

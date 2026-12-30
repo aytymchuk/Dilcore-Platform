@@ -89,9 +89,10 @@ public static class ServiceCollectionExtensions
         cfg.AddBehavior<DescribeRelationshipsBehavior<AddEntityReferenceCommand>>();
         cfg.AddBehavior<DescribeRelationshipsBehavior<UpdateEntityReferenceCommand>>();
         cfg.AddBehavior<DescribePagedRelationshipsBehavior>();
+        cfg.AddBehavior<DescribePagedDerivedBehavior>();
     }
 
-    // Not for a created definition, and not for the list.
+    // Not for a created definition. The list only names the derived entities, in DescribePagedDerivedBehavior.
     private static void RegisterInheritanceBehaviors(this MediatRServiceConfiguration cfg)
     {
         cfg.AddBehavior<DescribeInheritanceBehavior<GetEntityDefinitionQuery>>();

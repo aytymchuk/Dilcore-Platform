@@ -137,9 +137,3 @@ export function manyExplanation({ entity, other, isSelf }: Pair, between: string
     after: `${each} ${another}.`,
   }
 }
-
-export function listOf(names: string[]) {
-  const last = names.at(-1) ?? ''
-
-  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${last}` : last
-}

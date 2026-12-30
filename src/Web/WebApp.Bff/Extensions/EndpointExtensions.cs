@@ -6,6 +6,7 @@ using Dilcore.WebApp.Bff.Features.Blueprints.DeleteEntity;
 using Dilcore.WebApp.Bff.Features.Blueprints.GetEntity;
 using Dilcore.WebApp.Bff.Features.Blueprints.ListBases;
 using Dilcore.WebApp.Bff.Features.Blueprints.ListEntities;
+using Dilcore.WebApp.Bff.Features.Blueprints.ListTags;
 using Dilcore.WebApp.Bff.Features.Blueprints.RemoveRelationship;
 using Dilcore.WebApp.Bff.Features.Blueprints.UpdateEntity;
 using Dilcore.WebApp.Bff.Features.Blueprints.UpdateRelationship;
@@ -81,6 +82,7 @@ internal static class EndpointExtensions
         workspace.MapPut(RouteConstants.Entity, UpdateEntityEndpoint.HandleAsync);
         workspace.MapDelete(RouteConstants.Entity, DeleteEntityEndpoint.HandleAsync);
         workspace.MapGet(RouteConstants.EntityBases, ListBasesEndpoint.HandleAsync);
+        workspace.MapGet(RouteConstants.EntityTags, ListTagsEndpoint.HandleAsync);
     }
 
     private static void MapRelationshipEndpoints(IEndpointRouteBuilder workspace)

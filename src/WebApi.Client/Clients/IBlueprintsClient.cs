@@ -15,9 +15,9 @@ public interface IBlueprintsClient
     /// </summary>
     /// <param name="skip">Number of items to skip.</param>
     /// <param name="take">Number of items to return.</param>
-    /// <param name="search">Optional display name search term.</param>
+    /// <param name="search">Optional term found in the display name, description or schema name.</param>
     /// <param name="isAbstract">Optional filter by abstract flag.</param>
-    /// <param name="tags">Optional comma-separated list of tags to filter by (e.g. "crm,billing").</param>
+    /// <param name="tags">Optional comma-separated list of tags to filter by (e.g. "crm,billing"). Case is ignored.</param>
     /// <param name="ct">Cancellation token.</param>
     [Get("/blueprints/entity-definitions")]
     Task<PagedResult<EntityDefinitionDto>> GetEntityDefinitionsAsync(
@@ -27,6 +27,13 @@ public interface IBlueprintsClient
         [Query] bool? isAbstract = null,
         [Query] string? tags = null,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Gets the tags of the workspace's entity definitions.
+    /// </summary>
+    /// <param name="ct">Cancellation token.</param>
+    [Get("/blueprints/entity-definitions/tags")]
+    Task<EntityTagsDto> GetEntityTagsAsync(CancellationToken ct = default);
 
     /// <summary>
     /// Gets an entity definition by its identifier.

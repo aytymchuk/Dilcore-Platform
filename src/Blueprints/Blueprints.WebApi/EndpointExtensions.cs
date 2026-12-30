@@ -2,6 +2,7 @@ using AutoMapper;
 using Dilcore.Authentication.Abstractions;
 using Dilcore.Authentication.Http.Extensions;
 using Dilcore.Blueprints.Contracts;
+using Dilcore.Blueprints.Contracts.EntityDefinitions;
 using Dilcore.Blueprints.Domain.Entities;
 using Dilcore.Blueprints.Contracts.EntityDefinitions.Create;
 using Dilcore.Blueprints.Contracts.EntityDefinitions.Update;
@@ -10,6 +11,7 @@ using Dilcore.Blueprints.Core.Features.EntityDefinitions.Create;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Delete;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.GetById;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.GetList;
+using Dilcore.Blueprints.Core.Features.EntityDefinitions.GetTags;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.RemoveReference;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Update;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.UpdateReference;
@@ -31,6 +33,7 @@ public static class EndpointExtensions
 
         var entities = group.MapGroup("/entity-definitions");
         MapListEndpoint(entities);
+        MapTagsEndpoint(entities);
         MapGetEndpoint(entities);
         MapCreateEndpoint(entities);
         MapUpdateEndpoint(entities);
@@ -136,6 +139,22 @@ public static class EndpointExtensions
             TotalCount = paged.TotalCount
         };
     }
+
+    private static void MapTagsEndpoint(RouteGroupBuilder entities)
+    {
+        entities.MapGet("/tags", GetTagsAsync)
+            .WithName("GetEntityTags")
+            .Produces<EntityTagsDto>()
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+    }
+
+    private static async Task<IResult> GetTagsAsync(IMediator mediator, CancellationToken ct)
+    {
+        var result = await mediator.Send(new GetEntityTagsQuery(), ct);
+        return result.Map(ToTagsDto).ToMinimalApiResult();
+    }
+
+    private static EntityTagsDto ToTagsDto(IReadOnlyList<string> tags) => new() { Tags = tags.ToList() };
 
     private static void MapGetEndpoint(RouteGroupBuilder entities)
     {
