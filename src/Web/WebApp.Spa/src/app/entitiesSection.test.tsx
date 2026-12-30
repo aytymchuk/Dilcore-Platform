@@ -17,6 +17,7 @@ const customer = {
   tags: [],
   fieldCount: 2,
   connectsTo: [],
+  connects: [],
   baseOnly: false,
 }
 
@@ -30,6 +31,7 @@ const order = {
   fieldCount: 0,
   fields: [],
   relationships: [],
+  connects: [],
 }
 
 function answerEntity(path: string, method?: string) {

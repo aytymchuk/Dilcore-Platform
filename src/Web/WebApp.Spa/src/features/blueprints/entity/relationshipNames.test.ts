@@ -1,10 +1,14 @@
 import { expect, test } from 'vitest'
 
 import {
+  betweenName,
   freeName,
   isSameName,
   isTakenName,
   listOf,
+  manyExplanation,
+  manyNames,
+  manyTitles,
   sideTitles,
   suggestedNames,
 } from './relationshipNames'
@@ -100,4 +104,121 @@ test.each([
 test('IsTakenName_NothingTypedYet_IsNotTaken', () => {
   // Act & Assert
   expect(isTakenName(' ', [''])).toBe(false)
+})
+
+const products = { entity: 'Order', other: 'Product', isSelf: false }
+const nothingTaken = { own: [], reverse: [], isConnected: false }
+
+test('ManyNames_AnotherEntity_SuggestsAllFour', () => {
+  // Act
+  const names = manyNames(products, nothingTaken)
+
+  // Assert
+  expect(names).toEqual({
+    ownSide: 'Products',
+    first: 'Order',
+    second: 'Product',
+    otherSide: 'Orders',
+  })
+})
+
+test('ManyNames_ToItself_SuggestsNone', () => {
+  // Act
+  const names = manyNames({ entity: 'Product', other: 'Product', isSelf: true }, nothingTaken)
+
+  // Assert
+  expect(names).toEqual({ ownSide: '', first: '', second: '', otherSide: '' })
+})
+
+test('ManyNames_TakenNames_AreNumbered', () => {
+  // Act
+  const names = manyNames(products, { own: ['products'], reverse: ['Orders'], isConnected: false })
+
+  // Assert
+  expect(names).toMatchObject({ ownSide: 'Products 2', otherSide: 'Orders 2' })
+})
+
+test('ManyNames_AlreadyConnected_LeavesTheOwnSideToBeNamed', () => {
+  // Act
+  const names = manyNames(products, { ...nothingTaken, isConnected: true })
+
+  // Assert
+  expect(names).toMatchObject({ ownSide: '', otherSide: 'Orders' })
+})
+
+test('ManyNames_EntitiesOfTheSameName_NumbersTheSecondSide', () => {
+  // Act
+  const names = manyNames({ entity: 'Order', other: 'Order', isSelf: false }, nothingTaken)
+
+  // Assert
+  expect(names).toMatchObject({ first: 'Order', second: 'Order 2' })
+})
+
+test.each([
+  [false, [], 'Order product'],
+  [false, ['order PRODUCT'], 'Order product 2'],
+  [true, [], 'Product link'],
+])('BetweenName_ToItself%s_With%j_Is%s', (isSelf, taken, name) => {
+  // Act
+  const entity = isSelf ? 'Product' : 'Order'
+
+  // Assert
+  expect(betweenName({ entity, other: 'Product', isSelf }, taken)).toBe(name)
+})
+
+test('ManyTitles_AnotherEntity_SaysWhereEachNameShows', () => {
+  // Act
+  const titles = manyTitles(products, 'Order product')
+
+  // Assert
+  expect(titles).toEqual([
+    'On Order it is called',
+    'On Order product, the order is called',
+    'On Order product, the product is called',
+    'On Product it is called',
+  ])
+})
+
+test('ManyTitles_ToItself_TellsTheSidesApart', () => {
+  // Act
+  const titles = manyTitles({ entity: 'Product', other: 'Product', isSelf: true }, 'Product link')
+
+  // Assert
+  expect(titles).toEqual([
+    'On Product, the products it has are called',
+    'On Product link, the first product is called',
+    'On Product link, the other product is called',
+    'On Product, the products that have it are called',
+  ])
+})
+
+test.each([
+  [
+    false,
+    'An order can have many products and a product can be in many orders, so something has to hold each pair.',
+    'Each order product belongs to one order and one product.',
+  ],
+  [
+    true,
+    'A product can have many other products and can be listed by many other products, so something has to hold each pair.',
+    'Each product link belongs to one product and one other product.',
+  ],
+])('ManyExplanation_ToItself%s_SaysWhyAndWhatWillExist', (isSelf, why, after) => {
+  // Act
+  const [entity, between] = isSelf ? ['Product', 'Product link'] : ['Order', 'Order product']
+  const explanation = manyExplanation({ entity, other: 'Product', isSelf }, between)
+
+  // Assert
+  expect(explanation).toEqual({ why, after })
+})
+
+test.each([
+  ['', false],
+  ['  ', true],
+])('ManyExplanation_NoNameYet"%s"_StillReads', (between, isSelf) => {
+  // Act
+  const { after } = manyExplanation({ entity: 'Order', other: 'Order', isSelf }, between)
+
+  // Assert
+  expect(after).toMatch(/^Each of its records belongs to one order and one/)
 })

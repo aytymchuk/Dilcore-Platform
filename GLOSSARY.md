@@ -84,7 +84,11 @@ A typed member of an entity definition. Object and array fields can contain nest
 
 **Relationship**
 
-A link from one entity definition to another. Each side has its own name and description, and the name is used once within its entity definition. Cardinality is one-to-one, one-to-many, or many-to-one. Synonyms: reference, entity reference. Screens say **Relationship**.
+A link from one entity definition to another. Each side has its own name and description, and the name is used once within its entity definition. Cardinality is one-to-one, one-to-many, or many-to-one; many-to-many goes through an entity in between. Synonyms: reference, entity reference. Screens say **Relationship**.
+
+**Entity in between**
+
+An entity definition that connects two others, or one with itself, so that each record of one can relate to many of the other. It has exactly two relationships, both many-to-one. It is an ordinary entity definition in every other way. Screens say that it **Connects** the two.
 
 **Data setup**
 

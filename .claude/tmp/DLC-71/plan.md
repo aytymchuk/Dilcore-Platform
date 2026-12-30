@@ -1,6 +1,6 @@
 # DLC-71 Connect many to many through an entity in between
 
-Status: planned, not implemented. No code changed.
+Status: implemented.
 Mockups: artifact 3Y99h89AmgxtEEW54LEtSK (RelMany = step 1, Relationships, Main, PhoneList; RelNames = pattern for step 2).
 Branch: `claude/loving-lamport-nfruee` (the session's branch, in place of `feature/...`).
 Blocker DLC-70: merged (#157), Jira still says "In Review".
@@ -58,3 +58,17 @@ Waves: contract first, then A and C, then B, then D, evaluation and review.
 
 ## Baseline
 At cdd47e7: `dotnet test Dilcore.Platform.Api.slnf` passes (integration 204/204); `make check` passes all steps (SPA 809, BFF 333) after `npm ci` (stale `node_modules`). Its only failure was this file's final newline. Not run: `WebApi.Client` tests and `Tenancy.Contracts.Tests` (not in the filter).
+
+## Contract (settled)
+Owner approved the proposals on 2026-12-30.
+
+API (`src/Blueprints`):
+- `EntityReferenceDto.LeadsTo { Guid EntityId, string EntityDisplayName }?`: set when the related entity is in between (exactly two references, both `ManyToOne`) and this side is the other end of one of them; names the target of the other one (may be this entity).
+- A refused create that is about one of its references keeps its status, `errorCode` and message, and lists `errors` as `{ "references[n]": [message] }`. Codes are unchanged.
+
+BFF:
+- `POST /bff/workspaces/{ws}/entities` accepts optional `relationships: [{ type, entityId, schemaName, name, description, reverseSchemaName, reverseName, reverseDescription }]` (same shape as adding one). Answer stays `{ id }`.
+- Entity answer: `connects: string[]` (the two names when the entity is in between, else empty); each relationship gains `leadsTo: { entityId, entityName } | null`.
+- List item: `connects: string[]`, same rule. `connectsTo` stays.
+
+SPA sends the in-between entity as `{ name, schemaName, description: "", baseOnly: false, basedOn: null, relationships: [to this entity, to the picked entity] }`, both `ManyToOne`. In each, `name` is the in-between side and `reverseName` the other entity's side. `errorCode` with `RELATED_` means the reverse fields.

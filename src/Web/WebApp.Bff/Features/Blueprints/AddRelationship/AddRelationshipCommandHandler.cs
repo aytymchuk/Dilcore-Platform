@@ -14,22 +14,10 @@ internal sealed class AddRelationshipCommandHandler(IBlueprintsClient client, En
         AddRelationshipCommand command,
         CancellationToken cancellationToken)
     {
-        var dto = ToDto(command.Request);
+        var dto = command.Request.ToDto();
 
         var answer = await client.SafeAddEntityReferenceAsync(command.Id, dto, cancellationToken);
 
         return await responses.FromSavedAsync(answer, cancellationToken);
     }
-
-    private static CreateEntityReferenceDto ToDto(AddRelationshipRequest typed) => new()
-    {
-        SchemaName = typed.SchemaName,
-        ReferenceType = typed.Type ?? string.Empty,
-        RelatedEntityDefinitionId = typed.EntityId,
-        Name = typed.Name,
-        Description = typed.Description,
-        ReverseSchemaName = typed.ReverseSchemaName,
-        ReverseName = typed.ReverseName,
-        ReverseDescription = typed.ReverseDescription
-    };
 }

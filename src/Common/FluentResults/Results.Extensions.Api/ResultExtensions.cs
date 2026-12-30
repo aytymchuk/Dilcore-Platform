@@ -110,7 +110,7 @@ public static class ResultExtensions
     // An error about one value is listed under its place, so that an app can show it there.
     private static object DescribeErrors(ResultBase result)
     {
-        if (result.Errors[0] is ValidationError { Path: { } path } located)
+        if (result.Errors[0] is AppError { Path: { } path } located)
         {
             return new Dictionary<string, string[]> { [path] = [located.Message] };
         }

@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 
 import { renderWithServices, testServices, fakeSystemTheme } from '@/shared/testing/services'
 import { ThemeProvider } from '@/shared/theme/ThemeProvider'
@@ -41,4 +41,21 @@ test('Success_Message_ShowsASuccessToast', async () => {
   // Assert
   await expect.element(screen.getByText('Saved')).toBeVisible()
   expect(document.querySelector('[data-sonner-toast]')?.getAttribute('data-type')).toBe('success')
+})
+
+test('Success_WithAnAction_ShowsItsButtonAndRunsIt', async () => {
+  // Arrange
+  const onClick = vi.fn()
+  const screen = await renderWithServices(
+    <ThemeProvider>
+      <Toaster />
+    </ThemeProvider>,
+  )
+  toastNotifier.success('Relationship added', 'Add fields to it.', { label: 'Add fields', onClick })
+
+  // Act
+  await screen.getByRole('button', { name: 'Add fields' }).click()
+
+  // Assert
+  expect(onClick).toHaveBeenCalled()
 })

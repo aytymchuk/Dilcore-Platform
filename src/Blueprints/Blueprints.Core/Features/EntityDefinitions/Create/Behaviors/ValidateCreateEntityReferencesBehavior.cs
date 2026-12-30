@@ -40,29 +40,22 @@ public sealed class ValidateCreateEntityReferencesBehavior
         var tasks = references.Select(GetReferencedEntityAsync).ToList();
         var results = await Task.WhenAll(tasks);
 
-        return results
-            .Zip(references, CreateMissingFromPair)
-            .FirstOrDefault(missing => missing is not null);
+        var index = Array.IndexOf(results, null);
+        if (index >= 0)
+        {
+            return CreateMissingReferenceError(references[index].RelatedEntityDefinitionId, index);
+        }
+
+        return null;
     }
 
     private Task<EntityDefinitionGrainDto?> GetReferencedEntityAsync(EntityReferenceParameters reference) =>
         _grains.Get(reference.RelatedEntityDefinitionId).GetAsync();
 
-    private static Result<EntityDefinition>? CreateMissingFromPair(
-        EntityDefinitionGrainDto? entity,
-        EntityReferenceParameters reference) =>
-        CreateMissingReferenceError(entity, reference.RelatedEntityDefinitionId);
-
-    private static Result<EntityDefinition>? CreateMissingReferenceError(
-        EntityDefinitionGrainDto? entity,
-        Guid relatedEntityDefinitionId)
+    private static Result<EntityDefinition> CreateMissingReferenceError(Guid relatedEntityDefinitionId, int index)
     {
-        if (entity is not null)
-        {
-            return null;
-        }
-
-        return Result.Fail<EntityDefinition>(
-            new ValidationError($"Referenced entity definition '{relatedEntityDefinitionId}' does not exist."));
+        var message = $"Referenced entity definition '{relatedEntityDefinitionId}' does not exist.";
+        var error = new ValidationError(message) { Path = EntityDefinitionGrainResult.ReferencePath(index) };
+        return Result.Fail<EntityDefinition>(error);
     }
 }

@@ -37,6 +37,8 @@ export const entitySchema = z.object({
   retiredFieldPaths: z.array(z.string()).nullish(),
   basedOn: z.object({ id: z.string(), name: z.string() }).nullish(),
   relationships: z.array(relationshipSchema),
+  // The two entities that an entity in between joins. Empty for any other.
+  connects: z.array(z.string()),
 })
 
 const deletedSchema = z.object({ id: z.string() })

@@ -16,4 +16,6 @@ export const relationshipSchema = z.object({
   reverseSchemaName: z.string().nullish(),
   reverseName: z.string().nullish(),
   reverseDescription: z.string().nullish(),
+  // Set when the other entity is in between: what it leads to from there.
+  leadsTo: z.object({ entityId: z.string(), entityName: z.string() }).nullable(),
 })

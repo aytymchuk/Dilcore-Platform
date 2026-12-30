@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { isTakenEntityError } from '@/shared/blueprints/entityTexts'
 import type { ApiClient } from '@/shared/http/apiClient'
 import type { Mediator } from '@/shared/mediator/mediator'
 import { defineCommand, defineQuery } from '@/shared/mediator/requestType'
@@ -75,6 +76,25 @@ export const removeRelationship = defineCommand<
   z.infer<typeof removedSchema>
 >('blueprints/removeRelationship', { failureTitle: 'Could not remove the relationship' })
 
+// What creating an entity in between sends: the entity, with a relationship to each of the two.
+export type BetweenEntity = {
+  name: string
+  schemaName: string
+  relationships: NewRelationship[]
+}
+
+const createdSchema = z.object({ id: z.string() })
+
+// A taken name of the entity is explained on the first step, at its name.
+export const connectThroughEntity = defineCommand<
+  { workspace: string; between: BetweenEntity },
+  z.infer<typeof createdSchema>
+>('blueprints/connectThroughEntity', {
+  showsFieldErrors: true,
+  failureTitle: 'Could not add the relationship',
+  isShownByForm: isTakenEntityError,
+})
+
 // The entities that one can be connected with.
 export const getRelatableEntities = defineQuery<string, z.infer<typeof relatableSchema>>(
   'blueprints/getRelatableEntities',
@@ -95,6 +115,11 @@ export function registerRelationships(mediator: Mediator, { bff }: { bff: ApiCli
   mediator.register(addRelationship, ({ relationship, ...address }, signal) =>
     bff.post(relationshipsPath(address), relationship, entitySchema, signal),
   )
+  mediator.register(connectThroughEntity, ({ workspace, between }, signal) => {
+    const entity = { ...between, description: '', baseOnly: false, basedOn: null }
+
+    return bff.post(`${workspacePath(workspace)}/entities`, entity, createdSchema, signal)
+  })
   mediator.register(updateRelationship, ({ change, ...address }, signal) =>
     bff.put(relationshipPath(address), change, entitySchema, signal),
   )

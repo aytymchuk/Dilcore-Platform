@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 
 import {
   bothSentences,
+  choiceTexts,
   lowerName,
   pluralName,
   rulesFor,
@@ -46,8 +47,8 @@ test('SentenceOf_Any_KeepsTheOtherEntityApartForALink', () => {
 })
 
 test.each([
-  [false, ['ManyToOne', 'OneToMany', 'OneToOne']],
-  [true, ['ManyToOne', 'OneToOne']],
+  [false, ['ManyToOne', 'OneToMany', 'OneToOne', 'ManyToMany']],
+  [true, ['ManyToOne', 'OneToOne', 'ManyToMany']],
 ])('RulesFor_Self%s_LeavesOutTheSameRuleReadBackwards', (isSelf, rules) => {
   // Act & Assert
   expect(rulesFor(isSelf)).toEqual(rules)
@@ -87,4 +88,36 @@ test.each([
 ])('WithArticle_%s_PutsTheRightOneBefore', (word, text) => {
   // Act & Assert
   expect(withArticle(word)).toBe(text)
+})
+
+test.each([
+  [
+    false,
+    'Each order can have many products, and the other way round',
+    'Each product can be in many orders',
+  ],
+  [
+    true,
+    'Each product can have many other products, and the other way round',
+    'Each product can be listed by many other products',
+  ],
+])('ChoiceTexts_ManyToManyToItself%s_SaysBothEnds', (isSelf, forward, reverse) => {
+  // Act
+  const texts = isSelf
+    ? choiceTexts('ManyToMany', 'Product', 'Product', true)
+    : choiceTexts('ManyToMany', 'Order', 'Product', false)
+
+  // Assert
+  expect(texts).toEqual([forward, reverse])
+})
+
+test('ChoiceTexts_OneOfTheTypes_SaysTheTwoSentences', () => {
+  // Act
+  const texts = choiceTexts('ManyToOne', 'Order', 'Customer', false)
+
+  // Assert
+  expect(texts).toEqual([
+    'Each order belongs to one customer',
+    'Each customer can have many orders',
+  ])
 })

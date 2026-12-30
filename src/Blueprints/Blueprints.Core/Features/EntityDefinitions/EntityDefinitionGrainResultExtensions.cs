@@ -39,8 +39,11 @@ internal static class EntityDefinitionGrainResultExtensions
     };
 
     private static ConflictError NameTaken(EntityDefinitionGrainResult result, string code) =>
-        new(result.ErrorMessage ?? "The relationship name is taken.", code);
+        new(result.ErrorMessage ?? "The relationship name is taken.", code) { Path = result.ErrorPath };
 
     private static ValidationError RetiredSchemaName(EntityDefinitionGrainResult result, string code) =>
-        new(result.ErrorMessage ?? "The relationship schema name cannot be used again.", code);
+        new(result.ErrorMessage ?? "The relationship schema name cannot be used again.", code)
+        {
+            Path = result.ErrorPath
+        };
 }

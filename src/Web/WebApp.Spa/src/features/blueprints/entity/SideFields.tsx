@@ -1,21 +1,11 @@
 import { useId } from 'react'
 
-import { noSchemaNameHint } from '@/shared/blueprints/schemaName'
 import { Field } from '@/shared/forms/Field'
 import type { FieldErrors } from '@/shared/forms/fieldErrors'
-import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 
 import { type Side, type SideKey, sideKeys, type SideValues } from './relationshipDraft'
-
-export type SchemaName = {
-  value: string
-  // It can be typed, as the person chose to, or none can be made from the name.
-  isTyped: boolean
-  // Left out once the relationship is saved, when it cannot change.
-  onEdit?: () => void
-  hasNone?: boolean
-}
+import { type SchemaName, SchemaNameLine } from './SchemaNameLine'
 
 type Props = {
   title: string
@@ -50,46 +40,11 @@ function NameInput({ side, values, errors, isSuggested, onChange, onLeaveName }:
   )
 }
 
-function SchemaNameLine({ side, errors, schemaName, onChange }: Props) {
+function SideSchemaName({ side, errors, schemaName, onChange }: Props) {
   const key = sideKeys[side].schemaName
-  const id = useId()
-  const { value, isTyped, onEdit, hasNone } = schemaName
-  if (isTyped) {
-    return (
-      <Field
-        id={id}
-        label="Schema name"
-        hint={hasNone ? noSchemaNameHint : 'It cannot be changed after you save.'}
-        errors={errors[key]}
-      >
-        {(control) => (
-          <Input
-            {...control}
-            required
-            autoComplete="off"
-            spellCheck={false}
-            className="max-md:h-11"
-            value={value}
-            onChange={(event) => onChange(key, event.target.value)}
-          />
-        )}
-      </Field>
-    )
-  }
-
-  if (value === '') {
-    return null
-  }
 
   return (
-    <p className="-mt-2 flex items-center gap-2 text-[13px] text-muted-foreground">
-      <span className="min-w-0 break-all">Schema name: {value}</span>
-      {onEdit && (
-        <Button type="button" variant="link" size="xs" className="max-md:h-11" onClick={onEdit}>
-          Edit<span className="sr-only"> schema name</span>
-        </Button>
-      )}
-    </p>
+    <SchemaNameLine {...schemaName} errors={errors[key]} onType={(value) => onChange(key, value)} />
   )
 }
 
@@ -123,7 +78,7 @@ export function SideFields(props: Props) {
         {props.title}
       </h3>
       <NameInput {...props} />
-      <SchemaNameLine {...props} />
+      <SideSchemaName {...props} />
       <DescriptionInput {...props} />
     </div>
   )

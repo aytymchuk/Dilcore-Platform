@@ -14,7 +14,7 @@ function tabStyle({ isActive }: { isActive: boolean }) {
 }
 
 export function EntityHeader({ entity, listPath, isViewOnly }: Props) {
-  const { id, name, schemaName, description } = entity
+  const { id, name, schemaName, description, connects } = entity
 
   return (
     <div className="grid gap-4">
@@ -25,6 +25,7 @@ export function EntityHeader({ entity, listPath, isViewOnly }: Props) {
         <h1 className="text-2xl font-semibold break-all">{name}</h1>
         <p className="text-[13px] break-all text-muted-foreground">{schemaName}</p>
         {description && <p className="break-words">{description}</p>}
+        {connects.length > 0 && <p className="break-words">Connects {connects.join(' and ')}</p>}
       </div>
       {isViewOnly && (
         <p className="rounded-md border bg-card p-3">

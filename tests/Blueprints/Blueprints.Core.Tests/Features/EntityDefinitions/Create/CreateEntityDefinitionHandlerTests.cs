@@ -142,6 +142,22 @@ public class CreateEntityDefinitionHandlerTests
         result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>().Path.ShouldBe("fields[1]");
     }
 
+    [TestCase(EntityDefinitionGrainResult.NameTakenCode)]
+    [TestCase(EntityDefinitionGrainResult.RelatedRetiredSchemaNameCode)]
+    [TestCase(EntityDefinitionGrainResult.ValidationErrorCode)]
+    public async Task Handle_WhenTheRefusalIsAboutAReference_ShouldKeepItsPath(string grainCode)
+    {
+        // Arrange
+        SetupGrainFactory();
+        SetupCreateResult(new EntityDefinitionGrainResult { ErrorCode = grainCode, ErrorPath = "references[1]" });
+
+        // Act
+        var result = await _sut.Handle(CreateCommand(), CancellationToken.None);
+
+        // Assert
+        result.Errors.ShouldHaveSingleItem().ShouldBeAssignableTo<AppError>()!.Path.ShouldBe("references[1]");
+    }
+
     private void SetupGrainFactory()
     {
         _grains.SetupAnyGrain(_grainMock.Object);

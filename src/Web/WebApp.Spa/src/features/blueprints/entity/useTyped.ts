@@ -7,7 +7,7 @@ import { type Names, refusalErrors, type SideKey, type SideValues } from './rela
 
 export type TypedValues = Partial<Record<SideKey, string>>
 
-function lowerFirst(key: string) {
+export function lowerFirst(key: string) {
   return key.charAt(0).toLowerCase() + key.slice(1)
 }
 
@@ -53,15 +53,21 @@ export function useTyped() {
     setEdited([])
   }
 
+  // Leaves out the messages for what has been edited since.
+  function current(errors: FieldErrors): FieldErrors {
+    return Object.fromEntries(
+      Object.entries(errors).filter(([key]) => edited.includes(key) === false),
+    )
+  }
+
   // The API's messages, until their field is edited.
   function apiErrors(error: Error | null, values: SideValues, names: Names): FieldErrors {
     const { errors, byField } = requestErrors(error)
-    const all = { ...byField, ...refusalErrors(errors, values, names) }
 
-    return Object.fromEntries(Object.entries(all).filter(([key]) => edited.includes(key) === false))
+    return current({ ...byField, ...refusalErrors(errors, values, names) })
   }
 
-  return { typed, isSubmitted, change, outdate, submit, markSent, reset, apiErrors }
+  return { typed, isSubmitted, change, outdate, submit, markSent, reset, current, apiErrors }
 }
 
 export type Typed = ReturnType<typeof useTyped>

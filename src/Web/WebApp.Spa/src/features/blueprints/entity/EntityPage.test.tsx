@@ -22,6 +22,7 @@ const order = {
   fields: [] as object[],
   basedOn: null as null | { id: string; name: string },
   relationships: [] as object[],
+  connects: [] as string[],
 }
 
 type Respond = (method: string) => Response | Promise<Response>
@@ -424,4 +425,15 @@ test.each(['light', 'dark'])('EntityPage_Phone%s_FitsTheScreen', async (theme) =
   await expect.element(name()).toBeVisible()
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390)
   document.documentElement.classList.remove('dark')
+})
+
+test('EntityPage_EntityInBetween_SaysWhatItConnects', async () => {
+  // Arrange
+  const between = { ...order, name: 'Order product', connects: ['Order', 'Product'] }
+
+  // Act
+  await open({ respond: answer(between) })
+
+  // Assert
+  await expect.element(page.getByText('Connects Order and Product')).toBeVisible()
 })

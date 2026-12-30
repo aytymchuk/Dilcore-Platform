@@ -7,6 +7,7 @@ import { QueryState } from '@/shared/states/QueryState'
 import { Button } from '@/shared/ui/button'
 import { DialogClose } from '@/shared/ui/dialog'
 
+import { BetweenFields } from './BetweenFields'
 import { EntityPicker } from './EntityPicker'
 import { listOf } from './relationshipNames'
 import { getRelatableEntities } from './relationships'
@@ -80,12 +81,17 @@ function Actions({ isReady }: { isReady: boolean }) {
 
 // The first step: the other entity, and the rule that connects the two.
 export function ConnectForm({ adding }: { adding: Adding }) {
-  const { entity, other, type, chooseType, setStep } = adding
+  const { entity, other, type, chooseType, setStep, between } = adding
   const isReady = other !== undefined && type !== undefined
 
+  const isSelf = other?.id === entity.id
+  const isMany = type === 'ManyToMany'
+
+  // The entity in between is named here, so its name is checked before going on.
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (isReady) {
+    const isNamed = isMany === false || between.submit() !== undefined
+    if (isReady && isNamed) {
       setStep('names')
     }
   }
@@ -105,9 +111,15 @@ export function ConnectForm({ adding }: { adding: Adding }) {
         <RuleChoices
           entity={entity.name}
           other={other.name}
-          isSelf={other.id === entity.id}
+          isSelf={isSelf}
           value={type}
           onChange={chooseType}
+        />
+      )}
+      {other && isMany && (
+        <BetweenFields
+          pair={{ entity: entity.name, other: other.name, isSelf }}
+          between={between}
         />
       )}
     </LockableForm>
