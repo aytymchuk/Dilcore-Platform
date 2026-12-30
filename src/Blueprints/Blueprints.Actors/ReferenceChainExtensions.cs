@@ -22,21 +22,21 @@ internal static class ReferenceChainExtensions
         this ReferenceChain chain, Guid ownerId, string ownerDisplayName, EntityReferenceGrainDto side)
     {
         var isDerived = chain.DerivedIds.Contains(ownerId);
-        var isInChain = isDerived || chain.BaseIds.Contains(ownerId);
-        if (isInChain)
+        var isOutsideChain = isDerived == false && chain.BaseIds.Contains(ownerId) == false;
+        if (isOutsideChain)
         {
-            var taken = new TakenReferenceName
-            {
-                EntityId = ownerId,
-                OwnerDisplayName = ownerDisplayName,
-                IsOwnerDerived = isDerived,
-                Name = side.Name,
-                SchemaName = side.SchemaName
-            };
-            return chain with { Taken = [.. chain.Taken, taken] };
+            return chain;
         }
 
-        return chain;
+        var taken = new TakenReferenceName
+        {
+            EntityId = ownerId,
+            OwnerDisplayName = ownerDisplayName,
+            IsOwnerDerived = isDerived,
+            Name = side.Name,
+            SchemaName = side.SchemaName
+        };
+        return chain with { Taken = [.. chain.Taken, taken] };
     }
 
     public static ReferenceChain Without(this ReferenceChain chain, Guid ownerId, string schemaName)

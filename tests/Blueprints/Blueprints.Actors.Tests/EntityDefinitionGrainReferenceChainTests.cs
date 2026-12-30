@@ -133,6 +133,60 @@ public class EntityDefinitionGrainReferenceChainTests
     }
 
     [Test]
+    public async Task UpdateReferenceAsync_NameOfADerivedEntityOfTheRelatedOne_ShouldNameThatOne()
+    {
+        // Arrange
+        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (_, customerId) = await CreateEntityAsync(Cluster, "Customer");
+        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer"));
+        var command = Update(await ETagAsync(order), "buyer") with { ReverseName = "Orders" };
+
+        // Act
+        var result = await order.UpdateReferenceAsync(
+            command with { RelatedChain = Chain("Orders", isDerived: true) });
+
+        // Assert
+        result.ErrorMessage.ShouldBe(
+            "\"Contact\", which is based on \"Customer\", already has a relationship called \"Orders\".");
+    }
+
+    [Test]
+    public async Task AddReferenceAsync_NameTheRelatedEntityHas_ShouldSayItWithoutAnId()
+    {
+        // Arrange
+        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (_, customerId) = await CreateEntityAsync(Cluster, "Customer");
+        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer") with { ReverseName = "Orders" });
+
+        // Act
+        var result = await order.AddReferenceAsync(
+            Add(customerId, "Customer", "payer") with { Name = "Payer", ReverseName = "Orders" });
+
+        // Assert
+        result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.RelatedNameTakenCode);
+        result.ErrorMessage.ShouldNotStartWith("'");
+    }
+
+    [Test]
+    public async Task CreateAsync_NameTheRelatedEntityHas_ShouldSayItWithoutAnId()
+    {
+        // Arrange
+        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (_, customerId) = await CreateEntityAsync(Cluster, "Customer");
+        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer") with { ReverseName = "Orders" });
+        var side = Parameter(customerId, "ManyToOne") with { Name = "Client", ReverseName = "Orders" };
+        var invoice = EntityDefinitionGrainSetup.GetGrain(Cluster);
+
+        // Act
+        var result = await invoice.CreateAsync(
+            EntityDefinitionGrainCommands.Create(displayName: "Invoice", references: [side]));
+
+        // Assert
+        result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.RelatedNameTakenCode);
+        result.ErrorMessage.ShouldNotStartWith("'");
+    }
+
+    [Test]
     public async Task UpdateReferenceAsync_UnchangedClashingNames_ShouldStaySaveable()
     {
         // Arrange

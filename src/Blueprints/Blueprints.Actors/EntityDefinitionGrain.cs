@@ -480,7 +480,9 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
     private static EntityDefinitionGrainResult DescribeReverseFailure(Guid targetId, EntityDefinitionGrainResult result)
     {
         var related = result.AsRelated();
-        if (related.NamesHolder)
+        // A taken name says whose it is, and the app shows that message as it is.
+        var saysWhose = related.NamesHolder || related.ErrorCode == EntityDefinitionGrainResult.RelatedNameTakenCode;
+        if (saysWhose)
         {
             return related;
         }

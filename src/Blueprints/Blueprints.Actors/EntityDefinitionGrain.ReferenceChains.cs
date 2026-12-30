@@ -65,7 +65,7 @@ public partial class EntityDefinitionGrain
 
     // Only a changed name is checked, so that names that already clash can still be saved.
     private static EntityDefinitionGrainResult? FindChangedNameHolder(
-        ReferenceChain chain, EntityReferenceGrainDto before, string? after)
+        ReferenceChain chain, EntityReferenceGrainDto before, string? after, string subject)
     {
         var isKept = RelationshipNameExtensions.IsSameName(before.Name, after);
         if (isKept)
@@ -74,7 +74,7 @@ public partial class EntityDefinitionGrain
         }
 
         var holder = chain.FindByName(after);
-        return holder is null ? null : ReferenceChainRefusals.Name(holder, ReferenceChainRefusals.ThisEntity);
+        return holder is null ? null : ReferenceChainRefusals.Name(holder, subject);
     }
 
     // Both sides are on this entity: its own names first, then those along the chain.
@@ -89,8 +89,9 @@ public partial class EntityDefinitionGrain
             return RefuseSelfRename(clash, counterpart);
         }
 
-        return FindChangedNameHolder(command.Chain, side, command.Name)
-            ?? FindChangedNameHolder(command.Chain, counterpart, command.ReverseName)?.AsRelated();
+        const string subject = ReferenceChainRefusals.ThisEntity;
+        return FindChangedNameHolder(command.Chain, side, command.Name, subject)
+            ?? FindChangedNameHolder(command.Chain, counterpart, command.ReverseName, subject)?.AsRelated();
     }
 
     private EntityDefinitionGrainResult? FindRenameRefusal(
@@ -121,7 +122,8 @@ public partial class EntityDefinitionGrain
             .Without(grainId, side.SchemaName)
             .Including(grainId, _state.State.DisplayName, side with { Name = command.Name });
 
-        return FindChangedNameHolder(chain, side, command.Name)
-            ?? FindChangedNameHolder(relatedChain, counterpart, command.ReverseName)?.AsRelated();
+        var relatedSubject = $"\"{relatedDisplayName}\"";
+        return FindChangedNameHolder(chain, side, command.Name, ReferenceChainRefusals.ThisEntity)
+            ?? FindChangedNameHolder(relatedChain, counterpart, command.ReverseName, relatedSubject)?.AsRelated();
     }
 }

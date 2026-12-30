@@ -180,3 +180,32 @@ test('AddRelationship_SchemaNameOfARenamedBaseRelationship_IsNumbered', async ()
   await expect.poll(() => view.requests('POST')).toHaveLength(1)
   expect(view.sent('POST')).toMatchObject({ schemaName: 'payer2', reverseSchemaName: 'bills2' })
 })
+
+test('EditRelationship_SwappedNamesAlongOneChain_AreNotTakenForTheBaseOnes', async () => {
+  // Arrange
+  const mySide = relationship()
+  const otherSide = relationship({
+    schemaName: mySide.reverseSchemaName ?? '',
+    reverseSchemaName: mySide.schemaName,
+    entityId: 'o',
+    entityName: 'Order',
+    name: mySide.reverseName,
+    reverseName: mySide.name,
+  })
+  const view = await openEdit({
+    o: {
+      ...sampleEntity('o', 'Order'),
+      relationships: [mySide],
+      bases: [baseOf('c', 'Customer', [], [otherSide])],
+    },
+    c: { ...sampleEntity('c', 'Customer'), relationships: [otherSide] },
+  })
+
+  // Act
+  await input(onOrder, 'Name').fill(mySide.reverseName ?? '')
+  await input(onCustomer, 'Name').fill(mySide.name ?? '')
+  await button('Save changes').click()
+
+  // Assert
+  await expect.poll(() => view.requests('PUT')).toHaveLength(1)
+})

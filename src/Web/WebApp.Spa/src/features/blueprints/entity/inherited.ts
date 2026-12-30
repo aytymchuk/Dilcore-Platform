@@ -39,6 +39,18 @@ export function inheritedRelationshipNames(bases: Base[]) {
   return bases.flatMap(({ relationships }) => relationships.flatMap(({ name }) => name ?? []))
 }
 
+// The bases without one side of a relationship, for the entities of a chain that are connected.
+export function withoutSide(bases: Base[], baseId: string, schemaName?: string | null) {
+  return bases.map((base) =>
+    base.id === baseId
+      ? {
+          ...base,
+          relationships: base.relationships.filter((side) => side.schemaName !== schemaName),
+        }
+      : base,
+  )
+}
+
 // The schema names that the relationships of the bases use, in small letters.
 export function inheritedSchemaNames(bases: Base[]) {
   return new Set(
