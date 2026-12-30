@@ -90,8 +90,21 @@ function nameOf(field: DraftField, level: LevelNames): FieldName {
   return { shown, sent: isNumbered ? (shown ?? undefined) : undefined }
 }
 
+const isUnnamed = (field: DraftField) => field.saved === undefined && field.schemaName === ''
+
+// A number must not be one that another field of the level generates from its own name.
+function reserveGenerated(draft: DraftField[], level: LevelNames) {
+  for (const field of draft.filter(isUnnamed)) {
+    const generated = generateSchemaName(field.name)
+    if (generated) {
+      level.used.add(lower(generated))
+    }
+  }
+}
+
 function assignLevel(base: DraftField[], draft: DraftField[], names: Map<string, FieldName>) {
   const level = namesOfLevel(base, draft)
+  reserveGenerated(draft, level)
   for (const field of draft) {
     names.set(field.key, nameOf(field, level))
     const before = base.find((other) => other.key === field.key)

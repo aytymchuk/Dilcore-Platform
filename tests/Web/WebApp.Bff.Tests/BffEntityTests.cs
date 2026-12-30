@@ -107,6 +107,20 @@ public class BffEntityTests : BffApiTestBase
             "\"description\":null}],\"description\":\"Reach\"}]");
     }
 
+    [Test]
+    public async Task Put_EntityWithNoFields_SendsAnEmptyList()
+    {
+        // Arrange
+        var request = new { name = "Client", eTag = "5", fields = Array.Empty<object>() };
+
+        // Act
+        using var response = await Spa.PutAsJsonAsync($"{Path}/{CustomerId}", request);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        Api.Requests.First().Body.ShouldContain("\"fields\":[]");
+    }
+
     [TestCase("[null]")]
     [TestCase("[{\"name\":\"A\",\"type\":\"Object\",\"fields\":[null]}]")]
     public async Task Put_EntityWithANullField_IsRefused(string fields)

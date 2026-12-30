@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 
 import '@/shared/styles/global.css'
+import { generateSchemaName } from '@/shared/blueprints/schemaName'
 import { createApiClient } from '@/shared/http/apiClient'
 import { errorToastBehavior } from '@/shared/mediator/errorToastBehavior'
 import { Mediator } from '@/shared/mediator/mediator'
@@ -32,6 +33,15 @@ function entity({ fields, eTag, name = 'Order' }: Server) {
   }
 }
 
+// The fields as the server answers them, each with the schema name that it generated.
+function stored(fields: SavedField[]): SavedField[] {
+  return fields.map((field) => ({
+    ...field,
+    schemaName: field.schemaName ?? generateSchemaName(field.name)!,
+    fields: field.fields && stored(field.fields),
+  }))
+}
+
 const problem = (status: number, body: object) => () => Response.json(body, { status })
 const conflict = problem(409, { errorCode: 'CONFLICT', detail: 'Changed.' })
 
@@ -45,7 +55,8 @@ type Options = {
 async function open(options: Options = {}) {
   const { fields = savedFields, isViewOnly = false, at = 'fields' } = options
   const server = { current: { fields, eTag: '7' } as Server }
-  const { save = (body) => Response.json(entity({ fields: body.fields, eTag: '8' })) } = options
+  const { save = (body) => Response.json(entity({ fields: stored(body.fields), eTag: '8' })) } =
+    options
   const fetch = vi.fn<typeof globalThis.fetch>(async (_, init) => {
     if (init?.method === 'PUT') {
       return save(JSON.parse(String(init.body)))
@@ -420,6 +431,8 @@ test('Group_WithoutFields_IsNamedOnSaveAndNothingIsSent', async () => {
     type: 'Object',
     fields: [{ name: 'Inner', type: 'String' }],
   })
+  await expect.poll(() => view.notifier.success.mock.calls).toHaveLength(1)
+  await expect.element(save()).not.toBeInTheDocument()
 })
 
 test('Nesting_ToFiveLevels_HidesGroupAndListOnTheLastOne', async () => {

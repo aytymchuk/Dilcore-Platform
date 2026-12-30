@@ -184,3 +184,49 @@ test('RebaseFields_TwoAlikeNewFieldsAndOneOfTheirs_AddsTheOtherOne', () => {
   // Act & Assert
   expect(names(rebaseFields(base, mine, latest).fields).slice(3)).toEqual(['Note', 'Note'])
 })
+
+test('RebaseFields_EditedAfterASaveThatReachedThem_StaysOneFieldWithTheEdit', () => {
+  // Arrange
+  const sent = [...base, newDraftField('Note')]
+  const mine = updateField(sent, 'new:Note', { description: 'Edited since' })
+  const latest = fromSaved([...savedFields, savedField('Note')])
+
+  // Act
+  const { fields } = rebaseFields(base, mine, latest, [sent])
+
+  // Assert
+  expect(names(fields)).toEqual(['Number', 'Total', 'Delivery', 'Note'])
+  expect(fields[3]).toMatchObject({ saved: 'note', description: 'Edited since' })
+})
+
+test('RebaseFields_MovedAfterASaveThatReachedThem_KeepsTheMove', () => {
+  // Arrange
+  const sent = [base[0], newDraftField('Note')]
+  const mine = moveField(sent, 'new:Note', -1)
+  const before = fromSaved([savedFields[0]])
+  const latest = fromSaved([savedFields[0], savedField('Note')])
+
+  // Act
+  const { fields } = rebaseFields(before, mine, latest, [sent])
+
+  // Assert
+  expect(names(fields)).toEqual(['Note', 'Number'])
+  expect(diffFields(latest, fields).isDirty).toBe(true)
+})
+
+test('RebaseFields_InANewGroupThatReachedThem_KeepsLaterEdits', () => {
+  // Arrange
+  const zip = newDraftField('Zip')
+  const group = newDraftField('Extra', { type: 'Object', fields: [zip] })
+  const sent = [...base, group]
+  const edited = updateField(sent, 'new:Zip', { name: 'Postcode' })
+  const mine = addField(edited, 'new:Extra', newDraftField('Floor'))
+  const extra = savedField('Extra', 'Object', { fields: [savedField('Zip')] })
+
+  // Act
+  const { fields } = rebaseFields(base, mine, fromSaved([...savedFields, extra]), [sent])
+
+  // Assert
+  expect(names(fields)).toEqual(['Number', 'Total', 'Delivery', 'Extra'])
+  expect(names(fields[3].fields)).toEqual(['Postcode', 'Floor'])
+})

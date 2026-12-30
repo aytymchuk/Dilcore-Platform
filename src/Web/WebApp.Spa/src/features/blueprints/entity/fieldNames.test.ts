@@ -159,3 +159,20 @@ test('Numbered_LongName_StaysWithinTheLimit', () => {
   // Act & Assert
   expect(numbered(long, new Set([long]))).toBe(`${'a'.repeat(63)}2`)
 })
+
+test.each([
+  ['Price', 'Price 2'],
+  ['Price 2', 'Price'],
+])('AssignNames_%sThen%sAfterARemoval_GetDifferentNames', (first, second) => {
+  // Arrange
+  const removed = removeField(base, 'saved:price')
+  const draft = addField(addField(removed, null, newDraftField(first)), null, newDraftField(second))
+
+  // Act
+  const names = assignNames(base, draft)
+
+  // Assert
+  const one = names.get(`new:${first}`)?.shown
+  const other = names.get(`new:${second}`)?.shown
+  expect([one, other].sort()).toEqual(['price2', 'price3'])
+})

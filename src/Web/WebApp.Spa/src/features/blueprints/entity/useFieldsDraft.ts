@@ -116,6 +116,18 @@ function useSave({ workspace, onChanged }: Options, onSaved: () => void) {
   })
 }
 
+// What was sent since the draft's version, the newest first. A save whose answer was lost may
+// have reached the server.
+function useSent() {
+  const [sent, setSent] = useState<DraftField[][]>([])
+
+  return {
+    sent,
+    record: (fields: DraftField[]) => setSent((current) => [fields, ...current]),
+    clear: () => setSent([]),
+  }
+}
+
 // The draft as it is now, for what runs after a wait.
 function useLatestDraft(draft: Draft) {
   const latest = useRef(draft)
@@ -135,6 +147,7 @@ export function useFieldsDraft(options: Options) {
   const view = useTreeView()
   const command = useSave(options, forget)
   const rejection = useRejection(command.error)
+  const saves = useSent()
 
   const draft = currentDraft(held, latest)
   const now = useLatestDraft(draft)
@@ -154,6 +167,7 @@ export function useFieldsDraft(options: Options) {
 
   function forget() {
     setHeld(null)
+    saves.clear()
     setAttempted(false)
     setDropped([])
   }
@@ -180,6 +194,7 @@ export function useFieldsDraft(options: Options) {
 
     if (diff.isDirty && outdated === false) {
       rejection.start(draft.fields)
+      saves.record(draft.fields)
       setDropped([])
       command.send(changeOf(draft, workspace))
     }
@@ -189,7 +204,13 @@ export function useFieldsDraft(options: Options) {
   function moveTo(entity: Entity) {
     // It is called when the latest version has arrived, and fields may have changed meanwhile.
     const { base: before, fields } = now.current
-    const rebased = rebaseFields(fromSaved(before.fields), fields, fromSaved(entity.fields))
+    const rebased = rebaseFields(
+      fromSaved(before.fields),
+      fields,
+      fromSaved(entity.fields),
+      saves.sent,
+    )
+    saves.clear()
     setHeld({ base: entity, fields: rebased.fields })
     setDropped(rebased.dropped)
     command.reset()
