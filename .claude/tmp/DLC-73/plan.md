@@ -1,14 +1,14 @@
 # DLC-73 Show an entity and its neighbors in a simple diagram
 
-Status: planned, waiting for answers. Not implemented.
-Story: DLC-73, epic DLC-63. Linked blocker DLC-70: Done.
-Real blocker: DLC-72 (base data) is open in PR #159 (`claude/clever-mayer-ftw704`), not merged.
+Status: planned on `main` at 3dcfb54, waiting for answers. Not implemented.
+Story: DLC-73, epic DLC-63. Blockers DLC-70 and DLC-72: merged.
 Mockups: artifact 3Y99h89AmgxtEEW54LEtSK: `Relationships`, `RelationshipsDark`, `RelParent`, `RelParentMany`,
 `RelChild`, `RelDiagramFull`, `PhoneRelationships`.
 Out of scope: diagram of the whole workspace, editing in the diagram, any diagram library.
 
-## Baseline
-Not run yet. Run `make check` and `dotnet test Dilcore.Platform.Api.slnf` after DLC-72 is merged.
+## Baseline (3dcfb54)
+- `make check` (after `npm ci`): passes, SPA 912, BFF 351, coverage 99.06 / 95.5 / 98.61 / 99.02.
+- `dotnet test Dilcore.Platform.Api.slnf`: passes, integration 231/231.
 
 ## From the mockups
 - Small diagram: framed figure, "What X is connected to. Press a box to look at it.", "Full screen" button, 440px wide.
@@ -18,15 +18,16 @@ Not run yet. Run `make check` and `dotnet test Dilcore.Platform.Api.slnf` after 
 - Phone: list only.
 
 ## Where the story and the code or mockups disagree
-- DLC-72 returns `derived` at every level, without saying which are direct. The story needs direct ones only.
+- The API returns `derived` at every level, without saying which are direct. The story needs direct ones only.
 - The story puts the diagram below the sentences. The mockups put it to the right at 1280px.
 - `docs/design-system/DESIGN.md` rule 12 and its checklist forbid diagrams (the story asks to change this).
 
 ## Design
 
 ### API and BFF
-- `DerivedEntityDto` gains `BasedOnEntityId`. Mapping profile, BFF `DerivedEntity(Id, Name, BasedOnId)`.
-- A direct one is `basedOnId == entity.id`. The DLC-72 header and removal texts keep using all levels.
+- `DerivedDefinition` (Domain) and `DerivedEntityDto` gain `BasedOnEntityId`, set in `DescribeInheritanceBehavior`.
+- BFF `DerivedEntity` passes it on as `basedOnId`; the SPA `derivedSchema` reads it.
+- A direct one is `basedOnId == entity.id`. The header and removal texts keep using all levels.
 - No new endpoint: the popup reuses `getEntity` for the pressed entity.
 
 ### SPA (`features/blueprints/entity`)
@@ -37,6 +38,7 @@ Not run yet. Run `make check` and `dotnet test Dilcore.Platform.Api.slnf` after 
 - `Diagram.tsx`: SVG lines, HTML boxes and labels, cut text with the full name in a tooltip.
 - `DiagramFigure.tsx`: caption and "Full screen", hidden below 768px with `useIsWide`.
 - `DiagramPopup.tsx`: `DialogContent` over the whole screen, its own "shown id", loaded with `QueryState`.
+- When `derivedIncomplete`, the section says that some entities based on this one could not be loaded.
 - `BaseForRows.tsx`, and `RelationshipsSection.tsx` shows rows and diagram for a base or derived entity
   without relationships (today it shows the first step only).
 
@@ -67,30 +69,29 @@ DESIGN.md (rule 12, checklist, a short diagram section), `src/Web/README.md`, `W
 | Screen readers; nothing can be changed | `Diagram.test.tsx` |
 | Below 768px only sentences | `RelationshipsSection.test.tsx` |
 | Both themes, long names | theme tokens only; `Diagram.test.tsx`; screenshots in both themes |
-| Direct derived known to the app | `InheritanceReader`/behavior and mapping tests, integration, `BffEntityTests` |
+| Direct derived known to the app | `DescribeInheritanceBehaviorTests`, `EntityInheritanceEndpointTests`, `BffEntityTests` |
+| Derived could not be loaded | `RelationshipsSection.test.tsx` |
 
 ## Tasks and waves
 | Task | Files | Needs |
 |---|---|---|
-| A: API and BFF `basedOnId` | Contracts, Core profile, BFF, their tests | DLC-72 merged |
+| A: API and BFF `basedOnId` | Domain, Contracts, Core behavior, BFF, their tests | none |
 | B: model and layout | `diagram.ts`, `diagramLayout.ts`, tests | contract of A |
 | C: components and section | new `.tsx`, `entity.ts`, `RelationshipsSection.tsx`, tests | B |
 | D: docs | files under Docs | C |
 
 Waves: A and B together, then C, then D, evaluation and review.
-Branch: `claude/laughing-knuth-nf5rpz` (the session's branch, in place of `feature/...`), from `main` after DLC-72.
+Branch: `claude/laughing-knuth-nf5rpz` (the session's branch, in place of `feature/...`), with `main` merged in.
 
 ## Questions (proposal in each)
-1. DLC-72: wait for PR #159 to merge, or stack on its branch? Proposal: wait.
-2. Direct derived: add `BasedOnEntityId` here, or in PR #159 before it merges? Proposal: here.
-3. Diagram below (story) or beside (mockup)? Proposal: below, as written.
-4. Label of one line for two relationships: proposal: their names, "Billing customer and Delivery customer".
-5. Self note: proposal: the phrase inside the box, "has many other people"; with two, their names.
-6. Screen readers in the popup, where there are no sentences: proposal: small diagram is hidden and not in the
+1. Diagram below (story) or beside (mockup)? Proposal: below, as written.
+2. Label of one line for two relationships: proposal: their names, "Billing customer and Delivery customer".
+3. Self note: proposal: the phrase inside the box, "has many other people"; with two, their names.
+4. Screen readers in the popup, where there are no sentences: proposal: small diagram is hidden and not in the
    tab order; popup boxes can be reached by keyboard, with the shown entity's sentences as hidden text.
-7. The header already says "Base of A and B" (DLC-72, all levels). Keep it beside the new "Base for" rows?
+5. The header already says "Base of A and B" (all levels). Keep it beside the new "Base for" rows?
    Proposal: keep.
-8. Are the layout rules above acceptable where there is no mockup (more than 3 neighbors, neighbors together
+6. Are the layout rules above acceptable where there is no mockup (more than 3 neighbors, neighbors together
    with derived)?
 
 ## Smaller choices (change if wrong)
