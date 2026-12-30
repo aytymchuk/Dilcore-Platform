@@ -266,6 +266,21 @@ test('DiagramPopup_EntityGone_SaysSo', async () => {
   await expect.element(dialog().getByText('The entity could not be loaded')).toBeVisible()
 })
 
+test.each([
+  [{ basesIncomplete: true }, 'Some fields and relationships from a base are missing.'],
+  [{ derivedIncomplete: true }, 'Some entities based on this one could not be loaded.'],
+])('DiagramPopup_EntityNotWhole_SaysWhatIsMissing %#', async (missing, note) => {
+  // Arrange
+  await open({ relationships: [relationship()] }, { c: { ...customer(), ...missing } })
+  await button('Full screen').click()
+
+  // Act
+  await inPopup('Customer').click()
+
+  // Assert
+  await expect.element(dialog().getByText(note)).toBeVisible()
+})
+
 test.each(['light', 'dark'])('DiagramFigure_LongNames%s_AreCutWithTheFullName', async (theme) => {
   // Arrange
   await page.viewport(768, 800)

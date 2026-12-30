@@ -12,6 +12,7 @@ import {
   DialogTrigger,
 } from '@/shared/ui/dialog'
 
+import { BasesNote } from './BasesNote'
 import { DerivedNote } from './DerivedNote'
 import { diagramOf, type Named, sentencesOf } from './diagram'
 import { DiagramCanvas, type Press } from './DiagramCanvas'
@@ -27,6 +28,7 @@ function Shown({ entity, show }: { entity: Entity; show: Show }) {
 
   return (
     <div className="m-auto grid gap-4">
+      {entity.basesIncomplete && <BasesNote />}
       {entity.derivedIncomplete && <DerivedNote />}
       <DiagramCanvas layout={layoutOf(diagramOf(entity), 'full')} press={press} />
       {/* The list of sentences is behind the popup. */}
