@@ -100,6 +100,9 @@ An Entity Definition is the complete description of a business object type. It c
 | `fields` | array | The ordered list of field definitions that describe the data shape of this entity. Fields form a recursive tree — complex types contain nested fields. See [Field Definition Structure](#field-definition-structure). |
 | `references` | array | Outbound relationships from this entity definition to other entity definitions. Each item defines cardinality and target identity. See [relationships.md](relationships.md). |
 | `tags` | array of strings | Free-form labels for categorizing and filtering entity definitions. Used to organize schemas by business domain (e.g., `crm`, `billing`, `hr`). Useful for discovery when a tenant has many entity types. |
+| `bases` | array | Read only. Every base, nearest first: `entityId`, `entityDisplayName`, and its own `fields` and `references`. `fields` and `references` of the entity never include them. |
+| `basesIncomplete` | boolean | Read only. A base does not exist, cannot be read, or the chain loops. |
+| `derived` | array | Read only. `entityId`, `entityDisplayName` and `references` (each a `schemaName` and `name`) of every entity based on this one, at all levels. Returned by get, update, and adding or changing a relationship; create leaves it empty. When they cannot be read after a change has been saved, `derived` is empty and `derivedIncomplete` is `true`. |
 | `createdAt` | datetime | UTC timestamp of when this entity definition was first created. |
 | `updatedAt` | datetime | UTC timestamp of the most recent modification. |
 
@@ -299,6 +302,8 @@ Before creation, the system enforces:
 2. **Parent entity validation**: If `extendsEntityId` is provided, the referenced entity must exist in the same tenant.
 3. **Reference target validation**: If `references` are provided, each `relatedEntityDefinitionId` must exist in the same tenant.
 4. **Bidirectional relationship consistency**: Creating references during entity creation also creates inverse references on target entities.
+5. **Inherited field names**: A new top-level field cannot take, ignoring case, a name that a base has. Rejected with 400 at `fields[n].schemaName`. Do not send inherited fields; the entity gets them from its base.
+6. **Inherited relationship names**: A relationship of the new entity, and its other side, cannot take a name or schema name used along the chain of its entity. See [relationships.md](relationships.md#names-along-inheritance).
 
 ---
 
@@ -349,6 +354,8 @@ The field tree is a **full replacement** with schema name preservation:
 - Fields without a `schemaName` are treated as new additions and get auto-generated schema names
 - Fields present in the old tree but absent in the new tree are removed, and their schema names are retired
 - Changing the `type` of an existing field is rejected
+- A new top-level field cannot take a name that a base, or an entity based on this one, already has (400 at `fields[n].schemaName`). A generated name is not numbered around it: pick another name
+- Never copy fields from `bases` into `fields`
 
 This means: to rename a field's display name without breaking integrations, include its existing `schemaName` in the update payload.
 
@@ -357,6 +364,7 @@ This means: to rename a field's display name without breaking integrations, incl
 - **200 OK**: Returns updated Entity Definition
 - **404 Not Found**: Entity does not exist
 - **409 Conflict (eTag mismatch)**: Another client modified the entity since you last read it
+- **409 Conflict (`MODEL_BUSY`)**: Another change to the model did not finish in time. Send the request again
 
 ---
 

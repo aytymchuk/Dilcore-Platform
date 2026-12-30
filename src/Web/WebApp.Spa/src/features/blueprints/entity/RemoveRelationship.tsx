@@ -7,23 +7,28 @@ import { Button } from '@/shared/ui/button'
 
 import { Agreement } from './Agreement'
 import type { Entity } from './entity'
+import { alsoLose } from './inherited'
 import type { Relationship } from './relationships'
+import { UncheckedLoss } from './UncheckedLoss'
 import type { Removal } from './useRemoval'
+import { useTheirsLost } from './useTheirsLost'
 
 type Props = {
+  workspace: string
   entity: Entity
   relationship: Relationship
   removal: Removal
   onKeep: () => void
 }
 
-function whatGoes({ name: entity, id }: Entity, relationship: Relationship) {
+function whatGoes(owner: Entity, relationship: Relationship) {
+  const { name: entity, id } = owner
   const { name, schemaName, entityId, entityName, reverseName } = relationship
   const own = `${name ?? schemaName} disappears from ${entity}.`
   const other = entityId === id ? entity : entityName
   const theirs = reverseName && other ? ` ${reverseName} also disappears from ${other}.` : ''
 
-  return `${own}${theirs} Projections that use this relationship stop working.`
+  return `${own}${theirs} Projections that use this relationship stop working.${alsoLose(owner)}`
 }
 
 // Without a second side there is only one thing to remove.
@@ -70,6 +75,7 @@ function Actions({ entity, relationship, removal, onKeep }: Props) {
 export function ConfirmRemoval(props: Props) {
   const { entity, relationship, removal } = props
   const { isSending, canCancel } = removal.command
+  const theirs = useTheirsLost(props)
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -79,13 +85,14 @@ export function ConfirmRemoval(props: Props) {
   return (
     <LockableForm
       title={`Remove ${relationship.name ?? relationship.schemaName}?`}
-      intro={whatGoes(entity, relationship)}
+      intro={`${whatGoes(entity, relationship)}${theirs.text}`}
       onSubmit={submit}
       isLocked={isSending}
       isSlow={canCancel}
       ifCancelled="the relationship may still be removed"
       actions={<Actions {...props} />}
     >
+      {theirs.unknown && <UncheckedLoss message={theirs.unknown} onRetry={theirs.retry} />}
       <Agreement isAgreed={removal.isAgreed} onChange={removal.setAgreed} />
     </LockableForm>
   )

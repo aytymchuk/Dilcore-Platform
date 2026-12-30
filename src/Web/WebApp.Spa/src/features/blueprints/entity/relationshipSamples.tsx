@@ -39,6 +39,10 @@ export function sampleEntity(id: string, name: string, relationships: Relationsh
     fields: [] as object[],
     relationships,
     connects: [] as string[],
+    basedOn: null as null | { id: string; name: string },
+    bases: [] as { id: string; name: string; fields: object[]; relationships: Relationship[] }[],
+    basesIncomplete: false,
+    derived: [] as { id: string; name: string }[],
   }
 }
 

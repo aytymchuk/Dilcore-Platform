@@ -24,18 +24,19 @@ export type DraftField = {
   moved?: boolean
 }
 
-export function fromSaved(fields: SavedField[], path = ''): DraftField[] {
+// `from` keeps the keys of fields from elsewhere apart from those of the saved fields.
+export function fromSaved(fields: SavedField[], path = '', from = 'saved'): DraftField[] {
   return fields.map((field) => {
     const below = path ? `${path}.${field.schemaName}` : field.schemaName
 
     return {
-      key: `saved:${below}`,
+      key: `${from}:${below}`,
       saved: field.schemaName,
       schemaName: '',
       name: field.name,
       type: field.type,
       description: field.description ?? '',
-      fields: fromSaved(field.fields ?? [], below),
+      fields: fromSaved(field.fields ?? [], below, from),
     }
   })
 }

@@ -15,6 +15,7 @@ import {
   relationship,
   sampleEntity,
   type Server,
+  text,
 } from './relationshipSamples'
 
 const agreement = () =>
@@ -265,4 +266,80 @@ test('RemoveRelationship_EntityChangedMeanwhile_KeepsTheChange', async () => {
   await expect.element(dialog()).not.toBeInTheDocument()
   await expect.element(button('Edit Payer')).toBeVisible()
   await expect.element(button('Edit Billing customer')).not.toBeInTheDocument()
+})
+
+test('RemoveRelationship_WithDerived_SaysWhoLosesIt', async () => {
+  // Arrange
+  const entity = {
+    ...sampleEntity('o', 'Order', [relationship()]),
+    derived: [
+      { id: 'r', name: 'Rush order' },
+      { id: 'w', name: 'Web order' },
+    ],
+  }
+
+  // Act
+  await askToRemove({ server: { entities: { o: entity, c: sampleEntity('c', 'Customer') } } })
+
+  // Assert
+  await expect
+    .element(dialog())
+    .toHaveAccessibleDescription(/ Rush order and Web order are based on Order and lose it too\.$/)
+})
+
+test('RemoveRelationship_OtherEntityWithDerived_SaysWhoLosesItsSide', async () => {
+  // Arrange
+  const other = {
+    ...sampleEntity('c', 'Customer'),
+    derived: [{ id: 'v', name: 'Vip', relationships: [] }],
+  }
+
+  // Act
+  await askToRemove({
+    server: { entities: { o: sampleEntity('o', 'Order', [relationship()]), c: other } },
+  })
+
+  // Assert
+  await expect
+    .element(dialog())
+    .toHaveAccessibleDescription(/ Vip is based on Customer and loses Orders to pay\.$/)
+})
+
+test('RemoveRelationship_OtherEntityNotRead_SaysSoAndAsksAgain', async () => {
+  // Arrange
+  const entities = { o: sampleEntity('o', 'Order', [relationship()]) }
+  const view = await askToRemove({ server: { entities } })
+  const unchecked = text(
+    'Could not check whether anything is based on Customer. It would lose Orders to pay too.',
+  )
+  await expect.element(unchecked).toBeVisible()
+  const derived = [{ id: 'v', name: 'Vip', relationships: [] }]
+  Object.assign(view.server.entities, { c: { ...sampleEntity('c', 'Customer'), derived } })
+
+  // Act
+  await button('Check again').click()
+
+  // Assert
+  await expect.element(dialog()).toHaveAccessibleDescription(/ Vip is based on Customer and/)
+  await expect.element(unchecked).not.toBeInTheDocument()
+})
+
+test('RemoveRelationship_OtherEntityNotReadAgain_SaysSoBesideWhatIsKnown', async () => {
+  // Arrange
+  const derived = [{ id: 'v', name: 'Vip', relationships: [] }]
+  const other = { ...sampleEntity('c', 'Customer'), derived }
+  const entities = { o: sampleEntity('o', 'Order', [relationship()]), c: other }
+  const view = await openRelationships({ server: { entities } })
+  await button('Edit Billing customer').click()
+  await expect
+    .poll(() => view.fetch.mock.calls.some(([url]) => String(url).endsWith('/c')))
+    .toBe(true)
+  delete (view.server.entities as Partial<typeof entities>).c
+
+  // Act
+  await button('Remove relationship').click()
+
+  // Assert
+  await expect.element(button('Check again')).toBeVisible()
+  await expect.element(dialog()).toHaveAccessibleDescription(/ Vip is based on Customer and/)
 })

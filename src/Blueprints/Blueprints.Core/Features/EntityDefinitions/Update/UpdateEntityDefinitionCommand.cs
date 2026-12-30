@@ -1,6 +1,8 @@
+using Dilcore.Blueprints.Core.Abstractions;
+
 namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.Update;
 
-public record UpdateEntityDefinitionCommand : ICommand<EntityDefinition>, IEntityDefinitionFieldsCommand
+public record UpdateEntityDefinitionCommand : ICommand<EntityDefinition>, IEntityDefinitionFieldsCommand, IEntityModelChange
 {
     public required Guid Id { get; init; }
     public required long ETag { get; init; }

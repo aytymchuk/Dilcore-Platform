@@ -35,7 +35,8 @@ public class BffEntityTests : BffApiTestBase
         "\"reverseSchemaName\":null,\"reverseName\":null,\"reverseDescription\":null,\"leadsTo\":null}," +
         "{\"schemaName\":\"\",\"type\":\"\",\"entityId\":\"00000000-0000-0000-0000-000000000000\"," +
         "\"entityName\":null,\"name\":null,\"description\":null," +
-        "\"reverseSchemaName\":null,\"reverseName\":null,\"reverseDescription\":null,\"leadsTo\":null}],\"connects\":[]}";
+        "\"reverseSchemaName\":null,\"reverseName\":null,\"reverseDescription\":null,\"leadsTo\":null}],\"connects\":[]," +
+        "\"bases\":[],\"basesIncomplete\":false,\"derivedIncomplete\":false,\"derived\":[]}";
 
     [Test]
     public async Task Get_Entity_HasWhatItsPageShows()
@@ -55,6 +56,35 @@ public class BffEntityTests : BffApiTestBase
 
         // Assert
         body.ShouldContain($"\"basedOn\":{{\"id\":\"{CustomerId}\",\"name\":\"Customer\"}}");
+    }
+
+    [Test]
+    public async Task Get_EntityBasedOnAnother_PassesOnWhatItGets()
+    {
+        // Act
+        var body = await Spa.GetStringAsync($"{Path}/{VipId}");
+
+        // Assert
+        body.ShouldContain(
+            $"\"bases\":[{{\"id\":\"{CustomerId}\",\"name\":\"Customer\",\"fields\":[{{\"schemaName\":\"email\"," +
+            "\"name\":\"Email\",\"type\":\"String\",\"description\":null,\"fields\":null}],\"relationships\":[{" +
+            "\"schemaName\":\"orders\"");
+        body.ShouldContain("\"basesIncomplete\":false,\"derivedIncomplete\":false,\"derived\":[{\"id\":\"66666666-6666-6666-6666-666666666666\",\"name\":\"Gold\",\"relationships\":[{\"schemaName\":\"payer\",\"name\":\"Payer\"}]}]");
+    }
+
+    [Test]
+    public async Task Get_EntityWhoseBaseIsMissing_StillAnswers()
+    {
+        // Arrange
+        Api.Respond = AnswerWithoutBaseAsync;
+
+        // Act
+        var body = await Spa.GetStringAsync($"{Path}/{VipId}");
+
+        // Assert
+        body.ShouldContain($"\"basedOn\":{{\"id\":\"{CustomerId}\",\"name\":\"\"}}");
+        body.ShouldContain("\"bases\":[],\"basesIncomplete\":true");
+        Api.Requests.ShouldHaveSingleItem();
     }
 
     [Test]
@@ -220,6 +250,18 @@ public class BffEntityTests : BffApiTestBase
         items.Count.ShouldBe(101);
         items.ShouldContain($"{{\"id\":\"{VipId}\",\"name\":\"Vip\",\"fieldCount\":3}}");
         Api.Requests.Select(QueryOf).ShouldBe(["?skip=0&take=100", "?skip=100&take=100"]);
+    }
+
+    private static Task AnswerWithoutBaseAsync(HttpContext context)
+    {
+        var entity = new EntityDefinitionDto
+        {
+            Id = StubPlatformApi.Vip.Id,
+            ExtendsEntityId = StubPlatformApi.Vip.ExtendsEntityId,
+            BasesIncomplete = true
+        };
+
+        return context.Response.WriteAsJsonAsync(entity, JsonSerializerOptions.Web);
     }
 
     private static string RawText(JsonElement element) => element.GetRawText();

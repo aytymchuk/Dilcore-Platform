@@ -170,7 +170,9 @@ test('EditRelationship_NameOfAnotherOneThere_IsRefusedNextToIt', async () => {
 
 test('EditRelationship_TakenByTheTimeItIsSaved_ShowsItNextToTheName', async () => {
   // Arrange
-  const change = () => problem(409, 'RELATED_RELATIONSHIP_NAME_TAKEN')
+  const message =
+    '"Buyer", which is based on this entity, already has a relationship with this name.'
+  const change = () => problem(409, 'RELATED_RELATIONSHIP_NAME_TAKEN', message)
   const view = await openEdit({ server: { change } })
   await input(onCustomer, 'Name').fill('Bills')
 
@@ -180,7 +182,7 @@ test('EditRelationship_TakenByTheTimeItIsSaved_ShowsItNextToTheName', async () =
   // Assert
   await expect
     .element(input(onCustomer, 'Name'))
-    .toHaveAccessibleDescription(/Customer already has a relationship called Bills\./)
+    .toHaveAccessibleDescription(/"Buyer", which is based on this entity, already has/)
   expect(view.notifier.error).not.toHaveBeenCalled()
 })
 
@@ -310,7 +312,7 @@ test('EditRelationship_ClosedWhileSaving_SaysItMayStillBeSaved', async () => {
 
 test('EditRelationship_RefusedNameChangedButNothingSent_DoesNotRefuseTheNewOne', async () => {
   // Arrange
-  const change = () => problem(409, 'RELATIONSHIP_NAME_TAKEN')
+  const change = () => problem(409, 'RELATIONSHIP_NAME_TAKEN', 'Order already has it.')
   const view = await openEdit({ server: { change } })
   await input(onOrder, 'Name').fill('Payer')
   await save().click()

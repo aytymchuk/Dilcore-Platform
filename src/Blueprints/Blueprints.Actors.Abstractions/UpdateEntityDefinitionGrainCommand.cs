@@ -21,4 +21,8 @@ public sealed record UpdateEntityDefinitionGrainCommand
 
     [Id(5)]
     public string[] Tags { get; init; } = [];
+
+    /// <summary>The names no added field can have. The grain checks them, because it generates blank schema names.</summary>
+    [Id(6)]
+    public TakenFieldName[] TakenFieldNames { get; init; } = [];
 }

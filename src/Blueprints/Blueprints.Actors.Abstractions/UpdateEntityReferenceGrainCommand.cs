@@ -21,4 +21,12 @@ public sealed record UpdateEntityReferenceGrainCommand
 
     [Id(5)]
     public string? ReverseDescription { get; init; }
+
+    /// <summary>The chain of the entity. A changed name may not be one of these.</summary>
+    [Id(6)]
+    public ReferenceChain Chain { get; init; } = new();
+
+    /// <summary>The chain of the related entity, for a changed name of the other side.</summary>
+    [Id(7)]
+    public ReferenceChain RelatedChain { get; init; } = new();
 }

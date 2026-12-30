@@ -8,6 +8,8 @@ export type Tree = {
   status: Map<string, Status>
   errors: Map<string, RowErrors>
   isViewOnly: boolean
+  // Rows that come from a base. Nothing on them can be pressed, apart from opening a group.
+  isInherited?: boolean
   isWide: boolean
   isSearching: boolean
   isOpen: (key: string) => boolean

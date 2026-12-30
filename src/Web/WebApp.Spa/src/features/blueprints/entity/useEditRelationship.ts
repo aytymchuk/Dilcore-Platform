@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useServices } from '@/shared/di/ServicesProvider'
 import { useSendCommand } from '@/shared/forms/useSendCommand'
 
+import { alongChain, withoutSide } from './inherited'
 import { type Entity, isOutdated } from './entity'
 import { checkTexts, type Names, takenErrors, type SideKey } from './relationshipDraft'
 import type { SideValues } from './relationshipDraft'
@@ -49,7 +50,11 @@ function useNames({ workspace, entity, relationship }: EditOptions): Names {
     entity: entity.name,
     other: entityName ?? '',
     own: others.flatMap(({ name }) => name ?? []),
-    ...(isSelf === false && { reverse: theirs }),
+    bases: withoutSide(alongChain(entity), entityId, reverseSchemaName),
+    ...(isSelf === false && {
+      reverse: theirs.names,
+      reverseBases: withoutSide(theirs.bases, entity.id, schemaName),
+    }),
   }
 }
 
@@ -98,7 +103,7 @@ export function useEditRelationship(options: EditOptions) {
   const values = { ...saved, ...typed.typed } as SideValues
   const checked = checkTexts(values)
   const clashes = takenErrors(values, names, saved)
-  const api = typed.apiErrors(command.error, values, names)
+  const api = typed.apiErrors(command.error)
   const errors = { ...(typed.isSubmitted && checked.errors), ...clashes, ...api }
   const isDirty = JSON.stringify(values) !== JSON.stringify(saved)
   const outdated = isOutdated(command.error)

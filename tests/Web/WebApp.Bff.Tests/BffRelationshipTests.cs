@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using Dilcore.Blueprints.Contracts.EntityDefinitions;
 using Microsoft.AspNetCore.Http;
 
 namespace Dilcore.WebApp.Bff.Tests;
@@ -60,7 +61,7 @@ public class BffRelationshipTests : BffApiTestBase
     [TestCase("POST", Path)]
     [TestCase("PUT", $"{Path}/orders")]
     [TestCase("PUT", $"/bff/workspaces/acme/entities/{CustomerId}")]
-    public async Task Save_BasisNotReadAfterwards_AnswersTheSavedEntity(string method, string path)
+    public async Task Save_BasisNotRead_AnswersTheSavedEntity(string method, string path)
     {
         // Arrange
         Api.Respond = AnswerSavedWithoutBasisAsync;
@@ -72,9 +73,30 @@ public class BffRelationshipTests : BffApiTestBase
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var basis = (await response.ReadJsonAsync()).GetProperty("basedOn");
-        basis.GetProperty("id").GetString().ShouldBe(CustomerId);
-        basis.GetProperty("name").GetString().ShouldBeEmpty();
+        await AssertSavedWithoutBasisAsync(response);
+        Api.Requests.ShouldHaveSingleItem();
+    }
+
+    [TestCase("POST", Path)]
+    [TestCase("PUT", $"{Path}/orders")]
+    [TestCase("PUT", $"/bff/workspaces/acme/entities/{CustomerId}")]
+    public async Task Save_Inheritance_IsAnsweredWithTheSavedEntity(string method, string path)
+    {
+        // Arrange
+        Api.Respond = AnswerVipAsync;
+        var content = JsonContent.Create(TypedRelationship());
+        using var request = new HttpRequestMessage(new HttpMethod(method), path) { Content = content };
+
+        // Act
+        using var response = await Spa.SendAsync(request);
+
+        // Assert
+        var saved = await response.ReadJsonAsync();
+        saved.GetProperty("bases").GetArrayLength().ShouldBe(1);
+        saved.GetProperty("derived")[0].GetProperty("name").GetString().ShouldBe("Gold");
+        saved.GetProperty("basesIncomplete").GetBoolean().ShouldBeFalse();
+        saved.GetProperty("derivedIncomplete").GetBoolean().ShouldBeFalse();
+        Api.Requests.ShouldHaveSingleItem();
     }
 
     [TestCase(409, "RELATIONSHIP_NAME_TAKEN")]
@@ -95,14 +117,31 @@ public class BffRelationshipTests : BffApiTestBase
         problem.GetProperty("detail").GetString().ShouldBe("Refused.");
     }
 
+    private static async Task AssertSavedWithoutBasisAsync(HttpResponseMessage response)
+    {
+        var saved = await response.ReadJsonAsync();
+        saved.GetProperty("basedOn").GetProperty("id").GetString().ShouldBe(CustomerId);
+        saved.GetProperty("basedOn").GetProperty("name").GetString().ShouldBeEmpty();
+        saved.GetProperty("basesIncomplete").GetBoolean().ShouldBeTrue();
+        saved.GetProperty("derivedIncomplete").GetBoolean().ShouldBeTrue();
+        saved.GetProperty("bases").GetArrayLength().ShouldBe(0);
+        saved.GetProperty("derived").GetArrayLength().ShouldBe(0);
+    }
+
+    private static Task AnswerVipAsync(HttpContext context) =>
+        TypedResults.Ok(StubPlatformApi.Vip).ExecuteAsync(context);
+
     private static Task AnswerSavedWithoutBasisAsync(HttpContext context)
     {
-        if (HttpMethods.IsGet(context.Request.Method))
+        var saved = new EntityDefinitionDto
         {
-            return new ProblemAnswer(404, "NOT_FOUND", "Entity not found.").WriteAsync(context);
-        }
+            Id = StubPlatformApi.Vip.Id,
+            ExtendsEntityId = StubPlatformApi.Vip.ExtendsEntityId,
+            BasesIncomplete = true,
+            DerivedIncomplete = true
+        };
 
-        return TypedResults.Ok(StubPlatformApi.Vip).ExecuteAsync(context);
+        return TypedResults.Ok(saved).ExecuteAsync(context);
     }
 
     private static object TypedRelationship() => new

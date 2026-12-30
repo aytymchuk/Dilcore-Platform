@@ -27,4 +27,12 @@ public sealed record EntityReferenceGrainParameter
 
     [Id(7)]
     public string? ReverseDescription { get; init; }
+
+    /// <summary>The chain of the new entity.</summary>
+    [Id(8)]
+    public ReferenceChain Chain { get; init; } = new();
+
+    /// <summary>The chain of the related entity.</summary>
+    [Id(9)]
+    public ReferenceChain RelatedChain { get; init; } = new();
 }

@@ -55,7 +55,7 @@ export function SettingsFields({ form, entity }: Props) {
       </Field>
       <div className="grid gap-1 text-[13px] text-muted-foreground">
         <p className="break-all">Schema name: {entity.schemaName}</p>
-        {entity.basedOn && <p className="break-all">Based on: {entity.basedOn.name}</p>}
+        {entity.basedOn?.name && <p className="break-all">Based on: {entity.basedOn.name}</p>}
       </div>
       <Field
         id="description"

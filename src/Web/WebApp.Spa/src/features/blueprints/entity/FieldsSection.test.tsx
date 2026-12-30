@@ -12,7 +12,7 @@ import { renderWithServices, testServices } from '@/shared/testing/services'
 
 import { EntityPage, registerEntity } from '.'
 import type { SavedField } from './fieldDraft'
-import { savedField, savedFields } from './fieldSamples'
+import { baseOf, contact, savedField, savedFields } from './fieldSamples'
 import { fieldTypeNames, fieldTypes } from './fieldTypes'
 
 type Server = {
@@ -21,11 +21,21 @@ type Server = {
   name?: string
   held?: Promise<void>
   retiredFieldPaths?: string[]
+  bases?: Base[]
+  basesIncomplete?: boolean
+  derived?: { id: string; name: string }[]
 }
+type Base = ReturnType<typeof baseOf>
 type Save = (body: { fields: SavedField[] }) => Response | Promise<Response>
 
-function entity({ fields, eTag, name = 'Order', retiredFieldPaths }: Server) {
+function entity(server: Server) {
+  const { fields, eTag, name = 'Order', retiredFieldPaths } = server
+  const { bases = [], basesIncomplete = false, derived = [] } = server
+
   return {
+    bases,
+    basesIncomplete,
+    derived,
     id: 'o',
     eTag,
     schemaName: 'order',
@@ -60,14 +70,18 @@ type Options = {
   isViewOnly?: boolean
   at?: string
   retiredFieldPaths?: string[]
+  bases?: Base[]
+  derived?: { id: string; name: string }[]
 }
 
 async function open(options: Options = {}) {
   const { fields = savedFields, isViewOnly = false, at = 'fields' } = options
-  const { retiredFieldPaths } = options
-  const server = { current: { fields, eTag: '7', retiredFieldPaths } as Server }
-  const { save = (body) => Response.json(entity({ fields: stored(body.fields), eTag: '8' })) } =
-    options
+  const { retiredFieldPaths, bases, derived } = options
+  const server = { current: { fields, eTag: '7', retiredFieldPaths, bases, derived } as Server }
+  const {
+    save = (body) =>
+      Response.json(entity({ ...server.current, fields: stored(body.fields), eTag: '8' })),
+  } = options
   const fetch = vi.fn<typeof globalThis.fetch>(async (_, init) => {
     if (init?.method === 'PUT') {
       return save(JSON.parse(String(init.body)))
@@ -912,4 +926,247 @@ test('AddField_NameRetiredByAnEarlierSave_IsNumberedPastIt', async () => {
   // Assert
   await expect.poll(view.puts).toHaveLength(1)
   expect(view.sent().fields.at(-1)).toMatchObject({ name: 'Notes', schemaName: 'notes2' })
+})
+
+const party = baseOf('y', 'Party', [savedField('Note')])
+const own = [savedField('Job title')]
+const tagOf = (name: string) => row(name).getByText(/^From /)
+const changedOn = (kind: string, base: string) =>
+  text(`${kind} from ${base} are changed on ${base}.`)
+
+test('FieldsSection_Inherited_ShowsThemAfterOwnOnesWithTheirBaseAndNoButtons', async () => {
+  // Act
+  await open({ fields: own, bases: [contact] })
+
+  // Assert
+  await expect.element(tagOf('Email')).toHaveTextContent('From Contact')
+  expect(rowNames()).toEqual(['Job title', 'Name', 'Email', 'Address'])
+  await expect.element(button('Edit Job title')).toBeVisible()
+  expect(row('Email').getByRole('button').query()).toBeNull()
+  expect(
+    row('Job title')
+      .getByText(/^From /)
+      .query(),
+  ).toBeNull()
+})
+
+test('FieldsSection_InheritedGroup_OpensWithNothingToAddOrChange', async () => {
+  // Arrange
+  await open({ fields: own, bases: [contact] })
+
+  // Act
+  await button('Fields in Address').click()
+
+  // Assert
+  await expect.element(row('Street')).toBeVisible()
+  expect(button('Add field to Address').query()).toBeNull()
+  expect(
+    row('Address')
+      .getByRole('button', { name: /^(Edit|Move)/ })
+      .query(),
+  ).toBeNull()
+})
+
+test('FieldsSection_Inherited_SaysWhereTheyAreChangedAndLeadsThere', async () => {
+  // Arrange
+  const view = await open({ fields: own, bases: [contact] })
+  await expect.element(changedOn('Fields', 'Contact')).toBeVisible()
+
+  // Act
+  await changedOn('Fields', 'Contact').getByRole('link', { name: 'Contact' }).click()
+
+  // Assert
+  await expect.poll(() => view.router.state.location.pathname).toBe('/entities/c/fields')
+})
+
+test('FieldsSection_SeveralLevels_ShowsTheNearestBaseFirst', async () => {
+  // Arrange
+  const empty = baseOf('e', 'Thing')
+
+  // Act
+  await open({ fields: own, bases: [contact, empty, party] })
+
+  // Assert
+  await expect.element(tagOf('Note')).toHaveTextContent('From Party')
+  expect(rowNames()).toEqual(['Job title', 'Name', 'Email', 'Address', 'Note'])
+  await expect.element(changedOn('Fields', 'Party')).toBeVisible()
+  expect(changedOn('Fields', 'Thing').query()).toBeNull()
+})
+
+test('FieldsSection_OnlyInherited_ShowsThemInPlaceOfTheFirstStep', async () => {
+  // Act
+  await open({ fields: [], bases: [contact] })
+
+  // Assert
+  await expect.element(row('Email')).toBeVisible()
+  expect(heading('Add the first field').query()).toBeNull()
+  await expect.element(button('Add field')).toBeVisible()
+})
+
+test('FieldsSection_ManyWithInherited_SearchesAndCountsBoth', async () => {
+  // Arrange
+  await open({ fields: many.slice(0, 8), bases: [contact] })
+  await expect.element(text('11 fields')).toBeVisible()
+
+  // Act
+  await search().fill('email')
+
+  // Assert
+  await expect.poll(rowNames).toEqual(['Email'])
+  await search().fill('nothing like it')
+  await expect.element(button('Clear search')).toBeVisible()
+})
+
+test('FieldsSection_InheritedWithChanges_SavesOwnFieldsOnly', async () => {
+  // Arrange
+  const view = await open({ fields: own, bases: [contact] })
+  await add('Licence')
+  expect(rowNames().slice(0, 2)).toEqual(['Job title', 'Licence'])
+  await expect.element(button('Move Licence down')).toHaveAttribute('aria-disabled', 'true')
+
+  // Act
+  await save().click()
+
+  // Assert
+  await expect.poll(() => view.puts().length).toBe(1)
+  const names = view.sent().fields.map((field: SavedField) => field.name)
+  expect(names).toEqual(['Job title', 'Licence'])
+})
+
+test('FieldsSection_OwnFieldWithAnInheritedName_ShowsBoth', async () => {
+  // Act
+  await open({ fields: [savedField('Email')], bases: [contact] })
+  await rename('Email', 'Email address')
+
+  // Assert: a clash that was saved earlier does not stop changing the field.
+  await expect.element(row('Email address')).toBeVisible()
+  await expect.element(row('Email')).toBeVisible()
+})
+
+const taken = () => text('"Contact" already has a field with this schema name.')
+
+test.each(['Email', 'EMAIL'])('FieldPopup_GeneratedNameOfABase_%s_IsRefused', async (typed) => {
+  // Arrange
+  await open({ fields: own, bases: [contact] })
+  await button('Add field').click()
+
+  // Act
+  await nameBox().fill(typed)
+  await inDialog('Add to the list').click()
+
+  // Assert
+  await expect.element(taken()).toBeVisible()
+  await expect.element(nameBox()).toHaveAttribute('aria-invalid', 'true')
+  await expect.element(dialog()).toBeVisible()
+  expect(rowNames()).toEqual(['Job title', 'Name', 'Email', 'Address'])
+})
+
+test('FieldPopup_TypedSchemaNameOfAFurtherBase_IsRefusedUntilChanged', async () => {
+  // Arrange
+  await open({ fields: own, bases: [contact, party] })
+  await button('Add field').click()
+  await nameBox().fill('Remark')
+  await button('Edit schema name').click()
+  const schemaName = dialog().getByRole('textbox', { name: 'Schema name' })
+
+  // Act
+  await schemaName.fill('Note')
+
+  // Assert
+  await expect.element(text('"Party" already has a field with this schema name.')).toBeVisible()
+  await schemaName.fill('remark')
+  await inDialog('Add to the list').click()
+  await expect.element(row('Remark')).toBeVisible()
+})
+
+test('FieldPopup_NoNameAndASchemaNameOfABase_SaysBothAtTheName', async () => {
+  // Arrange
+  await open({ fields: own, bases: [contact, party] })
+  await button('Add field').click()
+  await nameBox().fill('Remark')
+  await button('Edit schema name').click()
+  await dialog().getByRole('textbox', { name: 'Schema name' }).fill('Note')
+  await nameBox().fill('')
+
+  // Act
+  await inDialog('Add to the list').click()
+
+  // Assert
+  await expect
+    .element(nameBox())
+    .toHaveAccessibleDescription(/Name is required.*"Party" already has a field/)
+})
+
+test('FieldPopup_InheritedNameInsideAGroup_IsAllowed', async () => {
+  // Arrange
+  const group = savedField('Delivery', 'Object', { fields: [savedField('City')] })
+  await open({ fields: [group], bases: [contact] })
+  await button('Fields in Delivery').click()
+
+  // Act
+  await add('Email', 'Text', 'Add field to Delivery')
+
+  // Assert
+  expect(rowNames()).toContain('Email')
+  await expect.element(dialog()).not.toBeInTheDocument()
+})
+
+test('FieldPopup_RefusedByTheApiForAGeneratedName_SaysWhyAtTheName', async () => {
+  // Arrange
+  const why =
+    '"Person", which is based on this entity, already has a field with the schema name "note".'
+  const errors = { 'fields[1].schemaName': [why] }
+  const refuse = problem(400, { errorCode: 'VALIDATION_ERROR', detail: 'Invalid.', errors })
+  await open({ fields: own, save: refuse })
+  await add('Note')
+  await save().click()
+
+  // Act
+  await button('Edit Note').click()
+
+  // Assert
+  await expect.element(dialog().getByText(why)).toBeVisible()
+  await expect.element(nameBox()).toHaveAttribute('aria-invalid', 'true')
+})
+
+const losers = [
+  [['Person'], 'Person is based on Order and loses it too.'],
+  [['Person', 'Supplier'], 'Person and Supplier are based on Order and lose it too.'],
+  [['A', 'B', 'C'], 'A, B and C are based on Order and lose it too.'],
+] as const
+
+test.each(losers)('FieldPopup_RemovingWithDerived_SaysWhoLosesIt %j', async (names, warning) => {
+  // Arrange
+  const derived = names.map((name) => ({ id: name, name }))
+  await open({ fields: own, derived })
+  await button('Edit Job title').click()
+
+  // Act
+  await inDialog('Remove field').click()
+
+  // Assert
+  await expect.element(dialog().getByText(warning, { exact: false })).toBeVisible()
+})
+
+test('FieldsSection_ViewOnlyInherited_ShowsThemWithNothingToChange', async () => {
+  // Act
+  await open({ fields: own, bases: [contact], isViewOnly: true })
+
+  // Assert
+  await expect.element(tagOf('Email')).toBeVisible()
+  expect(row('Email').getByRole('button').query()).toBeNull()
+  await expect.element(button('View Job title')).toBeVisible()
+})
+
+test('FieldsSection_PhoneInherited_LeadsTheSecondLineWithTheType', async () => {
+  // Arrange
+  await page.viewport(390, 800)
+
+  // Act
+  await open({ fields: own, bases: [contact] })
+
+  // Assert
+  await expect.element(tagOf('Email')).toBeVisible()
+  await expect.element(row('Email').getByText('Text', { exact: true })).toBeVisible()
+  expect(row('Email').getByRole('button').query()).toBeNull()
 })

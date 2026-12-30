@@ -5,6 +5,7 @@ import { FirstStep } from '@/shared/states/FirstStep'
 import { Button } from '@/shared/ui/button'
 
 import { AddRelationship } from './AddRelationship'
+import { ChangedOn } from './ChangedOn'
 import { EditRelationship } from './EditRelationship'
 import type { Entity } from './entity'
 import { RelationshipRow } from './RelationshipRow'
@@ -43,9 +44,44 @@ function AddButton({ onClick, isShort }: { onClick: () => void; isShort?: boolea
   )
 }
 
-function List({ entity, listPath, isViewOnly, popup }: Props & { popup: Opened }) {
+type ListProps = Props & { popup: Opened }
+
+// Below its own relationships, those of the bases, which are changed there.
+function InheritedRows({ entity, listPath }: Props) {
+  return entity.bases.flatMap((base) =>
+    base.relationships.map((relationship) => (
+      <RelationshipRow
+        key={`${base.id}:${relationship.schemaName}`}
+        entity={base}
+        from={base.name}
+        relationship={relationship}
+        listPath={listPath}
+      />
+    )),
+  )
+}
+
+function OwnRows({ entity, listPath, isViewOnly, popup }: ListProps) {
+  return entity.relationships.map((relationship) => (
+    <RelationshipRow
+      key={relationship.schemaName}
+      entity={entity}
+      relationship={relationship}
+      listPath={listPath}
+      onEdit={
+        isViewOnly
+          ? undefined
+          : () => popup.open({ kind: 'edit', schemaName: relationship.schemaName })
+      }
+    />
+  ))
+}
+
+function List(props: ListProps) {
+  const { entity, listPath, isViewOnly, popup } = props
   const add = () => popup.open({ kind: 'add' })
-  if (entity.relationships.length === 0) {
+  const hasNone = [entity, ...entity.bases].every(({ relationships }) => relationships.length === 0)
+  if (hasNone) {
     return (
       <FirstStep
         isSection
@@ -63,20 +99,10 @@ function List({ entity, listPath, isViewOnly, popup }: Props & { popup: Opened }
         {isViewOnly === false && <AddButton isShort onClick={add} />}
       </div>
       <ul className="border-t">
-        {entity.relationships.map((relationship) => (
-          <RelationshipRow
-            key={relationship.schemaName}
-            entity={entity}
-            relationship={relationship}
-            listPath={listPath}
-            onEdit={
-              isViewOnly
-                ? undefined
-                : () => popup.open({ kind: 'edit', schemaName: relationship.schemaName })
-            }
-          />
-        ))}
+        <OwnRows {...props} />
+        <InheritedRows {...props} />
       </ul>
+      <ChangedOn bases={entity.bases} listPath={listPath} section="relationships" />
     </>
   )
 }

@@ -16,7 +16,7 @@ export function ReadOnlySettings({ entity }: { entity: Entity }) {
     <dl className="grid gap-4">
       <Value label="Name" value={name} />
       <Value label="Schema name" value={schemaName} />
-      {basedOn && <Value label="Based on" value={basedOn.name} />}
+      {basedOn?.name && <Value label="Based on" value={basedOn.name} />}
       <Value label="Description" value={description || 'None'} />
       <Value label="Tags" value={tags.join(', ') || 'None'} />
       <Value label="Used only as a base" value={baseOnly ? 'Yes' : 'No'} />

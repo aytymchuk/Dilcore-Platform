@@ -1,5 +1,6 @@
 using AutoMapper;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Create;
+using Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.Inheritance;
 
 namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.Create;
 
@@ -8,6 +9,7 @@ public class CreateEntityDefinitionHandlerTests
     private EntityDefinitionGrainAccessorFixture _grains = null!;
     private Mock<IEntityDefinitionGrain> _grainMock = null!;
     private Mock<IMapper> _mapperMock = null!;
+    private InheritanceRepositoryFixture _stored = null!;
     private CreateEntityDefinitionHandler _sut = null!;
 
     [SetUp]
@@ -16,8 +18,10 @@ public class CreateEntityDefinitionHandlerTests
         _grains = new EntityDefinitionGrainAccessorFixture();
         _grainMock = new Mock<IEntityDefinitionGrain>();
         _mapperMock = new Mock<IMapper>();
+        _stored = new InheritanceRepositoryFixture();
 
-        _sut = new CreateEntityDefinitionHandler(_grains.Accessor, _mapperMock.Object);
+        _sut = new CreateEntityDefinitionHandler(
+            _grains.Accessor, _mapperMock.Object, _stored.TakenNames, _stored.ReferenceChains);
     }
 
     [Test]
@@ -158,6 +162,37 @@ public class CreateEntityDefinitionHandlerTests
         result.Errors.ShouldHaveSingleItem().ShouldBeAssignableTo<AppError>()!.Path.ShouldBe("references[1]");
     }
 
+    [Test]
+    public async Task Handle_WhenTheBaseCannotBeRead_ShouldNotCreate()
+    {
+        // Arrange
+        var baseId = Guid.CreateVersion7();
+        _stored.FailReadOf(baseId);
+
+        // Act
+        var result = await _sut.Handle(CreateCommand() with { ExtendsEntityId = baseId }, CancellationToken.None);
+
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        _grains.VerifyNeverCalled();
+    }
+
+    [Test]
+    public async Task Handle_WhenARelatedChainCannotBeRead_ShouldNotCreate()
+    {
+        // Arrange
+        var relatedId = Guid.CreateVersion7();
+        _stored.FailReadOf(relatedId);
+        SetupMappedReference(relatedId);
+
+        // Act
+        var result = await _sut.Handle(CreateCommand(), CancellationToken.None);
+
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        _grains.VerifyNeverCalled();
+    }
+
     private void SetupGrainFactory()
     {
         _grains.SetupAnyGrain(_grainMock.Object);
@@ -168,13 +203,30 @@ public class CreateEntityDefinitionHandlerTests
         _grainMock
             .Setup(x => x.CreateAsync(It.IsAny<CreateEntityDefinitionGrainCommand>()))
             .ReturnsAsync(result);
+        _mapperMock
+            .Setup(x => x.Map<CreateEntityDefinitionGrainCommand>(It.IsAny<CreateEntityDefinitionCommand>()))
+            .Returns(new CreateEntityDefinitionGrainCommand { DisplayName = "My Entity", Fields = [] });
+    }
+
+    private void SetupMappedReference(Guid relatedId)
+    {
+        var reference = new EntityReferenceGrainParameter
+        {
+            RelatedEntityDefinitionId = relatedId,
+            ReferenceType = "ManyToOne"
+        };
+        _mapperMock
+            .Setup(x => x.Map<CreateEntityDefinitionGrainCommand>(It.IsAny<CreateEntityDefinitionCommand>()))
+            .Returns(new CreateEntityDefinitionGrainCommand
+            {
+                DisplayName = "My Entity",
+                Fields = [],
+                References = [reference]
+            });
     }
 
     private void SetupCreateMapping(EntityDefinitionGrainDto dto, EntityDefinition expectedEntity)
     {
-        _mapperMock
-            .Setup(x => x.Map<CreateEntityDefinitionGrainCommand>(It.IsAny<CreateEntityDefinitionCommand>()))
-            .Returns(new CreateEntityDefinitionGrainCommand { DisplayName = "My Entity", Fields = [] });
         _mapperMock
             .Setup(x => x.Map<EntityDefinition>(dto))
             .Returns(expectedEntity);

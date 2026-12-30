@@ -44,7 +44,8 @@ public static class EntityReferenceCommandExtensions
             Description = parameter.Description,
             RequestedReverseSchemaName = parameter.RequestedReverseSchemaName,
             ReverseName = parameter.ReverseName,
-            ReverseDescription = parameter.ReverseDescription
+            ReverseDescription = parameter.ReverseDescription,
+            Chain = parameter.Chain
         };
 
     public static EntityReferenceGrainDto ToEntityReferenceGrainDto(

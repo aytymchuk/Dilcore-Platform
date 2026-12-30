@@ -35,11 +35,20 @@ internal static class EntityDefinitionGrainResultExtensions
             RetiredSchemaName(result, ProblemDetailsConstants.RelationshipSchemaNameRetired),
         EntityDefinitionGrainResult.RelatedRetiredSchemaNameCode =>
             RetiredSchemaName(result, ProblemDetailsConstants.RelatedRelationshipSchemaNameRetired),
+        EntityDefinitionGrainResult.SchemaNameTakenCode => SchemaNameTaken(result, "schemaName"),
+        EntityDefinitionGrainResult.RelatedSchemaNameTakenCode => SchemaNameTaken(result, "reverseSchemaName"),
         _ => null
     };
 
     private static ConflictError NameTaken(EntityDefinitionGrainResult result, string code) =>
         new(result.ErrorMessage ?? "The relationship name is taken.", code) { Path = result.ErrorPath };
+
+    // Said at the input, as a taken schema name of a field is.
+    private static ValidationError SchemaNameTaken(EntityDefinitionGrainResult result, string property)
+    {
+        var path = result.ErrorPath is { } reference ? $"{reference}.{property}" : property;
+        return new ValidationError(result.ErrorMessage ?? "The relationship schema name is taken.") { Path = path };
+    }
 
     private static ValidationError RetiredSchemaName(EntityDefinitionGrainResult result, string code) =>
         new(result.ErrorMessage ?? "The relationship schema name cannot be used again.", code)

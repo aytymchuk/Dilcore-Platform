@@ -86,8 +86,8 @@ public class EntityDefinitionGrainEntityInBetweenTests
 
         // Assert
         result.ErrorPath.ShouldBe("references[0]");
-        result.ErrorMessage!.ShouldContain(orderId.ToString());
-        result.ErrorMessage!.ShouldNotContain(productId.ToString());
+        result.ErrorMessage!.ShouldContain("'Order'");
+        result.ErrorMessage!.ShouldNotContain("'Product'");
         (await order.GetAsync())!.References.Select(NameOf).ShouldBe(["Old"]);
     }
 

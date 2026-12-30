@@ -3,6 +3,7 @@ import { schemaNameError } from '@/shared/blueprints/schemaName'
 import type { FieldErrors } from '@/shared/forms/fieldErrors'
 import type { AppError } from '@/shared/result/result'
 
+import { type Holder, inheritedRelationshipError } from './inherited'
 import { isSameName, isTakenName } from './relationshipNames'
 import { refusalFields } from './relationships'
 
@@ -32,8 +33,12 @@ export type Names = {
   entity: string
   other: string
   own: string[]
+  // The bases of this entity, whose relationship names it cannot use either.
+  bases: Holder[]
   // Left out to itself, where both names belong to this entity.
   reverse?: string[]
+  // The bases of the other entity.
+  reverseBases?: Holder[]
 }
 
 // A relationship's name and description have the limits of an entity's.
@@ -67,20 +72,38 @@ export function takenMessage(entity: string, name: string) {
   return `${entity} already has a relationship called ${name.trim()}. Choose another name.`
 }
 
+// An entity and the names that are not free on it.
+type Owner = { entity: string; names: string[]; bases: Holder[] }
+
+function takenError(name: string, { entity, names, bases }: Owner) {
+  return isTakenName(name, names)
+    ? takenMessage(entity, name)
+    : inheritedRelationshipError(name, bases)
+}
+
+// Who holds the names that the two sides cannot use.
+function holdersOf(values: SideValues, names: Names) {
+  const { entity, other, own, bases, reverse, reverseBases = [] } = names
+  const holder = { entity, names: own, bases }
+  const reverseHolder = reverse
+    ? { entity: other, names: reverse, bases: reverseBases }
+    : { entity, names: [...own, values.name], bases }
+
+  return { name: holder, reverseName: reverseHolder }
+}
+
 // Only a name that differs from the saved one is checked, as the API does.
 export function takenErrors(values: SideValues, names: Names, saved?: SideValues): FieldErrors {
-  const { entity, other, own, reverse } = names
-  const isChanged = (key: 'name' | 'reverseName') =>
-    saved === undefined || isSameName(saved[key], values[key]) === false
-  const otherEntity = reverse ? other : entity
-  const otherTaken = reverse ?? [...own, values.name]
-  const isOwnTaken = isChanged('name') && isTakenName(values.name, own)
-  const isReverseTaken = isChanged('reverseName') && isTakenName(values.reverseName, otherTaken)
+  const holders = holdersOf(values, names)
 
-  return {
-    ...(isOwnTaken && { name: [takenMessage(entity, values.name)] }),
-    ...(isReverseTaken && { reverseName: [takenMessage(otherEntity, values.reverseName)] }),
-  }
+  return Object.fromEntries(
+    (['name', 'reverseName'] as const).flatMap((key) => {
+      const isChanged = saved === undefined || isSameName(saved[key], values[key]) === false
+      const message = isChanged ? takenError(values[key], holders[key]) : undefined
+
+      return message ? [[key, [message]]] : []
+    }),
+  )
 }
 
 export function schemaErrors(schemaNames: Partial<Record<SideKey, string>>): FieldErrors {
@@ -95,21 +118,15 @@ export function schemaErrors(schemaNames: Partial<Record<SideKey, string>>): Fie
 
 const retiredMessage = 'This schema name was used by a removed relationship. Type another one.'
 
-// What the API refused about a name or a schema name, at the input that it belongs to.
-export function refusalErrors(errors: AppError[], values: SideValues, names: Names): FieldErrors {
-  const reverseEntity = names.reverse ? names.other : names.entity
-  const messages = {
-    name: takenMessage(names.entity, values.name),
-    reverseName: takenMessage(reverseEntity, values.reverseName),
-    schemaName: retiredMessage,
-    reverseSchemaName: retiredMessage,
-  }
-
+// What the API refused about a name or a schema name, at the input that it belongs to. For a taken
+// name its own words are shown, which say who has it, such as an entity that is based on this one.
+export function refusalErrors(errors: AppError[]): FieldErrors {
   return Object.fromEntries(
-    errors.flatMap(({ code }) => {
+    errors.flatMap(({ code, message }) => {
       const field = refusalFields[code as keyof typeof refusalFields]
+      const isRetired = field === 'schemaName' || field === 'reverseSchemaName'
 
-      return field ? [[field, [messages[field]]]] : []
+      return field ? [[field, [isRetired ? retiredMessage : message]]] : []
     }),
   )
 }

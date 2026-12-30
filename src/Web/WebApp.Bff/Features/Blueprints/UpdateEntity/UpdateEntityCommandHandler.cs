@@ -3,12 +3,13 @@ using Dilcore.Blueprints.Contracts.EntityDefinitions.Update;
 using Dilcore.MediatR.Abstractions;
 using Dilcore.WebApi.Client.Clients;
 using Dilcore.WebApi.Client.Extensions;
+using Dilcore.WebApp.Bff.Errors;
 using Dilcore.WebApp.Bff.Features.Blueprints.GetEntity;
 using FluentResults;
 
 namespace Dilcore.WebApp.Bff.Features.Blueprints.UpdateEntity;
 
-internal sealed class UpdateEntityCommandHandler(IBlueprintsClient client, EntityResponses responses)
+internal sealed class UpdateEntityCommandHandler(IBlueprintsClient client, ApiAnswers answers)
     : ICommandHandler<UpdateEntityCommand, EntityResponse>
 {
     public async Task<Result<EntityResponse>> Handle(UpdateEntityCommand command, CancellationToken cancellationToken)
@@ -17,7 +18,7 @@ internal sealed class UpdateEntityCommandHandler(IBlueprintsClient client, Entit
 
         var answer = await client.SafeUpdateEntityDefinitionAsync(command.Id, dto, cancellationToken);
 
-        return await responses.FromSavedAsync(answer, cancellationToken);
+        return answers.Read<EntityDefinitionDto, EntityResponse>(answer, EntityResponse.From);
     }
 
     // Leaving the fields out keeps them as they are.

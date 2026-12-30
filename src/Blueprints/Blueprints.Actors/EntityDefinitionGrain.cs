@@ -147,7 +147,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
             return schemaResolution.Error;
         }
 
-        var fieldError = ValidateCreateFields(fields);
+        var fieldError = ValidateCreateFields(fields, command.TakenFieldNames);
         if (fieldError is not null)
         {
             return fieldError;
@@ -181,10 +181,12 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         return (null, entitySchemaName);
     }
 
-    private static EntityDefinitionGrainResult? ValidateCreateFields(List<FieldDefinitionGrainDto> fields)
+    private static EntityDefinitionGrainResult? ValidateCreateFields(
+        List<FieldDefinitionGrainDto> fields, IReadOnlyList<TakenFieldName> taken)
     {
         var fieldError = EntityDefinitionValidator.ValidateFields(fields)
-            ?? FieldSchemaProcessor.ValidateSchemaNames(fields);
+            ?? FieldSchemaProcessor.ValidateSchemaNames(fields)
+            ?? TakenFieldNameRules.FindTaken(fields, [], taken);
 
         if (fieldError is not null)
         {
@@ -376,6 +378,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         var errors = new List<EntityDefinitionGrainResult>();
         var addedReverseRefs = new List<(int ForwardReferenceIndex, Guid TargetGrainId, string SchemaName)>();
         var consumedForwardReferenceIndexes = new HashSet<int>();
+        _createdSides.Clear();
 
         await ProcessReverseReferenceAtIndexAsync(
             references, 0, entitySchemaName, grainId, errors, addedReverseRefs, consumedForwardReferenceIndexes);
@@ -454,8 +457,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
     }
 
     private async Task AddReverseReferenceForIndexAsync(
-        int index,
-        EntityReferenceGrainParameter reference,
+        int index, EntityReferenceGrainParameter reference,
         string entitySchemaName,
         Guid grainId,
         List<EntityDefinitionGrainResult> errors,
@@ -467,7 +469,8 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         if (reverseResult.IsSuccess)
         {
             consumedForwardReferenceIndexes.Add(index);
-            addedReverseRefs.Add((index, targetId, ResolveReverseSchemaName(reverseResult.Entity, grainId, entitySchemaName)));
+            var schemaName = ResolveReverseSchemaName(reverseResult.Entity, grainId, entitySchemaName);
+            addedReverseRefs.Add(RememberCreatedSide((index, targetId, schemaName), reverseResult.Entity));
             return;
         }
 
@@ -476,8 +479,15 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
 
     private static EntityDefinitionGrainResult DescribeReverseFailure(Guid targetId, EntityDefinitionGrainResult result)
     {
-        var message = $"'{targetId}': {result.ErrorMessage ?? "Failed to add reverse reference."}";
         var related = result.AsRelated();
+        // A taken name says whose it is, and the app shows that message as it is.
+        var saysWhose = related.NamesHolder || related.ErrorCode == EntityDefinitionGrainResult.RelatedNameTakenCode;
+        if (saysWhose)
+        {
+            return related;
+        }
+
+        var message = $"'{targetId}': {result.ErrorMessage ?? "Failed to add reverse reference."}";
         if (related.IsAboutRelatedSide)
         {
             return related with { ErrorMessage = message };
@@ -491,9 +501,10 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         EntityReferenceGrainParameter reference,
         string entitySchemaName,
         Guid grainId) =>
-        _state.State.References[index]
-            .ToReverseCommand(entitySchemaName, grainId)
-            .With(reference.ReverseSide(), _state.State.DisplayName);
+        ToReverse(
+            _state.State.References[index].ToReverseCommand(entitySchemaName, grainId),
+            reference.ReverseSide(),
+            ChainOfCreatedReverse(reference, grainId));
 
     private async Task<(EntityDefinitionGrainResult Result, List<(int ForwardReferenceIndex, Guid TargetGrainId, string SchemaName)>? AddedReverseRefs)>
         FinishReverseReferencesFromCreateAsync(
@@ -622,7 +633,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         Guid grainId)
     {
         var newFields = MergeUpdatedFields(command.Fields);
-        var fieldError = ValidateUpdatedFields(newFields);
+        var fieldError = ValidateUpdatedFields(newFields, command.TakenFieldNames);
         if (fieldError is not null)
         {
             return fieldError;
@@ -648,12 +659,14 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         return FieldSchemaProcessor.MergeWithExisting(incoming, _state.State.Fields, _state.State.RetiredFieldPaths);
     }
 
-    private EntityDefinitionGrainResult? ValidateUpdatedFields(List<FieldDefinitionGrainDto> newFields)
+    private EntityDefinitionGrainResult? ValidateUpdatedFields(
+        List<FieldDefinitionGrainDto> newFields, IReadOnlyList<TakenFieldName> taken)
     {
         var fieldError = FieldSafetyRules.FindChangedType(newFields, _state.State.Fields)
             ?? FieldSafetyRules.FindRetiredName(newFields, _state.State.RetiredFieldPaths)
             ?? EntityDefinitionValidator.ValidateFields(newFields)
-            ?? FieldSchemaProcessor.ValidateSchemaNames(newFields);
+            ?? FieldSchemaProcessor.ValidateSchemaNames(newFields)
+            ?? TakenFieldNameRules.FindTaken(newFields, _state.State.Fields, taken);
 
         if (fieldError is not null)
         {
@@ -747,16 +760,16 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
             return (error, null);
         }
 
-        return StoreSelfCounterpart(forward, command.ReverseSide(), grainId);
+        return StoreSelfCounterpart(forward, command, grainId);
     }
 
     private (EntityDefinitionGrainResult? Error, EntityReferenceGrainDto? Reference) StoreSelfCounterpart(
         EntityReferenceGrainDto forward,
-        RequestedSide requested,
+        AddEntityReferenceGrainCommand command,
         Guid grainId)
     {
-        var reverseCommand = forward.ToReverseCommand(_state.State.SchemaName, grainId)
-            .With(requested, _state.State.DisplayName);
+        var reverseCommand = ToReverse(
+            forward.ToReverseCommand(_state.State.SchemaName, grainId), command.ReverseSide(), command.Chain);
         var (error, reverse) = AddReferenceWithoutReverse(reverseCommand);
         var index = _state.State.References.IndexOf(forward);
         if (reverse is null)
@@ -788,8 +801,9 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         Guid grainId,
         EntityReferenceGrainDto forwardRefDto)
     {
-        var reverseCommand = forwardRefDto.ToReverseCommand(_state.State.SchemaName, grainId)
-            .With(command.ReverseSide(), _state.State.DisplayName);
+        var chain = command.RelatedChain.Including(grainId, _state.State.DisplayName, forwardRefDto);
+        var reverseCommand = ToReverse(
+            forwardRefDto.ToReverseCommand(_state.State.SchemaName, grainId), command.ReverseSide(), chain);
         var reverseResult = await AddRemoteReverseReferenceAsync(command.RelatedEntityDefinitionId, reverseCommand);
         if (!reverseResult.IsSuccess)
         {
@@ -1124,9 +1138,9 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         AddEntityReferenceGrainCommand command)
     {
         var (nameError, name) = ResolveReferenceName(command);
-        if (nameError is not null)
+        if ((nameError ?? FindSchemaNameHolder(command)) is { } refusal)
         {
-            return (nameError, null);
+            return (refusal, null);
         }
 
         var reference = EntityReferenceCommandExtensions.ToEntityReferenceGrainDto(schemaName, command);
@@ -1141,7 +1155,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
                 _state.State.SchemaName,
                 command.RelatedEntitySchemaName);
 
-            return FindUniqueReferenceSchemaName(generatedSchemaName);
+            return FindUniqueReferenceSchemaName(generatedSchemaName, command.Chain);
         }
 
         return ResolveExplicitReferenceSchemaName(command);
@@ -1170,10 +1184,11 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
                 $"Reference schema name '{schemaName}' was used by a removed relationship and cannot be used again."), null);
         }
 
-        return FindUniqueReferenceSchemaName(schemaName);
+        return FindUniqueReferenceSchemaName(schemaName, command.Chain);
     }
 
-    private (EntityDefinitionGrainResult? Error, string? SchemaName) FindUniqueReferenceSchemaName(string baseSchemaName)
+    private (EntityDefinitionGrainResult? Error, string? SchemaName) FindUniqueReferenceSchemaName(
+        string baseSchemaName, ReferenceChain chain)
     {
         if (!SchemaNameGenerator.IsValid(baseSchemaName))
         {
@@ -1181,20 +1196,20 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
                 $"Reference schema name '{baseSchemaName}' is not valid. Schema names must be camelCase starting with a lowercase letter and cannot use reserved names."), null);
         }
 
-        if (_state.State.IsTaken(baseSchemaName) == false)
+        if (IsSchemaNameUsed(baseSchemaName, chain))
         {
-            return (null, baseSchemaName);
+            return (null, FindFreeNumberedName(baseSchemaName, chain));
         }
 
-        return (null, FindFreeNumberedName(baseSchemaName));
+        return (null, baseSchemaName);
     }
 
     // There are only so many taken names, so counting up always reaches a free one. Cut names can repeat
     // between numbers, which is why the count of taken names is no upper limit.
-    private string FindFreeNumberedName(string baseSchemaName)
+    private string FindFreeNumberedName(string baseSchemaName, ReferenceChain chain)
     {
         var suffix = 2;
-        while (IsUnusable(NumberedName(baseSchemaName, suffix)))
+        while (IsUnusable(NumberedName(baseSchemaName, suffix), chain))
         {
             suffix++;
         }
@@ -1202,8 +1217,11 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         return NumberedName(baseSchemaName, suffix);
     }
 
-    private bool IsUnusable(string schemaName) =>
-        SchemaNameGenerator.IsValid(schemaName) == false || _state.State.IsTaken(schemaName);
+    private bool IsUnusable(string schemaName, ReferenceChain chain) =>
+        SchemaNameGenerator.IsValid(schemaName) == false || IsSchemaNameUsed(schemaName, chain);
+
+    private bool IsSchemaNameUsed(string schemaName, ReferenceChain chain) =>
+        _state.State.IsTaken(schemaName) || chain.FindBySchemaName(schemaName) is { };
 
     private static string NumberedName(string baseSchemaName, int suffix)
     {
