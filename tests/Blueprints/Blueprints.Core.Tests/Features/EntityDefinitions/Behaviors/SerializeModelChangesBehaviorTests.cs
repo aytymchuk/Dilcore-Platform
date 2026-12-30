@@ -54,7 +54,8 @@ public class SerializeModelChangesBehaviorTests
         var result = await SendAsync(SucceedAsync);
 
         // Assert
-        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ConflictError>();
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ConflictError>()
+            .Code.ShouldBe(ProblemDetailsConstants.ModelBusy);
         _runs.ShouldBe(0);
         _lock.Verify(x => x.TryAcquireAsync(It.IsAny<Guid>()), Times.Exactly(Attempts + 1));
     }

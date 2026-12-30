@@ -15,13 +15,32 @@ internal static class EntityDefinitionGrainResultExtensions
         {
             EntityDefinitionGrainResult.ETagMismatchCode =>
                 new ConflictError(result.ErrorMessage ?? "ETag mismatch."),
-            EntityDefinitionGrainResult.NameTakenCode =>
-                new ConflictError(result.ErrorMessage ?? "The relationship name is taken."),
             EntityDefinitionGrainResult.NotFoundCode =>
                 new NotFoundError(result.ErrorMessage ?? notFoundDefaultMessage),
             EntityDefinitionGrainResult.ValidationErrorCode =>
                 new ValidationError(result.ErrorMessage ?? validationDefaultMessage),
-            _ => new UnexpectedError(result.ErrorMessage ?? unexpectedDefaultMessage)
+            _ => result.ToRelationshipError()
+                ?? new UnexpectedError(result.ErrorMessage ?? unexpectedDefaultMessage)
         };
     }
+
+    /// <summary>The refusals that have their own error code, so that an app can show them at the right field.</summary>
+    public static IError? ToRelationshipError(this EntityDefinitionGrainResult result) => result.ErrorCode switch
+    {
+        EntityDefinitionGrainResult.NameTakenCode =>
+            NameTaken(result, ProblemDetailsConstants.RelationshipNameTaken),
+        EntityDefinitionGrainResult.RelatedNameTakenCode =>
+            NameTaken(result, ProblemDetailsConstants.RelatedRelationshipNameTaken),
+        EntityDefinitionGrainResult.RetiredSchemaNameCode =>
+            RetiredSchemaName(result, ProblemDetailsConstants.RelationshipSchemaNameRetired),
+        EntityDefinitionGrainResult.RelatedRetiredSchemaNameCode =>
+            RetiredSchemaName(result, ProblemDetailsConstants.RelatedRelationshipSchemaNameRetired),
+        _ => null
+    };
+
+    private static ConflictError NameTaken(EntityDefinitionGrainResult result, string code) =>
+        new(result.ErrorMessage ?? "The relationship name is taken.", code);
+
+    private static ValidationError RetiredSchemaName(EntityDefinitionGrainResult result, string code) =>
+        new(result.ErrorMessage ?? "The relationship schema name cannot be used again.", code);
 }

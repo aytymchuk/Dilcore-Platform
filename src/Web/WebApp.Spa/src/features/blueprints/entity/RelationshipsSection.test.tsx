@@ -1,0 +1,163 @@
+import { beforeEach, expect, test } from 'vitest'
+import { page } from 'vitest/browser'
+
+import '@/shared/styles/global.css'
+
+import {
+  button,
+  dialog,
+  heading,
+  openRelationships,
+  relationship,
+  sampleEntity,
+  text,
+} from './relationshipSamples'
+
+const delivery = relationship({
+  schemaName: 'delivery',
+  type: 'OneToOne',
+  entityId: 'd',
+  entityName: 'Delivery',
+  name: 'Delivery',
+  description: null,
+})
+
+const rows = () => page.getByRole('listitem')
+
+beforeEach(async () => {
+  await page.viewport(1024, 800)
+  document.documentElement.classList.remove('dark')
+})
+
+test('RelationshipsSection_WithRelationships_ShowsARowForEach', async () => {
+  // Act
+  await openRelationships({ relationships: [relationship(), delivery] })
+
+  // Assert
+  await expect.element(heading('Relationships')).toBeVisible()
+  await expect
+    .element(rows().nth(0).getByText('Billing customer', { exact: true }).first())
+    .toBeVisible()
+  await expect.element(rows().nth(0).getByText('billingCustomer', { exact: true })).toBeVisible()
+  await expect.element(rows().nth(0).getByText('Who receives the invoice')).toBeVisible()
+  await expect.element(rows().nth(0)).toMatchTextContent(/Each order belongs to one customer/)
+  await expect.element(rows().nth(1)).toMatchTextContent(/Each order has one delivery/)
+  await expect.element(button('Edit Billing customer')).toBeVisible()
+  await expect.element(button('Add relationship')).toBeVisible()
+})
+
+test('RelationshipsSection_RelatedEntityPressed_OpensItsRelationships', async () => {
+  // Arrange
+  const { router } = await openRelationships({ relationships: [relationship()] })
+
+  // Act
+  await page.getByRole('link', { name: 'customer' }).click()
+
+  // Assert
+  await expect.element(heading('Customer')).toBeVisible()
+  expect(router.state.location.pathname).toBe('/entities/c/relationships')
+  await expect.element(heading('Connect Customer to other entities')).toBeVisible()
+})
+
+test('RelationshipsSection_ToItself_ShowsBothSides', async () => {
+  // Arrange
+  const self = { entityId: 'p', entityName: 'Person', description: null }
+  const manager = relationship({ ...self, schemaName: 'manager', name: 'Manager' })
+  const members = relationship({
+    ...self,
+    schemaName: 'teamMembers',
+    name: 'Team members',
+    type: 'OneToMany',
+  })
+
+  // Act
+  await openRelationships({
+    id: 'p',
+    server: { entities: { p: sampleEntity('p', 'Person', [manager, members]) } },
+  })
+
+  // Assert
+  await expect.element(rows().nth(0)).toMatchTextContent(/Each person belongs to one other person/)
+  await expect.element(rows().nth(1)).toMatchTextContent(/Each person can have many other people/)
+})
+
+test('RelationshipsSection_OtherSideMissing_SaysSoAndCanOnlyRemove', async () => {
+  // Arrange
+  const half = relationship({ reverseSchemaName: null, reverseName: null })
+  await openRelationships({ relationships: [half] })
+  await expect
+    .element(rows().getByText('The other side is missing.', { exact: false }))
+    .toBeVisible()
+
+  // Act
+  await button('Edit Billing customer').click()
+
+  // Assert
+  await expect.element(dialog().getByRole('button', { name: 'Remove relationship' })).toBeVisible()
+  expect(page.getByRole('textbox').query()).toBeNull()
+})
+
+test('RelationshipsSection_OtherEntityUnknown_ShowsNoSentenceOrLink', async () => {
+  // Arrange
+  const lost = relationship({ entityName: null, name: null, reverseName: null })
+
+  // Act
+  await openRelationships({ relationships: [lost] })
+
+  // Assert
+  await expect.element(text('The other entity could not be found.')).toBeVisible()
+  await expect.element(button('Edit billingCustomer')).toBeVisible()
+  expect(rows().getByRole('link').query()).toBeNull()
+})
+
+test('RelationshipsSection_None_SaysWhatTheyAreForAndOffersToAdd', async () => {
+  // Arrange
+  await openRelationships()
+  await expect.element(heading('Connect Order to other entities')).toBeVisible()
+  await expect
+    .element(text('Relationships let people see connected records together.'))
+    .toBeVisible()
+
+  // Act
+  await button('Add relationship').click()
+
+  // Assert
+  await expect.element(dialog()).toBeVisible()
+})
+
+test('RelationshipsSection_ViewOnly_OffersNoChanges', async () => {
+  // Act
+  await openRelationships({ relationships: [relationship()], isViewOnly: true })
+
+  // Assert
+  await expect.element(text('Billing customer')).toBeVisible()
+  expect(page.getByRole('button').elements()).toHaveLength(0)
+})
+
+test('RelationshipsSection_ViewOnlyWithoutAny_DoesNotOfferToAdd', async () => {
+  // Act
+  await openRelationships({ isViewOnly: true })
+
+  // Assert
+  await expect.element(heading('Connect Order to other entities')).toBeVisible()
+  expect(page.getByRole('button').elements()).toHaveLength(0)
+})
+
+test.each(['light', 'dark'])('RelationshipsSection_Phone%s_FitsTheScreen', async (theme) => {
+  // Arrange
+  await page.viewport(390, 700)
+  document.documentElement.classList.toggle('dark', theme === 'dark')
+  const long = relationship({
+    name: 'x'.repeat(128),
+    schemaName: 'y'.repeat(64),
+    entityName: 'z'.repeat(128),
+    description: 'w'.repeat(200),
+  })
+
+  // Act
+  await openRelationships({ relationships: [long] })
+
+  // Assert
+  await expect.element(button('Add relationship')).toBeVisible()
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390)
+})

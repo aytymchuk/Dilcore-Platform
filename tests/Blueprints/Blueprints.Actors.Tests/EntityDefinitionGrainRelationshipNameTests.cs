@@ -65,7 +65,7 @@ public class EntityDefinitionGrainRelationshipNameTests
             Add(customerId, "Customer") with { Name = "Payer", ReverseName = "orders" });
 
         // Assert
-        result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.NameTakenCode);
+        result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.RelatedNameTakenCode);
         (await order.GetAsync())!.References.Length.ShouldBe(1);
         (await customer.GetAsync())!.References.Length.ShouldBe(1);
     }
@@ -114,10 +114,10 @@ public class EntityDefinitionGrainRelationshipNameTests
 
         // Act
         var result = await order.UpdateReferenceAsync(
-            Update(await ETagAsync(order), "buyer") with { ReverseName = "Paid" });
+            Update(await ETagAsync(order), "buyer") with { Name = "Buyer", ReverseName = "Paid" });
 
         // Assert
-        result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.NameTakenCode);
+        result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.RelatedNameTakenCode);
         (await SideAsync(order, "buyer")).Name.ShouldBe("Buyer");
         (await customer.GetAsync())!.References.Select(NameOf).ShouldBe(["Order", "Paid"]);
     }
@@ -137,6 +137,79 @@ public class EntityDefinitionGrainRelationshipNameTests
         // Assert
         result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.NameTakenCode);
         (await customer.GetAsync())!.References.ShouldBeEmpty();
+    }
+
+    [TestCase("Reports", "Lead", EntityDefinitionGrainResult.NameTakenCode)]
+    [TestCase("Lead", "Reports", EntityDefinitionGrainResult.RelatedNameTakenCode)]
+    public async Task AddReferenceAsync_ToItselfWithATakenName_ShouldSayWhichSide(
+        string name, string reverseName, string code)
+    {
+        // Arrange
+        var (person, personId) = await CreateEntityAsync(Cluster, "Person");
+        await person.AddReferenceAsync(Add(personId, "Person") with { Name = "Manager", ReverseName = "Reports" });
+
+        // Act
+        var result = await person.AddReferenceAsync(
+            Add(personId, "Person") with { Name = name, ReverseName = reverseName });
+
+        // Assert
+        result.ErrorCode.ShouldBe(code);
+        (await person.GetAsync())!.References.Length.ShouldBe(2);
+    }
+
+    [TestCase("Reports", "Lead", EntityDefinitionGrainResult.NameTakenCode)]
+    [TestCase("Lead", "Manager", EntityDefinitionGrainResult.RelatedNameTakenCode)]
+    public async Task UpdateReferenceAsync_ToItselfWithATakenName_ShouldSayWhichSide(
+        string name, string reverseName, string code)
+    {
+        // Arrange
+        var (person, personId) = await CreateEntityAsync(Cluster, "Person");
+        await person.AddReferenceAsync(
+            Add(personId, "Person", "lead") with { Name = "Manager", ReverseName = "Reports" });
+        await person.AddReferenceAsync(
+            Add(personId, "Person", "mentor") with { Name = "Mentor", ReverseName = "Mentees" });
+
+        // Act
+        var command = Update(await ETagAsync(person), "mentor") with { Name = name, ReverseName = reverseName };
+        var result = await person.UpdateReferenceAsync(command);
+
+        // Assert
+        result.ErrorCode.ShouldBe(code);
+        (await SideAsync(person, "mentor")).Name.ShouldBe("Mentor");
+    }
+
+    [Test]
+    public async Task CreateAsync_TakenReverseName_ShouldSayItIsTheRelatedSide()
+    {
+        // Arrange
+        var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
+        var order = EntityDefinitionGrainSetup.GetGrain(Cluster);
+        var side = Parameter(customerId, "ManyToOne") with { ReverseName = "Orders" };
+
+        // Act
+        var result = await order.CreateAsync(EntityDefinitionGrainCommands.Create(
+            displayName: "Order",
+            references: [side with { Name = "Buyer" }, side with { Name = "Payer" }]));
+
+        // Assert
+        result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.RelatedNameTakenCode);
+        (await customer.GetAsync())!.References.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task CreateAsync_ToItselfWithOneNameOnBothSides_ShouldSayItIsTheRelatedSide()
+    {
+        // Arrange
+        var personId = Guid.CreateVersion7();
+        var person = EntityDefinitionGrainSetup.GetGrain(Cluster, personId);
+        var side = Parameter(personId, "ManyToOne") with { Name = "Manager", ReverseName = "Manager" };
+
+        // Act
+        var result = await person.CreateAsync(
+            EntityDefinitionGrainCommands.Create(displayName: "Person", references: [side]));
+
+        // Assert
+        result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.RelatedNameTakenCode);
     }
 
     [Test]

@@ -27,6 +27,11 @@ public static class ProblemDetailsConstants
     public const string TenantNotResolved = "TENANT_NOT_RESOLVED";
     public const string UserNotResolved = "USER_NOT_RESOLVED";
     public const string EntitySchemaNameTaken = "ENTITY_SCHEMA_NAME_TAKEN";
+    public const string RelationshipNameTaken = "RELATIONSHIP_NAME_TAKEN";
+    public const string RelatedRelationshipNameTaken = "RELATED_RELATIONSHIP_NAME_TAKEN";
+    public const string RelationshipSchemaNameRetired = "RELATIONSHIP_SCHEMA_NAME_RETIRED";
+    public const string RelatedRelationshipSchemaNameRetired = "RELATED_RELATIONSHIP_SCHEMA_NAME_RETIRED";
+    public const string ModelBusy = "MODEL_BUSY";
 
     // Data validation specific
     public const string DataValidationFailed = "DATA_VALIDATION_FAILED";

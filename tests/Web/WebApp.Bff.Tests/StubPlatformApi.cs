@@ -118,6 +118,17 @@ internal sealed class StubPlatformApi : IAsyncDisposable
             TypedResults.Ok(Customer()),
         ("GET" or "PUT", "/blueprints/entity-definitions/55555555-5555-5555-5555-555555555555") => TypedResults.Ok(Vip),
         ("DELETE", "/blueprints/entity-definitions/33333333-3333-3333-3333-333333333333") => TypedResults.NoContent(),
+        _ => Relationship(request)
+    };
+
+    private static IResult Relationship(HttpRequest request) => (request.Method, request.Path.Value) switch
+    {
+        ("POST", "/blueprints/entity-definitions/33333333-3333-3333-3333-333333333333/references") =>
+            TypedResults.Ok(Customer()),
+        ("PUT", "/blueprints/entity-definitions/33333333-3333-3333-3333-333333333333/references/orders") =>
+            TypedResults.Ok(Customer()),
+        ("DELETE", "/blueprints/entity-definitions/33333333-3333-3333-3333-333333333333/references/orders") =>
+            TypedResults.NoContent(),
         _ => TypedResults.NotFound()
     };
 
@@ -131,7 +142,7 @@ internal sealed class StubPlatformApi : IAsyncDisposable
         IsAbstract = true,
         Fields = [Text("name", "Name"), Contact()],
         RetiredFieldPaths = ["phone"],
-        References = [Side("Order"), Side("Order"), new() { RelatedEntitySchemaName = "address" }],
+        References = [Orders(), Side("Order"), new() { RelatedEntitySchemaName = "address" }],
         Tags = ["sales"]
     };
 
@@ -146,6 +157,20 @@ internal sealed class StubPlatformApi : IAsyncDisposable
 
     private static FieldDefinitionDto Text(string schemaName, string displayName) =>
         new() { SchemaName = schemaName, DisplayName = displayName, Type = FieldDefinitionDto.TypeString };
+
+    private static EntityReferenceDto Orders()
+    {
+        var side = Side("Order");
+        side.SchemaName = "orders";
+        side.ReferenceType = "OneToMany";
+        side.Name = "Orders";
+        side.Description = "What they bought";
+        side.ReverseSchemaName = "buyer";
+        side.ReverseName = "Buyer";
+        side.ReverseDescription = "Who bought it";
+
+        return side;
+    }
 
     private static EntityReferenceDto Side(string related) => new()
     {

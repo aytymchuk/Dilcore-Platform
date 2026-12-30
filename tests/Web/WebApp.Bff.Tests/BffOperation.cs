@@ -6,7 +6,9 @@ namespace Dilcore.WebApp.Bff.Tests;
 public sealed record BffOperation(string Method, string Path, string ApiMethod, string ApiPath, object? Body = null)
 {
     private const string Customer = "33333333-3333-3333-3333-333333333333";
+    private const string Order = "44444444-4444-4444-4444-444444444444";
     private const string Definitions = "/blueprints/entity-definitions";
+    private const string References = $"{Definitions}/{Customer}/references";
 
     public static readonly BffOperation[] All =
     [
@@ -22,7 +24,12 @@ public sealed record BffOperation(string Method, string Path, string ApiMethod, 
         new("GET", $"/bff/workspaces/acme/entities/{Customer}", "GET", $"{Definitions}/{Customer}"),
         new("POST", "/bff/workspaces/acme/entities", "POST", Definitions, new { name = "Customer" }),
         new("PUT", $"/bff/workspaces/acme/entities/{Customer}", "PUT", $"{Definitions}/{Customer}", new { eTag = "5" }),
-        new("DELETE", $"/bff/workspaces/acme/entities/{Customer}", "DELETE", $"{Definitions}/{Customer}")
+        new("DELETE", $"/bff/workspaces/acme/entities/{Customer}", "DELETE", $"{Definitions}/{Customer}"),
+        new("POST", $"/bff/workspaces/acme/entities/{Customer}/relationships", "POST", References,
+            new { type = "ManyToOne", entityId = Order, name = "Orders" }),
+        new("PUT", $"/bff/workspaces/acme/entities/{Customer}/relationships/orders", "PUT", $"{References}/orders",
+            new { eTag = "5", name = "Orders", reverseName = "Customer" }),
+        new("DELETE", $"/bff/workspaces/acme/entities/{Customer}/relationships/orders", "DELETE", $"{References}/orders")
     ];
 
     public HttpRequestMessage ToRequest()

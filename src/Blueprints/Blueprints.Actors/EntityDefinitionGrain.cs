@@ -469,15 +469,16 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
     private static EntityDefinitionGrainResult DescribeReverseFailure(Guid targetId, EntityDefinitionGrainResult result)
     {
         var message = $"'{targetId}': {result.ErrorMessage ?? "Failed to add reverse reference."}";
-        if (result.ErrorCode == EntityDefinitionGrainResult.NameTakenCode)
+        var related = result.AsRelated();
+        if (related.IsAboutRelatedSide)
         {
-            return EntityDefinitionGrainResult.NameTaken(message);
+            return related with { ErrorMessage = message };
         }
 
         return EntityDefinitionGrainResult.Validation(message);
     }
 
-    // One failure keeps its kind, so that a taken name stays a conflict.
+    // One failure keeps its kind, so that the caller still learns what was refused and on which side.
     private static EntityDefinitionGrainResult CombineFailures(List<EntityDefinitionGrainResult> failures)
     {
         var message = string.Join("; ", failures.Select(MessageOf));
@@ -761,7 +762,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         if (reverse is null)
         {
             _state.State.References.RemoveAt(index);
-            return (error, null);
+            return (error?.AsRelated(), null);
         }
 
         var linked = forward with { ReverseSchemaName = reverse.SchemaName };
@@ -991,23 +992,23 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
 
     private static EntityDefinitionGrainResult MapRemoteReverseReferenceResult(EntityDefinitionGrainResult reverseResult)
     {
-        if (reverseResult.ErrorCode == EntityDefinitionGrainResult.NameTakenCode)
+        if (reverseResult is { IsSuccess: true, Entity: { } entity })
         {
-            return reverseResult;
+            return EntityDefinitionGrainResult.Success(entity);
         }
 
-        if (!reverseResult.IsSuccess)
+        return MapRemoteReverseRefusal(reverseResult);
+    }
+
+    private static EntityDefinitionGrainResult MapRemoteReverseRefusal(EntityDefinitionGrainResult refusal)
+    {
+        var related = refusal.AsRelated();
+        if (related.IsAboutRelatedSide)
         {
-            return EntityDefinitionGrainResult.Validation(
-                reverseResult.ErrorMessage ?? "Failed to add reverse reference.");
+            return related;
         }
 
-        if (reverseResult.Entity is null)
-        {
-            return EntityDefinitionGrainResult.Validation("Failed to add reverse reference.");
-        }
-
-        return EntityDefinitionGrainResult.Success(reverseResult.Entity);
+        return EntityDefinitionGrainResult.Validation(refusal.ErrorMessage ?? "Failed to add reverse reference.");
     }
 
     private static string ResolveReverseSchemaName(
@@ -1094,7 +1095,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         if (_state.State.References.Count + additionsNeeded > EntityDefinitionLimits.MaxReferencesPerEntity)
         {
             return EntityDefinitionGrainResult.Validation(
-                $"Entity definition cannot have more than {EntityDefinitionLimits.MaxReferencesPerEntity} references.");
+                $"Entity definition cannot have more than {EntityDefinitionLimits.MaxReferencesPerEntity} relationships.");
         }
 
         return null;
@@ -1106,7 +1107,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         if (_state.State.References.Count >= EntityDefinitionLimits.MaxReferencesPerEntity)
         {
             return (EntityDefinitionGrainResult.Validation(
-                $"Entity definition cannot have more than {EntityDefinitionLimits.MaxReferencesPerEntity} references."), null);
+                $"Entity definition cannot have more than {EntityDefinitionLimits.MaxReferencesPerEntity} relationships."), null);
         }
 
         var (schemaNameError, referenceSchemaName) = ResolveReferenceSchemaName(command);
@@ -1165,7 +1166,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         var asksForRetiredName = command.IsSchemaNameSuggested == false && _state.State.IsRetired(schemaName);
         if (asksForRetiredName)
         {
-            return (EntityDefinitionGrainResult.Validation(
+            return (EntityDefinitionGrainResult.RetiredSchemaName(
                 $"Reference schema name '{schemaName}' was used by a removed relationship and cannot be used again."), null);
         }
 

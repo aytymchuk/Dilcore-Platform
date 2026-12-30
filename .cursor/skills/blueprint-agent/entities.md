@@ -458,10 +458,10 @@ Returned when updating an entity whose version has changed since the client last
 
 ```json
 {
-  "type": "https://api.dilcore.com/errors/etag-mismatch",
+  "type": "https://api.dilcore.com/errors/conflict",
   "title": "Conflict",
   "status": 409,
   "detail": "ETag mismatch for entity definition '{id}'. Expected {current}, got {provided}.",
-  "errorCode": "ETAG_MISMATCH"
+  "errorCode": "CONFLICT"
 }
 ```

@@ -42,3 +42,19 @@ Waves: 1 = A and C, 2 = B. Then evaluation and review.
 
 ## Baseline
 `dotnet test Dilcore.Platform.Api.slnf`, `make check` and the whitespace check pass (SPA 683, BFF 292, integration 199).
+
+## Contract (settled)
+Approved by the owner on 2026-12-30.
+
+Entity answer (GET and PUT entity, POST and PUT relationship) gains `relationships`:
+`[{ schemaName, type: "ManyToOne"|"OneToMany"|"OneToOne", entityId, entityName|null, name|null, description|null, reverseSchemaName|null, reverseName|null, reverseDescription|null }]`
+`type` reads from this entity. `name` is what this entity calls it, `reverseName` what the other one does.
+
+- `POST /bff/workspaces/{workspace}/entities/{id}/relationships` body `{ type, entityId, schemaName, name, description, reverseSchemaName, reverseName, reverseDescription }`, answers the entity.
+- `PUT .../relationships/{schemaName}` body `{ eTag, name, description, reverseName, reverseDescription }`, answers the entity.
+- `DELETE .../relationships/{schemaName}` answers `{ schemaName }`.
+
+Error codes (`errorCode`):
+- 409 `RELATIONSHIP_NAME_TAKEN`, `RELATED_RELATIONSHIP_NAME_TAKEN`, `MODEL_BUSY`; stale eTag stays `CONFLICT`
+- 400 `RELATIONSHIP_SCHEMA_NAME_RETIRED`, `RELATED_RELATIONSHIP_SCHEMA_NAME_RETIRED`
+"Related" means the reverse side (`reverseName`, `reverseSchemaName`).

@@ -83,7 +83,7 @@ The values about the related entity are read when the definition is returned, so
 | Relationship schema name format | camelCase, lowercase start, alphanumeric only | Preserves stable machine-readable identifiers |
 | Relationship schema name uniqueness (per source entity) | Must be unique, case-insensitive | Prevents ambiguous relationship targeting |
 
-Removing a relationship retires the schema name of each side on its entity. A generated name skips retired ones; asking for a retired name is rejected.
+Removing a relationship retires the schema name of each side on its entity. A generated name skips retired ones; asking for a retired name is rejected (see [Error Codes](#error-codes)).
 
 ### Generated Schema Name Behavior
 
@@ -130,7 +130,8 @@ The same values are accepted in `references` when an entity is created together 
 ### Responses
 
 - **201 Created**: Returns the updated source entity definition including its `references`
-- **400 Validation Failed**: Invalid reference type, invalid schema name, missing target id, or other relationship validation failure
+- **400 Validation Failed**: Invalid reference type, invalid schema name, missing target id, a retired schema name, more than 50 relationships, or other relationship validation failure
+- **409 Conflict**: A name is already used on its side, or another change to the model is still in progress (see [Error Codes](#error-codes))
 - **404 Not Found**: Source entity definition does not exist, or the target entity definition is unavailable in the current tenant
 
 ### Business Rules
@@ -168,7 +169,7 @@ All four texts are replaced. `name` and `reverseName` are required. An omitted o
 - **200 OK**: The updated entity definition. Both entity definitions get a new `eTag`.
 - **400 Validation Failed**: Invalid texts, or the other side of the relationship is missing
 - **404 Not Found**: The entity definition or the relationship does not exist
-- **409 Conflict**: The entity definition changed since it was read
+- **409 Conflict**: The entity definition changed since it was read, a name is already used on its side, or another change to the model is still in progress (see [Error Codes](#error-codes))
 
 ---
 
@@ -188,6 +189,7 @@ Removes a relationship from the source entity definition by `schemaName` and rem
 - **200 OK**: Relationship removed from source and reverse side (when present)
 - **404 Not Found**: Source entity definition not found or relationship schema name not found on that entity
 - **400 Validation Failed**: Reverse-side removal fails with a validation error
+- **409 Conflict**: Another change to the model is still in progress (`MODEL_BUSY`)
 
 ### Business Rules
 
@@ -199,6 +201,19 @@ Removes a relationship from the source entity definition by `schemaName` and rem
 ---
 
 ## Error Formats
+
+### Error Codes
+
+"Related" means the other side, the one `reverseName` and `reverseSchemaName` describe.
+
+| `errorCode` | Status | When |
+|---|---|---|
+| `RELATIONSHIP_NAME_TAKEN` | 409 | `name` is already used on this entity |
+| `RELATED_RELATIONSHIP_NAME_TAKEN` | 409 | `reverseName` is already used on the related entity |
+| `RELATIONSHIP_SCHEMA_NAME_RETIRED` | 400 | `schemaName` was used by a removed relationship |
+| `RELATED_RELATIONSHIP_SCHEMA_NAME_RETIRED` | 400 | `reverseSchemaName` was used by a removed relationship |
+| `MODEL_BUSY` | 409 | Another change to the model in the workspace did not finish in time. Send the request again |
+| `CONFLICT` | 409 | The `eTag` is outdated. Read the entity again |
 
 ### Validation Error (400)
 

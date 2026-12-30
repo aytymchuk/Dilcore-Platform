@@ -10,6 +10,7 @@ import { workspacePath } from '@/shared/tenancy/workspacePath'
 import type { SavedField } from './fieldDraft'
 import type { SentField } from './fieldPayload'
 import { fieldTypeNames } from './fieldTypes'
+import { relationshipSchema } from './relationshipSchema'
 
 const fieldSchema: z.ZodType<SavedField> = z.lazy(() =>
   z.object({
@@ -21,7 +22,7 @@ const fieldSchema: z.ZodType<SavedField> = z.lazy(() =>
   }),
 )
 
-const entitySchema = z.object({
+export const entitySchema = z.object({
   id: z.string(),
   // Text, because it has more digits than a number in the browser can hold.
   eTag: z.string(),
@@ -35,6 +36,7 @@ const entitySchema = z.object({
   // Schema name paths of removed fields, which a new field cannot take.
   retiredFieldPaths: z.array(z.string()).nullish(),
   basedOn: z.object({ id: z.string(), name: z.string() }).nullish(),
+  relationships: z.array(relationshipSchema),
 })
 
 const deletedSchema = z.object({ id: z.string() })
@@ -54,8 +56,9 @@ export type EntityChange = Address & {
 }
 
 // Someone else saved after the version that the change is based on.
-function isOutdatedError({ status }: AppError) {
-  return status === 409
+// Other conflicts, such as a busy model or a taken name, leave the version as it is.
+export function isOutdatedError({ status, code }: AppError) {
+  return status === 409 && code === 'CONFLICT'
 }
 
 function isBlockedError({ blockers }: AppError) {
@@ -80,6 +83,11 @@ export function blockersOf(error: Error | null): Blockers | undefined {
 
 export const getEntity = defineQuery<Address, Entity>('blueprints/getEntity')
 
+// Only this entity's: the key without the id would reach every entity of the workspace.
+export function entityKey(workspace: string, id: string) {
+  return [getEntity.name, workspace, { workspace, id }]
+}
+
 export const updateEntity = defineCommand<EntityChange, Entity>('blueprints/updateEntity', {
   showsFieldErrors: true,
   failureTitle: 'Changes were not saved',
@@ -91,11 +99,11 @@ export const deleteEntity = defineCommand<Address, z.infer<typeof deletedSchema>
   { failureTitle: 'Entity was not deleted', isShownByForm: isBlockedError },
 )
 
-function entityPath({ workspace, id }: Address) {
+export function entityPath({ workspace, id }: Address) {
   return `${workspacePath(workspace)}/entities/${encodeURIComponent(id)}`
 }
 
-export function registerEntity(mediator: Mediator, { bff }: { bff: ApiClient }) {
+export function registerEntityRequests(mediator: Mediator, { bff }: { bff: ApiClient }) {
   mediator.register(getEntity, (address, signal) =>
     bff.get(entityPath(address), entitySchema, signal),
   )

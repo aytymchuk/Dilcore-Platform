@@ -57,6 +57,27 @@ public class CreateEntityDefinitionHandlerTests
         result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>();
     }
 
+    [TestCase(EntityDefinitionGrainResult.NameTakenCode, ProblemDetailsConstants.RelationshipNameTaken)]
+    [TestCase(EntityDefinitionGrainResult.RelatedNameTakenCode, ProblemDetailsConstants.RelatedRelationshipNameTaken)]
+    [TestCase(
+        EntityDefinitionGrainResult.RetiredSchemaNameCode,
+        ProblemDetailsConstants.RelationshipSchemaNameRetired)]
+    [TestCase(
+        EntityDefinitionGrainResult.RelatedRetiredSchemaNameCode,
+        ProblemDetailsConstants.RelatedRelationshipSchemaNameRetired)]
+    public async Task Handle_WhenARelationshipIsRefused_ShouldReturnItsOwnCode(string grainCode, string code)
+    {
+        // Arrange
+        SetupGrainFactory();
+        SetupCreateResult(new EntityDefinitionGrainResult { ErrorCode = grainCode, ErrorMessage = "Refused." });
+
+        // Act
+        var result = await _sut.Handle(CreateCommand(), CancellationToken.None);
+
+        // Assert
+        result.Errors.ShouldHaveSingleItem().ShouldBeAssignableTo<AppError>().ShouldNotBeNull().Code.ShouldBe(code);
+    }
+
     [Test]
     public async Task Handle_WhenGrainSucceeds_ShouldReturnMappedEntity()
     {

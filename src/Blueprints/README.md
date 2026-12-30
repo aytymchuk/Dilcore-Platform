@@ -315,11 +315,11 @@ Relationships are described in [relationships.md](../../.cursor/skills/blueprint
 
 ```json
 {
-  "type": "https://api.dilcore.com/errors/etag-mismatch",
+  "type": "https://api.dilcore.com/errors/conflict",
   "title": "Conflict",
   "status": 409,
   "detail": "ETag mismatch for entity definition '...'. Expected 2, got 1.",
-  "errorCode": "ETAG_MISMATCH"
+  "errorCode": "CONFLICT"
 }
 ```
 
@@ -344,9 +344,18 @@ Relationships are described in [relationships.md](../../.cursor/skills/blueprint
 }
 ```
 
-Creating and deleting entities, and changing relationships, run one at a time in a workspace. So an entity cannot be created on a base while that base is being deleted: it waits, and is then refused because the base is gone. A change that waits more than about 10 seconds returns `409 Conflict`.
+Creating and deleting entities, and changing relationships, run one at a time in a workspace. So an entity cannot be created on a base while that base is being deleted: it waits, and is then refused because the base is gone. A change that waits more than about 10 seconds returns `409 Conflict` with `errorCode` `MODEL_BUSY`; nothing was changed, so send it again.
 
-A relationship name is used once within an entity, ignoring case and surrounding spaces. Adding or renaming with a taken name returns `409 Conflict`; a name left blank is numbered (`Customer 2`).
+A relationship name is used once within an entity, ignoring case and surrounding spaces. Adding or renaming with a taken name returns `409 Conflict`; a name left blank is numbered (`Customer 2`). Asking for a schema name that a removed relationship used returns `400`.
+
+These two refusals say which side they are about. "Related" is the other side, the one `reverseName` and `reverseSchemaName` describe. This also applies to the `references` of a new entity.
+
+| `errorCode` | Status | Refused value |
+|---|---|---|
+| `RELATIONSHIP_NAME_TAKEN` | 409 | `name` |
+| `RELATED_RELATIONSHIP_NAME_TAKEN` | 409 | `reverseName` |
+| `RELATIONSHIP_SCHEMA_NAME_RETIRED` | 400 | `schemaName` |
+| `RELATED_RELATIONSHIP_SCHEMA_NAME_RETIRED` | 400 | `reverseSchemaName` |
 
 **Response `404 Not Found`:** standard ProblemDetails.
 

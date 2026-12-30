@@ -6,7 +6,7 @@ import { useSendCommand } from '@/shared/forms/useSendCommand'
 
 import { changeOf, checkValues, currentDraft, differs, type Draft, rebase, valuesOf } from './draft'
 import type { Values } from './draft'
-import { type Entity, getEntity, isOutdated, updateEntity } from './entity'
+import { type Entity, entityKey, isOutdated, updateEntity } from './entity'
 
 type Options = { workspace: string; latest: Entity; onChanged: () => void }
 
@@ -29,9 +29,7 @@ export function useSettingsForm({ workspace, latest, onChanged }: Options) {
   const canSave = isDirty && isValid && outdated === false
 
   function saved(entity: Entity) {
-    // Only this entity's: the key without the id would reach every entity of the workspace.
-    const queryKey = [getEntity.name, workspace, { workspace, id: entity.id }]
-    queryClient.setQueryData(queryKey, entity)
+    queryClient.setQueryData(entityKey(workspace, entity.id), entity)
     setHeld(null)
     onChanged()
   }

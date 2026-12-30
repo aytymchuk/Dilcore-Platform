@@ -18,7 +18,8 @@ internal sealed record EntityResponse(
     int FieldCount,
     BasedOnEntity? BasedOn,
     IReadOnlyList<EntityField> Fields,
-    IReadOnlyList<string> RetiredFieldPaths)
+    IReadOnlyList<string> RetiredFieldPaths,
+    IReadOnlyList<EntityRelationship> Relationships)
 {
     public static EntityResponse From(EntityDefinitionDto entity, BasedOnEntity? basedOn) => new(
         entity.Id,
@@ -31,5 +32,6 @@ internal sealed record EntityResponse(
         entity.Fields.Count,
         basedOn,
         entity.Fields.Select(EntityField.From).ToList(),
-        entity.RetiredFieldPaths);
+        entity.RetiredFieldPaths,
+        entity.References.Select(EntityRelationship.From).ToList());
 }

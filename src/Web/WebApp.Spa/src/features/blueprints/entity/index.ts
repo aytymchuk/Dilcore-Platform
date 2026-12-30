@@ -1,2 +1,2 @@
 export { EntityPage } from './EntityPage'
-export { registerEntity } from './entity'
+export { registerEntity } from './register'

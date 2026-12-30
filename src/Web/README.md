@@ -28,14 +28,21 @@ The React app calls only `/bff/**`, and every `/api` path returns 404. Under `ma
 | `PUT /bff/workspaces/{workspace}/entities/{id}` | `PUT /blueprints/entity-definitions/{id}`, with the whole field tree, or without fields, so that they are kept |
 | `DELETE /bff/workspaces/{workspace}/entities/{id}` | `DELETE /blueprints/entity-definitions/{id}` |
 | `GET /bff/workspaces/{workspace}/entity-bases` | `GET /blueprints/entity-definitions`, every page |
+| `POST /bff/workspaces/{workspace}/entities/{id}/relationships` | `POST /blueprints/entity-definitions/{id}/references` |
+| `PUT /bff/workspaces/{workspace}/entities/{id}/relationships/{schemaName}` | `PUT /blueprints/entity-definitions/{id}/references/{schemaName}` |
+| `DELETE /bff/workspaces/{workspace}/entities/{id}/relationships/{schemaName}` | `DELETE /blueprints/entity-definitions/{id}/references/{schemaName}` |
 
 An entity is read and answered with its own `fields`, in their saved order, as `{ schemaName, name, type, description, fields }`. `type` is `String`, `Number`, `Boolean`, `DateTime`, `Object`, `Array`, `File` or `Identifier`, and `fields` holds the fields of an `Object` or `Array`, and is `null` for the other types. Inherited fields are not included, and `fieldCount` counts the top level only. `retiredFieldPaths` lists the schema name paths of removed fields, such as `address.zip`, which the app skips when it names a new field.
+
+An entity is also answered with its `relationships`, each as `{ schemaName, type, entityId, entityName, name, description, reverseSchemaName, reverseName, reverseDescription }`. `type` is `ManyToOne`, `OneToMany` or `OneToOne` and reads from this entity. `name` is what this entity calls the relationship and `reverseName` what the entity at `entityId` does. `entityName`, both names, both descriptions and `reverseSchemaName` can be `null`. The list of entities still gives only the names of the related entities.
+
+A new relationship is sent as `{ type, entityId, schemaName, name, description, reverseSchemaName, reverseName, reverseDescription }`, and a change of its texts as `{ eTag, name, description, reverseName, reverseDescription }`, with the `eTag` of the entity. Both answer the entity. A removal takes no body and answers `{ schemaName }`. The keys of field errors are the API's, so read them without regard to case; `type` and `entityId` come back as `ReferenceType` and `RelatedEntityDefinitionId`.
 
 A `PUT` may send `fields` as `{ schemaName?, name, type, description?, fields? }`. It is the whole tree: a saved field that is left out is removed. Leave `fields` out to keep them. A field without a `schemaName` is new, and the API makes its name. `null` in the place of a field is refused with 400. `name`, `description`, `tags`, `baseOnly` and `eTag` are sent as for any change. A refused field comes back in `errors` under its place, such as `fields[2].fields[0]`; the keys of the request validators look like `fields[0].DisplayName` or `fields[0].Fields[1].Type`, so read them without regard to case.
 
 The browser never sends `x-tenant`. The BFF sets it from `{workspace}` in the address, and the API checks that the user belongs to it. Registration uses the email of the signed-in session; only a session without one takes the email the user types, and the form then lets them.
 
-An error answer is problem details with a safe `detail`, a known `errorCode`, field `errors` and the API's `traceId`. The API's text is kept for invalid input, a missing record, a conflict (a taken schema name included) and an unknown tenant. A blocked deletion also keeps its `blockers`. Anything else gets the BFF's own text, and the original is logged without tokens or email addresses.
+An error answer is problem details with a safe `detail`, a known `errorCode`, field `errors` and the API's `traceId`. The API's text is kept for invalid input, a missing record, a conflict (a taken schema name included) and an unknown tenant. A relationship adds the codes `RELATIONSHIP_NAME_TAKEN` and `RELATED_RELATIONSHIP_NAME_TAKEN` (409), `RELATIONSHIP_SCHEMA_NAME_RETIRED` and `RELATED_RELATIONSHIP_SCHEMA_NAME_RETIRED` (400), where "related" means the other entity's side. `MODEL_BUSY` (409) means that another change of the workspace's entities was under way; a change that is stale stays `CONFLICT`. A blocked deletion also keeps its `blockers`. Anything else gets the BFF's own text, and the original is logged without tokens or email addresses.
 
 ### Add an operation
 

@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { apiFieldErrors } from '@/shared/forms/fieldErrors'
 import { useSendCommand } from '@/shared/forms/useSendCommand'
 
-import { type Entity, getEntity, isOutdated, updateEntity } from './entity'
+import { type Entity, entityKey, isOutdated, updateEntity } from './entity'
 import { diffFields } from './fieldChanges'
 import { ancestorsOf, type DraftField, findField, fromSaved } from './fieldDraft'
 import { placeErrors, type RowErrors } from './fieldErrorPlaces'
@@ -107,9 +107,7 @@ function useSave({ workspace, onChanged }: Options, onSaved: () => void) {
   return useSendCommand(updateEntity, {
     successMessage: 'Changes saved',
     onSuccess: (entity) => {
-      // Only this entity's: the key without the id would reach every entity of the workspace.
-      const queryKey = [getEntity.name, workspace, { workspace, id: entity.id }]
-      queryClient.setQueryData(queryKey, entity)
+      queryClient.setQueryData(entityKey(workspace, entity.id), entity)
       onSaved()
       onChanged()
     },

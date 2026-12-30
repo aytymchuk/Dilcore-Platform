@@ -21,6 +21,7 @@ const order = {
   fieldCount: 0,
   fields: [] as object[],
   basedOn: null as null | { id: string; name: string },
+  relationships: [] as object[],
 }
 
 type Respond = (method: string) => Response | Promise<Response>
@@ -111,7 +112,7 @@ test('EntityPage_Sections_HaveTheirOwnAddresses', async () => {
   await page.getByRole('link', { name: 'Relationships' }).click()
 
   // Assert
-  await expect.element(heading('Relationships')).toBeVisible()
+  await expect.element(heading('Connect Order to other entities')).toBeVisible()
   expect(router.state.location.pathname).toBe('/entities/o/relationships')
   await page.getByRole('link', { name: 'Settings' }).click()
   await expect.element(name()).toHaveValue('Order')
