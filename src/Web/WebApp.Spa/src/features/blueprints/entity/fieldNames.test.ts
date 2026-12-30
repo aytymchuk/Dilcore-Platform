@@ -35,21 +35,31 @@ test('AssignNames_NumberUsedBySavedOrDraftFields_TakesTheNextFree', () => {
 })
 
 // The API would number the generated name and hand back the removed field of that number.
+// The API would number the generated name and hand back the removed field of that number.
 test.each([
-  ['Price', 'price', 'price2', 'price3'],
-  ['Price', 'price', 'price12', 'price2'],
-  ['Price 2', 'price2', 'price22', 'price23'],
-  ['a'.repeat(64), 'a'.repeat(64), `${'a'.repeat(63)}2`, `${'a'.repeat(63)}3`],
-])('AssignNames_Retired%sWithRemovedNumber_IsNumberedAndSent', (name, retired, removed, sent) => {
+  ['Price', 'price2', 'price3'],
+  ['Price', 'price12', 'price2'],
+  ['Price 2', 'price22', 'price23'],
+  ['a'.repeat(64), `${'a'.repeat(63)}2`, `${'a'.repeat(63)}3`],
+])('AssignNames_RemovedNumberOf%s_%s_IsNumberedAndSent', (name, removed, sent) => {
   // Arrange
   const saved = fromSaved([savedField('Old', 'String', { schemaName: removed, name })])
   const draft = addField(removeField(saved, `saved:${removed}`), null, newDraftField(name))
 
   // Act
-  const names = assignNames(saved, draft, [retired])
+  const names = assignNames(saved, draft)
 
   // Assert
   expect(names.get(`new:${name}`)?.sent).toBe(sent)
+})
+
+test('AssignNames_RemovedNumberOfAKeptName_IsNumberedAndSent', () => {
+  // Arrange
+  const saved = fromSaved([savedField('Price'), savedField('Price2')])
+  const draft = addField(removeField(saved, 'saved:price2'), null, newDraftField('Price'))
+
+  // Act & Assert
+  expect(assignNames(saved, draft).get('new:Price')?.sent).toBe('price3')
 })
 
 test('AssignNames_NameRetiredEarlier_IsNumberedPastEveryRetiredOne', () => {
@@ -111,7 +121,7 @@ test('AssignNames_RemovedNumberInAGroup_IsNumberedThereOnly', () => {
   const draft = addField(inGroup, null, newDraftField('price', { key: 'new:top' }))
 
   // Act
-  const names = assignNames(saved, draft, ['lines.price'])
+  const names = assignNames(saved, draft)
 
   // Assert
   expect(names.get('new:Price')?.sent).toBe('price3')

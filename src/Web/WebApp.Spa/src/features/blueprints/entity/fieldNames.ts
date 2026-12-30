@@ -58,13 +58,31 @@ export function numbered(name: string, used: Set<string>) {
   }
 }
 
-// The schema name that a new field gets when it is left to be generated. A removed field's name is
-// numbered here: the API could take a field saved under that number for the new one.
+// The API writes a number from 2 on, over the end of a name that is as long as allowed.
+function isNumberOf(generated: string, name: string) {
+  const starts = Array.from(name, (_, at) => name.slice(at))
+
+  return starts.some(
+    (number) =>
+      /^([2-9]|[1-9]\d+)$/.test(number) &&
+      name === `${generated.slice(0, maxLength - number.length)}${number}`,
+  )
+}
+
+// The API numbers a generated name that a removed field had, and takes a field saved under that
+// number with the same display name for this one.
+function leadsToRemoved(generated: string, removed: Set<string>) {
+  const name = lower(generated)
+
+  return [...removed].some((other) => other === name || isNumberOf(name, other))
+}
+
+// The schema name that a new field gets when it is left to be generated. One that could reach the
+// data of a removed field is numbered here, so that the new field starts empty.
 export function generatedName(name: string, level: LevelNames) {
   const generated = generateSchemaName(name)
-  const taken = lower(generated ?? '')
-  const isTaken = level.removed.has(taken) || level.retired.has(taken)
-  if (generated && isTaken) {
+  const isRetired = level.retired.has(lower(generated ?? ''))
+  if (generated && (isRetired || leadsToRemoved(generated, level.removed))) {
     return { shown: numbered(generated, level.used), isNumbered: true }
   }
 
