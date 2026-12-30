@@ -42,3 +42,17 @@ export function isSchemaName(value: string) {
 
   return isFormed && reserved.includes(value.toLowerCase()) === false
 }
+
+// What to say about a typed schema name that cannot be used.
+export function schemaNameError(value: string) {
+  if (isSchemaName(value)) {
+    return undefined
+  }
+
+  return value === ''
+    ? 'Schema name is required.'
+    : 'Start with a small letter and use only English letters and digits, up to 64. Words such as id and type are taken.'
+}
+
+export const noSchemaNameHint =
+  'We cannot make one from this name. Type one, in English letters and digits.'

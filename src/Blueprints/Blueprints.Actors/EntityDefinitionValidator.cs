@@ -17,45 +17,45 @@ internal static class EntityDefinitionValidator
         nameof(FieldType.Object), nameof(FieldType.Array)
     };
 
-    public static string? ValidateFields(IReadOnlyList<FieldDefinitionGrainDto>? fields)
+    public static FieldError? ValidateFields(IReadOnlyList<FieldDefinitionGrainDto>? fields)
     {
         if (fields is null)
         {
-            return "Fields must not be null.";
+            return new FieldError(FieldLocation.ListOf(string.Empty), "Fields must not be null.");
         }
 
-        return ValidateFieldsRecursive(fields, EntityDefinitionLimits.MaxTopLevelFields, depth: 1);
+        return ValidateFieldsRecursive(fields, EntityDefinitionLimits.MaxTopLevelFields, depth: 1, parent: string.Empty);
     }
 
-    private static string? ValidateFieldsRecursive(IReadOnlyList<FieldDefinitionGrainDto> fields, int maxCount, int depth)
+    private static FieldError? ValidateFieldsRecursive(
+        IReadOnlyList<FieldDefinitionGrainDto> fields,
+        int maxCount,
+        int depth,
+        string parent)
     {
         if (fields.Count > maxCount)
         {
-            return $"Must not have more than {maxCount} fields at depth {depth}.";
+            return new FieldError(
+                FieldLocation.ListOf(parent), $"Must not have more than {maxCount} fields at depth {depth}.");
         }
 
         return fields
             .Select(ValidateCurrentField)
             .FirstOrDefault(error => error is not null);
 
-        string? ValidateCurrentField(FieldDefinitionGrainDto field) => ValidateFieldStructure(field, depth);
+        FieldError? ValidateCurrentField(FieldDefinitionGrainDto field, int index) =>
+            ValidateFieldStructure(field, depth, FieldLocation.At(parent, index));
     }
 
-    private static string? ValidateFieldStructure(FieldDefinitionGrainDto field, int depth)
+    private static FieldError? ValidateFieldStructure(FieldDefinitionGrainDto field, int depth, string location)
     {
-        var typeError = ValidateFieldType(field);
-        if (typeError is not null)
+        var shapeError = ValidateFieldType(field) ?? ValidateFieldNesting(field);
+        if (shapeError is not null)
         {
-            return typeError;
+            return new FieldError(location, shapeError);
         }
 
-        var nestingError = ValidateFieldNesting(field);
-        if (nestingError is not null)
-        {
-            return nestingError;
-        }
-
-        return ValidateNestedFields(field, depth);
+        return ValidateNestedFields(field, depth, location);
     }
 
     private static string? ValidateFieldType(FieldDefinitionGrainDto field)
@@ -85,7 +85,7 @@ internal static class EntityDefinitionValidator
         return null;
     }
 
-    private static string? ValidateNestedFields(FieldDefinitionGrainDto field, int depth)
+    private static FieldError? ValidateNestedFields(FieldDefinitionGrainDto field, int depth, string location)
     {
         if (field.Fields is not { Length: > 0 })
         {
@@ -94,9 +94,10 @@ internal static class EntityDefinitionValidator
 
         if (depth >= EntityDefinitionLimits.MaxNestingDepth)
         {
-            return $"Field nesting depth must not exceed {EntityDefinitionLimits.MaxNestingDepth} levels.";
+            return new FieldError(
+                location, $"Field nesting depth must not exceed {EntityDefinitionLimits.MaxNestingDepth} levels.");
         }
 
-        return ValidateFieldsRecursive(field.Fields, EntityDefinitionLimits.MaxFieldsPerLevel, depth + 1);
+        return ValidateFieldsRecursive(field.Fields, EntityDefinitionLimits.MaxFieldsPerLevel, depth + 1, location);
     }
 }

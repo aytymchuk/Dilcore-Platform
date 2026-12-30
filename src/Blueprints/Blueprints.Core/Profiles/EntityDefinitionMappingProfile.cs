@@ -31,7 +31,6 @@ public class EntityDefinitionMappingProfile : Profile
             .ForCtorParam("fields", MapFieldsFromGrain)
             .ForCtorParam("references", MapReferencesFromGrain)
             .ForMember(dest => dest.Metadata, MapMetadataFromGrain)
-            .ForMember(dest => dest.RetiredFieldPaths, IgnoreMember)
             .ForMember(dest => dest.RetiredReferenceSchemaNames, IgnoreMember)
             .ForMember(dest => dest.Fields, IgnoreMember)
             .ForMember(dest => dest.References, IgnoreMember);

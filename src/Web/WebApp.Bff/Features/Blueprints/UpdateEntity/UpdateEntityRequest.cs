@@ -7,4 +7,5 @@ internal sealed record UpdateEntityRequest(
     string? Description,
     List<string>? Tags,
     bool BaseOnly,
-    [property: JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)] long ETag);
+    [property: JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)] long ETag,
+    List<EntityFieldRequest?>? Fields);

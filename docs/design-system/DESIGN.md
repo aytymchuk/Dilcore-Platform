@@ -153,7 +153,7 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 | Disabled button | `accent` fill, `muted-foreground` text. |
 | Choice button | Outlined; when chosen, `primary-soft` fill and `primary` border. |
 | Form field | `label` above, one short hint below, `input` border, `radius-md`. Errors say how to fix the problem. |
-| Popup | Title and intro, then the fields, then the buttons, separated by `border` lines. 520px wide; below 768px a sheet at the bottom. The close button is an X without a border or fill, `control-height` square and `control-height-touch` on phones, with the accessible name "Close", an `accent` fill on hover and an outline on keyboard focus. A popup taller than the screen scrolls its fields, and the title and buttons stay. |
+| Popup | Title and intro, then the fields, then the buttons, separated by `border` lines. 520px wide; below 768px a sheet at the bottom. The close button is an X without a border or fill, `control-height` square and `control-height-touch` on phones, with the accessible name "Close", an `accent` fill on hover and an outline on keyboard focus. A popup taller than the screen scrolls its fields, and the title and buttons stay. The popup of one field of an entity is 620px wide. |
 | Card | 1px `border`, `radius-md`, `space-3` padding, `edge-highlight`. |
 | Status header | A strip on `card` at the top of a card: an 8px dot and words. |
 | List row | Name, one line of detail, one action, divided by `border` lines. |
@@ -161,6 +161,10 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 | Selected row | The row the side panel is about: `card` fill and a 2px `primary` left edge, marked `aria-selected`. One at a time. Never the only sign: the panel names the record. |
 | Segmented control | Switches a view or filter between two to four short choices. A `card` track with `radius-md`; the current choice has `background` fill, `border` and `primary-text`. One is always selected, so never use it to answer an assistant question. |
 | Action bar | Fixed at the bottom of the assistant panel, above the input, while a proposal waits: a one-line summary of the change, then confirm, Edit and Discard. Gone when nothing waits. |
+| Tree row | A list row for something that can hold others: a chevron button that opens or closes it, an icon for its type in `primary-text`, the name with the muted schema name and a "New" or "Changed" mark in `success-text`, one line of detail, the type, and the row's buttons. Each level is indented 32px, and branches are closed at first. An open one ends with a text button that adds to it. Below 768px the type leads the second line and rows have no move buttons. |
+| Type cards | One radio button per type in two columns, one column below 768px: the button, an icon, the name and one line of explanation. The chosen card has the `primary` border and soft fill. A type that is not allowed is left out. |
+| Sticky head | The head of a long list, of more than 10 rows: title and count, search and the add button. It stays at the top while the list scrolls, and then shows the name of what the list belongs to. Below 768px only the search and the add button stay. |
+| Save bar | At the bottom of a page whose changes are saved together, on `card` with a `border` line, only while something is not saved: a sentence that counts the changes, an outlined "Discard", which asks first, and the filled "Save changes". While saving it follows [Loading and saving](#loading-and-saving). |
 | Tag | 12px, weight 500, `radius-sm`, 4px by 8px padding, 1px border. One word or two. Never a button. |
 | Navigation | A vertical menu on `card`, on the left. Items have an icon, a word and `radius-sm`; the current one has `background` fill, `border` and `primary-text`. Groups have a `small` heading. A long menu scrolls on its own. |
 | Nested navigation | An item can hold other items, up to three levels, and can be a page itself. Pressing its name opens its page and its branch; a separate chevron button only opens or closes the branch. If it has no page, the whole row opens and closes it. Nested items are indented and need no icon. The branch with the current page starts open. |
@@ -239,7 +243,7 @@ Every form that asks the person to do something has an intro under its title: in
 - Short sentences. "You" is the person, "I" is the assistant.
 - Name the action and its size: "Add 2 fields", "Delete 12 customers". Never "OK", "Yes" or "Apply".
 - Say relationships as sentences: "Each order belongs to one customer."
-- Field types: Text, Number, Money, Date, Yes or no, Choice, Link.
+- Field types: Text, Number, Yes or no, Date and time, File, ID or code, Group of fields, List of items.
 - Screen words: Workspace (tenant) is a glossary synonym. Entity (entity definition), Relationship and Data setup (Blueprints) are in [GLOSSARY.md](../../GLOSSARY.md). Schema names show only as rule 12 allows.
 
 ## Assets

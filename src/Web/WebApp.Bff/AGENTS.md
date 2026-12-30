@@ -14,7 +14,7 @@ It signs users in through Clerk and keeps their tokens on the server. It answers
 | `/bff/workspaces/{workspace}` | Reads and changes one workspace |
 | `/bff/workspaces/{workspace}/permissions` | Reads the user's permissions there |
 | `/bff/workspaces/{workspace}/entities` | Lists the entities there, 20 to a `page`, and creates one |
-| `/bff/workspaces/{workspace}/entities/{id}` | Reads, changes and deletes one entity. A change keeps the fields |
+| `/bff/workspaces/{workspace}/entities/{id}` | Reads, changes and deletes one entity, with its tree of fields. A change without `fields` keeps them |
 | `/bff/workspaces/{workspace}/entity-bases` | Lists what a new entity can be based on, with the fields each brings |
 | `/api/**` | 404 |
 | `/signin-oidc`, `/signout-callback-oidc` | Clerk redirects here. The sign-out callback always returns to `/`, with or without `state` |

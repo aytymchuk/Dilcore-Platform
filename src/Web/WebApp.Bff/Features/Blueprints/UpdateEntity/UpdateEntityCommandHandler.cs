@@ -1,3 +1,4 @@
+using Dilcore.Blueprints.Contracts.EntityDefinitions;
 using Dilcore.Blueprints.Contracts.EntityDefinitions.Update;
 using Dilcore.MediatR.Abstractions;
 using Dilcore.WebApi.Client.Clients;
@@ -26,6 +27,16 @@ internal sealed class UpdateEntityCommandHandler(IBlueprintsClient client, Entit
         DisplayName = typed.Name,
         Description = typed.Description,
         IsAbstract = typed.BaseOnly,
-        Tags = typed.Tags ?? []
+        Tags = typed.Tags ?? [],
+        Fields = typed.Fields?.OfType<EntityFieldRequest>().Select(ToField).ToList()
+    };
+
+    private static FieldDefinitionDto ToField(EntityFieldRequest typed) => new()
+    {
+        SchemaName = typed.SchemaName ?? string.Empty,
+        DisplayName = typed.Name ?? string.Empty,
+        Type = typed.Type ?? string.Empty,
+        Description = typed.Description,
+        Fields = typed.Fields?.OfType<EntityFieldRequest>().Select(ToField).ToList()
     };
 }

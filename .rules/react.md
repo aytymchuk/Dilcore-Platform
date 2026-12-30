@@ -21,6 +21,7 @@ A page or part with nothing in it gets its empty state from `shared/states`, and
 |---|---|
 | A page whose list is empty | `empty` on `QueryState`, showing a `FirstStep` with the step as its child. A form goes in `FirstStepArea` instead, because it has its own title and intro |
 | A person who may not create anything | `FirstStep` without a child |
+| A section that is all a record's page shows under its title, such as the fields of an entity | `FirstStep` with `isSection`, and its one button as `action` |
 | A search or filter without a result | `NoMatch` |
 | An empty part of a page that has other content | `EmptySection` |
 

@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using Dilcore.Blueprints.Contracts;
 using Dilcore.Blueprints.Contracts.EntityDefinitions;
@@ -25,7 +26,11 @@ public class BffEntityTests : BffApiTestBase
         body.ShouldBe(
             $"{{\"id\":\"{CustomerId}\",\"eTag\":\"5\",\"schemaName\":\"customer\",\"name\":\"Customer\"," +
             "\"description\":\"People we sell to\",\"tags\":[\"sales\"],\"baseOnly\":true,\"fieldCount\":2," +
-            "\"basedOn\":null}");
+            "\"basedOn\":null,\"fields\":[" +
+            "{\"schemaName\":\"name\",\"name\":\"Name\",\"type\":\"String\",\"description\":null,\"fields\":null}," +
+            "{\"schemaName\":\"contact\",\"name\":\"Contact\",\"type\":\"Object\",\"description\":\"How to reach them\"," +
+            "\"fields\":[{\"schemaName\":\"email\",\"name\":\"Email\",\"type\":\"String\",\"description\":null," +
+            "\"fields\":null}]}],\"retiredFieldPaths\":[\"phone\"]}");
     }
 
     [Test]
@@ -81,6 +86,69 @@ public class BffEntityTests : BffApiTestBase
         Api.Requests.First().Body.ShouldBe(
             "{\"eTag\":\"5\",\"displayName\":\"Client\",\"description\":\"New\",\"isAbstract\":false," +
             "\"fields\":null,\"tags\":[\"crm\"]}");
+    }
+
+    [Test]
+    public async Task Put_EntityWithFields_SendsTheWholeTree()
+    {
+        // Arrange
+        var email = new { name = "Email", type = "String" };
+        var contact = new { schemaName = "contact", name = "Contact", type = "Object", description = "Reach", fields = new[] { email } };
+        var typed = new { name = "Client", eTag = "5", fields = new[] { contact } };
+
+        // Act
+        using var response = await Spa.PutAsJsonAsync($"{Path}/{CustomerId}", typed);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        Api.Requests.First().Body.ShouldContain(
+            "\"fields\":[{\"schemaName\":\"contact\",\"displayName\":\"Contact\",\"type\":\"Object\"," +
+            "\"fields\":[{\"schemaName\":\"\",\"displayName\":\"Email\",\"type\":\"String\",\"fields\":null," +
+            "\"description\":null}],\"description\":\"Reach\"}]");
+    }
+
+    [Test]
+    public async Task Put_EntityWithNoFields_SendsAnEmptyList()
+    {
+        // Arrange
+        var request = new { name = "Client", eTag = "5", fields = Array.Empty<object>() };
+
+        // Act
+        using var response = await Spa.PutAsJsonAsync($"{Path}/{CustomerId}", request);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        Api.Requests.First().Body.ShouldContain("\"fields\":[]");
+    }
+
+    [TestCase("[null]")]
+    [TestCase("[{\"name\":\"A\",\"type\":\"Object\",\"fields\":[null]}]")]
+    public async Task Put_EntityWithANullField_IsRefused(string fields)
+    {
+        // Arrange
+        using var content = new StringContent(
+            $"{{\"name\":\"Client\",\"eTag\":\"5\",\"fields\":{fields}}}", Encoding.UTF8, "application/json");
+
+        // Act
+        using var response = await Spa.PutAsync($"{Path}/{CustomerId}", content);
+
+        // Assert
+        await response.ShouldBeProblemAsync(HttpStatusCode.BadRequest, "INVALID_REQUEST");
+        Api.Requests.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Put_RejectedField_KeepsWhereItIs()
+    {
+        // Arrange
+        Api.Respond = AnswerRejectedFieldAsync;
+
+        // Act
+        using var response = await Spa.PutAsJsonAsync($"{Path}/{CustomerId}", new { name = "Client", eTag = "5" });
+
+        // Assert
+        var problem = await response.ShouldBeProblemAsync(HttpStatusCode.BadRequest, "VALIDATION_ERROR");
+        problem.GetProperty("errors").GetRawText().ShouldBe("{\"fields[2].fields[0]\":[\"Taken.\"]}");
     }
 
     [Test]
@@ -156,6 +224,15 @@ public class BffEntityTests : BffApiTestBase
 
     private static EntityDefinitionDto Filler(int number) =>
         new() { Id = new Guid(number, 0, 0, new byte[8]), DisplayName = $"Filler {number}" };
+
+    private static Task AnswerRejectedFieldAsync(HttpContext context)
+    {
+        var errors = new Dictionary<string, string[]> { ["fields[2].fields[0]"] = ["Taken."] };
+        var problem = new { errorCode = "VALIDATION_ERROR", detail = "Taken.", errors };
+        context.Response.StatusCode = StatusCodes.Status400BadRequest;
+
+        return context.Response.WriteAsJsonAsync(problem, JsonSerializerOptions.Web, "application/problem+json");
+    }
 
     private static Task AnswerBlockedAsync(HttpContext context)
     {

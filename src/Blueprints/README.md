@@ -82,7 +82,7 @@ Schema names are the stable, storage-safe identifiers for entities and fields. T
 - Non-alphanumeric characters are treated as word separators.
 - First word is fully lowercased; subsequent words are PascalCased.
 - Schema names are immutable after creation. On update, existing fields keep their schema names; only newly added fields get generated names.
-- A removed field or relationship side retires its schema name on that entity: fields by path (`address.city`), relationships by name. A generated name that is retired gets the next number (`price2`); asking for a retired name is rejected.
+- A removed field or relationship side retires its schema name on that entity: fields by path (`address.city`), relationships by name. A generated name that is retired gets the next number (`price2`); asking for a retired name is rejected. An entity definition lists its retired field paths as `retiredFieldPaths`.
 - The type of a saved field cannot change. Remove the field and add a new one.
 - The following names are **reserved** and cannot be used as field schema names: `id`, `eTag`, `createdAt`, `updatedAt`, `isDeleted`, `tenantId`, `schemaName`, `type`.
 
@@ -384,6 +384,19 @@ A relationship name is used once within an entity, ignoring case and surrounding
   }
 }
 ```
+
+The keys above come from the request validators. A field that a rule of the model refuses, such as a changed type, a schema name used twice or removed before, or a name from which no schema name can be made, is answered with `errorCode` `VALIDATION_ERROR` and one error at a time. `errors` has one key, the place of the field by positions, such as `fields[2].fields[0]`, counted in the fields that were sent. A repeated name is reported on its second field. A list with too many fields is `fields`, or `fields[2].fields`.
+
+```json
+{
+  "status": 400,
+  "errorCode": "VALIDATION_ERROR",
+  "detail": "Duplicate field schema name 'city'.",
+  "errors": { "fields[1].fields[1]": ["Duplicate field schema name 'city'."] }
+}
+```
+
+A refusal that is not about one field lists `errors` as `[{ "message": "..." }]`.
 
 ---
 

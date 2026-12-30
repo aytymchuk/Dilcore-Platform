@@ -13,7 +13,7 @@ public class EntityDefinitionValidatorTests
         var result = EntityDefinitionValidator.ValidateFields(null);
 
         // Assert
-        result.ShouldBe("Fields must not be null.");
+        result.ShouldBe(new FieldError("fields", "Fields must not be null."));
     }
 
     [Test]
@@ -34,7 +34,7 @@ public class EntityDefinitionValidatorTests
         var result = EntityDefinitionValidator.ValidateFields(fields);
 
         // Assert
-        result.ShouldContain("is not valid");
+        result!.Message.ShouldContain("is not valid");
     }
 
     [Test]
@@ -45,7 +45,7 @@ public class EntityDefinitionValidatorTests
         var result = EntityDefinitionValidator.ValidateFields(fields);
 
         // Assert
-        result.ShouldContain("must contain at least one nested field");
+        result!.Message.ShouldContain("must contain at least one nested field");
     }
 
     [Test]
@@ -56,7 +56,7 @@ public class EntityDefinitionValidatorTests
         var result = EntityDefinitionValidator.ValidateFields(fields);
 
         // Assert
-        result.ShouldContain("must contain at least one nested field");
+        result!.Message.ShouldContain("must contain at least one nested field");
     }
 
     [Test]
@@ -67,7 +67,7 @@ public class EntityDefinitionValidatorTests
         var result = EntityDefinitionValidator.ValidateFields(fields);
 
         // Assert
-        result.ShouldContain("must contain at least one nested field");
+        result!.Message.ShouldContain("must contain at least one nested field");
     }
 
     [Test]
@@ -78,7 +78,7 @@ public class EntityDefinitionValidatorTests
         var result = EntityDefinitionValidator.ValidateFields(fields);
 
         // Assert
-        result.ShouldContain("must not have nested fields");
+        result!.Message.ShouldContain("must not have nested fields");
     }
 
     [Test]
@@ -94,7 +94,7 @@ public class EntityDefinitionValidatorTests
         var result = EntityDefinitionValidator.ValidateFields(fields);
 
         // Assert
-        result.ShouldContain($"Must not have more than {EntityDefinitionLimits.MaxTopLevelFields} fields");
+        result!.Message.ShouldContain($"Must not have more than {EntityDefinitionLimits.MaxTopLevelFields} fields");
     }
 
     [Test]
@@ -104,7 +104,7 @@ public class EntityDefinitionValidatorTests
         var result = EntityDefinitionValidator.ValidateFields(EntityDefinitionValidatorTestData.TooManyNestedFields());
 
         // Assert
-        result.ShouldContain($"Must not have more than {EntityDefinitionLimits.MaxFieldsPerLevel} fields");
+        result!.Message.ShouldContain($"Must not have more than {EntityDefinitionLimits.MaxFieldsPerLevel} fields");
     }
 
     [Test]
@@ -115,7 +115,7 @@ public class EntityDefinitionValidatorTests
         var result = EntityDefinitionValidator.ValidateFields(fields);
 
         // Assert
-        result.ShouldContain($"Field nesting depth must not exceed {EntityDefinitionLimits.MaxNestingDepth} levels");
+        result!.Message.ShouldContain($"Field nesting depth must not exceed {EntityDefinitionLimits.MaxNestingDepth} levels");
     }
 
     [Test]

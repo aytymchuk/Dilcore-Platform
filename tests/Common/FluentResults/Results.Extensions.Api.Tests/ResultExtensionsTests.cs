@@ -54,6 +54,38 @@ public class ResultExtensionsTests
     }
 
     [Test]
+    public void ToMinimalApiResult_ValidationErrorWithPath_ReturnsTheErrorsByPath()
+    {
+        // Arrange
+        var result = Result.Fail(new ValidationError("Taken.") { Path = "fields[2].fields[0]" });
+
+        // Act
+        var apiResult = result.ToMinimalApiResult();
+
+        // Assert
+        ErrorsOf(apiResult).ShouldBe("{\"fields[2].fields[0]\":[\"Taken.\"]}");
+    }
+
+    [Test]
+    public void ToMinimalApiResult_ValidationErrorWithoutPath_ReturnsTheErrorsAsAList()
+    {
+        // Arrange
+        var result = Result.Fail(new ValidationError("Taken."));
+
+        // Act
+        var apiResult = result.ToMinimalApiResult();
+
+        // Assert
+        ErrorsOf(apiResult).ShouldBe("[{\"message\":\"Taken.\"}]");
+    }
+
+    private static string ErrorsOf(IResult apiResult)
+    {
+        var problem = apiResult.ShouldBeOfType<ProblemHttpResult>();
+        return JsonSerializer.Serialize(problem.ProblemDetails.Extensions["errors"], JsonSerializerOptions.Web);
+    }
+
+    [Test]
     public void ToMinimalApiResult_BlockedError_ReturnsConflictWithTheBlockers()
     {
         // Arrange

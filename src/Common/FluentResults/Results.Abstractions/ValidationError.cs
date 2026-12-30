@@ -6,4 +6,7 @@ public class ValidationError : AppError
         : base(message, code, ErrorType.Validation)
     {
     }
+
+    /// <summary>Where the rejected value is in the request, such as <c>fields[2].fields[0]</c>.</summary>
+    public string? Path { get; init; }
 }

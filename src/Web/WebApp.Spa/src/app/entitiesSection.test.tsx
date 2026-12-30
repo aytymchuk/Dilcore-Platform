@@ -28,6 +28,7 @@ const order = {
   tags: [],
   baseOnly: false,
   fieldCount: 0,
+  fields: [],
 }
 
 function answerEntity(path: string, method?: string) {
@@ -136,7 +137,7 @@ test('EntitiesSection_FirstEntityCreated_OpensItsOwnPage', async () => {
   await page.getByRole('dialog').getByRole('button', { name: 'Create entity' }).click()
 
   // Assert
-  await expect.element(page.getByText(/^No fields yet\./)).toBeVisible()
+  await expect.element(page.getByRole('heading', { name: 'Add the first field' })).toBeVisible()
   expect(router.state.location.pathname).toBe('/workspaces/acme/admin/entities/2/fields')
 })
 

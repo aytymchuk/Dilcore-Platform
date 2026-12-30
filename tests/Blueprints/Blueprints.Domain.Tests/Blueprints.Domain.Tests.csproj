@@ -3,6 +3,6 @@
     <ProjectReference Include="..\..\..\src\Blueprints\Blueprints.Domain\Blueprints.Domain.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\..\..\src\Web\WebApp.Spa\src\features\blueprints\create\schemaNameExamples.json" Link="schemaNameExamples.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\src\Web\WebApp.Spa\src\shared\blueprints\schemaNameExamples.json" Link="schemaNameExamples.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

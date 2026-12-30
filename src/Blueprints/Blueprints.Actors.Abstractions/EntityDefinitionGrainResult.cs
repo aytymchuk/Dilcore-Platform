@@ -31,6 +31,10 @@ public sealed record EntityDefinitionGrainResult
     [Id(6)]
     public EntityReferenceGrainDto? RemovedReference { get; init; }
 
+    /// <summary>Where the rejected field is in the tree that was sent, as <see cref="FieldLocation"/> writes it.</summary>
+    [Id(7)]
+    public string? ErrorPath { get; init; }
+
     public static EntityDefinitionGrainResult Success(EntityDefinitionGrainDto entity) =>
         new() { IsSuccess = true, Entity = entity };
 
@@ -57,6 +61,6 @@ public sealed record EntityDefinitionGrainResult
     public static EntityDefinitionGrainResult NameTaken(string error) =>
         new() { IsSuccess = false, ErrorMessage = error, ErrorCode = NameTakenCode };
 
-    public static EntityDefinitionGrainResult Validation(string error) =>
-        new() { IsSuccess = false, ErrorMessage = error, ErrorCode = ValidationErrorCode };
+    public static EntityDefinitionGrainResult Validation(string error, string? path = null) =>
+        new() { IsSuccess = false, ErrorMessage = error, ErrorCode = ValidationErrorCode, ErrorPath = path };
 }

@@ -104,7 +104,7 @@ public class FieldSchemaProcessorTests
         var result = FieldSchemaProcessor.FindDuplicate(fields);
 
         // Assert
-        result.ShouldBe("a");
+        result!.Field.SchemaName.ShouldBe("a");
     }
 
     [Test]
@@ -116,7 +116,7 @@ public class FieldSchemaProcessorTests
 
         // Assert
         result.ShouldNotBeNull();
-        result.Equals("myfield", StringComparison.OrdinalIgnoreCase).ShouldBeTrue();
+        result.Field.SchemaName.Equals("myfield", StringComparison.OrdinalIgnoreCase).ShouldBeTrue();
     }
 
     [Test]
@@ -127,7 +127,7 @@ public class FieldSchemaProcessorTests
         var result = FieldSchemaProcessor.FindDuplicate(fields);
 
         // Assert
-        result.ShouldBe("a");
+        result!.Field.SchemaName.ShouldBe("a");
     }
 
     public static IEnumerable<string> ReservedSchemaNames =>
@@ -140,7 +140,7 @@ public class FieldSchemaProcessorTests
 
         var result = FieldSchemaProcessor.ValidateSchemaNames(fields);
 
-        result.ShouldContain("reserved");
+        result!.Message.ShouldContain("reserved");
     }
 
     [Test]
@@ -164,7 +164,7 @@ public class FieldSchemaProcessorTests
         var result = FieldSchemaProcessor.ValidateSchemaNames(fields);
 
         // Assert
-        result.ShouldContain("Duplicate field schema name");
+        result!.Message.ShouldContain("Duplicate field schema name");
     }
 
     [Test]

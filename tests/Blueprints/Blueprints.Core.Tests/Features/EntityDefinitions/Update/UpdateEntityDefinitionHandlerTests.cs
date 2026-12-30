@@ -86,6 +86,20 @@ public class UpdateEntityDefinitionHandlerTests
         result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>().Message.ShouldBe("Invalid field type.");
     }
 
+    [Test]
+    public async Task Handle_WhenGrainNamesTheRejectedField_ShouldKeepItsPath()
+    {
+        // Arrange
+        var entityId = Guid.CreateVersion7();
+        SetupFailedUpdate(entityId, EntityDefinitionGrainResult.Validation("Taken.", "fields[1]"));
+
+        // Act
+        var result = await _sut.Handle(CreateCommand(entityId), CancellationToken.None);
+
+        // Assert
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>().Path.ShouldBe("fields[1]");
+    }
+
     private void SetupFailedUpdate(Guid entityId, EntityDefinitionGrainResult result)
     {
         SetupGrain(entityId);
