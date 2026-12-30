@@ -1,5 +1,6 @@
 using AutoMapper;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Update;
+using Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.Inheritance;
 
 namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.Update;
 
@@ -8,6 +9,7 @@ public class UpdateEntityDefinitionHandlerTests
     private EntityDefinitionGrainAccessorFixture _grains = null!;
     private Mock<IEntityDefinitionGrain> _grainMock = null!;
     private Mock<IMapper> _mapperMock = null!;
+    private InheritanceRepositoryFixture _stored = null!;
     private UpdateEntityDefinitionHandler _sut = null!;
 
     [SetUp]
@@ -17,7 +19,9 @@ public class UpdateEntityDefinitionHandlerTests
         _grainMock = new Mock<IEntityDefinitionGrain>();
         _mapperMock = new Mock<IMapper>();
 
-        _sut = new UpdateEntityDefinitionHandler(_grains.Accessor, _mapperMock.Object);
+        _stored = new InheritanceRepositoryFixture();
+
+        _sut = new UpdateEntityDefinitionHandler(_grains.Accessor, _mapperMock.Object, _stored.TakenNames);
     }
 
     [Test]
@@ -99,6 +103,45 @@ public class UpdateEntityDefinitionHandlerTests
         // Assert
         result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>().Path.ShouldBe("fields[1]");
     }
+
+    [Test]
+    public async Task Handle_WithFields_ShouldSendTheTakenNamesToTheGrain()
+    {
+        // Arrange
+        var contact = _stored.Store("Contact", field: "email");
+        var person = _stored.Store("Person", contact.Id);
+        SetupFailedUpdate(person.Id, EntityDefinitionGrainResult.Validation("Taken."));
+        UpdateEntityDefinitionGrainCommand? sent = null;
+        _grainMock.Setup(x => x.UpdateAsync(It.IsAny<UpdateEntityDefinitionGrainCommand>()))
+            .Callback<UpdateEntityDefinitionGrainCommand>(Keep)
+            .ReturnsAsync(EntityDefinitionGrainResult.Validation("Taken."));
+
+        // Act
+        await _sut.Handle(CreateCommandWithField(person.Id), CancellationToken.None);
+
+        // Assert
+        sent!.TakenFieldNames.ShouldHaveSingleItem().SchemaName.ShouldBe("email");
+
+        void Keep(UpdateEntityDefinitionGrainCommand command) => sent = command;
+    }
+
+    [Test]
+    public async Task Handle_WhenTheTakenNamesCannotBeRead_ShouldFailWithoutSaving()
+    {
+        // Arrange
+        var entityId = Guid.CreateVersion7();
+        _stored.FailReadOf(entityId);
+
+        // Act
+        var result = await _sut.Handle(CreateCommandWithField(entityId), CancellationToken.None);
+
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        _grains.VerifyNeverCalled();
+    }
+
+    private static UpdateEntityDefinitionCommand CreateCommandWithField(Guid entityId) =>
+        CreateCommand(entityId) with { Fields = [new() { DisplayName = "Email", Type = "String" }] };
 
     private void SetupFailedUpdate(Guid entityId, EntityDefinitionGrainResult result)
     {

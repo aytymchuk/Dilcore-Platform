@@ -8,6 +8,7 @@ import type { DraftField } from './fieldDraft'
 import type { RowErrors } from './fieldErrorPlaces'
 import { generatedName, type LevelNames, needsTypedName } from './fieldNames'
 import { removedNameError } from './fieldProblems'
+import { type Base, inheritedNameError } from './inherited'
 
 export type FieldValues = Pick<DraftField, 'name' | 'type' | 'description' | 'schemaName'>
 
@@ -15,6 +16,8 @@ type Options = {
   // Left out for a field that is being added.
   field?: DraftField
   level: LevelNames
+  // The bases, for a field of the top level. Fields inside a group have their own names.
+  bases?: Base[]
   errors: RowErrors
   onDone: (values: FieldValues) => void
 }
@@ -37,7 +40,21 @@ function schemaNameErrors(values: FieldValues, level: LevelNames): FieldErrors {
   return message ? { schemaName: [message] } : {}
 }
 
-export function useFieldForm({ field, level, errors, onDone }: Options) {
+// The name that a new field would get cannot be one that a base has.
+function baseNameErrors(schemaName: string | null, bases: Base[]): FieldErrors {
+  const message = inheritedNameError(schemaName ?? '', bases)
+
+  return message ? { name: [message] } : {}
+}
+
+// Without a schema name input, what the API says about the schema name stands at the name.
+function atName({ name, schemaName, ...errors }: FieldErrors): FieldErrors {
+  const both = [...(name ?? []), ...(schemaName ?? [])]
+
+  return both.length > 0 ? { ...errors, name: both } : errors
+}
+
+export function useFieldForm({ field, level, bases = [], errors, onDone }: Options) {
   const start = field ?? empty
   const [values, setValues] = useState<FieldValues>(start)
   const [isEditing, setEditing] = useState(false)
@@ -47,6 +64,9 @@ export function useFieldForm({ field, level, errors, onDone }: Options) {
   const texts = validateEntityTexts(values)
   const own = { ...texts.errors, ...(isTyped && schemaNameErrors(values, level)) }
   const generated = generatedName(values.name, level).shown
+
+  const isFromBase = isNew ? baseNameErrors(isTyped ? values.schemaName : generated, bases) : {}
+  const isRefused = Object.keys({ ...own, ...isFromBase }).length > 0
 
   function change(changed: Partial<FieldValues>) {
     setValues((current) => ({ ...current, ...changed }))
@@ -60,11 +80,15 @@ export function useFieldForm({ field, level, errors, onDone }: Options) {
   function submit(event: FormEvent) {
     event.preventDefault()
     setSubmitted(true)
-    if (Object.keys(own).length === 0) {
+    if (isRefused === false) {
       const schemaName = isTyped ? values.schemaName : ''
       onDone({ ...texts.value, type: values.type, schemaName })
     }
   }
+
+  const refused = fromApi(errors, values, start)
+  const shown =
+    isSubmitted && Object.keys(own).length > 0 ? own : isTyped ? refused : atName(refused)
 
   return {
     values,
@@ -74,7 +98,7 @@ export function useFieldForm({ field, level, errors, onDone }: Options) {
     isNew,
     isTyped,
     generated,
-    errors: isSubmitted && Object.keys(own).length > 0 ? own : fromApi(errors, values, start),
+    errors: { ...shown, ...isFromBase },
   }
 }
 

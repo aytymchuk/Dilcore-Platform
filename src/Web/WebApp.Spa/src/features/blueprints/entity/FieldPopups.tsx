@@ -6,6 +6,7 @@ import { addField, findField, newKey, removeField, updateField } from './fieldDr
 import { FieldDetails } from './FieldDetails'
 import { levelNames } from './fieldNames'
 import { FieldPopup } from './FieldPopup'
+import { alsoLose } from './inherited'
 import type { FieldValues } from './useFieldForm'
 import type { FieldsDraft } from './useFieldsDraft'
 
@@ -58,6 +59,8 @@ function AddPopup(props: Props & { parentKey: string | null }) {
     <FieldPopup
       {...props}
       entityName={entity.name}
+      alsoLose=""
+      bases={parentKey === null ? entity.bases : undefined}
       depth={(parent?.depth ?? 0) + 1}
       level={levelNames(draft.base, draft.fields, parentKey, undefined, draft.retired)}
       errors={{}}
@@ -85,6 +88,8 @@ function EditPopup(props: Props & { fieldKey: string }) {
     <FieldPopup
       {...props}
       entityName={entity.name}
+      alsoLose={alsoLose(entity)}
+      bases={parent ? undefined : entity.bases}
       field={field}
       depth={depth}
       level={levelNames(draft.base, draft.fields, parent?.key ?? null, fieldKey, draft.retired)}

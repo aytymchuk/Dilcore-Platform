@@ -8,9 +8,18 @@ import type { Status } from './fieldChanges'
 import { childrenOf, type DraftField } from './fieldDraft'
 import type { RowErrors } from './fieldErrorPlaces'
 import { fieldTypes, holdsFields } from './fieldTypes'
+import { FromTag } from './FromTag'
 import type { Tree } from './tree'
 
-type Props = { tree: Tree; field: DraftField; depth: number; index: number; count: number }
+type Props = {
+  tree: Tree
+  field: DraftField
+  depth: number
+  index: number
+  count: number
+  // The base that the field comes from, on its top level.
+  from?: string
+}
 
 const muted = 'text-[13px] text-muted-foreground'
 
@@ -45,7 +54,7 @@ function Toggle({ tree, field }: Props) {
 }
 
 // The name and what there is to say about it. On a phone the type leads the second line.
-function Texts({ tree, field, errorId }: Props & { errorId: string }) {
+function Texts({ tree, field, from, errorId }: Props & { errorId: string }) {
   const status = tree.status.get(field.key)
   const label = fieldTypes[field.type].label
   const second = tree.isWide
@@ -58,6 +67,7 @@ function Texts({ tree, field, errorId }: Props & { errorId: string }) {
       <div className="flex flex-wrap items-baseline gap-x-2">
         <span className="font-medium break-all">{field.name}</span>
         <span className={cn(muted, 'break-all')}>{tree.names.get(field.key)?.shown}</span>
+        {from && <FromTag base={from} />}
         {status && (
           <span className="text-[13px] font-semibold text-success-text">{tags[status]}</span>
         )}
@@ -95,6 +105,10 @@ function Actions(props: Props & { errorId: string }) {
   const { tree, field, errorId } = props
   const canMove = tree.isWide && tree.isViewOnly === false && tree.isSearching === false
   const word = tree.isViewOnly ? 'View' : 'Edit'
+  // Keeps the columns of the rows with buttons.
+  if (tree.isInherited) {
+    return <div className="shrink-0 md:min-w-[142px]" />
+  }
 
   return (
     <div className="flex shrink-0 justify-end gap-1 md:min-w-[142px]">
@@ -137,7 +151,8 @@ function AddBelow({ tree, field, depth }: Props) {
 function Below(props: Props) {
   const { tree, field, depth } = props
   const shown = childrenOf(field).filter((child) => tree.isShown(child.key))
-  const canAdd = tree.isViewOnly === false && tree.isSearching === false
+  const canChange = tree.isViewOnly === false && tree.isInherited !== true
+  const canAdd = canChange && tree.isSearching === false
 
   return (
     <ul aria-label={`Fields in ${field.name}`}>

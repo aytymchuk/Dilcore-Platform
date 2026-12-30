@@ -12,6 +12,7 @@ import {
   sampleEntity,
   text,
 } from './relationshipSamples'
+import type { Relationship } from './relationships'
 
 const delivery = relationship({
   schemaName: 'delivery',
@@ -199,4 +200,66 @@ test('RelationshipsSection_ThroughAnEntityToItself_SaysOther', async () => {
   await expect
     .element(rows().first())
     .toMatchTextContent(/Each order can have many other orders, through Order product/)
+})
+
+const company = relationship({ schemaName: 'company', entityId: 'd', entityName: 'Delivery' })
+const based = (more = {}) => ({
+  ...sampleEntity('o', 'Order'),
+  bases: [{ id: 'c', name: 'Contact', fields: [], relationships: [{ ...company, ...more }] }],
+})
+const withBase = (own: Relationship[] = [], isViewOnly = false) =>
+  openRelationships({
+    isViewOnly,
+    server: {
+      entities: {
+        o: { ...based(), relationships: own },
+        c: sampleEntity('c', 'Contact'),
+        d: sampleEntity('d', 'Delivery'),
+      },
+    },
+  })
+
+test('RelationshipsSection_Inherited_ShowsThemWithTheBaseAndNoEdit', async () => {
+  // Act: the same schema name on both is shown twice.
+  await withBase([relationship({ schemaName: 'company' })])
+
+  // Assert
+  const inherited = rows().nth(1)
+  await expect.element(inherited.getByText('From Contact', { exact: true })).toBeVisible()
+  await expect.element(inherited).toMatchTextContent(/Each contact belongs to one delivery/)
+  expect(inherited.getByRole('button').query()).toBeNull()
+  expect(
+    rows()
+      .nth(0)
+      .getByText(/^From /)
+      .query(),
+  ).toBeNull()
+  await expect.element(button('Edit Billing customer')).toBeVisible()
+})
+
+test('RelationshipsSection_OnlyInherited_ShowsThemAndWhereTheyAreChanged', async () => {
+  // Arrange
+  const { router } = await withBase()
+  const line = text('Relationships from Contact are changed on Contact.')
+  await expect.element(line).toBeVisible()
+  expect(heading('Connect Order to other entities').query()).toBeNull()
+  await expect.element(button('Add relationship')).toBeVisible()
+
+  // Act
+  await line.getByRole('link', { name: 'Contact' }).click()
+
+  // Assert
+  await expect.poll(() => router.state.location.pathname).toBe('/entities/c/relationships')
+})
+
+test('RelationshipsSection_ViewOnlyOnAPhoneWithInherited_OffersNoChanges', async () => {
+  // Arrange
+  await page.viewport(390, 800)
+
+  // Act
+  await withBase([], true)
+
+  // Assert
+  await expect.element(text('From Contact')).toBeVisible()
+  expect(page.getByRole('button').query()).toBeNull()
 })

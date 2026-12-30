@@ -664,3 +664,21 @@ test('AddRelationship_SavedWithoutTheBasisName_KeepsTheNameItHad', async () => {
   await expect.element(dialog()).not.toBeInTheDocument()
   expect(view.queryClient.getQueryData(orderKey)).toMatchObject({ eTag: '8', basedOn })
 })
+
+test('AddRelationship_SavedWithoutTheDerivedEntities_KeepsTheOnesItHad', async () => {
+  // Arrange
+  const derived = [{ id: 'd', name: 'Rush order' }]
+  const entities = {
+    o: { ...sampleEntity('o', 'Order'), derived },
+    c: sampleEntity('c', 'Customer'),
+  }
+  const change: Server['change'] = () => Response.json({ ...entities.o, eTag: '8', derived: [] })
+  const view = await openNames({ server: { entities, change } })
+
+  // Act
+  await add().click()
+
+  // Assert
+  await expect.element(dialog()).not.toBeInTheDocument()
+  expect(view.queryClient.getQueryData(orderKey)).toMatchObject({ eTag: '8', derived })
+})

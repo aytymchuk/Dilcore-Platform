@@ -22,6 +22,14 @@ const fieldSchema: z.ZodType<SavedField> = z.lazy(() =>
   }),
 )
 
+const namedSchema = z.object({ id: z.string(), name: z.string() })
+
+// An entity that this one is based on, with its own fields and relationships.
+const baseSchema = namedSchema.extend({
+  fields: z.array(fieldSchema),
+  relationships: z.array(relationshipSchema),
+})
+
 export const entitySchema = z.object({
   id: z.string(),
   // Text, because it has more digits than a number in the browser can hold.
@@ -35,7 +43,14 @@ export const entitySchema = z.object({
   fields: z.array(fieldSchema),
   // Schema name paths of removed fields, which a new field cannot take.
   retiredFieldPaths: z.array(z.string()).nullish(),
-  basedOn: z.object({ id: z.string(), name: z.string() }).nullish(),
+  // Its name is empty when that base cannot be read.
+  basedOn: namedSchema.nullish(),
+  // The nearest first: the base, its base and so on.
+  bases: z.array(baseSchema),
+  // A base could not be read, so something from it is missing.
+  basesIncomplete: z.boolean(),
+  // The entities that are based on this one, at every level.
+  derived: z.array(namedSchema),
   relationships: z.array(relationshipSchema),
   // The two entities that an entity in between joins. Empty for any other.
   connects: z.array(z.string()),

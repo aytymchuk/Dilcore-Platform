@@ -23,6 +23,8 @@ public class EntityDefinitionMappingProfile : Profile
         MapGrainModels();
         MapCommands();
         MapContracts();
+        MapReferenceContracts();
+        MapInheritance();
     }
 
     private void MapGrainModels()
@@ -33,7 +35,8 @@ public class EntityDefinitionMappingProfile : Profile
             .ForMember(dest => dest.Metadata, MapMetadataFromGrain)
             .ForMember(dest => dest.RetiredReferenceSchemaNames, IgnoreMember)
             .ForMember(dest => dest.Fields, IgnoreMember)
-            .ForMember(dest => dest.References, IgnoreMember);
+            .ForMember(dest => dest.References, IgnoreMember)
+            .ForMember(dest => dest.Inheritance, IgnoreMember);
 
         CreateMap<FieldDefinitionParameters, FieldDefinitionGrainDto>();
         CreateMap<EntityReferenceParameters, EntityReferenceGrainParameter>()
@@ -44,8 +47,10 @@ public class EntityDefinitionMappingProfile : Profile
 
     private void MapCommands()
     {
-        CreateMap<CreateEntityDefinitionCommand, CreateEntityDefinitionGrainCommand>();
+        CreateMap<CreateEntityDefinitionCommand, CreateEntityDefinitionGrainCommand>()
+            .ForMember(dest => dest.TakenFieldNames, IgnoreMember);
         CreateMap<UpdateEntityDefinitionCommand, UpdateEntityDefinitionGrainCommand>()
+            .ForMember(dest => dest.TakenFieldNames, IgnoreMember)
             .ForMember(dest => dest.Fields, AllowNullFields);
         CreateMap<CreateEntityDefinitionDto, CreateEntityDefinitionCommand>();
         CreateMap<UpdateEntityDefinitionDto, UpdateEntityDefinitionCommand>()
@@ -97,7 +102,17 @@ public class EntityDefinitionMappingProfile : Profile
         CreateMap<EntityDefinition, EntityDefinitionDto>()
             .ForMember(dest => dest.Fields, MapContractFields)
             .ForMember(dest => dest.References, MapContractReferences)
-            .ForMember(dest => dest.Tags, MapContractTags);
+            .ForMember(dest => dest.Tags, MapContractTags)
+            .ForMember(dest => dest.Bases, MapContractBases)
+            .ForMember(dest => dest.BasesIncomplete, MapContractBasesIncomplete)
+            .ForMember(dest => dest.Derived, MapContractDerived);
+        CreateMap<FieldDefinition, ContractFieldDto>()
+            .ForMember(dest => dest.Type, MapContractFieldType)
+            .ForMember(dest => dest.Fields, MapContractNestedFields);
+    }
+
+    private void MapReferenceContracts()
+    {
         CreateMap<EntityReference, EntityReferenceDto>()
             .ForMember(dest => dest.Id, MapRelationshipId)
             .ForMember(dest => dest.ReferenceType, MapContractReferenceType)
@@ -106,9 +121,16 @@ public class EntityDefinitionMappingProfile : Profile
             .ForMember(dest => dest.ReverseDescription, MapRelatedDescription)
             .ForMember(dest => dest.LeadsTo, MapRelatedLeadsTo);
         CreateMap<LinkedEntity, LeadsToDto>();
-        CreateMap<FieldDefinition, ContractFieldDto>()
-            .ForMember(dest => dest.Type, MapContractFieldType)
-            .ForMember(dest => dest.Fields, MapContractNestedFields);
+    }
+
+    private void MapInheritance()
+    {
+        CreateMap<EntityDefinition, BaseEntityDto>()
+            .ForMember(dest => dest.EntityId, MapBaseId)
+            .ForMember(dest => dest.EntityDisplayName, MapBaseName)
+            .ForMember(dest => dest.Fields, MapBaseFields)
+            .ForMember(dest => dest.References, MapBaseReferences);
+        CreateMap<LinkedEntity, DerivedEntityDto>();
     }
 
     private static EntityReference ToEntityReference(EntityReferenceGrainDto reference)
@@ -276,6 +298,32 @@ public class EntityDefinitionMappingProfile : Profile
     private static void MapContractTags(
         IMemberConfigurationExpression<EntityDefinition, EntityDefinitionDto, List<string>> opt) =>
         opt.MapFrom(src => src.Metadata.Tags);
+
+    private static void MapContractBases(
+        IMemberConfigurationExpression<EntityDefinition, EntityDefinitionDto, List<BaseEntityDto>> opt) =>
+        opt.MapFrom(src => src.Inheritance.Chain.Bases);
+
+    private static void MapContractBasesIncomplete(
+        IMemberConfigurationExpression<EntityDefinition, EntityDefinitionDto, bool> opt) =>
+        opt.MapFrom(src => src.Inheritance.Chain.IsIncomplete);
+
+    private static void MapContractDerived(
+        IMemberConfigurationExpression<EntityDefinition, EntityDefinitionDto, List<DerivedEntityDto>> opt) =>
+        opt.MapFrom(src => src.Inheritance.Derived);
+
+    private static void MapBaseId(IMemberConfigurationExpression<EntityDefinition, BaseEntityDto, Guid> opt) =>
+        opt.MapFrom(src => src.Id);
+
+    private static void MapBaseName(IMemberConfigurationExpression<EntityDefinition, BaseEntityDto, string> opt) =>
+        opt.MapFrom(src => src.DisplayName);
+
+    private static void MapBaseFields(
+        IMemberConfigurationExpression<EntityDefinition, BaseEntityDto, List<ContractFieldDto>> opt) =>
+        opt.MapFrom(src => src.Fields);
+
+    private static void MapBaseReferences(
+        IMemberConfigurationExpression<EntityDefinition, BaseEntityDto, List<EntityReferenceDto>> opt) =>
+        opt.MapFrom(src => src.References);
 
     private static void MapContractReferenceType(
         IMemberConfigurationExpression<EntityReference, EntityReferenceDto, string> opt) =>

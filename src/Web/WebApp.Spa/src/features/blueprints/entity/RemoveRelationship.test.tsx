@@ -266,3 +266,22 @@ test('RemoveRelationship_EntityChangedMeanwhile_KeepsTheChange', async () => {
   await expect.element(button('Edit Payer')).toBeVisible()
   await expect.element(button('Edit Billing customer')).not.toBeInTheDocument()
 })
+
+test('RemoveRelationship_WithDerived_SaysWhoLosesIt', async () => {
+  // Arrange
+  const entity = {
+    ...sampleEntity('o', 'Order', [relationship()]),
+    derived: [
+      { id: 'r', name: 'Rush order' },
+      { id: 'w', name: 'Web order' },
+    ],
+  }
+
+  // Act
+  await askToRemove({ server: { entities: { o: entity, c: sampleEntity('c', 'Customer') } } })
+
+  // Assert
+  await expect
+    .element(dialog())
+    .toHaveAccessibleDescription(/ Rush order and Web order are based on Order and lose it too\.$/)
+})

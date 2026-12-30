@@ -1,0 +1,47 @@
+import type { Entity } from './entity'
+import { type DraftField, fromSaved } from './fieldDraft'
+import type { FieldName } from './fieldNames'
+import { listOf } from './relationshipNames'
+
+// What an entity gets from its bases, and what the entities based on it get from it. Inherited
+// fields and relationships are shown, and are never part of the draft or of what is sent.
+
+export type Base = Entity['bases'][number]
+
+export type InheritedField = { field: DraftField; from: string }
+
+// The top-level fields of the bases, the nearest base first. The base is part of every key.
+export function inheritedFields(bases: Base[]): InheritedField[] {
+  return bases.flatMap(({ id, name, fields }) =>
+    fromSaved(fields, '', `base:${id}`).map((field) => ({ field, from: name })),
+  )
+}
+
+export function inheritedNames(fields: DraftField[]): [string, FieldName][] {
+  return fields.flatMap(({ key, saved, fields: below }) => [
+    [key, { shown: saved ?? null, sent: saved }] as [string, FieldName],
+    ...inheritedNames(below),
+  ])
+}
+
+// The API refuses a new field with the schema name of a field of a base.
+export function inheritedNameError(schemaName: string, bases: Base[]) {
+  const sought = schemaName.toLowerCase()
+  const base = bases.find(({ fields }) =>
+    fields.some((field) => field.schemaName.toLowerCase() === sought),
+  )
+
+  return base ? `"${base.name}" already has a field with this schema name.` : undefined
+}
+
+// Added to a removal's question: who else loses what is removed. Nothing when nobody does.
+export function alsoLose({ name, derived }: Pick<Entity, 'name' | 'derived'>) {
+  if (derived.length === 0) {
+    return ''
+  }
+
+  const names = listOf(derived.map((entity) => entity.name))
+  const [are, lose] = derived.length === 1 ? ['is', 'loses'] : ['are', 'lose']
+
+  return ` ${names} ${are} based on ${name} and ${lose} it too.`
+}

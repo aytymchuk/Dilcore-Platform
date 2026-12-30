@@ -9,6 +9,7 @@ import type { DraftField } from './fieldDraft'
 import type { RowErrors } from './fieldErrorPlaces'
 import { DescriptionInput, FixedType, NameInput, SchemaName } from './FieldInputs'
 import type { LevelNames } from './fieldNames'
+import type { Base } from './inherited'
 import { TypeCards } from './TypeCards'
 import { type FieldForm, type FieldValues, useFieldForm } from './useFieldForm'
 
@@ -18,6 +19,9 @@ type Props = {
   field?: DraftField
   depth: number
   level: LevelNames
+  bases?: Base[]
+  // Who else loses the field when it is removed.
+  alsoLose: string
   errors: RowErrors
   onDone: (values: FieldValues) => void
   onRemove: () => void
@@ -106,7 +110,7 @@ function removalText(name: string, entityName: string) {
 
 // The popup that adds a field to the list, or changes one in it. Nothing is saved from here.
 export function FieldPopup(props: Props) {
-  const { field, entityName, onClose, onRemove, onCloseAutoFocus } = props
+  const { field, entityName, alsoLose, onClose, onRemove, onCloseAutoFocus } = props
   const [answer, setAnswer] = useState<'asked' | 'kept'>()
   const isRemoving = answer === 'asked'
   const keep = () => setAnswer('kept')
@@ -121,7 +125,7 @@ export function FieldPopup(props: Props) {
         {isRemoving && field ? (
           <ConfirmContent
             title={`Remove ${field.name}?`}
-            intro={removalText(field.name, entityName)}
+            intro={`${removalText(field.name, entityName)}${alsoLose}`}
             keep="Keep field"
             confirm="Remove field"
             onKeep={keep}

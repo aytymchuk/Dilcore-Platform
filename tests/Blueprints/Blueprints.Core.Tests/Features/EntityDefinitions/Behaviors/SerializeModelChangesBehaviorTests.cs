@@ -4,6 +4,7 @@ using Dilcore.Blueprints.Core.Features.EntityDefinitions.Behaviors;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Create;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Delete;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.RemoveReference;
+using Dilcore.Blueprints.Core.Features.EntityDefinitions.Update;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.UpdateReference;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -105,6 +106,7 @@ public class SerializeModelChangesBehaviorTests
     }
 
     [TestCase(typeof(CreateEntityDefinitionCommand))]
+    [TestCase(typeof(UpdateEntityDefinitionCommand))]
     [TestCase(typeof(DeleteEntityDefinitionCommand))]
     [TestCase(typeof(AddEntityReferenceCommand))]
     [TestCase(typeof(UpdateEntityReferenceCommand))]

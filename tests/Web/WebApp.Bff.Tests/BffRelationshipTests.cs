@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using Dilcore.Blueprints.Contracts.EntityDefinitions;
 using Microsoft.AspNetCore.Http;
 
 namespace Dilcore.WebApp.Bff.Tests;
@@ -60,7 +61,7 @@ public class BffRelationshipTests : BffApiTestBase
     [TestCase("POST", Path)]
     [TestCase("PUT", $"{Path}/orders")]
     [TestCase("PUT", $"/bff/workspaces/acme/entities/{CustomerId}")]
-    public async Task Save_BasisNotReadAfterwards_AnswersTheSavedEntity(string method, string path)
+    public async Task Save_BasisNotRead_AnswersTheSavedEntity(string method, string path)
     {
         // Arrange
         Api.Respond = AnswerSavedWithoutBasisAsync;
@@ -97,12 +98,14 @@ public class BffRelationshipTests : BffApiTestBase
 
     private static Task AnswerSavedWithoutBasisAsync(HttpContext context)
     {
-        if (HttpMethods.IsGet(context.Request.Method))
+        var saved = new EntityDefinitionDto
         {
-            return new ProblemAnswer(404, "NOT_FOUND", "Entity not found.").WriteAsync(context);
-        }
+            Id = StubPlatformApi.Vip.Id,
+            ExtendsEntityId = StubPlatformApi.Vip.ExtendsEntityId,
+            BasesIncomplete = true
+        };
 
-        return TypedResults.Ok(StubPlatformApi.Vip).ExecuteAsync(context);
+        return TypedResults.Ok(saved).ExecuteAsync(context);
     }
 
     private static object TypedRelationship() => new

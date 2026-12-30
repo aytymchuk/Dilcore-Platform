@@ -23,6 +23,9 @@ const order = {
   basedOn: null as null | { id: string; name: string },
   relationships: [] as object[],
   connects: [] as string[],
+  bases: [] as { id: string; name: string; fields: object[]; relationships: object[] }[],
+  basesIncomplete: false,
+  derived: [] as { id: string; name: string }[],
 }
 
 type Respond = (method: string) => Response | Promise<Response>
@@ -149,7 +152,7 @@ test('EntityPage_ViewOnly_ShowsSettingsWithNothingToChange', async () => {
 
   // Assert
   await expect.element(page.getByText('You can look around here.', { exact: false })).toBeVisible()
-  await expect.element(page.getByText('Contact', { exact: true })).toBeVisible()
+  await expect.element(page.getByRole('definition').filter({ hasText: 'Contact' })).toBeVisible()
   expect(page.getByRole('textbox').query()).toBeNull()
   expect(page.getByRole('button').elements()).toHaveLength(0)
 })
@@ -436,4 +439,65 @@ test('EntityPage_EntityInBetween_SaysWhatItConnects', async () => {
 
   // Assert
   await expect.element(page.getByText('Connects Order and Product')).toBeVisible()
+})
+
+const basedOnContact = {
+  ...order,
+  basedOn: { id: 'c', name: 'Contact' },
+  bases: [{ id: 'c', name: 'Contact', fields: [], relationships: [] }],
+}
+
+test('EntityPage_BasedOnAnother_SaysSoWithALink', async () => {
+  // Arrange
+  const view = await open({ at: 'fields', respond: answer(basedOnContact) })
+  await expect.element(page.getByText('Based on Contact', { exact: true })).toBeVisible()
+
+  // Act
+  await page.getByRole('link', { name: 'Contact', exact: true }).click()
+
+  // Assert
+  await expect.poll(() => view.router.state.location.pathname).toBe('/entities/c/fields')
+})
+
+test.each([
+  [['Person'], 'Base of Person'],
+  [['Person', 'Supplier'], 'Base of Person and Supplier'],
+  [['A', 'B', 'C'], 'Base of A, B and C'],
+])('EntityPage_BaseOfOthers_%j_LinksEachOfThem', async (names, line) => {
+  // Arrange
+  const derived = names.map((name) => ({ id: name.toLowerCase(), name }))
+
+  // Act
+  await open({ respond: answer({ ...order, derived }) })
+
+  // Assert
+  await expect.element(page.getByText(line, { exact: true })).toBeVisible()
+  for (const { id, name } of derived) {
+    await expect
+      .element(page.getByRole('link', { name, exact: true }))
+      .toHaveAttribute('href', `/entities/${id}/fields`)
+  }
+})
+
+test('EntityPage_BaseThatCannotBeLoaded_SaysThatSomethingIsMissing', async () => {
+  // Arrange
+  const basedOn = { id: 'c', name: '' }
+
+  // Act
+  await open({ respond: answer({ ...order, basedOn, basesIncomplete: true }), isViewOnly: true })
+
+  // Assert
+  const note = 'Some fields and relationships from a base are missing.'
+  await expect.element(page.getByText(note)).toBeVisible()
+  await expect.element(heading('Order')).toBeVisible()
+  expect(page.getByText(/Based on/).query()).toBeNull()
+})
+
+test('EntityPage_WithoutBases_SaysNothingAboutThem', async () => {
+  // Act
+  await open()
+
+  // Assert
+  await expect.element(heading('Order')).toBeVisible()
+  expect(page.getByText(/Based on|Base of|are missing/).query()).toBeNull()
 })

@@ -7,6 +7,7 @@ import { Button } from '@/shared/ui/button'
 
 import { Agreement } from './Agreement'
 import type { Entity } from './entity'
+import { alsoLose } from './inherited'
 import type { Relationship } from './relationships'
 import type { Removal } from './useRemoval'
 
@@ -17,13 +18,14 @@ type Props = {
   onKeep: () => void
 }
 
-function whatGoes({ name: entity, id }: Entity, relationship: Relationship) {
+function whatGoes(owner: Entity, relationship: Relationship) {
+  const { name: entity, id } = owner
   const { name, schemaName, entityId, entityName, reverseName } = relationship
   const own = `${name ?? schemaName} disappears from ${entity}.`
   const other = entityId === id ? entity : entityName
   const theirs = reverseName && other ? ` ${reverseName} also disappears from ${other}.` : ''
 
-  return `${own}${theirs} Projections that use this relationship stop working.`
+  return `${own}${theirs} Projections that use this relationship stop working.${alsoLose(owner)}`
 }
 
 // Without a second side there is only one thing to remove.

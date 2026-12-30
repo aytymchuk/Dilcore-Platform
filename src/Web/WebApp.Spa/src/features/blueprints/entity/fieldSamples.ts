@@ -1,5 +1,6 @@
 import type { DraftField, SavedField } from './fieldDraft'
 import type { FieldType } from './fieldTypes'
+import type { Relationship } from './relationships'
 
 // Fields that the tests of the fields start from.
 export function savedField(
@@ -23,3 +24,19 @@ export function newDraftField(name: string, more: Partial<DraftField> = {}): Dra
 
   return { key, schemaName: '', name, type: 'String', description: '', fields: [], ...more }
 }
+
+// A base with its fields, as the entity that is based on it is answered.
+export function baseOf(
+  id: string,
+  name: string,
+  fields: SavedField[] = [],
+  relationships: Relationship[] = [],
+) {
+  return { id, name, fields, relationships }
+}
+
+export const contact = baseOf('c', 'Contact', [
+  savedField('Name'),
+  savedField('Email'),
+  savedField('Address', 'Object', { fields: [savedField('Street')] }),
+])

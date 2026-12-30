@@ -1,6 +1,6 @@
 # DLC-72 Show what an entity gets from its base
 
-Status: planned. Waiting for answers to Q1-Q6.
+Status: implemented. The owner accepted all six proposals on 2026-12-30.
 Story: DLC-72, epic DLC-63. Blockers DLC-69 and DLC-70: Done.
 Mockup: artifact 3Y99h89AmgxtEEW54LEtSK, `Inherited` (also `FieldRemove` and `Fields` for the popup and list).
 Branch: `claude/clever-mayer-ftw704` (the session's branch, in place of `feature/...`).
@@ -89,3 +89,31 @@ Waves: contract first, then A and C, then B, then D, evaluation and review.
 ## Risks
 - Every get-one now walks the chain and the descendants (one query per level or per entity; `extendsEntityId` is indexed).
 - The projections guide with `EntityCatalog` was not found: not in the repo, and the site has no Confluence.
+
+## Contract (settled)
+
+API, added to `EntityDefinitionDto` (never read back from `PUT`):
+- `Bases: List<BaseEntityDto { Guid EntityId, string EntityDisplayName, List<FieldDefinitionDto> Fields, List<EntityReferenceDto> References }>`, nearest first, empty without a base.
+- `BasesIncomplete: bool`: a base in the chain does not exist, cannot be read, or the chain loops.
+- `Derived: List<DerivedEntityDto { Guid EntityId, string EntityDisplayName }>`: every level, nearest level first, then by name.
+- A read never fails because of a base. A change that has to check names fails on a storage failure; a base that does not exist is skipped.
+- Name clash: 400 `VALIDATION_ERROR`, `errors` `{ "fields[n].schemaName": [message] }`.
+  - `"Contact" already has a field with the schema name "email".`
+  - `"Person", which is based on this entity, already has a field with the schema name "email".`
+
+BFF entity answer (get, update, add and edit relationship):
+- `bases: [{ id, name, fields: EntityField[], relationships: EntityRelationship[] }]`
+- `basesIncomplete: boolean`
+- `derived: [{ id, name }]`
+- `basedOn: { id, name } | null` stays; `name` is "" when that base cannot be read. No second request for the base.
+
+SPA texts:
+- Row tag "From Contact". Under a list, per base with items in it: "Fields from Contact are changed on Contact." / "Relationships from Contact are changed on Contact."
+- Header: "Based on Contact"; "Base of Person and Supplier".
+- Note: "Some fields and relationships from a base are missing."
+- Field popup: `"Contact" already has a field with this schema name.`
+- Removal confirmations add: "Person and Supplier are based on Order and lose it too."
+- A relationship from a base is worded with the base's name.
+
+## Known limit
+Removing a relationship from the other end of a base does not name who is based on that base. The app knows only what is based on the entity it shows.

@@ -47,7 +47,9 @@ internal sealed class StubPlatformApi : IAsyncDisposable
         SchemaName = "vip",
         DisplayName = "Vip",
         ExtendsEntityId = Guid.Parse("33333333-3333-3333-3333-333333333333"),
-        Fields = [Text("name", "Name"), Text("level", "Level")]
+        Fields = [Text("name", "Name"), Text("level", "Level")],
+        Bases = [CustomerAsBase()],
+        Derived = [new() { EntityId = Guid.Parse("66666666-6666-6666-6666-666666666666"), EntityDisplayName = "Gold" }]
     };
 
     public string Url => _app.Urls.First();
@@ -144,6 +146,14 @@ internal sealed class StubPlatformApi : IAsyncDisposable
         RetiredFieldPaths = ["phone"],
         References = [Orders(), Side("Order"), new() { RelatedEntitySchemaName = "address" }],
         Tags = ["sales"]
+    };
+
+    private static BaseEntityDto CustomerAsBase() => new()
+    {
+        EntityId = Guid.Parse("33333333-3333-3333-3333-333333333333"),
+        EntityDisplayName = "Customer",
+        Fields = [Text("email", "Email")],
+        References = [Orders()]
     };
 
     private static FieldDefinitionDto Contact() => new()

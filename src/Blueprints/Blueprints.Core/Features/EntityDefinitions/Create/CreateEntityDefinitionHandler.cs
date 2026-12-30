@@ -2,6 +2,7 @@ using AutoMapper;
 using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Results.Abstractions;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions;
+using Dilcore.Blueprints.Core.Features.EntityDefinitions.Inheritance;
 
 namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.Create;
 
@@ -10,11 +11,14 @@ public class CreateEntityDefinitionHandler
 {
     private readonly EntityDefinitionGrainAccessor _grains;
     private readonly IMapper _mapper;
+    private readonly TakenFieldNamesReader _takenNames;
 
-    public CreateEntityDefinitionHandler(EntityDefinitionGrainAccessor grains, IMapper mapper)
+    public CreateEntityDefinitionHandler(
+        EntityDefinitionGrainAccessor grains, IMapper mapper, TakenFieldNamesReader takenNames)
     {
         _grains = grains;
         _mapper = mapper;
+        _takenNames = takenNames;
     }
 
     public async Task<Result<EntityDefinition>> Handle(
@@ -25,11 +29,22 @@ public class CreateEntityDefinitionHandler
             return Result.Fail<EntityDefinition>(new ValidationError("DisplayName is required."));
         }
 
-        var grainId = Guid.CreateVersion7();
-        var grain = _grains.Get(grainId);
+        var taken = await _takenNames.ReadForCreateAsync(request.ExtendsEntityId, cancellationToken);
+        if (taken.IsFailed)
+        {
+            return taken.ToResult<EntityDefinition>();
+        }
+
+        return await CreateAsync(request, taken.Value);
+    }
+
+    private async Task<Result<EntityDefinition>> CreateAsync(
+        CreateEntityDefinitionCommand request, TakenFieldName[] taken)
+    {
+        var grain = _grains.Get(Guid.CreateVersion7());
 
         var grainCommand = _mapper.Map<CreateEntityDefinitionGrainCommand>(request);
-        var result = await grain.CreateAsync(grainCommand);
+        var result = await grain.CreateAsync(grainCommand with { TakenFieldNames = taken });
 
         return MapCreateResult(result);
     }

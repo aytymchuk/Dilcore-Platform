@@ -1,5 +1,6 @@
 using AutoMapper;
 using Dilcore.Blueprints.Core.Features.EntityDefinitions.Create;
+using Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.Inheritance;
 
 namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.Create;
 
@@ -17,7 +18,8 @@ public class CreateEntityDefinitionHandlerTests
         _grainMock = new Mock<IEntityDefinitionGrain>();
         _mapperMock = new Mock<IMapper>();
 
-        _sut = new CreateEntityDefinitionHandler(_grains.Accessor, _mapperMock.Object);
+        _sut = new CreateEntityDefinitionHandler(
+            _grains.Accessor, _mapperMock.Object, new InheritanceRepositoryFixture().TakenNames);
     }
 
     [Test]
@@ -168,13 +170,13 @@ public class CreateEntityDefinitionHandlerTests
         _grainMock
             .Setup(x => x.CreateAsync(It.IsAny<CreateEntityDefinitionGrainCommand>()))
             .ReturnsAsync(result);
+        _mapperMock
+            .Setup(x => x.Map<CreateEntityDefinitionGrainCommand>(It.IsAny<CreateEntityDefinitionCommand>()))
+            .Returns(new CreateEntityDefinitionGrainCommand { DisplayName = "My Entity", Fields = [] });
     }
 
     private void SetupCreateMapping(EntityDefinitionGrainDto dto, EntityDefinition expectedEntity)
     {
-        _mapperMock
-            .Setup(x => x.Map<CreateEntityDefinitionGrainCommand>(It.IsAny<CreateEntityDefinitionCommand>()))
-            .Returns(new CreateEntityDefinitionGrainCommand { DisplayName = "My Entity", Fields = [] });
         _mapperMock
             .Setup(x => x.Map<EntityDefinition>(dto))
             .Returns(expectedEntity);

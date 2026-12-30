@@ -192,6 +192,7 @@ public static class EndpointExtensions
         .AddValidationFilter<UpdateEntityDefinitionDto>()
         .ProducesValidationProblem()
         .ProducesProblem(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict)
         .ProducesProblem(StatusCodes.Status401Unauthorized);
     }
 

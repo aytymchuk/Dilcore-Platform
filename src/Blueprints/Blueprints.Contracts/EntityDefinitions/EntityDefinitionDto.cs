@@ -20,4 +20,10 @@ public class EntityDefinitionDto
     public List<string> Tags { get; set; } = [];
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+    // The bases of the entity, nearest first. Read only, and not part of Fields and References.
+    public List<BaseEntityDto> Bases { get; set; } = [];
+    // A base does not exist, cannot be read, or the chain of bases loops.
+    public bool BasesIncomplete { get; set; }
+    // The entities based on this one, at every level.
+    public List<DerivedEntityDto> Derived { get; set; } = [];
 }

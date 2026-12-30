@@ -24,7 +24,7 @@ The React app calls only `/bff/**`, and every `/api` path returns 404. Under `ma
 | `GET /bff/workspaces/{workspace}/permissions` | `GET /users/me/permissions` |
 | `GET /bff/workspaces/{workspace}/entities?page=` | `GET /blueprints/entity-definitions` |
 | `POST /bff/workspaces/{workspace}/entities` | `POST /blueprints/entity-definitions` |
-| `GET /bff/workspaces/{workspace}/entities/{id}` | `GET /blueprints/entity-definitions/{id}`, twice when it is based on another |
+| `GET /bff/workspaces/{workspace}/entities/{id}` | `GET /blueprints/entity-definitions/{id}` |
 | `PUT /bff/workspaces/{workspace}/entities/{id}` | `PUT /blueprints/entity-definitions/{id}`, with the whole field tree, or without fields, so that they are kept |
 | `DELETE /bff/workspaces/{workspace}/entities/{id}` | `DELETE /blueprints/entity-definitions/{id}` |
 | `GET /bff/workspaces/{workspace}/entity-bases` | `GET /blueprints/entity-definitions`, every page |
@@ -32,7 +32,7 @@ The React app calls only `/bff/**`, and every `/api` path returns 404. Under `ma
 | `PUT /bff/workspaces/{workspace}/entities/{id}/relationships/{schemaName}` | `PUT /blueprints/entity-definitions/{id}/references/{schemaName}` |
 | `DELETE /bff/workspaces/{workspace}/entities/{id}/relationships/{schemaName}` | `DELETE /blueprints/entity-definitions/{id}/references/{schemaName}` |
 
-An entity is read and answered with its own `fields`, in their saved order, as `{ schemaName, name, type, description, fields }`. `type` is `String`, `Number`, `Boolean`, `DateTime`, `Object`, `Array`, `File` or `Identifier`, and `fields` holds the fields of an `Object` or `Array`, and is `null` for the other types. Inherited fields are not included, and `fieldCount` counts the top level only. `retiredFieldPaths` lists the schema name paths of removed fields, such as `address.zip`, which the app skips when it names a new field.
+An entity is read and answered with its own `fields`, in their saved order, as `{ schemaName, name, type, description, fields }`. `type` is `String`, `Number`, `Boolean`, `DateTime`, `Object`, `Array`, `File` or `Identifier`, and `fields` holds the fields of an `Object` or `Array`, and is `null` for the other types. Inherited fields are not among them, and `fieldCount` counts the top level of its own only. `retiredFieldPaths` lists the schema name paths of removed fields, such as `address.zip`, which the app skips when it names a new field.
 
 An entity is also answered with its `relationships`, each as `{ schemaName, type, entityId, entityName, name, description, reverseSchemaName, reverseName, reverseDescription, leadsTo }`. `type` is `ManyToOne`, `OneToMany` or `OneToOne` and reads from this entity. `name` is what this entity calls the relationship and `reverseName` what the entity at `entityId` does. `entityName`, both names, both descriptions and `reverseSchemaName` can be `null`. The list of entities still gives only the names of the related entities.
 
@@ -40,7 +40,7 @@ An entity in between connects two others: it has exactly two relationships, both
 
 A new entity is sent as `{ name, schemaName, description, baseOnly, basedOn, relationships }` and answers `{ id }`. `relationships` is optional, and each is sent as a new relationship of an entity, described below. When a relationship is refused, the entity is not created. That refusal, or a failed save of the entity, makes the API try to undo the sides it added to related entities; the undo is not guaranteed. `null` in the place of a relationship is refused with 400. A refusal about one of them lists it in `errors` under its place, such as `references[1]`.
 
-A change that answers the entity is reported as made also when the name of the entity it is based on cannot be read afterwards: `basedOn.name` is then empty, and the React app keeps the name that it had.
+What an entity gets from its bases is answered beside its own, with a read and with every change that answers the entity: `bases`, nearest first, each as `{ id, name, fields, relationships }`, and `derived`, the entities based on it at every level, as `{ id, name }`. `basesIncomplete` says that a base is missing from `bases`. `basedOn` is `{ id, name }` of the nearest base, with an empty `name` when that one cannot be read.
 
 A new relationship is sent as `{ type, entityId, schemaName, name, description, reverseSchemaName, reverseName, reverseDescription }`, and a change of its texts as `{ eTag, name, description, reverseName, reverseDescription }`, with the `eTag` of the entity. Both answer the entity. A removal takes no body and answers `{ schemaName }`. The keys of field errors are the API's, so read them without regard to case; `type` and `entityId` come back as `ReferenceType` and `RelatedEntityDefinitionId`.
 

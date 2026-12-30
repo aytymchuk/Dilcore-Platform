@@ -147,7 +147,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
             return schemaResolution.Error;
         }
 
-        var fieldError = ValidateCreateFields(fields);
+        var fieldError = ValidateCreateFields(fields, command.TakenFieldNames);
         if (fieldError is not null)
         {
             return fieldError;
@@ -181,10 +181,12 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         return (null, entitySchemaName);
     }
 
-    private static EntityDefinitionGrainResult? ValidateCreateFields(List<FieldDefinitionGrainDto> fields)
+    private static EntityDefinitionGrainResult? ValidateCreateFields(
+        List<FieldDefinitionGrainDto> fields, IReadOnlyList<TakenFieldName> taken)
     {
         var fieldError = EntityDefinitionValidator.ValidateFields(fields)
-            ?? FieldSchemaProcessor.ValidateSchemaNames(fields);
+            ?? FieldSchemaProcessor.ValidateSchemaNames(fields)
+            ?? TakenFieldNameRules.FindTaken(fields, [], taken);
 
         if (fieldError is not null)
         {
@@ -622,7 +624,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         Guid grainId)
     {
         var newFields = MergeUpdatedFields(command.Fields);
-        var fieldError = ValidateUpdatedFields(newFields);
+        var fieldError = ValidateUpdatedFields(newFields, command.TakenFieldNames);
         if (fieldError is not null)
         {
             return fieldError;
@@ -648,12 +650,14 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         return FieldSchemaProcessor.MergeWithExisting(incoming, _state.State.Fields, _state.State.RetiredFieldPaths);
     }
 
-    private EntityDefinitionGrainResult? ValidateUpdatedFields(List<FieldDefinitionGrainDto> newFields)
+    private EntityDefinitionGrainResult? ValidateUpdatedFields(
+        List<FieldDefinitionGrainDto> newFields, IReadOnlyList<TakenFieldName> taken)
     {
         var fieldError = FieldSafetyRules.FindChangedType(newFields, _state.State.Fields)
             ?? FieldSafetyRules.FindRetiredName(newFields, _state.State.RetiredFieldPaths)
             ?? EntityDefinitionValidator.ValidateFields(newFields)
-            ?? FieldSchemaProcessor.ValidateSchemaNames(newFields);
+            ?? FieldSchemaProcessor.ValidateSchemaNames(newFields)
+            ?? TakenFieldNameRules.FindTaken(newFields, _state.State.Fields, taken);
 
         if (fieldError is not null)
         {

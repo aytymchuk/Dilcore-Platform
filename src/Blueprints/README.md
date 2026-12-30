@@ -209,7 +209,32 @@ Relationships are described in [relationships.md](../../.cursor/skills/blueprint
 
 ### GET — Get Entity Definition by ID
 
-**Response `200 OK`:** single `EntityDefinitionDto` (same shape as an item in the list above).
+**Response `200 OK`:** single `EntityDefinitionDto` (same shape as an item in the list above, with what it inherits filled in).
+
+#### Inheritance
+
+`fields` and `references` are the entity's own. What it takes from its bases is listed apart and is never read back from an update:
+
+```json
+{
+  "extendsEntityId": "<contact id>",
+  "fields": [ { "schemaName": "born", "displayName": "Born", "type": "DateTime" } ],
+  "bases": [
+    { "entityId": "<contact id>", "entityDisplayName": "Contact", "fields": [], "references": [] },
+    { "entityId": "<party id>", "entityDisplayName": "Party", "fields": [], "references": [] }
+  ],
+  "basesIncomplete": false,
+  "derived": [ { "entityId": "<employee id>", "entityDisplayName": "Employee" } ]
+}
+```
+
+| Property | Notes |
+|---|---|
+| `bases` | Every base, nearest first, with its own fields and relationships. A relationship of a base is described as the base's own |
+| `basesIncomplete` | A base does not exist, cannot be read, or the chain loops. A read never fails because of a base |
+| `derived` | Every entity based on this one, at all levels, nearest level first, then by name |
+
+Get, update, add relationship and change relationship fill these. Create and the list leave them empty.
 
 **Response `404 Not Found`:**
 
@@ -275,6 +300,8 @@ Relationships are described in [relationships.md](../../.cursor/skills/blueprint
 
 **Response `409 Conflict`:** when `schemaName` already exists in the tenant.
 
+**Response `400 Validation Error`:** a top-level field has a name that a base already has (see [Field names and inheritance](#field-names-and-inheritance)).
+
 ### PUT — Update Entity Definition
 
 **Request body:**
@@ -323,6 +350,22 @@ Relationships are described in [relationships.md](../../.cursor/skills/blueprint
 }
 ```
 
+**Response `409 Conflict`** (`MODEL_BUSY`): another change to the model did not finish in time. Nothing was changed.
+
+#### Field names and inheritance
+
+A new top-level field cannot take, ignoring case, a name that a base has, and on update a name that an entity based on this one has. A generated name is checked like a typed one and is not numbered around it. Fields the entity already has stay saveable, so data that already clashes can still be edited. Nested names and the retired names of a base are not checked. The answer is `400`, with the field's place as the key:
+
+```json
+{
+  "status": 400,
+  "errorCode": "VALIDATION_ERROR",
+  "errors": { "fields[1].schemaName": ["\"Contact\" already has a field with the schema name \"email\"."] }
+}
+```
+
+For a derived entity the message is `"Person", which is based on this entity, already has a field with the schema name "email".` A base that does not exist is skipped by the check. When a base or derived entity cannot be read from storage, the save fails.
+
 ### DELETE — Delete Entity Definition
 
 **Response `200 OK`:** empty body.
@@ -344,7 +387,7 @@ Relationships are described in [relationships.md](../../.cursor/skills/blueprint
 }
 ```
 
-Creating and deleting entities, and changing relationships, run one at a time in a workspace. So an entity cannot be created on a base while that base is being deleted: it waits, and is then refused because the base is gone. A change that waits more than about 10 seconds returns `409 Conflict` with `errorCode` `MODEL_BUSY`; nothing was changed, so send it again.
+Creating, updating and deleting entities, and changing relationships, run one at a time in a workspace. So an entity cannot be created on a base while that base is being deleted: it waits, and is then refused because the base is gone. A change that waits more than about 10 seconds returns `409 Conflict` with `errorCode` `MODEL_BUSY`; nothing was changed, so send it again.
 
 A relationship name is used once within an entity, ignoring case and surrounding spaces. Adding or renaming with a taken name returns `409 Conflict`; a name left blank is numbered (`Customer 2`). Asking for a schema name that a removed relationship used returns `400`.
 

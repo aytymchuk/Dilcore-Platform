@@ -21,7 +21,8 @@ public class EntityDefinitionStateMappingProfile : Profile
             .ForCtorParam("fields", MapFieldsFromState)
             .ForCtorParam("references", MapReferencesFromState)
             .ForMember(dest => dest.Metadata, MapMetadataFromState)
-            .ForMember(dest => dest.Fields, IgnoreMember);
+            .ForMember(dest => dest.Fields, IgnoreMember)
+            .ForMember(dest => dest.Inheritance, IgnoreMember);
     }
 
     private void ConfigureDomainToState()
