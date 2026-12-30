@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { LockableForm } from '@/shared/forms/LockableForm'
 import { UnplacedErrors } from '@/shared/forms/UnplacedErrors'
 
+import { alongChain } from './inherited'
 import type { Choice } from './EntityPicker'
 import { NamesActions } from './NamesActions'
 import type { NewSides } from './newSides'
@@ -28,7 +29,7 @@ function useSides({ adding, other }: Props) {
     between: between.name.trim(),
     own: entity.relationships.flatMap(({ name }) => name ?? []),
     theirs: theirs.names,
-    bases: entity.bases,
+    bases: alongChain(entity),
     theirBases: theirs.bases,
     isConnected: entity.relationships.some(({ entityId }) => entityId === other.id),
     typed: many,

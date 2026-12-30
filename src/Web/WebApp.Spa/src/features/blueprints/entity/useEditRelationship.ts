@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useServices } from '@/shared/di/ServicesProvider'
 import { useSendCommand } from '@/shared/forms/useSendCommand'
 
-import { withoutSide } from './inherited'
+import { alongChain, withoutSide } from './inherited'
 import { type Entity, isOutdated } from './entity'
 import { checkTexts, type Names, takenErrors, type SideKey } from './relationshipDraft'
 import type { SideValues } from './relationshipDraft'
@@ -50,7 +50,7 @@ function useNames({ workspace, entity, relationship }: EditOptions): Names {
     entity: entity.name,
     other: entityName ?? '',
     own: others.flatMap(({ name }) => name ?? []),
-    bases: withoutSide(entity.bases, entityId, reverseSchemaName),
+    bases: withoutSide(alongChain(entity), entityId, reverseSchemaName),
     ...(isSelf === false && {
       reverse: theirs.names,
       reverseBases: withoutSide(theirs.bases, entity.id, schemaName),

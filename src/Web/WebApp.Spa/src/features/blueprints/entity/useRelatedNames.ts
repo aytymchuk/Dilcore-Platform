@@ -1,6 +1,7 @@
 import { isRefused } from '@/shared/data/RequestError'
 import { useRequestQuery } from '@/shared/data/useRequest'
 
+import { alongChain } from './inherited'
 import { type Entity, getEntity } from './entity'
 
 type Options = {
@@ -11,7 +12,7 @@ type Options = {
   except?: string | null
 }
 
-// The names that the other entity of a relationship uses, as read from it, and its bases. Until it
+// The names that the other entity of a relationship uses, as read from it, and along its chain. Until it
 // has arrived, or when it cannot be read, only the names of the relationships with this entity are
 // known. The API stays the judge.
 export function useRelatedNames({ workspace, entity, otherId, except }: Options) {
@@ -20,7 +21,7 @@ export function useRelatedNames({ workspace, entity, otherId, except }: Options)
   if (data) {
     const others = data.relationships.filter(({ schemaName }) => schemaName !== except)
 
-    return { names: others.flatMap(({ name }) => name ?? []), bases: data.bases }
+    return { names: others.flatMap(({ name }) => name ?? []), bases: alongChain(data) }
   }
 
   const fromHere = entity.relationships.filter(

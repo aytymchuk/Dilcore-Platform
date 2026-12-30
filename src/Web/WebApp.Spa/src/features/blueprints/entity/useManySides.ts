@@ -1,4 +1,4 @@
-import { type Base, inheritedRelationshipNames } from './inherited'
+import { type Holder, inheritedRelationshipNames } from './inherited'
 import { newSides } from './newSides'
 import { referenceErrors } from './referenceErrors'
 import { refusalErrors } from './relationshipDraft'
@@ -13,8 +13,8 @@ type Options = {
   // The names that this entity and the other one use.
   own: string[]
   theirs: string[]
-  bases: Base[]
-  theirBases: Base[]
+  bases: Holder[]
+  theirBases: Holder[]
   isConnected: boolean
   typed: [Typed, Typed]
   error: Error | null

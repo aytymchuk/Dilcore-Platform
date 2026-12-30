@@ -285,3 +285,21 @@ test('RemoveRelationship_WithDerived_SaysWhoLosesIt', async () => {
     .element(dialog())
     .toHaveAccessibleDescription(/ Rush order and Web order are based on Order and lose it too\.$/)
 })
+
+test('RemoveRelationship_OtherEntityWithDerived_SaysWhoLosesItsSide', async () => {
+  // Arrange
+  const other = {
+    ...sampleEntity('c', 'Customer'),
+    derived: [{ id: 'v', name: 'Vip', relationships: [] }],
+  }
+
+  // Act
+  await askToRemove({
+    server: { entities: { o: sampleEntity('o', 'Order', [relationship()]), c: other } },
+  })
+
+  // Assert
+  await expect
+    .element(dialog())
+    .toHaveAccessibleDescription(/ Vip is based on Customer and loses Orders to pay\.$/)
+})

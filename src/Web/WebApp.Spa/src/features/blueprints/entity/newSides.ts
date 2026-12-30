@@ -2,7 +2,7 @@ import { generateSchemaName, isSchemaName } from '@/shared/blueprints/schemaName
 import type { FieldErrors } from '@/shared/forms/fieldErrors'
 
 import { numbered } from './fieldNames'
-import { type Base, inheritedSchemaNames } from './inherited'
+import { type Holder, inheritedSchemaNames } from './inherited'
 import { checkTexts, type Names, schemaErrors, type Side, type SideKey } from './relationshipDraft'
 import { sideKeys, type SideValues, takenErrors } from './relationshipDraft'
 import type { SchemaName } from './SchemaNameLine'
@@ -22,8 +22,8 @@ function valuesOf({ typed }: Typed, suggested: Options['suggested']) {
     TypedValues
 }
 
-// The API refuses a schema name that a base uses, also a generated one, so it is numbered here.
-function freeSchemaName(name: string, bases: Base[]) {
+// The API refuses a schema name that a base or a derived entity uses, also a generated one, so it is numbered here.
+function freeSchemaName(name: string, bases: Holder[]) {
   const generated = generateSchemaName(name)
   const taken = inheritedSchemaNames(bases)
   const isTaken = generated !== null && taken.has(generated.toLowerCase())
@@ -40,7 +40,7 @@ function basesOf(side: Side, { bases, reverse, reverseBases = [] }: Names) {
 function schemaNameOf(
   side: Side,
   values: SideValues & TypedValues,
-  bases: Base[],
+  bases: Holder[],
   isRefused: boolean,
 ) {
   const keys = sideKeys[side]

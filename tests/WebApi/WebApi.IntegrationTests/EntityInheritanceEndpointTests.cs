@@ -79,6 +79,26 @@ public class EntityInheritanceEndpointTests
     }
 
     [Test]
+    public async Task Get_Base_ShouldListTheRelationshipNamesOfADerivedEntity()
+    {
+        // Arrange
+        var company = await CreateAsync("Company", null);
+        var contact = await CreateAsync("Contact", null);
+        var person = await CreateAsync("Person", contact.Id);
+        (await _client.SafeAddEntityReferenceAsync(person.Id, Reference(company.Id, "ManyToOne")))
+            .IsSuccess.ShouldBeTrue();
+
+        // Act
+        var read = await GetAsync(contact.Id);
+
+        // Assert
+        var side = (await GetAsync(person.Id)).References.Single();
+        var listed = read.Derived.Single().References.Single();
+        listed.SchemaName.ShouldBe(side.SchemaName);
+        listed.Name.ShouldBe(side.Name);
+    }
+
+    [Test]
     public async Task AddReference_ShouldDescribeTheRelationshipsOfTheBase()
     {
         // Arrange

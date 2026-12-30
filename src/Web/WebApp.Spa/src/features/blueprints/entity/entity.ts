@@ -24,6 +24,13 @@ const fieldSchema: z.ZodType<SavedField> = z.lazy(() =>
 
 const namedSchema = z.object({ id: z.string(), name: z.string() })
 
+// An entity based on this one, with what its relationships are called.
+const derivedSchema = namedSchema.extend({
+  relationships: z
+    .array(z.object({ schemaName: z.string(), name: z.string().nullish() }))
+    .default([]),
+})
+
 // An entity that this one is based on, with its own fields and relationships.
 const baseSchema = namedSchema.extend({
   fields: z.array(fieldSchema),
@@ -50,7 +57,7 @@ export const entitySchema = z.object({
   // A base could not be read, so something from it is missing.
   basesIncomplete: z.boolean(),
   // The entities that are based on this one, at every level.
-  derived: z.array(namedSchema),
+  derived: z.array(derivedSchema),
   relationships: z.array(relationshipSchema),
   // The two entities that an entity in between joins. Empty for any other.
   connects: z.array(z.string()),

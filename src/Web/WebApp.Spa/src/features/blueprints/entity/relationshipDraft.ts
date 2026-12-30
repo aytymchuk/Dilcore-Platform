@@ -3,7 +3,7 @@ import { schemaNameError } from '@/shared/blueprints/schemaName'
 import type { FieldErrors } from '@/shared/forms/fieldErrors'
 import type { AppError } from '@/shared/result/result'
 
-import { type Base, inheritedRelationshipError } from './inherited'
+import { type Holder, inheritedRelationshipError } from './inherited'
 import { isSameName, isTakenName } from './relationshipNames'
 import { refusalFields } from './relationships'
 
@@ -34,11 +34,11 @@ export type Names = {
   other: string
   own: string[]
   // The bases of this entity, whose relationship names it cannot use either.
-  bases: Base[]
+  bases: Holder[]
   // Left out to itself, where both names belong to this entity.
   reverse?: string[]
   // The bases of the other entity.
-  reverseBases?: Base[]
+  reverseBases?: Holder[]
 }
 
 // A relationship's name and description have the limits of an entity's.
@@ -73,9 +73,9 @@ export function takenMessage(entity: string, name: string) {
 }
 
 // An entity and the names that are not free on it.
-type Holder = { entity: string; names: string[]; bases: Base[] }
+type Owner = { entity: string; names: string[]; bases: Holder[] }
 
-function takenError(name: string, { entity, names, bases }: Holder) {
+function takenError(name: string, { entity, names, bases }: Owner) {
   return isTakenName(name, names)
     ? takenMessage(entity, name)
     : inheritedRelationshipError(name, bases)

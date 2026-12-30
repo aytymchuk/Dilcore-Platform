@@ -8,6 +8,13 @@ import { isTakenName, listOf } from './relationshipNames'
 
 export type Base = Entity['bases'][number]
 
+// A base or a derived entity, as far as the names of its relationships go.
+export type Holder = {
+  id: string
+  name: string
+  relationships: { name?: string | null; schemaName: string }[]
+}
+
 export type InheritedField = { field: DraftField; from: string }
 
 // The top-level fields of the bases, the nearest base first. The base is part of every key.
@@ -34,25 +41,30 @@ export function inheritedNameError(schemaName: string, bases: Base[]) {
   return base ? `"${base.name}" already has a field with this schema name.` : undefined
 }
 
-// The names that the relationships of the bases use.
-export function inheritedRelationshipNames(bases: Base[]) {
+// The entities whose relationship names this one cannot use.
+export function alongChain({ bases, derived }: Pick<Entity, 'bases' | 'derived'>): Holder[] {
+  return [...bases, ...derived]
+}
+
+// The names that the relationships of these entities use.
+export function inheritedRelationshipNames(bases: Holder[]) {
   return bases.flatMap(({ relationships }) => relationships.flatMap(({ name }) => name ?? []))
 }
 
-// The bases without one side of a relationship, for the entities of a chain that are connected.
-export function withoutSide(bases: Base[], baseId: string, schemaName?: string | null) {
-  return bases.map((base) =>
-    base.id === baseId
+// The holders without one side of a relationship, for the entities of a chain that are connected.
+export function withoutSide(holders: Holder[], baseId: string, schemaName?: string | null) {
+  return holders.map((holder) =>
+    holder.id === baseId
       ? {
-          ...base,
-          relationships: base.relationships.filter((side) => side.schemaName !== schemaName),
+          ...holder,
+          relationships: holder.relationships.filter((side) => side.schemaName !== schemaName),
         }
-      : base,
+      : holder,
   )
 }
 
 // The schema names that the relationships of the bases use, in small letters.
-export function inheritedSchemaNames(bases: Base[]) {
+export function inheritedSchemaNames(bases: Holder[]) {
   return new Set(
     bases.flatMap(({ relationships }) =>
       relationships.map(({ schemaName }) => schemaName.toLowerCase()),
@@ -60,15 +72,18 @@ export function inheritedSchemaNames(bases: Base[]) {
   )
 }
 
-// The API refuses a relationship name that a base uses, ignoring case and surrounding spaces.
-export function inheritedRelationshipError(name: string, bases: Base[]) {
+// The API refuses a relationship name that a base or a derived entity uses, ignoring case and surrounding spaces.
+export function inheritedRelationshipError(name: string, bases: Holder[]) {
   const base = bases.find((one) => isTakenName(name, inheritedRelationshipNames([one])))
 
   return base ? `"${base.name}" already has a relationship with this name.` : undefined
 }
 
 // Added to a removal's question: who else loses what is removed. Nothing when nobody does.
-export function alsoLose({ name, derived }: Pick<Entity, 'name' | 'derived'>) {
+export function alsoLose(
+  { name, derived }: { name: string; derived: { name: string }[] },
+  what = 'it too',
+) {
   if (derived.length === 0) {
     return ''
   }
@@ -76,5 +91,5 @@ export function alsoLose({ name, derived }: Pick<Entity, 'name' | 'derived'>) {
   const names = listOf(derived.map((entity) => entity.name))
   const [are, lose] = derived.length === 1 ? ['is', 'loses'] : ['are', 'lose']
 
-  return ` ${names} ${are} based on ${name} and ${lose} it too.`
+  return ` ${names} ${are} based on ${name} and ${lose} ${what}.`
 }

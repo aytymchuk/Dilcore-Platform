@@ -209,3 +209,22 @@ test('EditRelationship_SwappedNamesAlongOneChain_AreNotTakenForTheBaseOnes', asy
   // Assert
   await expect.poll(() => view.requests('PUT')).toHaveLength(1)
 })
+
+test('AddRelationship_NamesOfADerivedEntity_AreNumberedAround', async () => {
+  // Arrange
+  const theirs = { schemaName: 'customer', name: 'Customer' }
+  const derived = [{ id: 'r', name: 'Rush order', relationships: [theirs] }]
+  const entities = {
+    o: { ...sampleEntity('o', 'Order'), derived },
+    c: sampleEntity('c', 'Customer'),
+  }
+  const view = await openNames(entities)
+  await expect.element(input(onOrder, 'Name')).toHaveValue('Customer 2')
+
+  // Act
+  await add().click()
+
+  // Assert
+  await expect.poll(() => view.requests('POST')).toHaveLength(1)
+  expect(view.sent('POST')).toMatchObject({ name: 'Customer 2', schemaName: 'customer2' })
+})

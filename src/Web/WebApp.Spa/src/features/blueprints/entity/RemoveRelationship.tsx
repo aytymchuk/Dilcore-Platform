@@ -1,21 +1,37 @@
 import type { FormEvent } from 'react'
 
+import { isRefused } from '@/shared/data/RequestError'
+import { useRequestQuery } from '@/shared/data/useRequest'
 import { CancelButton } from '@/shared/forms/CancelButton'
 import { LoadingButton } from '@/shared/forms/LoadingButton'
 import { LockableForm } from '@/shared/forms/LockableForm'
 import { Button } from '@/shared/ui/button'
 
 import { Agreement } from './Agreement'
-import type { Entity } from './entity'
+import { type Entity, getEntity } from './entity'
 import { alsoLose } from './inherited'
 import type { Relationship } from './relationships'
 import type { Removal } from './useRemoval'
 
 type Props = {
+  workspace: string
   entity: Entity
   relationship: Relationship
   removal: Removal
   onKeep: () => void
+}
+
+// Who is based on the other entity, and so loses the side it has there.
+function useTheirsLost({ entity, relationship, workspace }: Props) {
+  const { entityId: id, reverseName } = relationship
+  const { data, error } = useRequestQuery(getEntity, { workspace, id })
+  const isUnknown = data === undefined || isRefused(error)
+  const isElsewhere = id !== entity.id && Boolean(reverseName)
+  if (isUnknown || isElsewhere === false) {
+    return ''
+  }
+
+  return alsoLose(data, reverseName ?? '')
 }
 
 function whatGoes(owner: Entity, relationship: Relationship) {
@@ -72,6 +88,7 @@ function Actions({ entity, relationship, removal, onKeep }: Props) {
 export function ConfirmRemoval(props: Props) {
   const { entity, relationship, removal } = props
   const { isSending, canCancel } = removal.command
+  const theirsLost = useTheirsLost(props)
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -81,7 +98,7 @@ export function ConfirmRemoval(props: Props) {
   return (
     <LockableForm
       title={`Remove ${relationship.name ?? relationship.schemaName}?`}
-      intro={whatGoes(entity, relationship)}
+      intro={`${whatGoes(entity, relationship)}${theirsLost}`}
       onSubmit={submit}
       isLocked={isSending}
       isSlow={canCancel}

@@ -52,7 +52,7 @@ public class DescribeInheritanceBehavior<TRequest>
         }
 
         var chain = await ReadChainAsync(entity, cancellationToken);
-        var inheritance = new EntityInheritance(chain, ToLinked(entity, derived));
+        var inheritance = new EntityInheritance(chain, ToDerived(entity, derived));
         return Result.Ok(entity with { Inheritance = inheritance });
     }
 
@@ -70,12 +70,12 @@ public class DescribeInheritanceBehavior<TRequest>
         return chain with { Bases = chain.Bases.Select(Identify).ToList(), IsIncomplete = true };
     }
 
-    private IReadOnlyList<LinkedEntity> ToLinked(
+    private IReadOnlyList<DerivedDefinition> ToDerived(
         EntityDefinition entity, Result<IReadOnlyList<EntityDefinition>> derived)
     {
         if (derived.IsSuccess)
         {
-            return derived.Value.Select(Link).ToList();
+            return derived.Value.Select(ToDerivedDefinition).ToList();
         }
 
         _logger.LogDerivedEntitiesNotRead(entity.Id, derived.Errors[0].Message);
@@ -84,5 +84,6 @@ public class DescribeInheritanceBehavior<TRequest>
 
     private static EntityDefinition Identify(EntityDefinition entity) => entity.WithRelationshipIds();
 
-    private static LinkedEntity Link(EntityDefinition entity) => new(entity.Id, entity.DisplayName);
+    private static DerivedDefinition ToDerivedDefinition(EntityDefinition entity) =>
+        new(entity.Id, entity.DisplayName, entity.References);
 }

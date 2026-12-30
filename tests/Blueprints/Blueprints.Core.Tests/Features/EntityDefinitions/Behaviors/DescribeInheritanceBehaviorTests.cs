@@ -146,7 +146,7 @@ public class DescribeInheritanceBehaviorTests
 
     private static string NameOf(EntityDefinition entity) => entity.DisplayName;
 
-    private static string LinkedNameOf(LinkedEntity entity) => entity.EntityDisplayName;
+    private static string LinkedNameOf(DerivedDefinition entity) => entity.EntityDisplayName;
 
     private static EntityReference Side(string schemaName, Guid relatedId) => new()
     {

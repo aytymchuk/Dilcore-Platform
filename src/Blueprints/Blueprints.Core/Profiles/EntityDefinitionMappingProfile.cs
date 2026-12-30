@@ -132,7 +132,8 @@ public class EntityDefinitionMappingProfile : Profile
             .ForMember(dest => dest.EntityDisplayName, MapBaseName)
             .ForMember(dest => dest.Fields, MapBaseFields)
             .ForMember(dest => dest.References, MapBaseReferences);
-        CreateMap<LinkedEntity, DerivedEntityDto>();
+        CreateMap<DerivedDefinition, DerivedEntityDto>();
+        CreateMap<EntityReference, DerivedReferenceDto>();
     }
 
     private static EntityReference ToEntityReference(EntityReferenceGrainDto reference)
