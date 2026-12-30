@@ -2,7 +2,11 @@ import type { LoaderTimes } from './bootLoader'
 import type { ScreenRequest } from './loaderContext'
 import { showAfter, staysFor } from './timings'
 
-export type LoaderState = LoaderTimes & { requests: ScreenRequest[]; title?: string }
+export type LoaderState = LoaderTimes & {
+  requests: ScreenRequest[]
+  title?: string
+  hasOpened?: boolean
+}
 
 export function initialState(times: LoaderTimes): LoaderState {
   return { ...times, requests: [] }
@@ -11,7 +15,10 @@ export function initialState(times: LoaderTimes): LoaderState {
 export function withRequest(state: LoaderState, request: ScreenRequest): LoaderState {
   const requests = [...state.requests, request]
 
-  return { ...state, requests, title: request.title, since: state.since ?? Date.now() }
+  // A request without a title keeps the one that shows, so that a workspace's name stays.
+  const title = request.title ?? state.title
+
+  return { ...state, requests, title, since: state.since ?? Date.now() }
 }
 
 export function withoutRequest(state: LoaderState, request: ScreenRequest): LoaderState {
@@ -22,9 +29,10 @@ function show(state: LoaderState): LoaderState {
   return { ...state, shownAt: Date.now() }
 }
 
-// The next loading starts afresh, without the title of this one.
+// The next loading starts afresh, without the title of this one. Nothing left to wait for also
+// means that the app has opened.
 function hide(state: LoaderState): LoaderState {
-  return { requests: state.requests }
+  return { requests: state.requests, hasOpened: true }
 }
 
 function left(from: number, duration: number) {

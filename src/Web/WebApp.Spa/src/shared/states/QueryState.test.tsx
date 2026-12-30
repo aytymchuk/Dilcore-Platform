@@ -126,7 +126,7 @@ test('QueryState_EmptyListFromBefore_WaitsForTheNewAnswer', async () => {
   const screen = await renderWithServices(<List />, services)
 
   // Assert
-  await expect.element(screen.getByRole('status', { name: 'Loading' })).toBeVisible()
+  await expect.element(screen.getByText('Loading', { exact: true })).toBeInTheDocument()
   expect(screen.getByText('First step').query()).toBeNull()
   answer(success(['Order']))
   await expect.element(screen.getByText('Order')).toBeVisible()

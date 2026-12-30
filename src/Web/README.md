@@ -164,7 +164,7 @@ The API client is `bff`, and its paths start below `/bff`. A path inside a works
 The BFF and the API scale to zero when idle, so the first request can take a while.
 
 - After 4 seconds the loader and the placeholders say that the server is waking up, and offer **Cancel** for a query. The loader counts from when loading started, not from the last request.
-- While the app starts, the full-screen loader stays through the retries, so a warm-up of the API looks like one wait.
+- While the app starts, until the first page has its content, the full-screen loader stays through the retries, so a warm-up of the API looks like one wait.
 - A query that gets no answer, or 408, 502, 503 or 504, is tried again after 1, 2, 4 and then every 8 seconds. No new attempt starts after 150 seconds.
 - A command is never repeated, because the server may have done it although the answer was lost.
 - The BFF also retries a `GET` or `HEAD` twice, within a second or so, after a lost connection, 502 or 503. It uses Polly, on each HTTP client of the Platform API. Longer waits are the app's job, where the user sees them.

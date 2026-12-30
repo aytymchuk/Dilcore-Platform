@@ -135,6 +135,39 @@ test('App_PageInsideTheWorkspace_DoesNotUseTheLoader', async () => {
   expect(loader()).toBeNull()
 })
 
+test('App_OpeningAPageWhoseContentIsSlow_KeepsTheLoaderUntilItIsReady', async () => {
+  // Arrange
+  const entities = held((path) => path.startsWith('/bff/workspaces/acme/entities'))
+
+  // Act
+  const screen = await renderApp('/workspaces/acme/admin/entities', entities.fetch).rendered
+  await expect.poll(loader).not.toBeNull()
+  await new Promise((resolve) => setTimeout(resolve, 600))
+
+  // Assert
+  expect(loader()?.textContent).toContain('Dilcore')
+  entities.release()
+  await expect.poll(loader).toBeNull()
+  await expect.element(screen.getByRole('main')).toBeVisible()
+})
+
+test('App_SlowPageAfterTheAppHasOpened_ShowsPlaceholdersAndNotTheLoader', async () => {
+  // Arrange
+  const entities = held((path) => path.startsWith('/bff/workspaces/acme/entities'))
+  const { router, rendered } = renderApp('/workspaces/acme', entities.fetch)
+  const screen = await rendered
+  await expect.element(screen.getByRole('heading', { name: 'Set up your workspace' })).toBeVisible()
+  await expect.poll(loader).toBeNull()
+
+  // Act
+  await router.navigate('/workspaces/acme/admin/entities')
+
+  // Assert
+  await expect.element(screen.getByRole('status', { name: 'Loading' })).toBeVisible()
+  expect(loader()).toBeNull()
+  entities.release()
+})
+
 test('App_OpeningAWorkspace_AsksForItOnce', async () => {
   // Arrange
   const fetch = vi.fn(signedInFetch)

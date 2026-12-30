@@ -127,7 +127,7 @@ test.each(['/workspaces/acme/admin', '/workspaces/acme/admin/general'])(
   },
 )
 
-test('Areas_AdminWhilePermissionsLoad_ShowsPlaceholdersInTheContent', async () => {
+test('Areas_OpeningAdminWhilePermissionsLoad_KeepsTheFullScreenLoader', async () => {
   // Arrange
   const fetch = withPermissions(() => new Promise<Response>(() => {}))
 
@@ -135,8 +135,7 @@ test('Areas_AdminWhilePermissionsLoad_ShowsPlaceholdersInTheContent', async () =
   await renderApp('/workspaces/acme/admin', fetch)
 
   // Assert
-  await expect.element(page.getByRole('main').getByRole('status')).toBeInTheDocument()
-  await expect.element(menu('Admin')).toBeVisible()
+  await expect.poll(() => document.querySelector('[data-slot="full-screen-loader"]')).not.toBeNull()
   expect(heading('Access denied').query()).toBeNull()
 })
 

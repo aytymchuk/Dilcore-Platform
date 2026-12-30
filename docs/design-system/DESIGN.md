@@ -229,8 +229,8 @@ Every form that asks the person to do something has an intro under its title: in
 
 | Waiting for | Show |
 |---|---|
-| The app or a workspace, before any page can be shown | Full-screen loader: the product or workspace name above a thin moving line |
-| Content inside a page | Gray placeholders where the content will be. The menu and top bar stay |
+| The app or a workspace, before any page can be shown, and the first page after opening or reloading | Full-screen loader: the product or workspace name above a thin moving line |
+| Content inside a page, after that | Gray placeholders where the content will be. The menu and top bar stay |
 | A change the person asked for | A spinning circle beside the button's text |
 
 - The full-screen loader appears only after 200ms and then stays at least 400ms. After 4 seconds it says that the server is waking up and offers Cancel.
