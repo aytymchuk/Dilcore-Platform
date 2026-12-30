@@ -184,7 +184,8 @@ public class EntityInheritanceEndpointTests
         var refused = results.Single(result => IsSaved(result) == false);
         AssertFailed(refused, 400);
         var errors = (JsonElement)refused.Errors.OfType<ApiError>().Single().Extensions!["errors"]!;
-        errors.TryGetProperty("fields[0].schemaName", out _).ShouldBeTrue();
+        var message = errors.GetProperty("fields[0].schemaName")[0].GetString();
+        message.ShouldNotBeNull().ShouldEndWith("already has a field with the schema name \"email\".");
     }
 
     [Test]

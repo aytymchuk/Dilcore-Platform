@@ -58,6 +58,8 @@ export const entitySchema = z.object({
   basesIncomplete: z.boolean(),
   // The entities that are based on this one, at every level.
   derived: z.array(derivedSchema),
+  // They could not be read, so `derived` does not list them.
+  derivedIncomplete: z.boolean().default(false),
   relationships: z.array(relationshipSchema),
   // The two entities that an entity in between joins. Empty for any other.
   connects: z.array(z.string()),

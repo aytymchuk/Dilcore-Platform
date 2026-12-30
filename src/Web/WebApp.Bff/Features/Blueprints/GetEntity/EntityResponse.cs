@@ -9,6 +9,7 @@ namespace Dilcore.WebApp.Bff.Features.Blueprints.GetEntity;
 /// <param name="Connects">The two names the entity connects when it is in between, else empty.</param>
 /// <param name="Bases">Nearest first. Their fields and relationships are not among the entity's own.</param>
 /// <param name="BasesIncomplete">A base is missing from <c>Bases</c>.</param>
+/// <param name="DerivedIncomplete">The entities based on this one could not be read.</param>
 /// <param name="RetiredFieldPaths">Schema name paths of removed fields, which a new field cannot take.</param>
 internal sealed record EntityResponse(
     Guid Id,
@@ -26,6 +27,7 @@ internal sealed record EntityResponse(
     IReadOnlyList<string> Connects,
     IReadOnlyList<BaseEntity> Bases,
     bool BasesIncomplete,
+    bool DerivedIncomplete,
     IReadOnlyList<DerivedEntity> Derived)
 {
     public static EntityResponse From(EntityDefinitionDto entity) => new(
@@ -44,5 +46,6 @@ internal sealed record EntityResponse(
         RelatedEntities.Connects(entity.References),
         entity.Bases.Select(BaseEntity.From).ToList(),
         entity.BasesIncomplete,
+        entity.DerivedIncomplete,
         entity.Derived.Select(DerivedEntity.From).ToList());
 }

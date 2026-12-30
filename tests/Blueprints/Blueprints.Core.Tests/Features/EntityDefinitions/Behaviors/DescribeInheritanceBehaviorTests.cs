@@ -113,6 +113,7 @@ public class DescribeInheritanceBehaviorTests
         // Assert
         result.Value.Inheritance.Chain.Bases.Select(NameOf).ShouldBe(["Contact"]);
         result.Value.Inheritance.Derived.ShouldBeEmpty();
+        result.Value.Inheritance.IsDerivedIncomplete.ShouldBeTrue();
     }
 
     [Test]

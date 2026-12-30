@@ -26,4 +26,7 @@ public class EntityDefinitionDto
     public bool BasesIncomplete { get; set; }
     // The entities based on this one, at every level.
     public List<DerivedEntityDto> Derived { get; set; } = [];
+
+    /// <summary>The derived entities could not be read, so <see cref="Derived"/> does not list them.</summary>
+    public bool DerivedIncomplete { get; set; }
 }

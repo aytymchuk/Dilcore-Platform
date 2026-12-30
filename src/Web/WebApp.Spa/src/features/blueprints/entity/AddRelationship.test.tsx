@@ -681,11 +681,8 @@ test('AddRelationship_SavedWithoutTheDerivedEntities_KeepsTheOnesItHad', async (
     o: { ...sampleEntity('o', 'Order'), derived },
     c: sampleEntity('c', 'Customer'),
   }
-  const change: Server['change'] = (_method, _body, server) => {
-    server.entities.o = { ...server.entities.o, eTag: '8' }
-
-    return Response.json({ ...server.entities.o, derived: [] })
-  }
+  const change: Server['change'] = () =>
+    Response.json({ ...entities.o, eTag: '8', derived: [], derivedIncomplete: true })
   const view = await openNames({ server: { entities, change } })
 
   // Act
@@ -702,11 +699,8 @@ test('AddRelationship_DerivedEntitiesGoneSinceTheRead_AreCleared', async () => {
     o: { ...sampleEntity('o', 'Order'), derived: [{ id: 'd', name: 'Rush order' }] },
     c: sampleEntity('c', 'Customer'),
   }
-  const change: Server['change'] = (_method, _body, server) => {
-    server.entities.o = { ...server.entities.o, eTag: '8', derived: [] }
-
-    return Response.json(server.entities.o)
-  }
+  const change: Server['change'] = () =>
+    Response.json({ ...entities.o, eTag: '8', derived: [], derivedIncomplete: false })
   const view = await openNames({ server: { entities, change } })
 
   // Act

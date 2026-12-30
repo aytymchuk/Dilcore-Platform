@@ -73,10 +73,7 @@ public class BffRelationshipTests : BffApiTestBase
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var basis = (await response.ReadJsonAsync()).GetProperty("basedOn");
-        basis.GetProperty("id").GetString().ShouldBe(CustomerId);
-        basis.GetProperty("name").GetString().ShouldBeEmpty();
-        (await response.ReadJsonAsync()).GetProperty("basesIncomplete").GetBoolean().ShouldBeTrue();
+        await AssertSavedWithoutBasisAsync(response);
         Api.Requests.ShouldHaveSingleItem();
     }
 
@@ -98,6 +95,7 @@ public class BffRelationshipTests : BffApiTestBase
         saved.GetProperty("bases").GetArrayLength().ShouldBe(1);
         saved.GetProperty("derived")[0].GetProperty("name").GetString().ShouldBe("Gold");
         saved.GetProperty("basesIncomplete").GetBoolean().ShouldBeFalse();
+        saved.GetProperty("derivedIncomplete").GetBoolean().ShouldBeFalse();
         Api.Requests.ShouldHaveSingleItem();
     }
 
@@ -119,6 +117,17 @@ public class BffRelationshipTests : BffApiTestBase
         problem.GetProperty("detail").GetString().ShouldBe("Refused.");
     }
 
+    private static async Task AssertSavedWithoutBasisAsync(HttpResponseMessage response)
+    {
+        var saved = await response.ReadJsonAsync();
+        saved.GetProperty("basedOn").GetProperty("id").GetString().ShouldBe(CustomerId);
+        saved.GetProperty("basedOn").GetProperty("name").GetString().ShouldBeEmpty();
+        saved.GetProperty("basesIncomplete").GetBoolean().ShouldBeTrue();
+        saved.GetProperty("derivedIncomplete").GetBoolean().ShouldBeTrue();
+        saved.GetProperty("bases").GetArrayLength().ShouldBe(0);
+        saved.GetProperty("derived").GetArrayLength().ShouldBe(0);
+    }
+
     private static Task AnswerVipAsync(HttpContext context) =>
         TypedResults.Ok(StubPlatformApi.Vip).ExecuteAsync(context);
 
@@ -128,7 +137,8 @@ public class BffRelationshipTests : BffApiTestBase
         {
             Id = StubPlatformApi.Vip.Id,
             ExtendsEntityId = StubPlatformApi.Vip.ExtendsEntityId,
-            BasesIncomplete = true
+            BasesIncomplete = true,
+            DerivedIncomplete = true
         };
 
         return TypedResults.Ok(saved).ExecuteAsync(context);

@@ -107,7 +107,8 @@ public class EntityDefinitionMappingProfile : Profile
             .ForMember(dest => dest.Tags, MapContractTags)
             .ForMember(dest => dest.Bases, MapContractBases)
             .ForMember(dest => dest.BasesIncomplete, MapContractBasesIncomplete)
-            .ForMember(dest => dest.Derived, MapContractDerived);
+            .ForMember(dest => dest.Derived, MapContractDerived)
+            .ForMember(dest => dest.DerivedIncomplete, MapContractDerivedIncomplete);
         CreateMap<FieldDefinition, ContractFieldDto>()
             .ForMember(dest => dest.Type, MapContractFieldType)
             .ForMember(dest => dest.Fields, MapContractNestedFields);
@@ -313,6 +314,10 @@ public class EntityDefinitionMappingProfile : Profile
     private static void MapContractDerived(
         IMemberConfigurationExpression<EntityDefinition, EntityDefinitionDto, List<DerivedEntityDto>> opt) =>
         opt.MapFrom(src => src.Inheritance.Derived);
+
+    private static void MapContractDerivedIncomplete(
+        IMemberConfigurationExpression<EntityDefinition, EntityDefinitionDto, bool> opt) =>
+        opt.MapFrom(src => src.Inheritance.IsDerivedIncomplete);
 
     private static void MapBaseId(IMemberConfigurationExpression<EntityDefinition, BaseEntityDto, Guid> opt) =>
         opt.MapFrom(src => src.Id);

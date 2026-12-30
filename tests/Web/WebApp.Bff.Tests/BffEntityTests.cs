@@ -36,7 +36,7 @@ public class BffEntityTests : BffApiTestBase
         "{\"schemaName\":\"\",\"type\":\"\",\"entityId\":\"00000000-0000-0000-0000-000000000000\"," +
         "\"entityName\":null,\"name\":null,\"description\":null," +
         "\"reverseSchemaName\":null,\"reverseName\":null,\"reverseDescription\":null,\"leadsTo\":null}],\"connects\":[]," +
-        "\"bases\":[],\"basesIncomplete\":false,\"derived\":[]}";
+        "\"bases\":[],\"basesIncomplete\":false,\"derivedIncomplete\":false,\"derived\":[]}";
 
     [Test]
     public async Task Get_Entity_HasWhatItsPageShows()
@@ -69,7 +69,7 @@ public class BffEntityTests : BffApiTestBase
             $"\"bases\":[{{\"id\":\"{CustomerId}\",\"name\":\"Customer\",\"fields\":[{{\"schemaName\":\"email\"," +
             "\"name\":\"Email\",\"type\":\"String\",\"description\":null,\"fields\":null}],\"relationships\":[{" +
             "\"schemaName\":\"orders\"");
-        body.ShouldContain("\"basesIncomplete\":false,\"derived\":[{\"id\":\"66666666-6666-6666-6666-666666666666\",\"name\":\"Gold\",\"relationships\":[{\"schemaName\":\"payer\",\"name\":\"Payer\"}]}]");
+        body.ShouldContain("\"basesIncomplete\":false,\"derivedIncomplete\":false,\"derived\":[{\"id\":\"66666666-6666-6666-6666-666666666666\",\"name\":\"Gold\",\"relationships\":[{\"schemaName\":\"payer\",\"name\":\"Payer\"}]}]");
     }
 
     [Test]

@@ -224,6 +224,7 @@ Relationships are described in [relationships.md](../../.cursor/skills/blueprint
     { "entityId": "<party id>", "entityDisplayName": "Party", "fields": [], "references": [] }
   ],
   "basesIncomplete": false,
+  "derivedIncomplete": false,
   "derived": [ { "entityId": "<employee id>", "entityDisplayName": "Employee", "references": [ { "schemaName": "company", "name": "Company" } ] } ]
 }
 ```
@@ -232,7 +233,7 @@ Relationships are described in [relationships.md](../../.cursor/skills/blueprint
 |---|---|
 | `bases` | Every base, nearest first, with its own fields and relationships. A relationship of a base is described as the base's own |
 | `basesIncomplete` | A base does not exist, cannot be read, or the chain loops. A read never fails because of a base |
-| `derived` | Every entity based on this one, at all levels, nearest level first, then by name, each with the names and schema names of its own relationships, which this entity cannot newly take. When the derived entities cannot be read after a change has been saved, `derived` is empty and nothing marks it, so an empty list in the answer to a change is not proof that there are none. |
+| `derived` | Every entity based on this one, at all levels, nearest level first, then by name, each with the names and schema names of its own relationships, which this entity cannot newly take. When they cannot be read after a change has been saved, `derived` is empty and `derivedIncomplete` is `true`. |
 
 Get, update, add relationship and change relationship fill these. Create and the list leave them empty.
 

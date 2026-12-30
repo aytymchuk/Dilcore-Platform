@@ -52,7 +52,7 @@ public class DescribeInheritanceBehavior<TRequest>
         }
 
         var chain = await ReadChainAsync(entity, cancellationToken);
-        var inheritance = new EntityInheritance(chain, ToDerived(entity, derived));
+        var inheritance = new EntityInheritance(chain, ToDerived(entity, derived), derived.IsFailed);
         return Result.Ok(entity with { Inheritance = inheritance });
     }
 

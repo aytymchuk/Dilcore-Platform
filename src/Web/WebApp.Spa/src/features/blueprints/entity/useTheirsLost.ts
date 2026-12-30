@@ -17,14 +17,17 @@ export function useTheirsLost({ workspace, entity, relationship }: Options) {
     return { text: '' }
   }
 
-  const isRead = data !== undefined && isRefused(error) === false
-  if (isRead) {
-    return { text: alsoLose(data, reverseName) }
+  // What was read before is still said when reading again fails.
+  const isKnown = data !== undefined && isRefused(error) === false
+  const text = isKnown ? alsoLose(data, reverseName) : ''
+  const isChecked = isKnown && error === null
+  if (isChecked) {
+    return { text }
   }
 
   const unknown = isPending
     ? `Checking whether anything is based on ${entityName}…`
     : `Could not check whether anything is based on ${entityName}. It would lose ${reverseName} too.`
 
-  return { text: '', unknown, retry: isPending ? undefined : () => void refetch() }
+  return { text, unknown, retry: isPending ? undefined : () => void refetch() }
 }

@@ -111,7 +111,7 @@ public class SerializeModelChangesBehaviorTests
     [TestCase(typeof(AddEntityReferenceCommand))]
     [TestCase(typeof(UpdateEntityReferenceCommand))]
     [TestCase(typeof(RemoveEntityReferenceCommand))]
-    public void Command_ThatChangesTheModel_ShouldTakeTheLock(Type command)
+    public void Command_ThatChangesTheModel_ShouldBeMarkedAsAModelChange(Type command)
     {
         // Arrange & Act & Assert
         typeof(IEntityModelChange).IsAssignableFrom(command).ShouldBeTrue();

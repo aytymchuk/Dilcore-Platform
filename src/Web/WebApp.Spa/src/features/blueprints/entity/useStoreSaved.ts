@@ -14,12 +14,7 @@ function withBasisName(saved: Entity, before?: Entity): Entity {
 // A saved entity lists no derived ones when the server could not read them. Saving an entity
 // does not change what is based on it, so the ones that were read before still hold.
 function withDerived(saved: Entity, before?: Entity): Entity {
-  return losesDerived(saved, before) ? { ...saved, derived: before?.derived ?? [] } : saved
-}
-
-// An empty list may also mean that none are left, which only a new read can tell.
-function losesDerived(saved: Entity, before?: Entity) {
-  return saved.derived.length === 0 && (before?.derived.length ?? 0) > 0
+  return saved.derivedIncomplete && before ? { ...saved, derived: before.derived } : saved
 }
 
 function merged(saved: Entity, before?: Entity): Entity {
@@ -34,10 +29,6 @@ export function useStoreSaved(workspace: string) {
     const queryKey = entityKey(workspace, saved.id)
     // An answer that is still on its way is older than the saved entity.
     await queryClient.cancelQueries({ queryKey, exact: true })
-    const before = queryClient.getQueryData<Entity>(queryKey)
-    queryClient.setQueryData<Entity>(queryKey, merged(saved, before))
-    if (losesDerived(saved, before)) {
-      void queryClient.invalidateQueries({ queryKey, exact: true })
-    }
+    queryClient.setQueryData<Entity>(queryKey, (before) => merged(saved, before))
   }
 }

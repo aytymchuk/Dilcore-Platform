@@ -102,7 +102,7 @@ An Entity Definition is the complete description of a business object type. It c
 | `tags` | array of strings | Free-form labels for categorizing and filtering entity definitions. Used to organize schemas by business domain (e.g., `crm`, `billing`, `hr`). Useful for discovery when a tenant has many entity types. |
 | `bases` | array | Read only. Every base, nearest first: `entityId`, `entityDisplayName`, and its own `fields` and `references`. `fields` and `references` of the entity never include them. |
 | `basesIncomplete` | boolean | Read only. A base does not exist, cannot be read, or the chain loops. |
-| `derived` | array | Read only. `entityId`, `entityDisplayName` and `references` (each a `schemaName` and `name`) of every entity based on this one, at all levels. Returned by get, update, and adding or changing a relationship; create leaves it empty. When the derived entities cannot be read after a change has been saved, `derived` is empty and nothing marks it, so an empty list in the answer to a change is not proof that there are none. |
+| `derived` | array | Read only. `entityId`, `entityDisplayName` and `references` (each a `schemaName` and `name`) of every entity based on this one, at all levels. Returned by get, update, and adding or changing a relationship; create leaves it empty. When they cannot be read after a change has been saved, `derived` is empty and `derivedIncomplete` is `true`. |
 | `createdAt` | datetime | UTC timestamp of when this entity definition was first created. |
 | `updatedAt` | datetime | UTC timestamp of the most recent modification. |
 
