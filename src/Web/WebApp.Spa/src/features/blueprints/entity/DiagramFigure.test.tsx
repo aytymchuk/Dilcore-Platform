@@ -86,7 +86,11 @@ test.each([8, 30])('DiagramFigure_%iNeighbors_ShowsEveryOne', async (count) => {
 
   // Assert
   await expect.element(box(`Neighbor ${count}`)).toBeVisible()
-  expect(figure().getByTitle(/^Neighbor /).elements()).toHaveLength(count)
+  expect(
+    figure()
+      .getByTitle(/^Neighbor /)
+      .elements(),
+  ).toHaveLength(count)
 })
 
 test('DiagramFigure_TwoWithOneNeighbor_ShowsOneBoxWithBothNames', async () => {
