@@ -85,5 +85,5 @@ public class DescribeInheritanceBehavior<TRequest>
     private static EntityDefinition Identify(EntityDefinition entity) => entity.WithRelationshipIds();
 
     private static DerivedDefinition ToDerivedDefinition(EntityDefinition entity) =>
-        new(entity.Id, entity.DisplayName, entity.References);
+        new(entity.Id, entity.DisplayName, entity.ExtendsEntityId, entity.References);
 }

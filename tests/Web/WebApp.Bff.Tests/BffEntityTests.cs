@@ -69,7 +69,7 @@ public class BffEntityTests : BffApiTestBase
             $"\"bases\":[{{\"id\":\"{CustomerId}\",\"name\":\"Customer\",\"fields\":[{{\"schemaName\":\"email\"," +
             "\"name\":\"Email\",\"type\":\"String\",\"description\":null,\"fields\":null}],\"relationships\":[{" +
             "\"schemaName\":\"orders\"");
-        body.ShouldContain("\"basesIncomplete\":false,\"derivedIncomplete\":false,\"derived\":[{\"id\":\"66666666-6666-6666-6666-666666666666\",\"name\":\"Gold\",\"relationships\":[{\"schemaName\":\"payer\",\"name\":\"Payer\"}]}]");
+        body.ShouldContain("\"basesIncomplete\":false,\"derivedIncomplete\":false,\"derived\":[{\"id\":\"66666666-6666-6666-6666-666666666666\",\"name\":\"Gold\",\"basedOnId\":\"11111111-1111-1111-1111-111111111111\",\"relationships\":[{\"schemaName\":\"payer\",\"name\":\"Payer\"}]}]");
     }
 
     [Test]

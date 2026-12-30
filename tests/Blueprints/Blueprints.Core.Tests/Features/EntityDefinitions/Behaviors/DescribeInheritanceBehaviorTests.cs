@@ -35,6 +35,22 @@ public class DescribeInheritanceBehaviorTests
     }
 
     [Test]
+    public async Task Handle_DerivedAtSeveralLevels_ShouldSayWhatEachIsBasedOn()
+    {
+        // Arrange
+        var contact = _stored.Store("Contact");
+        var person = _stored.Store("Person", contact.Id);
+        _stored.Store("Employee", person.Id);
+
+        // Act
+        var result = await SendQueryAsync(contact);
+
+        // Assert
+        var derived = result.Value.Inheritance.Derived;
+        derived.Select(BaseIdOf).ShouldBe([contact.Id, person.Id]);
+    }
+
+    [Test]
     public async Task Handle_BaseWithARelationship_ShouldDescribeItAsTheBase()
     {
         // Arrange
@@ -148,6 +164,8 @@ public class DescribeInheritanceBehaviorTests
     private static string NameOf(EntityDefinition entity) => entity.DisplayName;
 
     private static string LinkedNameOf(DerivedDefinition entity) => entity.EntityDisplayName;
+
+    private static Guid? BaseIdOf(DerivedDefinition entity) => entity.BasedOnEntityId;
 
     private static EntityReference Side(string schemaName, Guid relatedId) => new()
     {
