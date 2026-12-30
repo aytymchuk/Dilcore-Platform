@@ -59,7 +59,7 @@ function AddPopup(props: Props & { parentKey: string | null }) {
       {...props}
       entityName={entity.name}
       depth={(parent?.depth ?? 0) + 1}
-      level={levelNames(draft.base, draft.fields, parentKey)}
+      level={levelNames(draft.base, draft.fields, parentKey, undefined, draft.retired)}
       errors={{}}
       onDone={add}
       onRemove={onClose}
@@ -87,7 +87,7 @@ function EditPopup(props: Props & { fieldKey: string }) {
       entityName={entity.name}
       field={field}
       depth={depth}
-      level={levelNames(draft.base, draft.fields, parent?.key ?? null, fieldKey)}
+      level={levelNames(draft.base, draft.fields, parent?.key ?? null, fieldKey, draft.retired)}
       errors={draft.errors.get(fieldKey) ?? {}}
       onDone={(values) => {
         draft.change(updateField(draft.fields, fieldKey, values), fieldKey)

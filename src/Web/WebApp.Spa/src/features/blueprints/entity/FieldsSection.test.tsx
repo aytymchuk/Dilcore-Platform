@@ -15,10 +15,16 @@ import type { SavedField } from './fieldDraft'
 import { savedField, savedFields } from './fieldSamples'
 import { fieldTypeNames, fieldTypes } from './fieldTypes'
 
-type Server = { fields: SavedField[]; eTag: string; name?: string; held?: Promise<void> }
+type Server = {
+  fields: SavedField[]
+  eTag: string
+  name?: string
+  held?: Promise<void>
+  retiredFieldPaths?: string[]
+}
 type Save = (body: { fields: SavedField[] }) => Response | Promise<Response>
 
-function entity({ fields, eTag, name = 'Order' }: Server) {
+function entity({ fields, eTag, name = 'Order', retiredFieldPaths }: Server) {
   return {
     id: 'o',
     eTag,
@@ -28,6 +34,7 @@ function entity({ fields, eTag, name = 'Order' }: Server) {
     tags: ['sales'],
     baseOnly: false,
     fieldCount: fields.length,
+    retiredFieldPaths,
     basedOn: null,
     fields,
   }
@@ -50,11 +57,13 @@ type Options = {
   save?: Save
   isViewOnly?: boolean
   at?: string
+  retiredFieldPaths?: string[]
 }
 
 async function open(options: Options = {}) {
   const { fields = savedFields, isViewOnly = false, at = 'fields' } = options
-  const server = { current: { fields, eTag: '7' } as Server }
+  const { retiredFieldPaths } = options
+  const server = { current: { fields, eTag: '7', retiredFieldPaths } as Server }
   const { save = (body) => Response.json(entity({ fields: stored(body.fields), eTag: '8' })) } =
     options
   const fetch = vi.fn<typeof globalThis.fetch>(async (_, init) => {
@@ -888,4 +897,17 @@ test.each([
 
   // Assert
   await expect.element(button('Add field')).toHaveFocus()
+})
+
+test('AddField_NameRetiredByAnEarlierSave_IsNumberedPastIt', async () => {
+  // Arrange
+  const view = await open({ retiredFieldPaths: ['notes'] })
+  await add('Notes')
+
+  // Act
+  await save().click()
+
+  // Assert
+  await expect.poll(view.puts).toHaveLength(1)
+  expect(view.sent().fields.at(-1)).toMatchObject({ name: 'Notes', schemaName: 'notes2' })
 })

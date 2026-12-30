@@ -33,7 +33,7 @@ function currentDraft(held: Draft | null, latest: Entity): Draft {
 
 function changeOf({ base, fields }: Draft, workspace: string) {
   const { id, eTag, name, description, tags, baseOnly } = base
-  const names = assignNames(fromSaved(base.fields), fields)
+  const names = assignNames(fromSaved(base.fields), fields, base.retiredFieldPaths ?? [])
 
   return {
     workspace,
@@ -153,7 +153,8 @@ export function useFieldsDraft(options: Options) {
   const now = useLatestDraft(draft)
   const base = fromSaved(draft.base.fields)
   const diff = diffFields(base, draft.fields)
-  const names = assignNames(base, draft.fields)
+  const retired = draft.base.retiredFieldPaths ?? []
+  const names = assignNames(base, draft.fields, retired)
   const problems = isAttempted ? localProblems(base, draft.fields) : new Map<string, RowErrors>()
   const outdated = isOutdated(command.error)
 
@@ -221,6 +222,7 @@ export function useFieldsDraft(options: Options) {
   return {
     ...view,
     base,
+    retired,
     fields: draft.fields,
     names,
     status: diff.status,

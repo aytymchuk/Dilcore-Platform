@@ -40,4 +40,7 @@ public sealed record EntityDefinitionGrainDto
 
     [Id(11)]
     public DateTime UpdatedAt { get; init; }
+
+    [Id(12)]
+    public string[] RetiredFieldPaths { get; init; } = [];
 }

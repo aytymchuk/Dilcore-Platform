@@ -12,20 +12,39 @@ export function needsTypedName(name: string) {
 export type LevelNames = {
   // Saved on this level and no longer in the draft.
   removed: Set<string>
-  // Saved or in the draft on this level.
+  // Removed by an earlier save on this level.
+  retired: Set<string>
+  // Saved, retired or in the draft on this level.
   used: Set<string>
 }
 
 const lower = (name: string) => name.toLowerCase()
 
-function namesOfLevel(base: DraftField[], draft: DraftField[]): LevelNames {
+const savedKey = 'saved:'
+
+// The retired names below the field with the key, or at the top. A new field has none below it.
+function retiredAt(paths: string[], parentKey: string | null) {
+  if (parentKey !== null && parentKey.startsWith(savedKey) === false) {
+    return []
+  }
+
+  const prefix = parentKey === null ? '' : `${lower(parentKey.slice(savedKey.length))}.`
+  const below = paths.map(lower).filter((path) => path.startsWith(prefix))
+
+  return below
+    .map((path) => path.slice(prefix.length))
+    .filter((name) => name.includes('.') === false)
+}
+
+function namesOfLevel(base: DraftField[], draft: DraftField[], retired: string[]): LevelNames {
   const kept = new Set(draft.flatMap((field) => (field.saved ? [lower(field.saved)] : [])))
   const saved = base.map((field) => lower(field.saved ?? ''))
   const typed = draft.flatMap((field) => (field.schemaName ? [lower(field.schemaName)] : []))
 
   return {
     removed: new Set(saved.filter((name) => kept.has(name) === false)),
-    used: new Set([...saved, ...typed]),
+    retired: new Set(retired),
+    used: new Set([...saved, ...retired, ...typed]),
   }
 }
 
@@ -39,30 +58,13 @@ export function numbered(name: string, used: Set<string>) {
   }
 }
 
-// The API writes a number from 2 on, over the end of a name that is as long as allowed.
-function isNumberOf(generated: string, name: string) {
-  const starts = Array.from(name, (_, at) => name.slice(at))
-
-  return starts.some(
-    (number) =>
-      /^([2-9]|[1-9]\d+)$/.test(number) &&
-      name === `${generated.slice(0, maxLength - number.length)}${number}`,
-  )
-}
-
-// The API numbers a generated name that a removed field had, and takes a field saved under that
-// number with the same display name for this one.
-function leadsToRemoved(generated: string, removed: Set<string>) {
-  const name = lower(generated)
-
-  return [...removed].some((other) => other === name || isNumberOf(name, other))
-}
-
-// The schema name that a new field gets when it is left to be generated. One that could reach the
-// data of a removed field is numbered here, so that the new field starts empty.
+// The schema name that a new field gets when it is left to be generated. A removed field's name is
+// numbered here: the API could take a field saved under that number for the new one.
 export function generatedName(name: string, level: LevelNames) {
   const generated = generateSchemaName(name)
-  if (generated && leadsToRemoved(generated, level.removed)) {
+  const taken = lower(generated ?? '')
+  const isTaken = level.removed.has(taken) || level.retired.has(taken)
+  if (generated && isTaken) {
     return { shown: numbered(generated, level.used), isNumbered: true }
   }
 
@@ -102,20 +104,28 @@ function reserveGenerated(draft: DraftField[], level: LevelNames) {
   }
 }
 
-function assignLevel(base: DraftField[], draft: DraftField[], names: Map<string, FieldName>) {
-  const level = namesOfLevel(base, draft)
+type Assignment = { paths: string[]; names: Map<string, FieldName> }
+
+function assignLevel(
+  base: DraftField[],
+  draft: DraftField[],
+  parentKey: string | null,
+  assignment: Assignment,
+) {
+  const { paths, names } = assignment
+  const level = namesOfLevel(base, draft, retiredAt(paths, parentKey))
   reserveGenerated(draft, level)
   for (const field of draft) {
     names.set(field.key, nameOf(field, level))
     const before = base.find((other) => other.key === field.key)
-    assignLevel(before?.fields ?? [], childrenOf(field), names)
+    assignLevel(before?.fields ?? [], childrenOf(field), field.key, assignment)
   }
 }
 
 // The schema names of all fields of the draft, by key.
-export function assignNames(base: DraftField[], draft: DraftField[]) {
+export function assignNames(base: DraftField[], draft: DraftField[], retired: string[] = []) {
   const names = new Map<string, FieldName>()
-  assignLevel(base, draft, names)
+  assignLevel(base, draft, null, { paths: retired, names })
 
   return names
 }
@@ -138,15 +148,20 @@ export function levelNames(
   draft: DraftField[],
   parentKey: string | null,
   editedKey?: string,
+  retired: string[] = [],
 ): LevelNames {
   const before = parentKey === null ? base : (levelBelow(base, parentKey) ?? [])
   const now = parentKey === null ? draft : (levelBelow(draft, parentKey) ?? [])
-  const level = namesOfLevel(before, now)
-  const names = assignNames(
-    before,
-    now.filter((field) => field.key !== editedKey),
-  )
-  names.forEach(({ shown }) => shown && level.used.add(lower(shown)))
+  const level = namesOfLevel(before, now, retiredAt(retired, parentKey))
+  const names = new Map<string, FieldName>()
+  const others = now.filter((field) => field.key !== editedKey)
+  assignLevel(before, others, parentKey, { paths: retired, names })
+  others.forEach((field) => {
+    const shown = names.get(field.key)?.shown
+    if (shown) {
+      level.used.add(lower(shown))
+    }
+  })
 
   return level
 }

@@ -58,6 +58,21 @@ public class SchemaNameSafetyEndpointTests
     }
 
     [Test]
+    public async Task RemovedNestedField_ShouldBeListedAsRetired()
+    {
+        // Arrange
+        var group = Field("Address", "Object", fields: [Field("City", "String"), Field("Zip", "String")]);
+        var entity = await CreateAsync($"Store {Guid.CreateVersion7():N}", group);
+        var kept = Field("Address", "Object", fields: [Field("City", "String")]);
+
+        // Act
+        var result = await UpdateAsync(entity, [kept]);
+
+        // Assert
+        result.RetiredFieldPaths.ShouldBe(["address.zip"]);
+    }
+
+    [Test]
     public async Task UpdateWithoutFields_ShouldKeepThem()
     {
         // Arrange

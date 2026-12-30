@@ -130,6 +130,7 @@ internal sealed class StubPlatformApi : IAsyncDisposable
         Description = "People we sell to",
         IsAbstract = true,
         Fields = [Text("name", "Name"), Contact()],
+        RetiredFieldPaths = ["phone"],
         References = [Side("Order"), Side("Order"), new() { RelatedEntitySchemaName = "address" }],
         Tags = ["sales"]
     };

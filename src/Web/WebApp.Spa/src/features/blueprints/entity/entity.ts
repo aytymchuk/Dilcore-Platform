@@ -32,6 +32,8 @@ const entitySchema = z.object({
   baseOnly: z.boolean(),
   fieldCount: z.number(),
   fields: z.array(fieldSchema),
+  // Schema name paths of removed fields, which a new field cannot take.
+  retiredFieldPaths: z.array(z.string()).nullish(),
   basedOn: z.object({ id: z.string(), name: z.string() }).nullish(),
 })
 

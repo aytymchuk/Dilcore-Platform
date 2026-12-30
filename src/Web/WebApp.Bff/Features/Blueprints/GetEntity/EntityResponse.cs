@@ -6,6 +6,7 @@ namespace Dilcore.WebApp.Bff.Features.Blueprints.GetEntity;
 /// <summary>What the page of an entity shows and changes.</summary>
 /// <param name="ETag">Sent as text, because a browser cannot hold every 64-bit number.</param>
 /// <param name="FieldCount">The entity's own fields. Nested and inherited ones are not counted.</param>
+/// <param name="RetiredFieldPaths">Schema name paths of removed fields, which a new field cannot take.</param>
 internal sealed record EntityResponse(
     Guid Id,
     [property: JsonNumberHandling(JsonNumberHandling.WriteAsString)] long ETag,
@@ -16,7 +17,8 @@ internal sealed record EntityResponse(
     bool BaseOnly,
     int FieldCount,
     BasedOnEntity? BasedOn,
-    IReadOnlyList<EntityField> Fields)
+    IReadOnlyList<EntityField> Fields,
+    IReadOnlyList<string> RetiredFieldPaths)
 {
     public static EntityResponse From(EntityDefinitionDto entity, BasedOnEntity? basedOn) => new(
         entity.Id,
@@ -28,5 +30,6 @@ internal sealed record EntityResponse(
         entity.IsAbstract,
         entity.Fields.Count,
         basedOn,
-        entity.Fields.Select(EntityField.From).ToList());
+        entity.Fields.Select(EntityField.From).ToList(),
+        entity.RetiredFieldPaths);
 }

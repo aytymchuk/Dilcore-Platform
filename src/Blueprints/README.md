@@ -82,7 +82,7 @@ Schema names are the stable, storage-safe identifiers for entities and fields. T
 - Non-alphanumeric characters are treated as word separators.
 - First word is fully lowercased; subsequent words are PascalCased.
 - Schema names are immutable after creation. On update, existing fields keep their schema names; only newly added fields get generated names.
-- A removed field or relationship side retires its schema name on that entity: fields by path (`address.city`), relationships by name. A generated name that is retired gets the next number (`price2`); asking for a retired name is rejected.
+- A removed field or relationship side retires its schema name on that entity: fields by path (`address.city`), relationships by name. A generated name that is retired gets the next number (`price2`); asking for a retired name is rejected. An entity definition lists its retired field paths as `retiredFieldPaths`.
 - The type of a saved field cannot change. Remove the field and add a new one.
 - The following names are **reserved** and cannot be used as field schema names: `id`, `eTag`, `createdAt`, `updatedAt`, `isDeleted`, `tenantId`, `schemaName`, `type`.
 

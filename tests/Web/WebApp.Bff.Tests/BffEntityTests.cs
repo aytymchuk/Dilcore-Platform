@@ -30,7 +30,7 @@ public class BffEntityTests : BffApiTestBase
             "{\"schemaName\":\"name\",\"name\":\"Name\",\"type\":\"String\",\"description\":null,\"fields\":null}," +
             "{\"schemaName\":\"contact\",\"name\":\"Contact\",\"type\":\"Object\",\"description\":\"How to reach them\"," +
             "\"fields\":[{\"schemaName\":\"email\",\"name\":\"Email\",\"type\":\"String\",\"description\":null," +
-            "\"fields\":null}]}]}");
+            "\"fields\":null}]}],\"retiredFieldPaths\":[\"phone\"]}");
     }
 
     [Test]
