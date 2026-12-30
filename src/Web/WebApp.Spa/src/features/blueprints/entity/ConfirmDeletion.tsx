@@ -1,10 +1,11 @@
-import { type FormEvent, useId } from 'react'
+import type { FormEvent } from 'react'
 
 import { LoadingButton } from '@/shared/forms/LoadingButton'
 import { LockableForm } from '@/shared/forms/LockableForm'
 import { Button } from '@/shared/ui/button'
 import { DialogClose } from '@/shared/ui/dialog'
 
+import { Agreement } from './Agreement'
 import type { Entity } from './entity'
 import type { Deletion } from './useDeletion'
 
@@ -45,8 +46,6 @@ function Actions({ entity, deletion }: Props) {
 }
 
 export function ConfirmDeletion({ entity, deletion }: Props) {
-  const id = useId()
-
   function submit(event: FormEvent) {
     event.preventDefault()
     deletion.confirm()
@@ -62,19 +61,7 @@ export function ConfirmDeletion({ entity, deletion }: Props) {
       ifCancelled="the entity may still be deleted"
       actions={<Actions entity={entity} deletion={deletion} />}
     >
-      <div className="flex items-center gap-3">
-        <input
-          id={id}
-          type="checkbox"
-          required
-          className="size-4 accent-primary"
-          checked={deletion.isAgreed}
-          onChange={(event) => deletion.setAgreed(event.target.checked)}
-        />
-        <label htmlFor={id} className="text-sm font-medium">
-          I understand that this cannot be undone
-        </label>
-      </div>
+      <Agreement isAgreed={deletion.isAgreed} onChange={deletion.setAgreed} />
     </LockableForm>
   )
 }

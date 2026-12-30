@@ -17,7 +17,7 @@ internal sealed class UpdateEntityCommandHandler(IBlueprintsClient client, Entit
 
         var answer = await client.SafeUpdateEntityDefinitionAsync(command.Id, dto, cancellationToken);
 
-        return await responses.FromAsync(answer, cancellationToken);
+        return await responses.FromSavedAsync(answer, cancellationToken);
     }
 
     // Leaving the fields out keeps them as they are.

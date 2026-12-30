@@ -23,6 +23,11 @@ internal static class ApiErrorTranslation
         ProblemDetailsConstants.NotFound,
         ProblemDetailsConstants.Conflict,
         ProblemDetailsConstants.EntitySchemaNameTaken,
+        ProblemDetailsConstants.RelationshipNameTaken,
+        ProblemDetailsConstants.RelatedRelationshipNameTaken,
+        ProblemDetailsConstants.RelationshipSchemaNameRetired,
+        ProblemDetailsConstants.RelatedRelationshipSchemaNameRetired,
+        ProblemDetailsConstants.ModelBusy,
         ProblemDetailsConstants.TenantNotResolved
     ];
 

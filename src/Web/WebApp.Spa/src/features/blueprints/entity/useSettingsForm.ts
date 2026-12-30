@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 
 import { apiFieldErrors } from '@/shared/forms/fieldErrors'
@@ -6,12 +5,13 @@ import { useSendCommand } from '@/shared/forms/useSendCommand'
 
 import { changeOf, checkValues, currentDraft, differs, type Draft, rebase, valuesOf } from './draft'
 import type { Values } from './draft'
-import { type Entity, getEntity, isOutdated, updateEntity } from './entity'
+import { type Entity, isOutdated, updateEntity } from './entity'
+import { useStoreSaved } from './useStoreSaved'
 
 type Options = { workspace: string; latest: Entity; onChanged: () => void }
 
 export function useSettingsForm({ workspace, latest, onChanged }: Options) {
-  const queryClient = useQueryClient()
+  const store = useStoreSaved(workspace)
   const [held, setHeld] = useState<Draft | null>(null)
   const [edited, setEdited] = useState<string[]>([])
   const command = useSendCommand(updateEntity, {
@@ -28,10 +28,8 @@ export function useSettingsForm({ workspace, latest, onChanged }: Options) {
   const isValid = Object.keys(own).length === 0
   const canSave = isDirty && isValid && outdated === false
 
-  function saved(entity: Entity) {
-    // Only this entity's: the key without the id would reach every entity of the workspace.
-    const queryKey = [getEntity.name, workspace, { workspace, id: entity.id }]
-    queryClient.setQueryData(queryKey, entity)
+  async function saved(entity: Entity) {
+    await store(entity)
     setHeld(null)
     onChanged()
   }

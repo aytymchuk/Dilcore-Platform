@@ -17,6 +17,8 @@ internal static class RouteConstants
     public const string Permissions = "/workspaces/{workspace}/permissions";
     public const string Entities = "/workspaces/{workspace}/entities";
     public const string Entity = "/workspaces/{workspace}/entities/{id:guid}";
+    public const string Relationships = "/workspaces/{workspace}/entities/{id:guid}/relationships";
+    public const string Relationship = "/workspaces/{workspace}/entities/{id:guid}/relationships/{schemaName}";
     public const string EntityBases = "/workspaces/{workspace}/entity-bases";
     public const string PageQuery = "page";
     public const string Home = "/";

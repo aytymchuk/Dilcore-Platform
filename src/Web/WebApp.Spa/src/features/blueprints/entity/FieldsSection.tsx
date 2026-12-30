@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react'
-import { type FormEvent, type RefObject, useLayoutEffect, useRef, useState } from 'react'
+import { type FormEvent, useLayoutEffect, useRef } from 'react'
 
 import { useServices } from '@/shared/di/ServicesProvider'
 import { UnplacedErrors } from '@/shared/forms/UnplacedErrors'
@@ -18,6 +18,7 @@ import { OutdatedNotice } from './OutdatedNotice'
 import { SaveBar } from './SaveBar'
 import type { Tree } from './tree'
 import type { FieldsDraft } from './useFieldsDraft'
+import { usePopup } from './usePopup'
 
 type Props = {
   entity: Entity
@@ -30,27 +31,6 @@ type Props = {
 
 // More top-level fields than this can be searched.
 const longList = 10
-
-// A popup, and what had the focus when it opened. When that is gone, the button that adds a field
-// to the list gets the focus.
-function usePopup(form: RefObject<HTMLFormElement | null>) {
-  const [popup, setPopup] = useState<Popup>()
-  const opener = useRef<HTMLElement>(null)
-
-  function open(next: Popup) {
-    opener.current = document.activeElement as HTMLElement
-    setPopup(next)
-  }
-
-  function giveBack(event: Event) {
-    event.preventDefault()
-    const isThere = opener.current?.isConnected
-    const target = isThere ? opener.current : form.current?.querySelector('[data-add-field]')
-    ;(target as HTMLElement | null)?.focus()
-  }
-
-  return { popup, open, close: () => setPopup(undefined), giveBack }
-}
 
 // Moving a row takes the focus from its button, which gets it back.
 function useMove(draft: FieldsDraft) {
@@ -179,7 +159,7 @@ function Content(props: Props & { open: (popup: Popup) => void }) {
 export function FieldsSection(props: Props) {
   const { entity, fields: draft, isViewOnly } = props
   const { formRef, remember } = useKeptFocus(draft.isSending)
-  const { popup, open, close, giveBack } = usePopup(formRef)
+  const { popup, open, close, giveBack } = usePopup<Popup>(formRef, '[data-add-field]')
 
   function submit(event: FormEvent) {
     event.preventDefault()

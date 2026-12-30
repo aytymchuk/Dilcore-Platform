@@ -75,4 +75,24 @@ public class CreateEntityDefinitionDtoValidatorTests
         // Assert
         result.ShouldNotHaveValidationErrorFor(x => x.SchemaName);
     }
+
+    [Test]
+    public void GivenValidation_WhenThereAreTooManyReferences_ThenShouldSayRelationships()
+    {
+        // Arrange
+        var reference = new CreateEntityReferenceDto
+        {
+            RelatedEntityDefinitionId = Guid.CreateVersion7(),
+            ReferenceType = "ManyToOne"
+        };
+        var references = Enumerable.Repeat(reference, ValidationConstants.MaxReferencesPerEntity + 1).ToList();
+        var dto = new CreateEntityDefinitionDto { DisplayName = "My Entity", References = references };
+
+        // Act
+        var result = _validator.TestValidate(dto);
+
+        // Assert
+        result.ShouldHaveValidationErrorFor(x => x.References).WithErrorMessage(
+            $"An entity must not have more than {ValidationConstants.MaxReferencesPerEntity} relationships.");
+    }
 }

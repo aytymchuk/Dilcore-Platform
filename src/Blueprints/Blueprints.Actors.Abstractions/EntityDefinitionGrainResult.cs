@@ -9,6 +9,9 @@ public sealed record EntityDefinitionGrainResult
     public const string ETagMismatchCode = "ETAG_MISMATCH";
     public const string ValidationErrorCode = "VALIDATION_ERROR";
     public const string NameTakenCode = "NAME_TAKEN";
+    public const string RelatedNameTakenCode = "RELATED_NAME_TAKEN";
+    public const string RetiredSchemaNameCode = "RETIRED_SCHEMA_NAME";
+    public const string RelatedRetiredSchemaNameCode = "RELATED_RETIRED_SCHEMA_NAME";
 
     [Id(0)]
     public bool IsSuccess { get; init; }
@@ -34,6 +37,9 @@ public sealed record EntityDefinitionGrainResult
     /// <summary>Where the rejected field is in the tree that was sent, as <see cref="FieldLocation"/> writes it.</summary>
     [Id(7)]
     public string? ErrorPath { get; init; }
+
+    /// <summary>The refusal is about the other side of the relationship, not this one.</summary>
+    public bool IsAboutRelatedSide => ErrorCode is RelatedNameTakenCode or RelatedRetiredSchemaNameCode;
 
     public static EntityDefinitionGrainResult Success(EntityDefinitionGrainDto entity) =>
         new() { IsSuccess = true, Entity = entity };
@@ -61,6 +67,17 @@ public sealed record EntityDefinitionGrainResult
     public static EntityDefinitionGrainResult NameTaken(string error) =>
         new() { IsSuccess = false, ErrorMessage = error, ErrorCode = NameTakenCode };
 
+    public static EntityDefinitionGrainResult RetiredSchemaName(string error) =>
+        new() { IsSuccess = false, ErrorMessage = error, ErrorCode = RetiredSchemaNameCode };
+
     public static EntityDefinitionGrainResult Validation(string error, string? path = null) =>
         new() { IsSuccess = false, ErrorMessage = error, ErrorCode = ValidationErrorCode, ErrorPath = path };
+
+    /// <summary>A refusal that depends on the side, said of the other one. Any other result stays as it is.</summary>
+    public EntityDefinitionGrainResult AsRelated() => ErrorCode switch
+    {
+        NameTakenCode => this with { ErrorCode = RelatedNameTakenCode },
+        RetiredSchemaNameCode => this with { ErrorCode = RelatedRetiredSchemaNameCode },
+        _ => this
+    };
 }

@@ -77,14 +77,28 @@ public partial class EntityDefinitionGrain
         }
 
         var (forward, reverse) = WithTexts(command, side, counterpart);
-        var nameError = FindRenameClash((side, forward), (counterpart, reverse));
-        if (nameError is not null)
+        var clash = FindRenameClash((side, forward), (counterpart, reverse));
+        if (clash is not null)
         {
-            return nameError;
+            return RefuseSelfRename(clash, counterpart);
         }
 
         Upsert(reverse);
         return await SaveReferenceAsync(forward);
+    }
+
+    private EntityDefinitionGrainResult RefuseSelfRename(
+        EntityReferenceGrainDto clash,
+        EntityReferenceGrainDto counterpart)
+    {
+        var refusal = NameTaken(clash.Name!);
+        var isCounterpart = clash.SchemaName == counterpart.SchemaName;
+        if (isCounterpart)
+        {
+            return refusal.AsRelated();
+        }
+
+        return refusal;
     }
 
     private static (EntityReferenceGrainDto Forward, EntityReferenceGrainDto Reverse) WithTexts(
@@ -106,10 +120,10 @@ public partial class EntityDefinitionGrain
             return EntityDefinitionGrainResult.Validation(MissingSideMessage);
         }
 
-        var nameError = FindRenameClash((side, side with { Name = command.Name }));
-        if (nameError is not null)
+        var clash = FindRenameClash((side, side with { Name = command.Name }));
+        if (clash is not null)
         {
-            return nameError;
+            return NameTaken(clash.Name!);
         }
 
         return await SaveBothSidesAsync(command, side, counterpart);
@@ -127,7 +141,7 @@ public partial class EntityDefinitionGrain
             return await SaveOwnSideAsync(command, side, counterpart);
         }
 
-        return reverseResult;
+        return reverseResult.AsRelated();
     }
 
     private async Task<EntityDefinitionGrainResult> SaveOwnSideAsync(

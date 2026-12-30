@@ -16,6 +16,27 @@ public class BffEntityTests : BffApiTestBase
     private const string VipId = "55555555-5555-5555-5555-555555555555";
     private const string Definitions = "/blueprints/entity-definitions";
 
+    private const string CustomerPage =
+        "{\"id\":\"" + CustomerId + "\",\"eTag\":\"5\",\"schemaName\":\"customer\",\"name\":\"Customer\"," +
+        "\"description\":\"People we sell to\",\"tags\":[\"sales\"],\"baseOnly\":true,\"fieldCount\":2," +
+        "\"basedOn\":null,\"fields\":[" +
+        "{\"schemaName\":\"name\",\"name\":\"Name\",\"type\":\"String\",\"description\":null,\"fields\":null}," +
+        "{\"schemaName\":\"contact\",\"name\":\"Contact\",\"type\":\"Object\",\"description\":\"How to reach them\"," +
+        "\"fields\":[{\"schemaName\":\"email\",\"name\":\"Email\",\"type\":\"String\",\"description\":null," +
+        "\"fields\":null}]}],\"retiredFieldPaths\":[\"phone\"],";
+
+    private const string CustomerRelationships =
+        "\"relationships\":[" +
+        "{\"schemaName\":\"orders\",\"type\":\"OneToMany\",\"entityId\":\"44444444-4444-4444-4444-444444444444\"," +
+        "\"entityName\":\"Order\",\"name\":\"Orders\",\"description\":\"What they bought\"," +
+        "\"reverseSchemaName\":\"buyer\",\"reverseName\":\"Buyer\",\"reverseDescription\":\"Who bought it\"}," +
+        "{\"schemaName\":\"\",\"type\":\"\",\"entityId\":\"44444444-4444-4444-4444-444444444444\"," +
+        "\"entityName\":\"Order\",\"name\":null,\"description\":null," +
+        "\"reverseSchemaName\":null,\"reverseName\":null,\"reverseDescription\":null}," +
+        "{\"schemaName\":\"\",\"type\":\"\",\"entityId\":\"00000000-0000-0000-0000-000000000000\"," +
+        "\"entityName\":null,\"name\":null,\"description\":null," +
+        "\"reverseSchemaName\":null,\"reverseName\":null,\"reverseDescription\":null}]}";
+
     [Test]
     public async Task Get_Entity_HasWhatItsPageShows()
     {
@@ -23,14 +44,7 @@ public class BffEntityTests : BffApiTestBase
         var body = await Spa.GetStringAsync($"{Path}/{CustomerId}");
 
         // Assert
-        body.ShouldBe(
-            $"{{\"id\":\"{CustomerId}\",\"eTag\":\"5\",\"schemaName\":\"customer\",\"name\":\"Customer\"," +
-            "\"description\":\"People we sell to\",\"tags\":[\"sales\"],\"baseOnly\":true,\"fieldCount\":2," +
-            "\"basedOn\":null,\"fields\":[" +
-            "{\"schemaName\":\"name\",\"name\":\"Name\",\"type\":\"String\",\"description\":null,\"fields\":null}," +
-            "{\"schemaName\":\"contact\",\"name\":\"Contact\",\"type\":\"Object\",\"description\":\"How to reach them\"," +
-            "\"fields\":[{\"schemaName\":\"email\",\"name\":\"Email\",\"type\":\"String\",\"description\":null," +
-            "\"fields\":null}]}],\"retiredFieldPaths\":[\"phone\"]}");
+        body.ShouldBe(CustomerPage + CustomerRelationships);
     }
 
     [Test]

@@ -1,11 +1,14 @@
 using Dilcore.WebApp.Bff.Access;
 using Dilcore.WebApp.Bff.Constants;
+using Dilcore.WebApp.Bff.Features.Blueprints.AddRelationship;
 using Dilcore.WebApp.Bff.Features.Blueprints.CreateEntity;
 using Dilcore.WebApp.Bff.Features.Blueprints.DeleteEntity;
 using Dilcore.WebApp.Bff.Features.Blueprints.GetEntity;
 using Dilcore.WebApp.Bff.Features.Blueprints.ListBases;
 using Dilcore.WebApp.Bff.Features.Blueprints.ListEntities;
+using Dilcore.WebApp.Bff.Features.Blueprints.RemoveRelationship;
 using Dilcore.WebApp.Bff.Features.Blueprints.UpdateEntity;
+using Dilcore.WebApp.Bff.Features.Blueprints.UpdateRelationship;
 using Dilcore.WebApp.Bff.Features.Identity.GetPermissions;
 using Dilcore.WebApp.Bff.Features.Identity.GetProfile;
 using Dilcore.WebApp.Bff.Features.Identity.Login;
@@ -67,6 +70,7 @@ internal static class EndpointExtensions
         workspace.MapPut(RouteConstants.Workspace, UpdateWorkspaceEndpoint.HandleAsync);
         workspace.MapGet(RouteConstants.Permissions, GetPermissionsEndpoint.HandleAsync);
         MapEntityEndpoints(workspace);
+        MapRelationshipEndpoints(workspace);
     }
 
     private static void MapEntityEndpoints(IEndpointRouteBuilder workspace)
@@ -77,5 +81,12 @@ internal static class EndpointExtensions
         workspace.MapPut(RouteConstants.Entity, UpdateEntityEndpoint.HandleAsync);
         workspace.MapDelete(RouteConstants.Entity, DeleteEntityEndpoint.HandleAsync);
         workspace.MapGet(RouteConstants.EntityBases, ListBasesEndpoint.HandleAsync);
+    }
+
+    private static void MapRelationshipEndpoints(IEndpointRouteBuilder workspace)
+    {
+        workspace.MapPost(RouteConstants.Relationships, AddRelationshipEndpoint.HandleAsync);
+        workspace.MapPut(RouteConstants.Relationship, UpdateRelationshipEndpoint.HandleAsync);
+        workspace.MapDelete(RouteConstants.Relationship, RemoveRelationshipEndpoint.HandleAsync);
     }
 }

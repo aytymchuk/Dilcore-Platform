@@ -10,6 +10,8 @@ type Options<TInput, TOutput> = {
   successMessage: string
   successDetail?: (input: TInput) => string
   onSuccess?: (output: TOutput) => void
+  // The mediator has told the person already. This is for what the page does about it.
+  onError?: (error: Error) => void
   onSettled?: () => void
 }
 
@@ -17,7 +19,7 @@ type Options<TInput, TOutput> = {
 // gets a toast, and after a while the wait can be given up. Failures get theirs from the mediator.
 export function useSendCommand<TInput, TOutput>(
   type: RequestType<TInput, TOutput>,
-  { successMessage, successDetail, onSuccess, onSettled }: Options<TInput, TOutput>,
+  { successMessage, successDetail, onSuccess, onError, onSettled }: Options<TInput, TOutput>,
 ) {
   const { notifier } = useServices()
   const command = useRequestCommand(type)
@@ -41,7 +43,11 @@ export function useSendCommand<TInput, TOutput>(
     }
 
     sending.current = true
-    command.mutate(input, { onSuccess: (output) => succeed(input, output), onSettled: settle })
+    command.mutate(input, {
+      onSuccess: (output) => succeed(input, output),
+      onError,
+      onSettled: settle,
+    })
   }
 
   // Forgets the last attempt, and gives up one that is under way.

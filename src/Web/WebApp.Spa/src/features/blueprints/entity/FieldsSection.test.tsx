@@ -37,6 +37,7 @@ function entity({ fields, eTag, name = 'Order', retiredFieldPaths }: Server) {
     retiredFieldPaths,
     basedOn: null,
     fields,
+    relationships: [],
   }
 }
 
@@ -669,7 +670,7 @@ test('Leaving_WithUnsavedFields_AsksButNotBetweenSections', async () => {
   const { router } = await open()
   await add('Notes')
   await link('Relationships').click()
-  await expect.element(heading('Relationships')).toBeVisible()
+  await expect.element(heading('Connect Order to other entities')).toBeVisible()
   await link('Fields').click()
   await expect.element(row('Notes')).toBeVisible()
 

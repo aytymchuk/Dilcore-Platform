@@ -73,7 +73,7 @@ public class CreateEntityDefinitionDtoValidator : AbstractValidator<CreateEntity
     {
         RuleFor(x => x.References)
             .Must(HasAllowedReferenceCount)
-            .WithMessage($"An entity must not have more than {ValidationConstants.MaxReferencesPerEntity} references.");
+            .WithMessage($"An entity must not have more than {ValidationConstants.MaxReferencesPerEntity} relationships.");
 
         When(HasReferences, AddReferenceItemRules);
     }

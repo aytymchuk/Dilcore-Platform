@@ -38,7 +38,7 @@ public class SerializeModelChangesBehavior<TRequest, TResponse>
             return await RunHoldingAsync(modelLock, holder, next, cancellationToken);
         }
 
-        return new TResponse().WithError(new ConflictError(BusyMessage));
+        return new TResponse().WithError(new ConflictError(BusyMessage, ProblemDetailsConstants.ModelBusy));
     }
 
     private async Task<TResponse> RunHoldingAsync(

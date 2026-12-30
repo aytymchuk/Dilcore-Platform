@@ -35,9 +35,10 @@ public class EntityDefinitionGrainRetiredReferenceTests
         (await ReadNamesAsync(customer)).ShouldBe(["order2"]);
     }
 
-    [TestCase("buyer", null)]
-    [TestCase("other", "paidOrders")]
-    public async Task AddReferenceAsync_RetiredNameAskedForDirectly_ShouldBeRejected(string name, string? reverseName)
+    [TestCase("buyer", null, EntityDefinitionGrainResult.RetiredSchemaNameCode)]
+    [TestCase("other", "paidOrders", EntityDefinitionGrainResult.RelatedRetiredSchemaNameCode)]
+    public async Task AddReferenceAsync_RetiredNameAskedForDirectly_ShouldBeRejected(
+        string name, string? reverseName, string code)
     {
         // Arrange
         var (order, customer, customerId) = await CreatePairAsync();
@@ -49,9 +50,62 @@ public class EntityDefinitionGrainRetiredReferenceTests
         var result = await order.AddReferenceAsync(command);
 
         // Assert
+        result.ErrorCode.ShouldBe(code);
         result.ErrorMessage.ShouldNotBeNull().ShouldContain("removed relationship");
         (await ReadNamesAsync(order)).ShouldBeEmpty();
         (await ReadNamesAsync(customer)).ShouldBeEmpty();
+    }
+
+    [TestCase("lead", "others", EntityDefinitionGrainResult.RetiredSchemaNameCode)]
+    [TestCase("other", "reports", EntityDefinitionGrainResult.RelatedRetiredSchemaNameCode)]
+    public async Task AddReferenceAsync_ToItselfWithARetiredName_ShouldSayWhichSide(
+        string name, string reverseName, string code)
+    {
+        // Arrange
+        var (person, personId) = await CreateEntityAsync(Cluster, "Person");
+        await person.AddReferenceAsync(
+            Add(personId, "Person", "lead") with { RequestedReverseSchemaName = "reports" });
+        await RemoveAsync(person, "lead");
+
+        // Act
+        var result = await person.AddReferenceAsync(
+            Add(personId, "Person", name) with { RequestedReverseSchemaName = reverseName });
+
+        // Assert
+        result.ErrorCode.ShouldBe(code);
+        (await ReadNamesAsync(person)).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task CreateAsync_RetiredReverseName_ShouldSayItIsTheRelatedSide()
+    {
+        // Arrange
+        var (order, _, customerId) = await CreatePairAsync();
+        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer").Named());
+        await RemoveAsync(order, "buyer");
+        var side = Parameter(customerId, "ManyToOne") with { RequestedReverseSchemaName = "paidOrders" };
+
+        // Act
+        var result = await EntityDefinitionGrainSetup.GetGrain(Cluster).CreateAsync(
+            EntityDefinitionGrainCommands.Create(displayName: "Invoice", references: [side]));
+
+        // Assert
+        result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.RelatedRetiredSchemaNameCode);
+    }
+
+    [Test]
+    public async Task AddReferenceAsync_PastTheLimit_ShouldSayRelationships()
+    {
+        // Arrange
+        var (order, _, customerId) = await CreatePairAsync();
+        await AddNumberedSidesAsync(order, customerId, "side", EntityDefinitionLimits.MaxReferencesPerEntity);
+
+        // Act
+        var result = await order.AddReferenceAsync(Add(customerId, "Customer"));
+
+        // Assert
+        result.ErrorMessage.ShouldBe(
+            $"Entity definition cannot have more than {EntityDefinitionLimits.MaxReferencesPerEntity} relationships.");
     }
 
     [Test]
@@ -93,7 +147,7 @@ public class EntityDefinitionGrainRetiredReferenceTests
         // Arrange
         var (order, _, customerId) = await CreatePairAsync();
         var prefix = new string('a', EntityDefinitionLimits.SchemaNameMaxLength - 2);
-        await AddNumberedSidesAsync(order, customerId, prefix);
+        await AddNumberedSidesAsync(order, customerId, prefix, 10);
 
         // Act
         var result = await AddOldSideAsync(order, customerId, $"{prefix}11");
@@ -103,9 +157,10 @@ public class EntityDefinitionGrainRetiredReferenceTests
         (await ReadNamesAsync(order)).ShouldContain($"{prefix}20");
     }
 
-    private static async Task AddNumberedSidesAsync(IEntityDefinitionGrain order, Guid customerId, string prefix)
+    private static async Task AddNumberedSidesAsync(
+        IEntityDefinitionGrain order, Guid customerId, string prefix, int count)
     {
-        foreach (var number in Enumerable.Range(10, 10))
+        foreach (var number in Enumerable.Range(10, count))
         {
             await AddOldSideAsync(order, customerId, $"{prefix}{number}");
         }

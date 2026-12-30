@@ -28,7 +28,7 @@ function SectionContent(props: ContentProps) {
   }
 
   if (section === 'relationships') {
-    return <RelationshipsSection />
+    return <RelationshipsSection {...props} />
   }
 
   if (isViewOnly) {

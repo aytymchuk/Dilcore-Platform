@@ -47,7 +47,40 @@ public class UpdateEntityReferenceHandlerTests
         var result = await _sut.Handle(CreateCommand("buyer"), CancellationToken.None);
 
         // Assert
-        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ConflictError>();
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ConflictError>()
+            .Code.ShouldBe(ProblemDetailsConstants.Conflict);
+    }
+
+    [TestCase(
+        EntityDefinitionGrainResult.NameTakenCode,
+        ProblemDetailsConstants.RelationshipNameTaken,
+        ErrorType.Conflict)]
+    [TestCase(
+        EntityDefinitionGrainResult.RelatedNameTakenCode,
+        ProblemDetailsConstants.RelatedRelationshipNameTaken,
+        ErrorType.Conflict)]
+    [TestCase(
+        EntityDefinitionGrainResult.RetiredSchemaNameCode,
+        ProblemDetailsConstants.RelationshipSchemaNameRetired,
+        ErrorType.Validation)]
+    [TestCase(
+        EntityDefinitionGrainResult.RelatedRetiredSchemaNameCode,
+        ProblemDetailsConstants.RelatedRelationshipSchemaNameRetired,
+        ErrorType.Validation)]
+    public async Task Handle_WhenARelationshipIsRefused_ShouldReturnItsOwnCode(
+        string grainCode, string code, ErrorType type)
+    {
+        // Arrange
+        SetupResult(new EntityDefinitionGrainResult { ErrorCode = grainCode, ErrorMessage = "Refused." });
+
+        // Act
+        var result = await _sut.Handle(CreateCommand("buyer"), CancellationToken.None);
+
+        // Assert
+        var error = result.Errors.ShouldHaveSingleItem().ShouldBeAssignableTo<AppError>().ShouldNotBeNull();
+        error.Code.ShouldBe(code);
+        error.Type.ShouldBe(type);
+        error.Message.ShouldBe("Refused.");
     }
 
     private void SetupResult(EntityDefinitionGrainResult result)
