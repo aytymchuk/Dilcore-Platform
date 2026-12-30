@@ -55,6 +55,14 @@ export type Server = {
   bases?: () => Answer
 }
 
+// An answer that the test gives when it wants to.
+export function heldBack<T>() {
+  let resolve: (value: T) => void = () => {}
+  const promise = new Promise<T>((done) => (resolve = done))
+
+  return { promise, resolve }
+}
+
 export function problem(status: number, errorCode: string, detail = 'Refused.') {
   return Response.json({ errorCode, detail }, { status })
 }

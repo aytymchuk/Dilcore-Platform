@@ -18,7 +18,7 @@ internal sealed class AddRelationshipCommandHandler(IBlueprintsClient client, En
 
         var answer = await client.SafeAddEntityReferenceAsync(command.Id, dto, cancellationToken);
 
-        return await responses.FromAsync(answer, cancellationToken);
+        return await responses.FromSavedAsync(answer, cancellationToken);
     }
 
     private static CreateEntityReferenceDto ToDto(AddRelationshipRequest typed) => new()

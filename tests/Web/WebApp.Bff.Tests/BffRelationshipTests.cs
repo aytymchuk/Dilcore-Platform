@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Http;
 
 namespace Dilcore.WebApp.Bff.Tests;
 
@@ -56,6 +57,26 @@ public class BffRelationshipTests : BffApiTestBase
         (await response.Content.ReadAsStringAsync()).ShouldBe("{\"schemaName\":\"orders\"}");
     }
 
+    [TestCase("POST", Path)]
+    [TestCase("PUT", $"{Path}/orders")]
+    [TestCase("PUT", $"/bff/workspaces/acme/entities/{CustomerId}")]
+    public async Task Save_BasisNotReadAfterwards_AnswersTheSavedEntity(string method, string path)
+    {
+        // Arrange
+        Api.Respond = AnswerSavedWithoutBasisAsync;
+        var content = JsonContent.Create(TypedRelationship());
+        using var request = new HttpRequestMessage(new HttpMethod(method), path) { Content = content };
+
+        // Act
+        using var response = await Spa.SendAsync(request);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var basis = (await response.ReadJsonAsync()).GetProperty("basedOn");
+        basis.GetProperty("id").GetString().ShouldBe(CustomerId);
+        basis.GetProperty("name").GetString().ShouldBeEmpty();
+    }
+
     [TestCase(409, "RELATIONSHIP_NAME_TAKEN")]
     [TestCase(409, "RELATED_RELATIONSHIP_NAME_TAKEN")]
     [TestCase(409, "MODEL_BUSY")]
@@ -72,6 +93,16 @@ public class BffRelationshipTests : BffApiTestBase
         // Assert
         var problem = await response.ShouldBeProblemAsync((HttpStatusCode)status, code);
         problem.GetProperty("detail").GetString().ShouldBe("Refused.");
+    }
+
+    private static Task AnswerSavedWithoutBasisAsync(HttpContext context)
+    {
+        if (HttpMethods.IsGet(context.Request.Method))
+        {
+            return new ProblemAnswer(404, "NOT_FOUND", "Entity not found.").WriteAsync(context);
+        }
+
+        return TypedResults.Ok(StubPlatformApi.Vip).ExecuteAsync(context);
     }
 
     private static object TypedRelationship() => new

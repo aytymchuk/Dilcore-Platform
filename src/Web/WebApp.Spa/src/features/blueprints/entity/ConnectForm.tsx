@@ -80,7 +80,7 @@ function Actions({ isReady }: { isReady: boolean }) {
 
 // The first step: the other entity, and the rule that connects the two.
 export function ConnectForm({ adding }: { adding: Adding }) {
-  const { entity, other, type, setType, setStep } = adding
+  const { entity, other, type, chooseType, setStep } = adding
   const isReady = other !== undefined && type !== undefined
 
   function submit(event: FormEvent) {
@@ -107,7 +107,7 @@ export function ConnectForm({ adding }: { adding: Adding }) {
           other={other.name}
           isSelf={other.id === entity.id}
           value={type}
-          onChange={setType}
+          onChange={chooseType}
         />
       )}
     </LockableForm>

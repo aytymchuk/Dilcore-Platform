@@ -7,6 +7,7 @@ import {
   button,
   dialog,
   heading,
+  heldBack,
   input,
   openRelationships,
   pick,
@@ -94,8 +95,24 @@ test('AddRelationship_SearchWithoutAMatch_SaysSo', async () => {
   await userEvent.keyboard('{Enter}')
 
   // Assert
-  await expect.element(text('No entity matches “zzz”.')).toBeVisible()
+  await expect.element(heading('Nothing matches “zzz”')).toBeVisible()
   expect(page.getByRole('radio').elements()).toHaveLength(0)
+})
+
+test('AddRelationship_SearchCleared_ShowsAllTheEntitiesAgain', async () => {
+  // Arrange
+  await openAdd()
+  await page.getByRole('button', { name: /^Connect Order with/ }).click()
+  const search = page.getByRole('textbox', { name: 'Search entities' })
+  await search.fill('zzz')
+
+  // Act
+  await button('Clear search').click()
+
+  // Assert
+  await expect.element(search).toHaveValue('')
+  await expect.element(search).toHaveFocus()
+  await expect.element(button('Delivery')).toBeVisible()
 })
 
 test('AddRelationship_EntitiesNotLoaded_SaysWhy', async () => {
@@ -561,4 +578,84 @@ test.each(['light', 'dark'])('AddRelationship_Phone%s_FitsTheScreen', async (the
   // Assert
   await expect.element(add()).toBeInViewport()
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390)
+})
+
+async function refuseThenChangeTheRule() {
+  await add().click()
+  await expect.element(input(onCustomer, 'Name')).toHaveAccessibleDescription(/already has/)
+  await button('Back').click()
+  await rule('Each order can have many customers').click()
+  await button('Next').click()
+}
+
+test('AddRelationship_RuleChangedAfterRetiredSchemaName_DoesNotRefuseTheNewOne', async () => {
+  // Arrange
+  const change = () => problem(400, 'RELATED_RELATIONSHIP_SCHEMA_NAME_RETIRED')
+  await openNames({ server: { change } })
+  await add().click()
+  await expect.element(input(onCustomer, 'Schema name')).toHaveAccessibleDescription(/removed/)
+  await button('Back').click()
+
+  // Act
+  await rule('Each order can have many customers').click()
+  await button('Next').click()
+
+  // Assert
+  await expect.element(side(onCustomer).getByText('Schema name: order')).toBeVisible()
+  expect(input(onCustomer, 'Schema name').query()).toBeNull()
+})
+
+test('AddRelationship_RuleChangedAfterRefusedTypedName_StillRefusesIt', async () => {
+  // Arrange
+  await openNames({ server: { change: () => problem(409, 'RELATED_RELATIONSHIP_NAME_TAKEN') } })
+  await input(onCustomer, 'Name').fill('Bills')
+
+  // Act
+  await refuseThenChangeTheRule()
+
+  // Assert
+  await expect.element(input(onCustomer, 'Name')).toHaveValue('Bills')
+  await expect.element(input(onCustomer, 'Name')).toHaveAccessibleDescription(/already has/)
+})
+
+const orderKey = ['blueprints/getEntity', 'acme', { workspace: 'acme', id: 'o' }]
+
+test('AddRelationship_Saved_IsNotOverwrittenByAnAnswerStillOnItsWay', async () => {
+  // Arrange
+  const view = await openNames()
+  const before = view.server.entities.o
+  const older = heldBack<Response>()
+  const reads = view.requests('GET').length
+  view.fetch.mockImplementationOnce(() => older.promise)
+  void view.queryClient.refetchQueries({ queryKey: orderKey, exact: true })
+  await expect.poll(() => view.requests('GET').length).toBeGreaterThan(reads)
+  await add().click()
+  await expect.element(dialog()).not.toBeInTheDocument()
+
+  // Act
+  older.resolve(Response.json(before))
+
+  // Assert
+  await expect.poll(() => view.queryClient.getQueryState(orderKey)?.fetchStatus).toBe('idle')
+  expect(view.queryClient.getQueryData(orderKey)).toMatchObject({ eTag: '8' })
+  await expect.element(page.getByRole('listitem')).toBeVisible()
+})
+
+test('AddRelationship_SavedWithoutTheBasisName_KeepsTheNameItHad', async () => {
+  // Arrange
+  const basedOn = { id: 'b', name: 'Document' }
+  const entities = {
+    o: { ...sampleEntity('o', 'Order'), basedOn },
+    c: sampleEntity('c', 'Customer'),
+  }
+  const change: Server['change'] = () =>
+    Response.json({ ...entities.o, eTag: '8', basedOn: { id: 'b', name: '' } })
+  const view = await openNames({ server: { entities, change } })
+
+  // Act
+  await add().click()
+
+  // Assert
+  await expect.element(dialog()).not.toBeInTheDocument()
+  expect(view.queryClient.getQueryData(orderKey)).toMatchObject({ eTag: '8', basedOn })
 })

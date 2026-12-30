@@ -8,6 +8,7 @@ import {
   button,
   dialog,
   heading,
+  heldBack,
   input,
   openRelationships,
   problem,
@@ -127,7 +128,7 @@ test('RemoveRelationship_ToItself_RemovesBothRows', async () => {
     new Response(JSON.stringify({ schemaName: 'teamMembers' }), {
       headers: { 'Content-Type': 'application/json' },
     })
-  await openRelationships({ id: 'p', server: { entities, change } })
+  const view = await openRelationships({ id: 'p', server: { entities, change } })
   await button('Edit Team members').click()
   await button('Remove relationship').click()
   await expect
@@ -136,12 +137,28 @@ test('RemoveRelationship_ToItself_RemovesBothRows', async () => {
       'Team members disappears from Person. Manager also disappears from Person. Projections that use this relationship stop working.',
     )
   await agreement().click()
+  // The reload is held back, so that only the removal itself can take the rows away.
+  const reload = heldBack<void>()
+  const answer = view.fetch.getMockImplementation() as typeof fetch
+  view.fetch.mockImplementation(async (input, init) => {
+    if (init?.method === 'GET') {
+      await reload.promise
+    }
+
+    return answer(input, init)
+  })
 
   // Act
   await button('Remove both sides').click()
 
   // Assert
   await expect.element(dialog()).not.toBeInTheDocument()
+  await expect.element(button('Edit Team members')).not.toBeInTheDocument()
+  await expect.element(button('Edit Manager')).not.toBeInTheDocument()
+  view.server.entities.p = sampleEntity('p', 'Person')
+  reload.resolve()
+  await expect.poll(() => view.queryClient.isFetching()).toBe(0)
+  await expect.element(heading('Connect Person to other entities')).toBeVisible()
 })
 
 test('RemoveRelationship_OtherSideMissing_RemovesThisOne', async () => {
@@ -226,4 +243,26 @@ test('RemoveRelationship_Phone_FitsTheScreen', async () => {
   // Assert
   await expect.element(remove()).toBeInViewport()
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390)
+})
+
+test('RemoveRelationship_EntityChangedMeanwhile_KeepsTheChange', async () => {
+  // Arrange
+  const answer = heldBack<Response>()
+  const view = await askToRemove({ server: { change: () => answer.promise } })
+  await agreement().click()
+  await remove().click()
+  await expect.poll(() => view.requests('DELETE')).toHaveLength(1)
+  // It arrived while the removal was under way. The reload after it never does.
+  view.fetch.mockImplementation(() => new Promise<Response>(() => {}))
+  const added = relationship({ schemaName: 'payer', name: 'Payer', reverseSchemaName: 'pays' })
+  const key = ['blueprints/getEntity', 'acme', { workspace: 'acme', id: 'o' }]
+  view.queryClient.setQueryData(key, sampleEntity('o', 'Order', [relationship(), added]))
+
+  // Act
+  answer.resolve(Response.json({ schemaName: 'billingCustomer' }))
+
+  // Assert
+  await expect.element(dialog()).not.toBeInTheDocument()
+  await expect.element(button('Edit Payer')).toBeVisible()
+  await expect.element(button('Edit Billing customer')).not.toBeInTheDocument()
 })

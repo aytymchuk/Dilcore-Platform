@@ -30,6 +30,11 @@ export function useTyped() {
 
   function change(values: TypedValues, keys: string[] = Object.keys(values)) {
     setTyped((current) => ({ ...current, ...values }))
+    outdate(keys)
+  }
+
+  // Leaves out the server's messages for these inputs, whose values are no longer the refused ones.
+  function outdate(keys: string[]) {
     setEdited((current) => [...current, ...keys])
   }
 
@@ -56,7 +61,7 @@ export function useTyped() {
     return Object.fromEntries(Object.entries(all).filter(([key]) => edited.includes(key) === false))
   }
 
-  return { typed, isSubmitted, change, submit, markSent, reset, apiErrors }
+  return { typed, isSubmitted, change, outdate, submit, markSent, reset, apiErrors }
 }
 
 export type Typed = ReturnType<typeof useTyped>

@@ -59,10 +59,7 @@ function useUpdate({ workspace, relationship, onChanged, onClose }: EditOptions)
   return useSendCommand(updateRelationship, {
     successMessage: 'Relationship saved',
     successDetail: ({ change }) => change.name,
-    onSuccess: (saved) => {
-      adopt(saved, relationship.entityId)
-      onClose()
-    },
+    onSuccess: (saved) => void adopt(saved, relationship.entityId).then(onClose),
   })
 }
 

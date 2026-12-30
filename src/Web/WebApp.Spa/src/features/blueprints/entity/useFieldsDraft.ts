@@ -1,10 +1,9 @@
-import { useQueryClient } from '@tanstack/react-query'
 import { useLayoutEffect, useRef, useState } from 'react'
 
 import { apiFieldErrors } from '@/shared/forms/fieldErrors'
 import { useSendCommand } from '@/shared/forms/useSendCommand'
 
-import { type Entity, entityKey, isOutdated, updateEntity } from './entity'
+import { type Entity, isOutdated, updateEntity } from './entity'
 import { diffFields } from './fieldChanges'
 import { ancestorsOf, type DraftField, findField, fromSaved } from './fieldDraft'
 import { placeErrors, type RowErrors } from './fieldErrorPlaces'
@@ -13,6 +12,7 @@ import { fieldsPayload } from './fieldPayload'
 import { localProblems } from './fieldProblems'
 import { rebaseFields } from './fieldRebase'
 import { holdsFields } from './fieldTypes'
+import { useStoreSaved } from './useStoreSaved'
 
 type Options = { workspace: string; latest: Entity; onChanged: () => void }
 
@@ -102,12 +102,12 @@ function useRejection(error: Error | null) {
 }
 
 function useSave({ workspace, onChanged }: Options, onSaved: () => void) {
-  const queryClient = useQueryClient()
+  const store = useStoreSaved(workspace)
 
   return useSendCommand(updateEntity, {
     successMessage: 'Changes saved',
-    onSuccess: (entity) => {
-      queryClient.setQueryData(entityKey(workspace, entity.id), entity)
+    onSuccess: async (entity) => {
+      await store(entity)
       onSaved()
       onChanged()
     },

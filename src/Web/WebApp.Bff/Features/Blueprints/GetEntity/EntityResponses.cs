@@ -19,12 +19,42 @@ internal sealed class EntityResponses(IBlueprintsClient client, ApiAnswers answe
             return entity.ToResult<EntityResponse>();
         }
 
-        if (entity.Value.ExtendsEntityId is { } basisId)
+        return await NamedAsync(entity.Value, cancellationToken);
+    }
+
+    /// <summary>
+    /// For the answer of a change, which is made by now. When the basis cannot be read, its name is
+    /// left empty instead of failing.
+    /// </summary>
+    public async Task<Result<EntityResponse>> FromSavedAsync(
+        Result<EntityDefinitionDto> answer,
+        CancellationToken cancellationToken)
+    {
+        var entity = answers.Read<EntityDefinitionDto, EntityDefinitionDto>(answer, Same);
+        if (entity.IsFailed)
         {
-            return await WithBasisAsync(entity.Value, basisId, cancellationToken);
+            return entity.ToResult<EntityResponse>();
         }
 
-        return Result.Ok(EntityResponse.From(entity.Value, basedOn: null));
+        var named = await NamedAsync(entity.Value, cancellationToken);
+        if (named.IsSuccess)
+        {
+            return named;
+        }
+
+        return Result.Ok(EntityResponse.From(entity.Value, UnnamedBasis(entity.Value)));
+    }
+
+    private async Task<Result<EntityResponse>> NamedAsync(
+        EntityDefinitionDto entity,
+        CancellationToken cancellationToken)
+    {
+        if (entity.ExtendsEntityId is { } basisId)
+        {
+            return await WithBasisAsync(entity, basisId, cancellationToken);
+        }
+
+        return Result.Ok(EntityResponse.From(entity, basedOn: null));
     }
 
     private async Task<Result<EntityResponse>> WithBasisAsync(
@@ -38,6 +68,16 @@ internal sealed class EntityResponses(IBlueprintsClient client, ApiAnswers answe
 
         EntityResponse ToResponse(EntityDefinitionDto basis) =>
             EntityResponse.From(entity, new BasedOnEntity(basis.Id, basis.DisplayName));
+    }
+
+    private static BasedOnEntity? UnnamedBasis(EntityDefinitionDto entity)
+    {
+        if (entity.ExtendsEntityId is { } basisId)
+        {
+            return new BasedOnEntity(basisId, string.Empty);
+        }
+
+        return null;
     }
 
     private static EntityDefinitionDto Same(EntityDefinitionDto entity) => entity;

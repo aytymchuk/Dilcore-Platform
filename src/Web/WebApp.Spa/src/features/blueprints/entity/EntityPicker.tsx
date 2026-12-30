@@ -1,7 +1,8 @@
 import { cn } from 'cn'
 import { ChevronDown } from 'lucide-react'
-import { type KeyboardEvent, useId, useState } from 'react'
+import { type KeyboardEvent, useId, useRef, useState } from 'react'
 
+import { NoMatch } from '@/shared/states/NoMatch'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
@@ -16,13 +17,9 @@ type Props = {
   onPick: (choice: Choice) => void
 }
 
-function Matches({ found, term, value, onPick }: ListProps) {
+function Matches({ found, term, value, onPick, onClear }: ListProps) {
   if (found.length === 0) {
-    return (
-      <p role="status" className="p-2 break-all text-muted-foreground">
-        No entity matches “{term}”.
-      </p>
-    )
+    return <NoMatch term={term} onClear={onClear} />
   }
 
   return (
@@ -47,12 +44,25 @@ function Matches({ found, term, value, onPick }: ListProps) {
   )
 }
 
-type ListProps = { found: Choice[]; term: string; value?: Choice; onPick: (choice: Choice) => void }
+type ListProps = {
+  found: Choice[]
+  term: string
+  value?: Choice
+  onPick: (choice: Choice) => void
+  onClear: () => void
+}
 
 function Search({ options, value, onPick }: Omit<Props, 'label' | 'hint'>) {
   const [term, setTerm] = useState('')
   const wanted = term.trim().toLowerCase()
   const found = options.filter(({ name }) => name.toLowerCase().includes(wanted))
+  const input = useRef<HTMLInputElement>(null)
+
+  // The button that cleared the search goes away, so the focus goes back to the search.
+  function clear() {
+    setTerm('')
+    input.current?.focus()
+  }
 
   // Enter takes the first match, and never sends the form behind.
   function pickFirst(event: KeyboardEvent) {
@@ -65,6 +75,7 @@ function Search({ options, value, onPick }: Omit<Props, 'label' | 'hint'>) {
   return (
     <div className="grid gap-2">
       <Input
+        ref={input}
         aria-label="Search entities"
         placeholder="Search entities"
         autoComplete="off"
@@ -73,7 +84,7 @@ function Search({ options, value, onPick }: Omit<Props, 'label' | 'hint'>) {
         onChange={(event) => setTerm(event.target.value)}
         onKeyDown={pickFirst}
       />
-      <Matches found={found} term={term.trim()} value={value} onPick={onPick} />
+      <Matches found={found} term={term.trim()} value={value} onPick={onPick} onClear={clear} />
     </div>
   )
 }

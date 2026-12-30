@@ -29,10 +29,14 @@ export function useRemoval({ workspace, entity, relationship, onChanged, onRemov
     const { schemaName, entityId, reverseSchemaName } = relationship
     const gone = entityId === entity.id ? [schemaName, reverseSchemaName] : [schemaName]
     const queryKey = entityKey(workspace, entity.id)
-    queryClient.setQueryData<Entity>(queryKey, {
-      ...entity,
-      relationships: entity.relationships.filter((side) => !gone.includes(side.schemaName)),
-    })
+    // What is cached may be newer than what was shown when the removal was sent.
+    function withoutGone(current?: Entity) {
+      const kept = current?.relationships.filter((side) => !gone.includes(side.schemaName))
+
+      return current && kept && { ...current, relationships: kept }
+    }
+
+    queryClient.setQueryData<Entity>(queryKey, withoutGone)
     void queryClient.invalidateQueries({ queryKey })
     void queryClient.invalidateQueries({ queryKey: entityKey(workspace, entityId) })
     onChanged()

@@ -19,7 +19,7 @@ internal sealed class UpdateRelationshipCommandHandler(IBlueprintsClient client,
         var answer = await client.SafeUpdateEntityReferenceAsync(
             command.Id, command.SchemaName, dto, cancellationToken);
 
-        return await responses.FromAsync(answer, cancellationToken);
+        return await responses.FromSavedAsync(answer, cancellationToken);
     }
 
     private static UpdateEntityReferenceDto ToDto(UpdateRelationshipRequest typed) => new()

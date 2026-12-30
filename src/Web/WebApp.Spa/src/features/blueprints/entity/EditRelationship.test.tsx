@@ -106,17 +106,30 @@ test('EditRelationship_FromTheOtherRowOfItsOwn_RenamesFromThatSide', async () =>
     reverseDescription: null,
   })
   const entities = { p: sampleEntity('p', 'Person', [manager, members]) }
-  const view = await openRelationships({ id: 'p', server: { entities } })
+  // Both rows belong to the same entity, so each takes the names as it sees them.
+  const change: Server['change'] = (_method, { name, reverseName }, server) => {
+    const renamed = [
+      { ...manager, name: reverseName, reverseName: name },
+      { ...members, name, reverseName },
+    ]
+    server.entities.p = { ...server.entities.p, eTag: '8', relationships: renamed }
+
+    return Response.json(server.entities.p)
+  }
+  const view = await openRelationships({ id: 'p', server: { entities, change } })
   await button('Edit Team members').click()
   await input('What do you call the many people?', 'Name').fill('Reports')
+  await input('What do you call the one person?', 'Name').fill('Lead')
 
   // Act
   await save().click()
 
   // Assert
-  await expect.poll(() => view.requests('PUT')).toHaveLength(1)
+  await expect.element(dialog()).not.toBeInTheDocument()
   expect(view.path('PUT')).toContain('/entities/p/relationships/teamMembers')
-  expect(view.sent('PUT')).toMatchObject({ name: 'Reports', reverseName: 'Manager' })
+  expect(view.sent('PUT')).toMatchObject({ name: 'Reports', reverseName: 'Lead' })
+  await expect.element(button('Edit Reports')).toBeVisible()
+  await expect.element(button('Edit Lead')).toBeVisible()
 })
 
 test('EditRelationship_NameOfAnotherOne_IsRefusedNextToIt', async () => {
@@ -343,4 +356,44 @@ test.each(['light', 'dark'])('EditRelationship_Phone%s_FitsTheScreen', async (th
   await expect.element(save()).toBeInViewport()
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390)
   document.documentElement.classList.remove('dark')
+})
+
+const customerKey = ['blueprints/getEntity', 'acme', { workspace: 'acme', id: 'c' }]
+
+test('EditRelationship_OtherEntityNowRefused_DropsWhatWasReadOfIt', async () => {
+  // Arrange
+  const theirs = relationship({ schemaName: 'x', entityId: 'd', name: 'Bills' })
+  const entities = {
+    o: sampleEntity('o', 'Order', [relationship()]),
+    c: sampleEntity('c', 'Customer', [theirs]),
+  }
+  const view = await openEdit({ server: { entities } })
+  await input(onCustomer, 'Name').fill('Bills')
+  await expect.element(input(onCustomer, 'Name')).toHaveAccessibleDescription(/already has/)
+  view.fetch.mockImplementationOnce(async () => problem(403, 'FORBIDDEN'))
+
+  // Act
+  await view.queryClient.refetchQueries({ queryKey: customerKey, exact: true })
+
+  // Assert
+  await expect.element(input(onCustomer, 'Name')).not.toHaveAccessibleDescription(/already has/)
+})
+
+test('EditRelationship_NameTheOtherEntityNoLongerUses_IsNotRefused', async () => {
+  // Arrange
+  const stale = relationship({
+    schemaName: 'payer',
+    name: 'Payer',
+    reverseSchemaName: 'bills',
+    reverseName: 'Bills',
+  })
+  const view = await openEdit({ relationships: [relationship(), stale] })
+  await expect.poll(() => view.queryClient.getQueryState(customerKey)?.status).toBe('success')
+
+  // Act
+  await input(onCustomer, 'Name').fill('Bills')
+
+  // Assert
+  await expect.element(input(onCustomer, 'Name')).toHaveValue('Bills')
+  await expect.element(input(onCustomer, 'Name')).not.toHaveAccessibleDescription(/already has/)
 })
