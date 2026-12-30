@@ -38,7 +38,7 @@ An entity is also answered with its `relationships`, each as `{ schemaName, type
 
 An entity in between connects two others: it has exactly two relationships, both `ManyToOne`. It is answered, and listed, with `connects`, the names of those two in the order of its relationships. For any other entity `connects` is empty. A relationship whose other end is such an entity has `leadsTo`, as `{ entityId, entityName }`: the entity reached through it, which can be this one. Otherwise `leadsTo` is `null`.
 
-A new entity is sent as `{ name, schemaName, description, baseOnly, basedOn, relationships }` and answers `{ id }`. `relationships` is optional, and each is sent as a new relationship of an entity, described below. The entity and its relationships are saved together or not at all. `null` in the place of a relationship is refused with 400. A refusal about one of them lists it in `errors` under its place, such as `references[1]`.
+A new entity is sent as `{ name, schemaName, description, baseOnly, basedOn, relationships }` and answers `{ id }`. `relationships` is optional, and each is sent as a new relationship of an entity, described below. When a relationship is refused, the entity is not created. That refusal, or a failed save of the entity, makes the API try to undo the sides it added to related entities; the undo is not guaranteed. `null` in the place of a relationship is refused with 400. A refusal about one of them lists it in `errors` under its place, such as `references[1]`.
 
 A change that answers the entity is reported as made also when the name of the entity it is based on cannot be read afterwards: `basedOn.name` is then empty, and the React app keeps the name that it had.
 

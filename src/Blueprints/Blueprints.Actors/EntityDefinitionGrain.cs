@@ -486,15 +486,6 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         return EntityDefinitionGrainResult.Validation(message);
     }
 
-    // One failure keeps its kind, so that the caller still learns what was refused and on which side.
-    private static EntityDefinitionGrainResult CombineFailures(List<EntityDefinitionGrainResult> failures)
-    {
-        var message = string.Join("; ", failures.Select(MessageOf));
-        return failures[0] with { ErrorMessage = message };
-
-        static string? MessageOf(EntityDefinitionGrainResult failure) => failure.ErrorMessage;
-    }
-
     private AddEntityReferenceGrainCommand ToRequestedReverse(
         int index,
         EntityReferenceGrainParameter reference,
@@ -512,7 +503,8 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         if (collection.Errors.Count > 0)
         {
             await CompensateAddedReverseReferencesAsync(collection.AddedReverseRefs, grainId);
-            return (CombineFailures(collection.Errors), null);
+            // The first refusal alone, so that its message, code and reference stay about one thing.
+            return (collection.Errors[0], null);
         }
 
         ApplyReverseSchemaNames(collection.AddedReverseRefs);

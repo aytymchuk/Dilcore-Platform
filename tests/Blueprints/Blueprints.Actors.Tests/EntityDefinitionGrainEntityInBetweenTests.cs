@@ -74,6 +74,24 @@ public class EntityDefinitionGrainEntityInBetweenTests
     }
 
     [Test]
+    public async Task CreateAsync_WhenBothReferencesAreRefused_ShouldSpeakOfTheOneItNames()
+    {
+        // Arrange
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
+        var (product, productId) = await CreateEntityAsync(Cluster, "Product");
+        await product.AddReferenceAsync(Add(orderId, "Order") with { ReverseName = "Old", Name = "Links" });
+
+        // Act
+        var result = await CreateLinkAsync(Link(orderId, "Order", "Old"), Link(productId, "Product", "Links"));
+
+        // Assert
+        result.ErrorPath.ShouldBe("references[0]");
+        result.ErrorMessage!.ShouldContain(orderId.ToString());
+        result.ErrorMessage!.ShouldNotContain(productId.ToString());
+        (await order.GetAsync())!.References.Select(NameOf).ShouldBe(["Old"]);
+    }
+
+    [Test]
     public async Task CreateAsync_WhenTheSecondTargetIsMissing_ShouldSayWhich()
     {
         // Arrange

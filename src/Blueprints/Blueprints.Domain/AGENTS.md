@@ -4,7 +4,7 @@ Blueprints domain model: `EntityDefinition`, field definitions, entity reference
 
 Each side of a relationship is an `EntityReference` that names the other side and has its own name and description; `FindCounterpart` is the one rule for matching the two sides. Each side has its own id; read it through `EntityDefinition.IdOf`, which derives a stable one for sides saved without it. Exactly one side stores the link for records; read it through `EntityDefinition.IsLinkOwner`, which also derives it for relationships saved without it.
 
-An entity with exactly two relationships, both belonging to one, is an entity in between; `IsInBetween` derives it, and nothing stores it.
+`IsInBetween` derives from the relationships whether an entity is an entity in between; nothing stores it.
 
 Implemented domain parts are entity definitions and relationships. Projections, workflows, views, and forms are not in this model yet.
 
