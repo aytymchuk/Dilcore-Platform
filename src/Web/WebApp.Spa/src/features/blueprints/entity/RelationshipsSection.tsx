@@ -5,7 +5,11 @@ import { FirstStep } from '@/shared/states/FirstStep'
 import { Button } from '@/shared/ui/button'
 
 import { AddRelationship } from './AddRelationship'
+import { BaseForRows } from './BaseForRows'
 import { ChangedOn } from './ChangedOn'
+import { DerivedNote } from './DerivedNote'
+import { diagramOf, hasDiagram } from './diagram'
+import { DiagramFigure } from './DiagramFigure'
 import { EditRelationship } from './EditRelationship'
 import type { Entity } from './entity'
 import { RelationshipRow } from './RelationshipRow'
@@ -77,11 +81,30 @@ function OwnRows({ entity, listPath, isViewOnly, popup }: ListProps) {
   ))
 }
 
+// Nothing is related, based on this entity or under it.
+function isAlone(entity: Entity) {
+  const all = [entity, ...entity.bases]
+
+  return (
+    all.every(({ relationships }) => relationships.length === 0) &&
+    hasDiagram(diagramOf(entity)) === false
+  )
+}
+
+function Rows(props: ListProps) {
+  return (
+    <ul className="border-t empty:hidden">
+      <BaseForRows entity={props.entity} listPath={props.listPath} />
+      <OwnRows {...props} />
+      <InheritedRows {...props} />
+    </ul>
+  )
+}
+
 function List(props: ListProps) {
   const { entity, listPath, isViewOnly, popup } = props
   const add = () => popup.open({ kind: 'add' })
-  const hasNone = [entity, ...entity.bases].every(({ relationships }) => relationships.length === 0)
-  if (hasNone) {
+  if (isAlone(entity)) {
     return (
       <FirstStep
         isSection
@@ -98,11 +121,9 @@ function List(props: ListProps) {
         <h2 className="text-lg font-semibold">Relationships</h2>
         {isViewOnly === false && <AddButton isShort onClick={add} />}
       </div>
-      <ul className="border-t">
-        <OwnRows {...props} />
-        <InheritedRows {...props} />
-      </ul>
+      <Rows {...props} />
       <ChangedOn bases={entity.bases} listPath={listPath} section="relationships" />
+      <DiagramFigure workspace={props.tenant} entity={entity} listPath={listPath} />
     </>
   )
 }
@@ -129,6 +150,7 @@ export function RelationshipsSection(props: Props) {
 
   return (
     <div ref={container} className="flex flex-1 flex-col gap-4">
+      {props.entity.derivedIncomplete && <DerivedNote />}
       <List {...props} popup={popup} />
       {popup.popup && <Popups {...props} popup={popup} />}
     </div>

@@ -26,7 +26,7 @@ Follow these before anything else in this file. If a request conflicts with a MU
 ### Simplicity
 
 11. Design for a person who does not know what a database is.
-12. MUST NOT show diagrams, graphs of relationships, code, identifiers or schema names. The one exception: in Admin, a schema name may stand beside the name of an entity, field or relationship, small and muted.
+12. MUST NOT show diagrams, graphs of relationships, code, identifiers or schema names. Two exceptions, both in Admin: a schema name may stand beside the name of an entity, field or relationship, small and muted; and the [entity diagram](#entity-diagram) shows one entity and its direct neighbors. A diagram of the whole workspace stays forbidden.
 13. At most two panels side by side: the work and the assistant. The main menu is not a panel, and it collapses while the assistant is open. Avoid two columns inside a panel.
 14. One level of boxes. A card never holds a card.
 15. One filled button per view: the next thing the person should do.
@@ -191,6 +191,16 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 | Done | Saved | Undo |
 | Failed | Not saved | Try again, Discard |
 
+### Entity diagram
+
+The one diagram of the app, in the Relationships section of an entity. It only shows; nothing in it is moved or changed, and the sentences say the same.
+
+- **Where:** below the sentences, on `card` with a `border`, with "What Order is connected to. Press a box to look at it." and a "Full screen" button. Below 768px there is no diagram.
+- **Boxes:** plain, with the name, cut when long with the full name in a tooltip. The entity itself has the `primary` border and a soft fill, and says in its box that it is connected to itself. Pressing another box opens that entity.
+- **Lines:** one for each neighbor, with one short phrase such as "has many products", or the names when there is more than one relationship. No symbols such as 1:N and no schema names. The base is above on a dashed line, "based on"; the entities directly based on this one are below on dashed lines, "base for", all of them.
+- **Size:** both show every related entity, however many; rows are added as needed. "Full screen" is a popup over the whole screen, wider and scrolling; pressing a box there shows that entity in the popup.
+- **Screen readers** skip the small diagram. The popup gives them the sentences of the entity it shows.
+
 ### Refused access
 
 - A refused load shows the access denied state where the content would be. Never redirect, open another page or change the address. The top bar and menu stay.
@@ -263,7 +273,7 @@ Every form that asks the person to do something has an intro under its title: in
 | Ask one short question with choices | Guess a default |
 | Keep one filled button in view | Compete for attention with several |
 | Use rows and lines | Nest cards or boxes |
-| Write "Each order belongs to one customer" | Draw boxes joined by lines |
+| Write "Each order belongs to one customer" | Draw boxes joined by lines, except in the entity diagram |
 | Keep gaps small and even | Use large marketing-style spacing |
 
 ## Agent prompt guide
@@ -278,7 +288,7 @@ Before delivering, check:
 
 - [ ] Nothing happens without a confirm button.
 - [ ] No choice or value is preselected by the assistant.
-- [ ] One filled button, at most two panels, no nested cards, no diagrams.
+- [ ] One filled button, at most two panels, no nested cards, no diagrams but the entity diagram.
 - [ ] Works at 390px and in both themes.
 - [ ] Only listed tokens and components.
 

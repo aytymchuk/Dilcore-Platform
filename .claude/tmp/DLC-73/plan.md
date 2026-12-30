@@ -1,6 +1,6 @@
 # DLC-73 Show an entity and its neighbors in a simple diagram
 
-Status: planned on `main` at 3dcfb54, waiting for answers. Not implemented.
+Status: implemented. The owner accepted all six proposals.
 Story: DLC-73, epic DLC-63. Blockers DLC-70 and DLC-72: merged.
 Mockups: artifact 3Y99h89AmgxtEEW54LEtSK: `Relationships`, `RelationshipsDark`, `RelParent`, `RelParentMany`,
 `RelChild`, `RelDiagramFull`, `PhoneRelationships`.
@@ -46,7 +46,8 @@ Out of scope: diagram of the whole workspace, editing in the diagram, any diagra
 - Phrases: "belongs to one x", "has many xs", "has one x". Reuse `lowerName` and `pluralName`.
 - Related neighbors sit in rows of 2 (small) above and below the current box; all above when there are derived.
 - With more than 3 neighbors, lines run as elbows from a central trunk, the phrase beside each box.
-- The small diagram shows the first 8 related neighbors in list order, then "and N more in the list".
+- Both diagrams show every related neighbor. The owner changed this on implementation: the story's limit of eight
+  and its "how many more" line are dropped.
 
 ### Docs
 DESIGN.md (rule 12, checklist, a short diagram section), `src/Web/README.md`, `WebApp.Spa/AGENTS.md`,
@@ -64,7 +65,7 @@ DESIGN.md (rule 12, checklist, a short diagram section), `src/Web/README.md`, `W
 | Far side of many to many; short phrases, no symbols | `diagram.test.ts` |
 | Two relationships, one line; self note | `diagram.test.ts`, `Diagram.test.tsx` |
 | Press a neighbor, Back returns | `EntityPage.test.tsx` |
-| 8 shown and how many more (0, 1, 8, 9) | `diagram.test.ts`, `Diagram.test.tsx` |
+| Every neighbor shown, also 30 and more | `diagram.test.ts`, `Diagram.test.tsx` |
 | Full screen: all, scroll, close, Escape, focus in and back, press a box | `DiagramPopup.test.tsx` |
 | Screen readers; nothing can be changed | `Diagram.test.tsx` |
 | Below 768px only sentences | `RelationshipsSection.test.tsx` |
