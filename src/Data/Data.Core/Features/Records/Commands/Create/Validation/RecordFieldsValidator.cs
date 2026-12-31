@@ -58,7 +58,7 @@ internal sealed class RecordFieldsValidator
             RecordFieldType.Number => ValidateNumber(value, path),
             RecordFieldType.DateTime => FieldValueRules.IsDateTime(value) ? value : Fail(path, "The value must be an ISO 8601 date and time with Z or an offset."),
             RecordFieldType.Identifier => FieldValueRules.IsIdentifier(value) ? value : Fail(path, "The value must be a UUID in D format."),
-            RecordFieldType.Object => ValidateNested(value, field, path),
+            RecordFieldType.Object => ValidateNested(value, field, path, "The value must be an object."),
             RecordFieldType.Array => ValidateArray(value, field, path),
             _ => Fail(path, "A file field accepts only null.")
         };
@@ -71,10 +71,10 @@ internal sealed class RecordFieldsValidator
             ? normalized
             : Fail(path, "The value must be a finite number.");
 
-    private JToken ValidateNested(JToken value, FieldDefinitionGrainDto field, string path) =>
+    private JToken ValidateNested(JToken value, FieldDefinitionGrainDto field, string path, string refusal) =>
         value is JObject nested
             ? ValidateObject(nested, field.Fields ?? [], path)
-            : Fail(path, "The value must be an object.");
+            : Fail(path, refusal);
 
     private JToken ValidateArray(JToken value, FieldDefinitionGrainDto field, string path)
     {
@@ -91,16 +91,11 @@ internal sealed class RecordFieldsValidator
         var result = new JArray();
         for (var index = 0; index < items.Count; index++)
         {
-            result.Add(ValidateItem(items[index], field, $"{path}[{index}]"));
+            result.Add(ValidateNested(items[index], field, $"{path}[{index}]", "The array item must be an object."));
         }
 
         return result;
     }
-
-    private JToken ValidateItem(JToken item, FieldDefinitionGrainDto field, string path) =>
-        item is JObject nested
-            ? ValidateObject(nested, field.Fields ?? [], path)
-            : Fail(path, "The array item must be an object.");
 
     private JValue Fail(string path, string message)
     {

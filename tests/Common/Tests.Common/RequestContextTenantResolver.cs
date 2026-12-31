@@ -3,9 +3,10 @@ using Dilcore.MultiTenant.Abstractions;
 using Dilcore.MultiTenant.Abstractions.Exceptions;
 using Dilcore.MultiTenant.Orleans.Extensions;
 
-namespace Dilcore.Blueprints.Actors.Tests;
+namespace Dilcore.Tests.Common;
 
-internal sealed class TestTenantContextResolver : ITenantContextResolver
+/// <summary>Resolves the tenant a test put in the Orleans request context.</summary>
+public sealed class RequestContextTenantResolver : ITenantContextResolver
 {
     public ITenantContext Resolve()
     {

@@ -39,13 +39,13 @@ public class EntityDataGrain : Grain, IEntityDataGrain
     // An activation made for another tenant has not read its record, so it is dropped.
     private void EnsureCurrentTenant(Guid tenantId)
     {
-        if (TenantGuard.IsCurrentTenant(_tenantContextResolver, tenantId))
+        if (_tenantContextResolver.IsCurrentTenant(tenantId))
         {
             return;
         }
 
         DeactivateOnIdle();
-        TenantGuard.EnsureCurrentTenant(_tenantContextResolver, tenantId);
+        _tenantContextResolver.EnsureCurrentTenant(tenantId);
     }
 
     private void Stage(Guid recordId, CreateRecordGrainRequest request)

@@ -17,7 +17,7 @@ public class EntitySchemaStoreConfigurator : ISiloConfigurator
     private static void RegisterServices(IServiceCollection services)
     {
         services.AddSingleton(TimeProvider.System);
-        services.AddSingleton<ITenantContextResolver, TestTenantContextResolver>();
+        services.AddSingleton<ITenantContextResolver, RequestContextTenantResolver>();
         services.AddScoped(ResolveRepository);
     }
 

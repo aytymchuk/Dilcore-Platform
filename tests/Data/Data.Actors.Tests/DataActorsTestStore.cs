@@ -1,3 +1,4 @@
+using Dilcore.Data.Core.Abstractions;
 using Dilcore.Data.Domain;
 using Moq;
 

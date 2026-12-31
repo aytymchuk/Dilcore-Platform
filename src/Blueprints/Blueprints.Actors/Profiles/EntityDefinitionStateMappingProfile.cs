@@ -80,19 +80,7 @@ public class EntityDefinitionStateMappingProfile : Profile
         dtos.Select(FieldDefinitionMapper.ToFieldDefinition).ToList();
 
     private static List<FieldDefinitionGrainDto> MapFields(IReadOnlyList<FieldDefinition> fields) =>
-        fields.Select(MapField).ToList();
-
-    private static FieldDefinitionGrainDto MapField(FieldDefinition field) =>
-        new()
-        {
-            SchemaName = field.SchemaName,
-            DisplayName = field.DisplayName,
-            Type = field.Type.ToString(),
-            Description = field.Description,
-            Fields = field is ComplexFieldDefinition complex
-                ? complex.Fields.Select(MapField).ToArray()
-                : null
-        };
+        fields.Select(FieldDefinitionMapper.ToGrainDto).ToList();
 
     private static void MapFieldsFromState(ICtorParamConfigurationExpression<EntityDefinitionState> opt) =>
         opt.MapFrom(src => MapFieldDtos(src.Fields));

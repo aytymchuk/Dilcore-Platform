@@ -1,4 +1,5 @@
 using Dilcore.Data.Domain;
+using Dilcore.Data.Core.Features.Records.Commands.Create.Validation;
 using MongoDB.Bson;
 using Newtonsoft.Json.Linq;
 using Shouldly;
@@ -122,7 +123,7 @@ public class RecordBsonConverterTests
 
     private static void AssertRoundTrippedJson(string dataJson, Guid externalId)
     {
-        var parsed = RecordBsonConverter.ParseJsonObject(dataJson);
+        var parsed = RecordJson.Load(dataJson);
         parsed.Value<string>("title").ShouldBe("Invoice #1");
         parsed["amount"]!.Value<decimal>().ShouldBe(12345.67m);
         parsed.Value<bool>("isActive").ShouldBeTrue();

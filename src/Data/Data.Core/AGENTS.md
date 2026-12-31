@@ -1,6 +1,6 @@
 # Data.Core
 
-Use-case orchestration for the Data module, registered by `AddDataApplication`. `CreateRecordCommand` runs through `LoadEntitySchemaBehavior` (asks `IEntitySchemaGrain` in Blueprints.Actors.Abstractions, refuses unknown and abstract entities) and `ValidateRecordFieldsBehavior` (validates values against own and inherited fields, returns all errors by path, drops unknown names), then the handler saves through `IEntityDataGrain` and builds the response from the current definition. It does not take the model lock: a lock between record creation and entity deletion is not done yet.
+Use-case orchestration for the Data module, registered by `AddDataApplication`. `Abstractions` holds `IRecordRepository`, implemented by `Data.Store`. `CreateRecordCommand` runs through `LoadEntitySchemaBehavior` (asks `IEntitySchemaGrain` in Blueprints.Actors.Abstractions, refuses unknown and abstract entities) and `ValidateRecordFieldsBehavior` (validates values against own and inherited fields, returns all errors by path, drops unknown names), then the handler saves through `IEntityDataGrain` and builds the response from the current definition. It does not take the model lock: a lock between record creation and entity deletion is not done yet.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

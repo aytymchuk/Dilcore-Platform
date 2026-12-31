@@ -1,3 +1,4 @@
+using Dilcore.Data.Core.Abstractions;
 using Dilcore.Data.Domain;
 using Dilcore.MultiTenant.Abstractions;
 using Dilcore.Results.Abstractions;
@@ -23,7 +24,7 @@ public class RecordGrainStorage : IGrainStorage
     public async Task ReadStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState)
     {
         var key = RecordGrainKey.Parse(grainId.Key.ToString());
-        if (TenantGuard.IsCurrentTenant(_tenantContextResolver, key.TenantId))
+        if (_tenantContextResolver.IsCurrentTenant(key.TenantId))
         {
             await LoadAsync(key, grainState);
         }
@@ -45,7 +46,7 @@ public class RecordGrainStorage : IGrainStorage
     public async Task WriteStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState)
     {
         var key = RecordGrainKey.Parse(grainId.Key.ToString());
-        TenantGuard.EnsureCurrentTenant(_tenantContextResolver, key.TenantId);
+        _tenantContextResolver.EnsureCurrentTenant(key.TenantId);
         var state = ToRecordState(grainState);
 
         using var scope = _scopeFactory.CreateScope();

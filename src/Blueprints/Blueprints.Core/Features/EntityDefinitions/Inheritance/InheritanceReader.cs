@@ -17,19 +17,12 @@ public class InheritanceReader
     /// The chain that starts at <paramref name="baseId"/>. A base that cannot be read leaves the chain
     /// incomplete, and <c>Storage</c> then says why, so that a change can refuse to go on.
     /// </summary>
-    public async Task<(BaseChain Chain, Result Storage)> ReadBasesAsync(
+    public Task<(BaseChain Chain, Result Storage)> ReadBasesAsync(
         Guid entityId, Guid? baseId, CancellationToken cancellationToken)
     {
-        var storage = new Result();
-        var chain = await BaseChainWalker.WalkAsync(entityId, baseId, FindAsync);
-        return (chain, storage);
+        return BaseChainReading.ReadAsync(entityId, baseId, ReadAsync);
 
-        async Task<EntityDefinition?> FindAsync(Guid id)
-        {
-            var read = await _repository.GetByIdAsync(id, cancellationToken);
-            storage.WithReasons(read.Reasons);
-            return read.ValueOrDefault;
-        }
+        Task<Result<EntityDefinition?>> ReadAsync(Guid id) => _repository.GetByIdAsync(id, cancellationToken);
     }
 
     /// <summary>

@@ -19,7 +19,7 @@ public static class RecordResponseBuilder
         IReadOnlyList<FieldDefinitionGrainDto> fields)
     {
         var body = CreateSystemFields(id, eTag, createdAt, updatedAt);
-        var projected = Project(ParseStored(storedJson), fields);
+        var projected = Project(RecordJson.Load(storedJson), fields);
         foreach (var property in projected.Properties())
         {
             body[property.Name] = property.Value;
@@ -39,12 +39,6 @@ public static class RecordResponseBuilder
 
     private static string FormatTimestamp(DateTimeOffset value) =>
         value.UtcDateTime.ToString(TimestampFormat, CultureInfo.InvariantCulture);
-
-    private static JObject ParseStored(string json)
-    {
-        using var reader = RecordJson.CreateReader(json);
-        return JObject.Load(reader);
-    }
 
     private static JObject Project(JObject stored, IReadOnlyList<FieldDefinitionGrainDto> fields)
     {

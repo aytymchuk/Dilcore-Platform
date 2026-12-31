@@ -1,3 +1,4 @@
+using Dilcore.Data.Core.Abstractions;
 using Dilcore.Data.Actors.Abstractions;
 using Dilcore.Data.Domain;
 using Dilcore.MultiTenant.Abstractions;
@@ -21,7 +22,7 @@ public class EntityRecordsGrain : Grain, IEntityRecordsGrain
     public async Task<bool> HasRecordsAsync(string entitySchemaName)
     {
         var tenantId = TenantGrainKey.ParseTenantId(this.GetPrimaryKeyString());
-        TenantGuard.EnsureCurrentTenant(_tenantContextResolver, tenantId);
+        _tenantContextResolver.EnsureCurrentTenant(tenantId);
 
         using var scope = _scopeFactory.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IRecordRepository>();

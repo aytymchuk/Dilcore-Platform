@@ -25,33 +25,11 @@ public class EntitySchemaGrain : Grain, IEntitySchemaGrain
 
     public async Task<EntitySchemaGrainResult> GetBySchemaNameAsync(string schemaName)
     {
-        EnsureTenantMatches();
+        _tenantContextResolver.EnsureCurrentTenant(TenantGrainKey.ParseTenantId(this.GetPrimaryKeyString()));
 
         using var scope = _scopeFactory.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IEntityDefinitionRepository>();
         return await ReadSchemaAsync(repository, schemaName);
-    }
-
-    private void EnsureTenantMatches()
-    {
-        var keyTenantId = TenantGrainKey.ParseTenantId(this.GetPrimaryKeyString());
-        if (_tenantContextResolver.TryResolve(out var tenantContext) && tenantContext is { } resolved)
-        {
-            EnsureSameTenant(keyTenantId, resolved.Id);
-            return;
-        }
-
-        throw new InvalidOperationException("Tenant context is required to read an entity schema.");
-    }
-
-    private static void EnsureSameTenant(Guid keyTenantId, Guid contextTenantId)
-    {
-        if (keyTenantId == contextTenantId)
-        {
-            return;
-        }
-
-        throw new InvalidOperationException("Grain tenant does not match the current tenant.");
     }
 
     private static async Task<EntitySchemaGrainResult> ReadSchemaAsync(
@@ -74,7 +52,7 @@ public class EntitySchemaGrain : Grain, IEntitySchemaGrain
     private static async Task<EntitySchemaGrainResult> BuildSchemaAsync(
         IEntityDefinitionRepository repository, EntityDefinition entity)
     {
-        var (chain, storage) = await ReadBasesAsync(repository, entity);
+        var (chain, storage) = await BaseChainReading.ReadAsync(entity.Id, entity.ExtendsEntityId, ReadBaseAsync);
         if (storage.IsFailed)
         {
             return EntitySchemaGrainResult.Failed(FirstError(storage));
@@ -87,21 +65,8 @@ public class EntitySchemaGrain : Grain, IEntitySchemaGrain
         }
 
         return EntitySchemaGrainResult.Found(ToSchemaDto(entity, chain.Bases));
-    }
 
-    private static async Task<(BaseChain Chain, Result Storage)> ReadBasesAsync(
-        IEntityDefinitionRepository repository, EntityDefinition entity)
-    {
-        var storage = new Result();
-        var chain = await BaseChainWalker.WalkAsync(entity.Id, entity.ExtendsEntityId, FindAsync);
-        return (chain, storage);
-
-        async Task<EntityDefinition?> FindAsync(Guid id)
-        {
-            var read = await repository.GetByIdAsync(id);
-            storage.WithReasons(read.Reasons);
-            return read.ValueOrDefault;
-        }
+        Task<Result<EntityDefinition?>> ReadBaseAsync(Guid id) => repository.GetByIdAsync(id);
     }
 
     private static EntitySchemaGrainDto ToSchemaDto(

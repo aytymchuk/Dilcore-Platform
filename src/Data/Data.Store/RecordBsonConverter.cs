@@ -1,6 +1,6 @@
 using System.Globalization;
+using Dilcore.Data.Core.Features.Records.Commands.Create.Validation;
 using Dilcore.Data.Domain;
-using Dilcore.MongoDB.Abstractions.Json;
 using MongoDB.Bson;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -9,21 +9,6 @@ namespace Dilcore.Data.Store;
 
 public static class RecordBsonConverter
 {
-    private const int DefaultMaxDepth = 64;
-
-    public static readonly JsonBsonConversionOptions ConversionOptions = new()
-    {
-        InterpretExtendedJson = false,
-        AllowDuplicateNames = false,
-        MaxDepth = DefaultMaxDepth
-    };
-
-    private static readonly JsonLoadSettings LoadSettings = new()
-    {
-        DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error,
-        LineInfoHandling = LineInfoHandling.Ignore
-    };
-
     public static BsonDocument ToBsonDocument(
         Guid id,
         long eTag,
@@ -32,7 +17,7 @@ public static class RecordBsonConverter
         string dataJson,
         IReadOnlyList<RecordFieldSchema> fields)
     {
-        var dataObject = ParseJsonObject(dataJson);
+        var dataObject = RecordJson.Load(dataJson);
         var dataDocument = ConvertObject(dataObject, fields);
 
         return new BsonDocument
@@ -61,60 +46,12 @@ public static class RecordBsonConverter
     public static BsonBinaryData ToStandardUuid(Guid id) =>
         new(id, GuidRepresentation.Standard);
 
-    public static JObject ParseJsonObject(string json)
-    {
-        ArgumentNullException.ThrowIfNull(json);
-
-        using var stringReader = new StringReader(json);
-        using var jsonReader = CreateJsonReader(stringReader);
-        return ReadSingleObject(jsonReader);
-    }
-
     public static string ToDataJson(BsonDocument dataDocument)
     {
         ArgumentNullException.ThrowIfNull(dataDocument);
 
         var jObject = BsonDocumentToJObject(dataDocument);
         return jObject.ToString(Formatting.None);
-    }
-
-    private static JsonTextReader CreateJsonReader(TextReader textReader) =>
-        new(textReader)
-        {
-            DateParseHandling = DateParseHandling.None,
-            FloatParseHandling = FloatParseHandling.Decimal,
-            MaxDepth = ConversionOptions.MaxDepth
-        };
-
-    private static JObject ReadSingleObject(JsonTextReader reader)
-    {
-        var startsObject = reader.Read() && reader.TokenType == JsonToken.StartObject;
-        if (startsObject)
-        {
-            var obj = JObject.Load(reader, LoadSettings);
-            EnsureNoTrailingTokens(reader);
-            return obj;
-        }
-
-        throw new JsonReaderException("Expected a JSON object.");
-    }
-
-    private static void EnsureNoTrailingTokens(JsonTextReader reader)
-    {
-        while (reader.Read())
-        {
-            ThrowIfNonCommentToken(reader.TokenType);
-        }
-    }
-
-    private static void ThrowIfNonCommentToken(JsonToken tokenType)
-    {
-        if (tokenType == JsonToken.Comment)
-        {
-            return;
-        }
-
-        throw new JsonReaderException("Unexpected trailing JSON content.");
     }
 
     private static BsonDocument ConvertObject(JObject source, IReadOnlyList<RecordFieldSchema> fields)
@@ -228,8 +165,7 @@ public static class RecordBsonConverter
 
     private static DateTime ParseIsoUtcDateTime(string text)
     {
-        var styles = DateTimeStyles.RoundtripKind;
-        if (DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, styles, out var parsed))
+        if (FieldValueRules.TryParseDateTime(text, out var parsed))
         {
             return parsed.UtcDateTime;
         }
@@ -239,7 +175,7 @@ public static class RecordBsonConverter
 
     private static Guid ParseIdentifier(string text)
     {
-        if (Guid.TryParseExact(text, "D", out var id))
+        if (FieldValueRules.TryParseUuid(text, out var id))
         {
             return id;
         }

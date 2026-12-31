@@ -41,10 +41,16 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     /// </summary>
     public IDisposableClient<TClient> CreateTypedClient<TClient>(string? tenantId = null) where TClient : class
     {
-        var httpClient = CreateClient();
-        AddTenantHeader(httpClient, tenantId);
+        var httpClient = CreateTenantHttpClient(tenantId);
         var typedClient = RestService.For<TClient>(httpClient);
         return new DisposableClient<TClient>(typedClient, httpClient);
+    }
+
+    public HttpClient CreateTenantHttpClient(string? tenantId)
+    {
+        var httpClient = CreateClient();
+        AddTenantHeader(httpClient, tenantId);
+        return httpClient;
     }
 
     /// <summary>

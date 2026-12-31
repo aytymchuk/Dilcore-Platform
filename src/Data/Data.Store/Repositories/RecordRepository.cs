@@ -1,3 +1,4 @@
+using Dilcore.Data.Core.Abstractions;
 using Dilcore.Data.Domain;
 using Dilcore.MongoDB.Abstractions;
 using Dilcore.MongoDB.Abstractions.Keys;
@@ -86,7 +87,7 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         var filter = Builders<BsonDocument>.Filter.Eq(RecordDocumentFields.Id, RecordBsonConverter.ToStandardUuid(id));
         var options = new FindOptions<BsonDocument, BsonDocument> { Limit = 1 };
         using var cursor = await collection.FindAsync(filter, options, cancellationToken);
-        var document = await ReadFirstOrDefaultAsync(cursor, cancellationToken);
+        var document = await cursor.FirstOrDefaultAsync(cancellationToken);
         return Result.Ok(document is null ? null : RecordBsonConverter.ToStoredRecord(document));
     }
 
@@ -115,31 +116,8 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         var projection = Builders<BsonDocument>.Projection.Include(RecordDocumentFields.Id);
         var options = new FindOptions<BsonDocument, BsonDocument> { Limit = 1, Projection = projection };
         using var cursor = await collection.FindAsync(FilterDefinition<BsonDocument>.Empty, options, cancellationToken);
-        var first = await ReadFirstOrDefaultAsync(cursor, cancellationToken);
+        var first = await cursor.FirstOrDefaultAsync(cancellationToken);
         return Result.Ok(first is not null);
-    }
-
-    private static async Task<BsonDocument?> ReadFirstOrDefaultAsync(
-        IAsyncCursor<BsonDocument> cursor,
-        CancellationToken cancellationToken)
-    {
-        BsonDocument? found = null;
-        while (found is null && await cursor.MoveNextAsync(cancellationToken))
-        {
-            found = FirstInBatch(cursor.Current);
-        }
-
-        return found;
-    }
-
-    private static BsonDocument? FirstInBatch(IEnumerable<BsonDocument> batch)
-    {
-        foreach (var document in batch)
-        {
-            return document;
-        }
-
-        return null;
     }
 
     private Result<StoredRecord> MapInsertResult(Result result, BsonDocument document, Guid recordId)

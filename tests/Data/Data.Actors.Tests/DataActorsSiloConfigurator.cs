@@ -1,3 +1,4 @@
+using Dilcore.Data.Core.Abstractions;
 using Dilcore.MultiTenant.Abstractions;
 using Dilcore.MultiTenant.Orleans.Extensions;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,10 +19,10 @@ public class DataActorsSiloConfigurator : ISiloConfigurator
     private static void RegisterTestServices(IServiceCollection services)
     {
         services.AddSingleton<TimeProvider, DelegatingTimeProvider>();
-        services.AddSingleton<ITenantContextResolver, TestTenantContextResolver>();
+        services.AddSingleton<ITenantContextResolver, RequestContextTenantResolver>();
         services.AddScoped(ResolveRepository);
     }
 
-    private static Dilcore.Data.Domain.IRecordRepository ResolveRepository(IServiceProvider _) =>
+    private static IRecordRepository ResolveRepository(IServiceProvider _) =>
         DataActorsTestStore.ResolveRepository();
 }

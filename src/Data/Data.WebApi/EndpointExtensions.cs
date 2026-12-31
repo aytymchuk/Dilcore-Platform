@@ -1,3 +1,4 @@
+using System.Net.Mime;
 using System.Text;
 using Dilcore.Authentication.Abstractions;
 using Dilcore.Authentication.Http.Extensions;
@@ -32,7 +33,7 @@ public static class EndpointExtensions
         records.MapPost("/{entitySchemaName}", CreateAsync)
             .WithName("CreateRecord")
             .RequirePermission(Permissions.WorkspaceDataWrite)
-            .Accepts<object>(RecordResults.JsonContentType)
+            .Accepts<object>(MediaTypeNames.Application.Json)
             .Produces<object>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -52,6 +53,8 @@ public static class EndpointExtensions
         var body = await reader.ReadToEndAsync(ct);
 
         var result = await mediator.Send(new CreateRecordCommand(entitySchemaName, body), ct);
-        return result.ToMinimalApiResult(RecordResults.Created);
+        return result.ToMinimalApiResult(Created);
     }
+
+    private static IResult Created(CreatedRecord record) => new CreatedRecordResult(record);
 }

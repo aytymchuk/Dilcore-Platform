@@ -3,11 +3,9 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Dilcore.Blueprints.Contracts.EntityDefinitions;
-using Dilcore.Tenancy.Actors.Abstractions;
 using Dilcore.WebApi.Client.Clients;
 using Dilcore.WebApi.Client.Extensions;
 using Dilcore.WebApi.IntegrationTests.Infrastructure;
-using Microsoft.Extensions.DependencyInjection;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using Shouldly;
@@ -34,7 +32,7 @@ public class RecordCreationEndpointTests
         _otherWorkspace = await SeedWorkspaceAsync("rec-other");
         _blueprints = _factory.CreateTypedClient<IBlueprintsClient>(_workspace);
         _data = _factory.CreateTypedClient<IDataClient>(_workspace);
-        _http = CreateHttpClient(_workspace);
+        _http = _factory.CreateTenantHttpClient(_workspace);
     }
 
     [OneTimeTearDown]
@@ -151,7 +149,7 @@ public class RecordCreationEndpointTests
     {
         // Arrange
         var entity = await CreateEntityAsync();
-        using var other = CreateHttpClient(_otherWorkspace);
+        using var other = _factory.CreateTenantHttpClient(_otherWorkspace);
 
         // Act
         var (status, _, _) = await PostAsync(other, entity.SchemaName, "{}");
@@ -166,7 +164,7 @@ public class RecordCreationEndpointTests
         // Arrange
         var entity = await CreateEntityAsync();
         var body = $$"""{"id":"{{Guid.CreateVersion7()}}"}""";
-        var storage = (await TenantAsync(_workspace)).StorageIdentifier;
+        var storage = await TenantDatabases.StorageIdentifierAsync(_factory, _workspace);
 
         // Act
         var created = await PostAsync(_http, entity.SchemaName, body);
@@ -234,13 +232,6 @@ public class RecordCreationEndpointTests
         return workspace;
     }
 
-    private HttpClient CreateHttpClient(string workspace)
-    {
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Add("x-tenant", workspace);
-        return client;
-    }
-
     private async Task<EntityDefinitionDto> CreateEntityAsync(
         Guid? extends = null,
         bool isAbstract = false,
@@ -273,18 +264,10 @@ public class RecordCreationEndpointTests
         return (response.StatusCode, response.Headers.Location?.ToString(), json);
     }
 
-    private async Task<TenantDto> TenantAsync(string workspace)
-    {
-        using var scope = _factory.Services.CreateScope();
-        var grainFactory = scope.ServiceProvider.GetRequiredService<IGrainFactory>();
-        return (await grainFactory.GetGrain<ITenantGrain>(workspace).GetAsync()).ShouldNotBeNull();
-    }
-
     private async Task<IMongoCollection<BsonDocument>> RecordsAsync(string workspace, string entity)
     {
-        var tenant = await TenantAsync(workspace);
-        var client = new MongoClient(TestContainerFixture.MongoDbConnectionString);
-        return client.GetDatabase($"{tenant.StorageIdentifier}_data").GetCollection<BsonDocument>(entity);
+        var database = await TenantDatabases.OpenAsync(_factory, workspace, "data");
+        return database.GetCollection<BsonDocument>(entity);
     }
 
     private async Task<BsonDocument> StoredAsync(string workspace, string entity)

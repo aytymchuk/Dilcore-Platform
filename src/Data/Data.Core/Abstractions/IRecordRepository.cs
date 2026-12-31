@@ -1,6 +1,7 @@
+using Dilcore.Data.Domain;
 using FluentResults;
 
-namespace Dilcore.Data.Domain;
+namespace Dilcore.Data.Core.Abstractions;
 
 public interface IRecordRepository
 {

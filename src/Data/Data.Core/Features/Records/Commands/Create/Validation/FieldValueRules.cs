@@ -5,7 +5,7 @@ using Newtonsoft.Json.Linq;
 
 namespace Dilcore.Data.Core.Features.Records.Commands.Create.Validation;
 
-internal static partial class FieldValueRules
+public static partial class FieldValueRules
 {
     private const int StandardUuidLength = 36;
     private static readonly BigInteger MaxDecimalInteger = new(decimal.MaxValue);
@@ -24,9 +24,15 @@ internal static partial class FieldValueRules
     public static bool IsDateTime(JToken token)
     {
         var text = token.Type == JTokenType.String ? token.Value<string>() : null;
+        return TryParseDateTime(text, out _);
+    }
+
+    public static bool TryParseDateTime(string? text, out DateTimeOffset value)
+    {
+        value = default;
         var isIsoText = text is { } && IsoDateTime().IsMatch(text);
 
-        return isIsoText && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out _);
+        return isIsoText && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out value);
     }
 
     public static bool IsIdentifier(JToken token) =>
