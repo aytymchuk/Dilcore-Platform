@@ -1,7 +1,7 @@
 import { cn } from 'cn'
 import type { CSSProperties, ReactNode } from 'react'
 
-import type { Box, Label, Layout } from './diagramLayout'
+import type { Box, Label, Layout, Line } from './diagramLayout'
 
 // What makes a box of another entity pressable: a link on the page, a button in the popup.
 export type Press = (box: Box, props: PressProps) => ReactNode
@@ -20,17 +20,8 @@ function styleOf({ x, y, width, height }: Box) {
   return { left: x - width / 2, top: y - height / 2, width, height }
 }
 
-function content({ name, note }: Box) {
-  return (
-    <>
-      <span className="w-full truncate text-center">{name}</span>
-      {note && (
-        <span title={note} className="w-full truncate text-center text-xs font-normal">
-          {note}
-        </span>
-      )}
-    </>
-  )
+function content({ name }: Box) {
+  return <span className="w-full truncate text-center">{name}</span>
 }
 
 function Boxed({ box, press }: { box: Box; press: Press }) {
@@ -56,17 +47,29 @@ function Boxed({ box, press }: { box: Box; press: Press }) {
   })
 }
 
-function Words({ text, x, y, width }: Label) {
+// Centred on the point, unless the words start or end there.
+const shifts = { start: '', end: '-translate-x-full' }
+
+function Words({ text, x, y, width, align }: Label) {
   return (
     <span
       aria-hidden="true"
       title={text}
-      className="absolute -translate-x-1/2 -translate-y-1/2 truncate bg-card px-1.5 py-0.5 text-[13px] text-muted-foreground"
+      className={cn(
+        'absolute -translate-y-1/2 truncate bg-card px-1.5 py-0.5 text-[13px] text-muted-foreground',
+        align ? shifts[align] : '-translate-x-1/2',
+      )}
       style={{ left: x, top: y, maxWidth: width }}
     >
       {text}
     </span>
   )
+}
+
+function pathOf({ points, isCurved }: Line) {
+  const [start, ...rest] = points.map((point) => point.join(','))
+
+  return `M${start} ${isCurved ? 'C' : 'L'}${rest.join(' ')}`
 }
 
 function Lines({ width, height, lines }: Layout) {
@@ -81,11 +84,7 @@ function Lines({ width, height, lines }: Layout) {
       strokeWidth="1.5"
     >
       {lines.map((line, index) => (
-        <polyline
-          key={index}
-          points={line.points.map((point) => point.join(',')).join(' ')}
-          strokeDasharray={line.isDashed ? '6 4' : undefined}
-        />
+        <path key={index} d={pathOf(line)} strokeDasharray={line.isDashed ? '6 4' : undefined} />
       ))}
     </svg>
   )

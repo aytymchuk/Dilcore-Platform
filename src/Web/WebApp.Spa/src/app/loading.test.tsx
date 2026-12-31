@@ -33,7 +33,8 @@ function held(matches: (path: string) => boolean, respond = signedInFetch) {
   return { fetch, release: () => resolve() }
 }
 
-const noEntities = async () => Response.json({ items: [], totalCount: 0, pageSize: 20 })
+const noEntities = async () =>
+  Response.json({ items: [], totalCount: 0, pageSize: 20, hasEntities: false })
 
 function renderApp(path: string, fetch: typeof globalThis.fetch) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
