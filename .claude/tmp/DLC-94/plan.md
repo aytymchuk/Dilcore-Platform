@@ -1,6 +1,6 @@
 # DLC-94 Draw one line for every relationship in the entity diagram
 
-Status: planned, waiting for the answers below.
+Status: implemented. The owner accepted all five proposals.
 Story: DLC-94, epic DLC-63. Follows DLC-73 (merged).
 Mockups: artifact 3Y99h89AmgxtEEW54LEtSK: `RelMultiLines` (light), `RelMultiSelf` (dark).
 Out of scope: API, BFF, sentences, diagram of the whole workspace, any diagram library.
@@ -11,6 +11,15 @@ Out of scope: API, BFF, sentences, diagram of the whole workspace, any diagram l
   ("Entities could not be loaded"), also when run again. CI "Lint & Test" fails on the same commit.
   `make check` stops there, so coverage and build were not reached.
 - `dotnet test tests/Web/WebApp.Bff.Tests`: 369 of 369.
+
+## Built differently from the design below
+- Several lines to one neighbor each have their own column, with the names at the same height. Nested curves
+  with names at their own heights would have covered other lines in 440px.
+- No lines run along a side. Neighbors with several lines take one side, in one row, and the others the other
+  side. With derived entities, all of them share the row above.
+- The diagram widens and scrolls sideways where the columns or the loop names need it.
+- After the change: `make check` passes (SPA 1014, BFF 369, coverage 99.14 / 95.82 / 98.75 / 99.11).
+  The failing baseline test had a fixture without `hasEntities`; fixed in its own commit.
 
 ## Design (all in `src/Web/WebApp.Spa/src/features/blueprints/entity`)
 

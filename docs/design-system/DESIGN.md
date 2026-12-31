@@ -196,9 +196,9 @@ Separate things with 1px `border` lines. No drop shadows. In the dark theme, car
 The one diagram of the app, in the Relationships section of an entity. It only shows; nothing in it is moved or changed, and the sentences say the same.
 
 - **Where:** below the sentences, on `card` with a `border`, with "What Order is connected to. Press a box to look at it." and a "Full screen" button. Below 768px there is no diagram.
-- **Boxes:** plain, with the name, cut when long with the full name in a tooltip. The entity itself has the `primary` border and a soft fill, and says in its box that it is connected to itself. Pressing another box opens that entity.
-- **Lines:** one for each neighbor, with one short phrase such as "has many products", or the names when there is more than one relationship. No symbols such as 1:N and no schema names. The base is above on a dashed line, "based on"; the entities directly based on this one are below on dashed lines, "base for", all of them.
-- **Size:** both show every related entity, however many; rows are added as needed. "Full screen" is a popup over the whole screen, wider and scrolling; pressing a box there shows that entity in the popup.
+- **Boxes:** plain, with the name, cut when long with the full name in a tooltip. The entity itself has the `primary` border and a soft fill. Pressing another box opens that entity.
+- **Lines:** one for each relationship. A neighbor's only line has a short phrase such as "has many products"; several lines to it curve apart, each with the relationship's name. A relationship of the entity to itself is a loop on the right or left of its box, with its name. Through an entity in between, the neighbor is what it leads to, or the entity in between when that is the entity itself. No symbols such as 1:N and no schema names, and no words on other lines, words or boxes. The base is above on a dashed line, "based on"; the entities directly based on this one are below on dashed lines, "base for", all of them.
+- **Size:** both show every related entity, however many; rows are added as needed. Neighbors with several lines stand side by side on one side, with the others on the other side when nothing is based on the entity, and the diagram gets wider and scrolls when they need it. "Full screen" is a popup over the whole screen, wider and scrolling; pressing a box there shows that entity in the popup.
 - **Screen readers** skip the small diagram. The popup gives them the sentences of the entity it shows.
 
 ### Refused access

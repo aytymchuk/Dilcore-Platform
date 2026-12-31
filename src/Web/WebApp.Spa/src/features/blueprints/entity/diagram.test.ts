@@ -54,7 +54,7 @@ test.each([
   const { neighbors } = diagramOf(entity({ relationships: [side({ type })] }))
 
   // Assert
-  expect(neighbors).toEqual([{ id: 'c', name: 'Customer', label: phrase }])
+  expect(neighbors).toEqual([{ id: 'c', name: 'Customer', labels: [phrase] }])
 })
 
 test('diagramOf_Nothing_HasNoDiagram', () => {
@@ -62,7 +62,12 @@ test('diagramOf_Nothing_HasNoDiagram', () => {
   const model = diagramOf(entity())
 
   // Assert
-  expect(model).toEqual({ current: { id: 'o', name: 'Order' }, derived: [], neighbors: [] })
+  expect(model).toEqual({
+    current: { id: 'o', name: 'Order' },
+    self: [],
+    derived: [],
+    neighbors: [],
+  })
   expect(hasDiagram(model)).toBe(false)
 })
 
@@ -79,39 +84,120 @@ test('diagramOf_ThroughAnEntityInBetween_ShowsTheFarSide', () => {
   const { neighbors } = diagramOf(entity({ relationships: [through] }))
 
   // Assert
-  expect(neighbors).toEqual([{ id: 'p', name: 'Product', label: 'has many products' }])
+  expect(neighbors).toEqual([{ id: 'p', name: 'Product', labels: ['has many products'] }])
 })
 
-test('diagramOf_TwoWithOneNeighbor_ShowsOneLineWithBothNames', () => {
+test.each([2, 3])('diagramOf_%iWithOneNeighbor_HasALineForEachWithItsName', (count) => {
   // Arrange
-  const delivery = side({ schemaName: 'other', name: 'Delivery customer' })
+  const names = ['Billing customer', 'Delivery customer', 'Buyer'].slice(0, count)
+  const relationships = names.map((name) => side({ schemaName: name, name }))
 
   // Act
-  const { neighbors } = diagramOf(entity({ relationships: [side(), delivery] }))
+  const { neighbors } = diagramOf(entity({ relationships }))
 
   // Assert
-  expect(neighbors).toEqual([
-    { id: 'c', name: 'Customer', label: 'Billing customer and Delivery customer' },
-  ])
+  expect(neighbors).toEqual([{ id: 'c', name: 'Customer', labels: names }])
 })
 
+const exchange = (name: string, leadsTo: string) =>
+  side({
+    schemaName: name,
+    name,
+    type: 'OneToMany',
+    entityId: 'x',
+    entityName: 'Currency exchange',
+    leadsTo: { entityId: leadsTo, entityName: 'Order' },
+  })
+
+test('diagramOf_ThroughAnEntityBackToItself_ShowsTheEntityInBetween', () => {
+  // Act
+  const { neighbors, self } = diagramOf(
+    entity({ relationships: [exchange('Buy', 'o'), exchange('Sell', 'o')] }),
+  )
+
+  // Assert
+  expect(neighbors).toEqual([{ id: 'x', name: 'Currency exchange', labels: ['Buy', 'Sell'] }])
+  expect(self).toEqual([])
+})
+
+test('diagramOf_BaseThroughAnEntityBackToTheBase_ShowsTheEntityInBetween', () => {
+  // Arrange
+  const based = entity({
+    basedOn: { id: 'b', name: 'Contact' },
+    bases: [base([exchange('Buy', 'b'), exchange('Sell', 'b')])],
+  })
+
+  // Act
+  const { neighbors } = diagramOf(based)
+
+  // Assert
+  expect(neighbors).toEqual([{ id: 'x', name: 'Currency exchange', labels: ['Buy', 'Sell'] }])
+})
+
+// The two sides of one relationship of an entity to itself.
+function pair(id: string, one: string, other: string): Relationship[] {
+  const shared = { entityId: id, entityName: 'Order' }
+  const many = {
+    ...shared,
+    schemaName: other,
+    name: other,
+    type: 'OneToMany' as const,
+    reverseSchemaName: one,
+  }
+
+  return [side(many), side({ ...shared, schemaName: one, name: one, reverseSchemaName: other })]
+}
+
 test.each([
-  [[side({ entityId: 'o', entityName: 'Order' })], 'belongs to one other order'],
+  [pair('o', 'Parent', 'Children'), ['Parent']],
+  [
+    [...pair('o', 'Parent', 'Children'), ...pair('o', 'Manager', 'Team')],
+    ['Parent', 'Manager'],
+  ],
   [
     [
-      side({ entityId: 'o', entityName: 'Order', name: 'Parent' }),
-      side({ entityId: 'o', entityName: 'Order', name: 'Child', type: 'OneToMany' }),
+      side({
+        entityId: 'o',
+        entityName: 'Order',
+        type: 'OneToOne',
+        schemaName: 'a',
+        name: 'Next',
+        reverseSchemaName: 'b',
+      }),
+      side({
+        entityId: 'o',
+        entityName: 'Order',
+        type: 'OneToOne',
+        schemaName: 'b',
+        name: 'Previous',
+        reverseSchemaName: 'a',
+      }),
     ],
-    'Parent and Child',
+    ['Next'],
   ],
-])('diagramOf_ToItself_NotesItInItsBox %#', (relationships, note) => {
+  [[side({ entityId: 'o', entityName: 'Order', reverseSchemaName: null })], ['Billing customer']],
+])('diagramOf_ToItself_HasOneLineForEachRelationship %#', (relationships, names) => {
   // Act
   const model = diagramOf(entity({ relationships }))
 
   // Assert
-  expect(model.note).toBe(note)
+  expect(model.self).toEqual(names)
   expect(model.neighbors).toEqual([])
   expect(hasDiagram(model)).toBe(true)
+})
+
+test('diagramOf_BaseToItself_HasOneLineToTheBase', () => {
+  // Arrange
+  const based = entity({
+    basedOn: { id: 'b', name: 'Contact' },
+    bases: [base(pair('b', 'Parent', 'Children'))],
+  })
+
+  // Act
+  const { neighbors } = diagramOf(based)
+
+  // Assert
+  expect(neighbors).toEqual([{ id: 'b', name: 'Order', labels: ['belongs to one other order'] }])
 })
 
 test('diagramOf_UnknownEntity_IsLeftOut', () => {
@@ -131,7 +217,9 @@ test('diagramOf_Base_ShowsItAndItsRelationshipsAsNeighbors', () => {
 
   // Assert
   expect(model.base).toEqual({ id: 'b', name: 'Contact' })
-  expect(model.neighbors).toEqual([{ id: 'c', name: 'Customer', label: 'belongs to one customer' }])
+  expect(model.neighbors).toEqual([
+    { id: 'c', name: 'Customer', labels: ['belongs to one customer'] },
+  ])
 })
 
 test('diagramOf_BaseThatCannotBeRead_IsLeftOut', () => {
