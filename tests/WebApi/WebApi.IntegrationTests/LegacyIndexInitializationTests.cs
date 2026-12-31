@@ -199,6 +199,7 @@ public class LegacyIndexInitializationTests
     {
         names.ShouldNotContain("systemName_1");
         names.ShouldContain("tenants_system_name");
+        names.ShouldContain("tenants_storage_identifier");
     }
 
     private static async Task InsertActiveTenantAsync(IMongoCollection<BsonDocument> tenants, string systemName)
