@@ -2,14 +2,11 @@ namespace Dilcore.Blueprints.Actors;
 
 internal sealed record PlannedRelationshipCreate(
     EntityDefinitionGrainResult? Error,
-    PlannedEntityDefinitionGrainDto? Entity,
     List<PendingRelationshipStep> Steps)
 {
     public static PlannedRelationshipCreate Failed(EntityDefinitionGrainResult error) =>
-        new(error, null, []);
+        new(error, []);
 
-    public static PlannedRelationshipCreate Succeeded(
-        PlannedEntityDefinitionGrainDto entity,
-        List<PendingRelationshipStep> steps) =>
-        new(null, entity, steps);
+    public static PlannedRelationshipCreate Succeeded(List<PendingRelationshipStep> steps) =>
+        new(null, steps);
 }

@@ -92,8 +92,6 @@ internal static class PendingStoreSpy
         Phase = source.Phase,
         SourceEntityId = source.SourceEntityId,
         Steps = source.Steps.ToList(),
-        EntityToCreate = source.EntityToCreate,
-        RemovedReference = source.RemovedReference,
         ApplyAttempts = source.ApplyAttempts,
         RollbackAttempts = source.RollbackAttempts,
         CreatedAtUtc = source.CreatedAtUtc

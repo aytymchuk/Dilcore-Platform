@@ -222,17 +222,22 @@ public class BlueprintRelationshipStorageTests
             Kind = PendingChangeKind.CreateEntity,
             Phase = PendingChangePhase.RollingBack,
             SourceEntityId = sourceId,
-            Steps = [CreateStep(Guid.CreateVersion7(), before, after)],
-            EntityToCreate = CreatePlannedEntity(sourceId, createdAt),
-            RemovedReference = before,
+            Steps =
+            [
+                CreateReferenceStep(Guid.CreateVersion7(), before, after),
+                CreateEntityStep(sourceId, createdAt)
+            ],
             ApplyAttempts = 4,
             RollbackAttempts = 2,
             CreatedAtUtc = createdAt
         };
 
-    private static PendingRelationshipStep CreateStep(
+    private static PendingRelationshipStep CreateReferenceStep(
         Guid targetId, EntityReferenceGrainDto before, EntityReferenceGrainDto after) =>
-        new() { EntityId = targetId, Before = before, After = after, KeepNameFreeOnUndo = true };
+        new() { Kind = PendingStepKind.RemoveReference, EntityId = targetId, Before = before, After = after, KeepNameFree = true };
+
+    private static PendingRelationshipStep CreateEntityStep(Guid sourceId, DateTime createdAt) =>
+        new() { Kind = PendingStepKind.CreateEntity, EntityId = sourceId, EntityToCreate = CreatePlannedEntity(sourceId, createdAt) };
 
     private static PlannedEntityDefinitionGrainDto CreatePlannedEntity(Guid entityId, DateTime createdAt) => new()
     {
@@ -270,9 +275,11 @@ public class BlueprintRelationshipStorageTests
         actual.ApplyAttempts.ShouldBe(expected.ApplyAttempts);
         actual.RollbackAttempts.ShouldBe(expected.RollbackAttempts);
         actual.CreatedAtUtc.ShouldBe(expected.CreatedAtUtc);
-        actual.Steps.Count.ShouldBe(1);
-        actual.Steps[0].KeepNameFreeOnUndo.ShouldBeTrue();
-        actual.EntityToCreate!.SchemaName.ShouldBe("order");
-        actual.RemovedReference!.SchemaName.ShouldBe("oldOrders");
+        actual.Steps.Count.ShouldBe(2);
+        actual.Steps[0].Kind.ShouldBe(PendingStepKind.RemoveReference);
+        actual.Steps[0].KeepNameFree.ShouldBeTrue();
+        actual.Steps[0].Before!.SchemaName.ShouldBe("oldOrders");
+        actual.Steps[1].Kind.ShouldBe(PendingStepKind.CreateEntity);
+        actual.Steps[1].EntityToCreate!.SchemaName.ShouldBe("order");
     }
 }

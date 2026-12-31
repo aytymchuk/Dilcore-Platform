@@ -1,6 +1,6 @@
 namespace Dilcore.Blueprints.Actors;
 
-/// <summary>In-memory snapshot of an entity's relationship naming state used during pure saga planning.</summary>
+/// <summary>In-memory snapshot of an entity's relationship naming state used during pure planning.</summary>
 internal sealed class ReferencePlanContext
 {
     public ReferencePlanContext(
@@ -40,4 +40,12 @@ internal sealed class ReferencePlanContext
             dto.DisplayName,
             dto.References.ToList(),
             dto.RetiredReferenceSchemaNames);
+
+    public static ReferencePlanContext FromState(EntityDefinitionState state, Guid id) =>
+        new(
+            id,
+            state.SchemaName,
+            state.DisplayName,
+            state.References,
+            state.RetiredReferenceSchemaNames);
 }

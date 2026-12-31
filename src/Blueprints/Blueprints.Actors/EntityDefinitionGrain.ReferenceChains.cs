@@ -1,5 +1,3 @@
-using Dilcore.Blueprints.Domain;
-
 namespace Dilcore.Blueprints.Actors;
 
 /// <summary>Keeps relationship names apart from those of the bases and derived entities.</summary>
@@ -47,20 +45,6 @@ public partial class EntityDefinitionGrain
     {
         var requestedReverse = reverse.With(requested, _state.State.DisplayName);
         return requestedReverse with { Chain = chain };
-    }
-
-    // A schema name the platform chose is numbered instead. A refused name is said before this.
-    private EntityDefinitionGrainResult? FindSchemaNameHolder(AddEntityReferenceGrainCommand command)
-    {
-        var isChosen = command.IsSchemaNameSuggested || string.IsNullOrWhiteSpace(command.SchemaName);
-        if (isChosen)
-        {
-            return null;
-        }
-
-        var schemaName = SchemaNameGenerator.SafeResolve(command.SchemaName, command.RelatedEntitySchemaName).Value;
-        var holder = command.Chain.FindBySchemaName(schemaName);
-        return holder is null ? null : ReferenceChainRefusals.SchemaName(holder, DescribeSubject(command));
     }
 
     // Only a changed name is checked, so that names that already clash can still be saved.

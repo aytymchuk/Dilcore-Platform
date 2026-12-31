@@ -43,7 +43,7 @@ internal static class RelationshipCreatePlanner
         return PlanReferences(entityId, entitySchemaName!, fields, command, targets, createdAtUtc);
     }
 
-    private static (EntityDefinitionGrainResult? Error, string? SchemaName) ResolveCreateSchemaName(
+    internal static (EntityDefinitionGrainResult? Error, string? SchemaName) ResolveCreateSchemaName(
         CreateEntityDefinitionGrainCommand command)
     {
         var resolved = SchemaNameGenerator.SafeResolve(command.SchemaName, command.DisplayName);
@@ -68,7 +68,7 @@ internal static class RelationshipCreatePlanner
         return (null, entitySchemaName);
     }
 
-    private static EntityDefinitionGrainResult? ValidateCreateFields(
+    internal static EntityDefinitionGrainResult? ValidateCreateFields(
         List<FieldDefinitionGrainDto> fields,
         IReadOnlyList<TakenFieldName> taken)
     {
@@ -244,8 +244,21 @@ internal static class RelationshipCreatePlanner
             return PlannedRelationshipCreate.Failed(reverseError);
         }
 
-        return PlannedRelationshipCreate.Succeeded(BuildPlannedEntity(sourceContext, fields, command, createdAtUtc), steps);
+        steps.Add(BuildCreateEntityStep(sourceContext, fields, command, createdAtUtc));
+        return PlannedRelationshipCreate.Succeeded(steps);
     }
+
+    private static PendingRelationshipStep BuildCreateEntityStep(
+        ReferencePlanContext sourceContext,
+        List<FieldDefinitionGrainDto> fields,
+        CreateEntityDefinitionGrainCommand command,
+        DateTime createdAtUtc) =>
+        new()
+        {
+            Kind = PendingStepKind.CreateEntity,
+            EntityId = sourceContext.Id,
+            EntityToCreate = BuildPlannedEntity(sourceContext, fields, command, createdAtUtc)
+        };
 
     private static EntityDefinitionGrainResult? StageReverseReferenceAtIndex(
         ReferencePlanContext sourceContext, IReadOnlyDictionary<Guid, EntityDefinitionGrainDto> targets,
@@ -311,7 +324,12 @@ internal static class RelationshipCreatePlanner
         createdSides.Add(new CreatedReverseSide(targetContext.Id, targetContext.DisplayName, reverse));
         var forward = sourceContext.References[item.SourceReferenceIndex];
         sourceContext.References[item.SourceReferenceIndex] = forward with { ReverseSchemaName = reverse.SchemaName };
-        steps.Add(new PendingRelationshipStep { EntityId = targetContext.Id, After = reverse, KeepNameFreeOnUndo = true });
+        steps.Add(new PendingRelationshipStep
+        {
+            Kind = PendingStepKind.AddReference,
+            EntityId = targetContext.Id,
+            After = reverse
+        });
     }
 
     private static ReferencePlanContext GetOrCreateTargetContext(

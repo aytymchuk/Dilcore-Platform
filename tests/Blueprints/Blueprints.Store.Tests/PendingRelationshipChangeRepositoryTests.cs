@@ -149,11 +149,7 @@ public class PendingRelationshipChangeRepositoryTests
         return new PendingRelationshipChangeDocument
         {
             Id = tenantId,
-            TenantId = tenantId,
-            ChangeId = Guid.CreateVersion7(),
-            Kind = "AddReference",
-            Phase = "Applying",
-            SourceEntityId = Guid.CreateVersion7()
+            PayloadJson = "{\"kind\":\"Add\",\"phase\":\"Applying\"}"
         };
     }
 

@@ -295,10 +295,8 @@ public partial class EntityDefinitionGrain
     private static bool IsSamePlannedReference(EntityReferenceGrainDto existing, EntityReferenceGrainDto incoming)
     {
         var sameTarget = existing.RelatedEntityDefinitionId == incoming.RelatedEntityDefinitionId;
-        var sameReverse = string.Equals(
-            existing.ReverseSchemaName,
-            incoming.ReverseSchemaName,
-            StringComparison.OrdinalIgnoreCase);
+        var sameReverse = string.IsNullOrWhiteSpace(existing.ReverseSchemaName) == false
+            && string.Equals(existing.ReverseSchemaName, incoming.ReverseSchemaName, StringComparison.OrdinalIgnoreCase);
         var sameRelationship = existing.RelationshipId.HasValue
             && incoming.RelationshipId.HasValue
             && existing.RelationshipId == incoming.RelationshipId;

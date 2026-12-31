@@ -1,4 +1,3 @@
-using System.Globalization;
 using Dilcore.Blueprints.Domain;
 using Dilcore.Blueprints.Domain.Entities;
 using Dilcore.MultiTenant.Abstractions;
@@ -141,13 +140,13 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         Guid grainId)
     {
         var fields = FieldSchemaProcessor.GenerateSchemaNames(command.Fields);
-        var schemaResolution = ResolveCreateSchemaName(command);
+        var schemaResolution = RelationshipCreatePlanner.ResolveCreateSchemaName(command);
         if (schemaResolution.Error is not null)
         {
             return schemaResolution.Error;
         }
 
-        var fieldError = ValidateCreateFields(fields, command.TakenFieldNames);
+        var fieldError = RelationshipCreatePlanner.ValidateCreateFields(fields, command.TakenFieldNames);
         if (fieldError is not null)
         {
             return fieldError;
@@ -155,45 +154,6 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
 
         StageCreatedState(command, grainId, schemaResolution.SchemaName!, fields);
         return await CompleteCreateAsync(command, schemaResolution.SchemaName!, grainId);
-    }
-
-    private static (EntityDefinitionGrainResult? Error, string? SchemaName) ResolveCreateSchemaName(
-        CreateEntityDefinitionGrainCommand command)
-    {
-        var schemaNameResult = SchemaNameGenerator.SafeResolve(command.SchemaName, command.DisplayName);
-        if (schemaNameResult.IsFailed)
-        {
-            return (EntityDefinitionGrainResult.Validation(schemaNameResult.Errors[0].Message), null);
-        }
-
-        return ValidateResolvedCreateSchemaName(schemaNameResult.Value);
-    }
-
-    private static (EntityDefinitionGrainResult? Error, string? SchemaName) ValidateResolvedCreateSchemaName(
-        string entitySchemaName)
-    {
-        if (!SchemaNameGenerator.IsValid(entitySchemaName))
-        {
-            return (EntityDefinitionGrainResult.Validation(
-                $"Schema name '{entitySchemaName}' is not valid. Entity schema names must be camelCase starting with a lowercase letter and cannot use reserved names."), null);
-        }
-
-        return (null, entitySchemaName);
-    }
-
-    private static EntityDefinitionGrainResult? ValidateCreateFields(
-        List<FieldDefinitionGrainDto> fields, IReadOnlyList<TakenFieldName> taken)
-    {
-        var fieldError = EntityDefinitionValidator.ValidateFields(fields)
-            ?? FieldSchemaProcessor.ValidateSchemaNames(fields)
-            ?? TakenFieldNameRules.FindTaken(fields, [], taken);
-
-        if (fieldError is not null)
-        {
-            return EntityDefinitionGrainResult.Validation(fieldError.Message, fieldError.Path);
-        }
-
-        return null;
     }
 
     private void StageCreatedState(
@@ -474,26 +434,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
             return;
         }
 
-        errors.Add(DescribeReverseFailure(targetId, reverseResult));
-    }
-
-    private static EntityDefinitionGrainResult DescribeReverseFailure(Guid targetId, EntityDefinitionGrainResult result)
-    {
-        var related = result.AsRelated();
-        // A taken name says whose it is, and the app shows that message as it is.
-        var saysWhose = related.NamesHolder || related.ErrorCode == EntityDefinitionGrainResult.RelatedNameTakenCode;
-        if (saysWhose)
-        {
-            return related;
-        }
-
-        var message = $"'{targetId}': {result.ErrorMessage ?? "Failed to add reverse reference."}";
-        if (related.IsAboutRelatedSide)
-        {
-            return related with { ErrorMessage = message };
-        }
-
-        return EntityDefinitionGrainResult.Validation(message);
+        errors.Add(ReferenceSidePlanner.DescribeReverseFailure(targetId, reverseResult));
     }
 
     private AddEntityReferenceGrainCommand ToRequestedReverse(
@@ -1011,18 +952,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
             return EntityDefinitionGrainResult.Success(entity);
         }
 
-        return MapRemoteReverseRefusal(reverseResult);
-    }
-
-    private static EntityDefinitionGrainResult MapRemoteReverseRefusal(EntityDefinitionGrainResult refusal)
-    {
-        var related = refusal.AsRelated();
-        if (related.IsAboutRelatedSide)
-        {
-            return related;
-        }
-
-        return EntityDefinitionGrainResult.Validation(refusal.ErrorMessage ?? "Failed to add reverse reference.");
+        return ReferenceSidePlanner.MapRemoteReverseRefusal(reverseResult);
     }
 
     private static string ResolveReverseSchemaName(
@@ -1116,119 +1046,8 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
     }
 
     private (EntityDefinitionGrainResult? Error, EntityReferenceGrainDto? Dto) ValidateAndCreateReferenceDto(
-        AddEntityReferenceGrainCommand command)
-    {
-        if (_state.State.References.Count >= EntityDefinitionLimits.MaxReferencesPerEntity)
-        {
-            return (EntityDefinitionGrainResult.Validation(
-                $"Entity definition cannot have more than {EntityDefinitionLimits.MaxReferencesPerEntity} relationships."), null);
-        }
-
-        var (schemaNameError, referenceSchemaName) = ResolveReferenceSchemaName(command);
-        if (schemaNameError is not null)
-        {
-            return (schemaNameError, null);
-        }
-
-        return CreateNamedReferenceDto(referenceSchemaName!, command);
-    }
-
-    private (EntityDefinitionGrainResult? Error, EntityReferenceGrainDto? Dto) CreateNamedReferenceDto(
-        string schemaName,
-        AddEntityReferenceGrainCommand command)
-    {
-        var (nameError, name) = ResolveReferenceName(command);
-        if ((nameError ?? FindSchemaNameHolder(command)) is { } refusal)
-        {
-            return (refusal, null);
-        }
-
-        var reference = EntityReferenceCommandExtensions.ToEntityReferenceGrainDto(schemaName, command);
-        return (null, reference with { Name = name });
-    }
-
-    private (EntityDefinitionGrainResult? Error, string? SchemaName) ResolveReferenceSchemaName(AddEntityReferenceGrainCommand command)
-    {
-        if (string.IsNullOrWhiteSpace(command.SchemaName))
-        {
-            var generatedSchemaName = EntityReferenceSchemaNameExtensions.GenerateReferenceSchemaName(
-                _state.State.SchemaName,
-                command.RelatedEntitySchemaName);
-
-            return FindUniqueReferenceSchemaName(generatedSchemaName, command.Chain);
-        }
-
-        return ResolveExplicitReferenceSchemaName(command);
-    }
-
-    private (EntityDefinitionGrainResult? Error, string? SchemaName) ResolveExplicitReferenceSchemaName(
-        AddEntityReferenceGrainCommand command)
-    {
-        var schemaNameResult = SchemaNameGenerator.SafeResolve(command.SchemaName, command.RelatedEntitySchemaName);
-        if (schemaNameResult.IsFailed)
-        {
-            return (EntityDefinitionGrainResult.Validation(schemaNameResult.Errors[0].Message), null);
-        }
-
-        return ResolveRequestedReferenceSchemaName(command, schemaNameResult.Value);
-    }
-
-    private (EntityDefinitionGrainResult? Error, string? SchemaName) ResolveRequestedReferenceSchemaName(
-        AddEntityReferenceGrainCommand command,
-        string schemaName)
-    {
-        var asksForRetiredName = command.IsSchemaNameSuggested == false && _state.State.IsRetired(schemaName);
-        if (asksForRetiredName)
-        {
-            return (EntityDefinitionGrainResult.RetiredSchemaName(
-                $"Reference schema name '{schemaName}' was used by a removed relationship and cannot be used again."), null);
-        }
-
-        return FindUniqueReferenceSchemaName(schemaName, command.Chain);
-    }
-
-    private (EntityDefinitionGrainResult? Error, string? SchemaName) FindUniqueReferenceSchemaName(
-        string baseSchemaName, ReferenceChain chain)
-    {
-        if (!SchemaNameGenerator.IsValid(baseSchemaName))
-        {
-            return (EntityDefinitionGrainResult.Validation(
-                $"Reference schema name '{baseSchemaName}' is not valid. Schema names must be camelCase starting with a lowercase letter and cannot use reserved names."), null);
-        }
-
-        if (IsSchemaNameUsed(baseSchemaName, chain))
-        {
-            return (null, FindFreeNumberedName(baseSchemaName, chain));
-        }
-
-        return (null, baseSchemaName);
-    }
-
-    // There are only so many taken names, so counting up always reaches a free one. Cut names can repeat
-    // between numbers, which is why the count of taken names is no upper limit.
-    private string FindFreeNumberedName(string baseSchemaName, ReferenceChain chain)
-    {
-        var suffix = 2;
-        while (IsUnusable(NumberedName(baseSchemaName, suffix), chain))
-        {
-            suffix++;
-        }
-
-        return NumberedName(baseSchemaName, suffix);
-    }
-
-    private bool IsUnusable(string schemaName, ReferenceChain chain) =>
-        SchemaNameGenerator.IsValid(schemaName) == false || IsSchemaNameUsed(schemaName, chain);
-
-    private bool IsSchemaNameUsed(string schemaName, ReferenceChain chain) =>
-        _state.State.IsTaken(schemaName) || chain.FindBySchemaName(schemaName) is { };
-
-    private static string NumberedName(string baseSchemaName, int suffix)
-    {
-        var number = suffix.ToString(CultureInfo.InvariantCulture);
-        var room = EntityDefinitionLimits.SchemaNameMaxLength - number.Length;
-        return $"{baseSchemaName[..Math.Min(baseSchemaName.Length, room)]}{number}";
-    }
+        AddEntityReferenceGrainCommand command) =>
+        ReferenceSidePlanner.PlanSide(ReferencePlanContext.FromState(_state.State, this.GetPrimaryKey()), command);
 
     private IEntityDefinitionGrain GetRelatedGrain(Guid entityDefinitionId)
     {

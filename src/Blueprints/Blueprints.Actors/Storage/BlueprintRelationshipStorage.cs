@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Dilcore.Blueprints.Store.Entities;
 using Dilcore.Blueprints.Store.Repositories;
 using Dilcore.MultiTenant.Abstractions;
@@ -10,6 +12,8 @@ namespace Dilcore.Blueprints.Actors.Storage;
 
 public sealed class BlueprintRelationshipStorage : IGrainStorage
 {
+    private static readonly JsonSerializerOptions SerializerOptions = CreateSerializerOptions();
+
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<BlueprintRelationshipStorage> _logger;
 
@@ -63,7 +67,12 @@ public sealed class BlueprintRelationshipStorage : IGrainStorage
         var tenantId = TenantGrainKey.ParseTenantId(grainId.Key.ToString());
         _logger.LogWritingState(stateTypeName, tenantId);
 
-        var document = PendingRelationshipChangeMapper.ToDocument(tenantId, pending);
+        pending.TenantId = tenantId;
+        var document = new PendingRelationshipChangeDocument
+        {
+            Id = tenantId,
+            PayloadJson = JsonSerializer.Serialize(pending, SerializerOptions)
+        };
         var result = await WriteToStoreAsync(document);
         ApplyWriteResult(stateTypeName, tenantId, grainState, result);
     }
@@ -104,7 +113,7 @@ public sealed class BlueprintRelationshipStorage : IGrainStorage
             return;
         }
 
-        SetLoadedState(grainState, result.Value);
+        SetLoadedState(grainState, tenantId, result.Value);
         _logger.LogStateLoaded(stateTypeName, tenantId);
     }
 
@@ -115,7 +124,7 @@ public sealed class BlueprintRelationshipStorage : IGrainStorage
         Result<PendingRelationshipChangeDocument> result)
     {
         ThrowIfFailed(result, stateTypeName, tenantId, "write", _logger.LogWriteStateError);
-        SetLoadedState(grainState, result.Value);
+        SetLoadedState(grainState, tenantId, result.Value);
         _logger.LogStateWritten(stateTypeName, tenantId);
     }
 
@@ -129,12 +138,28 @@ public sealed class BlueprintRelationshipStorage : IGrainStorage
         SetEmptyState(grainState);
     }
 
-    private static void SetLoadedState<T>(IGrainState<T> grainState, PendingRelationshipChangeDocument document)
+    private static void SetLoadedState<T>(
+        IGrainState<T> grainState,
+        Guid tenantId,
+        PendingRelationshipChangeDocument document)
     {
-        var loaded = new EntityRelationshipGrainState { Pending = PendingRelationshipChangeMapper.ToState(document) };
+        var pending = DeserializePayload(tenantId, document.PayloadJson);
+        var loaded = new EntityRelationshipGrainState { Pending = pending };
         grainState.State = (T)(object)loaded;
         grainState.RecordExists = true;
-        grainState.ETag = document.ChangeId.ToString();
+        grainState.ETag = pending.ChangeId.ToString();
+    }
+
+    private static PendingRelationshipChange DeserializePayload(Guid tenantId, string payloadJson)
+    {
+        var pending = JsonSerializer.Deserialize<PendingRelationshipChange>(payloadJson, SerializerOptions);
+        if (pending is null)
+        {
+            throw new InvalidOperationException($"Pending relationship payload for tenant '{tenantId}' deserialized to null.");
+        }
+
+        pending.TenantId = tenantId;
+        return pending;
     }
 
     private static void SetEmptyState<T>(IGrainState<T> grainState)
@@ -173,4 +198,11 @@ public sealed class BlueprintRelationshipStorage : IGrainStorage
     }
 
     private static string GetErrorMessage(IError error) => error.Message;
+
+    private static JsonSerializerOptions CreateSerializerOptions()
+    {
+        var options = new JsonSerializerOptions();
+        options.Converters.Add(new JsonStringEnumConverter());
+        return options;
+    }
 }

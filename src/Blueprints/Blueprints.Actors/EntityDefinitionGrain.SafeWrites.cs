@@ -89,7 +89,7 @@ public partial class EntityDefinitionGrain
     {
         if (counterpart is { } side)
         {
-            return GetRelatedGrain(targetId).PutReferenceAsync(side);
+            return GetRelatedGrain(targetId).RestoreReferenceAsync(side, freeRetiredName: true);
         }
 
         return Task.CompletedTask;

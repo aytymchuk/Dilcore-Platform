@@ -39,8 +39,8 @@ public partial class EntityRelationshipGrain
 
         var steps = new List<PendingRelationshipStep>
         {
-            new() { EntityId = target.Id, After = plan.Reverse, KeepNameFreeOnUndo = true },
-            new() { EntityId = source.Id, After = plan.Forward, KeepNameFreeOnUndo = true }
+            new() { Kind = PendingStepKind.AddReference, EntityId = target.Id, After = plan.Reverse },
+            new() { Kind = PendingStepKind.AddReference, EntityId = source.Id, After = plan.Forward }
         };
         var pending = BuildPendingChange(PendingChangeKind.Add, source.Id, steps);
         return await StartAndExecuteSagaAsync(pending);
@@ -89,8 +89,8 @@ public partial class EntityRelationshipGrain
     {
         var steps = new List<PendingRelationshipStep>
         {
-            new() { EntityId = target.Id, Before = plan.BeforeTarget, After = plan.AfterTarget },
-            new() { EntityId = source.Id, Before = plan.BeforeSource, After = plan.AfterSource }
+            new() { Kind = PendingStepKind.UpdateReference, EntityId = target.Id, Before = plan.BeforeTarget, After = plan.AfterTarget },
+            new() { Kind = PendingStepKind.UpdateReference, EntityId = source.Id, Before = plan.BeforeSource, After = plan.AfterSource }
         };
         var pending = BuildPendingChange(PendingChangeKind.Update, source.Id, steps);
         return StartAndExecuteSagaAsync(pending);
@@ -146,10 +146,10 @@ public partial class EntityRelationshipGrain
     {
         var steps = new List<PendingRelationshipStep>
         {
-            new() { EntityId = target.Id, Before = counterpart, KeepNameFreeOnUndo = false },
-            new() { EntityId = source.Id, Before = side, KeepNameFreeOnUndo = command.KeepsNameFree }
+            new() { Kind = PendingStepKind.RemoveReference, EntityId = target.Id, Before = counterpart, KeepNameFree = false },
+            new() { Kind = PendingStepKind.RemoveReference, EntityId = source.Id, Before = side, KeepNameFree = command.KeepsNameFree }
         };
-        var pending = BuildPendingChange(PendingChangeKind.Remove, source.Id, steps, removedReference: side);
+        var pending = BuildPendingChange(PendingChangeKind.Remove, source.Id, steps);
         return await StartAndExecuteSagaAsync(pending);
     }
 
@@ -170,7 +170,7 @@ public partial class EntityRelationshipGrain
             return plan.Error;
         }
 
-        var pending = BuildPendingChange(PendingChangeKind.CreateEntity, entityId, plan.Steps, entityToCreate: plan.Entity);
+        var pending = BuildPendingChange(PendingChangeKind.CreateEntity, entityId, plan.Steps);
         return await StartAndExecuteSagaAsync(pending);
     }
 
@@ -215,8 +215,9 @@ public partial class EntityRelationshipGrain
     }
 
     private PendingRelationshipChange BuildPendingChange(
-        PendingChangeKind kind, Guid sourceEntityId, List<PendingRelationshipStep> steps,
-        PlannedEntityDefinitionGrainDto? entityToCreate = null, EntityReferenceGrainDto? removedReference = null)
+        PendingChangeKind kind,
+        Guid sourceEntityId,
+        List<PendingRelationshipStep> steps)
     {
         var (tenantId, tenantName, storageIdentifier) = CaptureTenantContext();
         return new PendingRelationshipChange
@@ -229,8 +230,6 @@ public partial class EntityRelationshipGrain
             Phase = PendingChangePhase.Applying,
             SourceEntityId = sourceEntityId,
             Steps = steps,
-            EntityToCreate = entityToCreate,
-            RemovedReference = removedReference,
             CreatedAtUtc = _timeProvider.GetUtcNow().UtcDateTime
         };
     }

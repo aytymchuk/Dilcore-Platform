@@ -167,5 +167,5 @@ internal static class RelationshipSagaTestHelpers
     }
 
     private static PendingRelationshipStep Step(Guid entityId, EntityReferenceGrainDto after) =>
-        new() { EntityId = entityId, After = after, KeepNameFreeOnUndo = true };
+        new() { Kind = PendingStepKind.AddReference, EntityId = entityId, After = after };
 }

@@ -133,6 +133,23 @@ public class EntityDefinitionGrainSagaIdempotencyTests
         (await order.GetAsync())!.RetiredReferenceSchemaNames.ShouldNotContain("buyer");
     }
 
+    [Test]
+    public async Task ApplyAddReferenceAsync_WhenExistingAndIncomingHaveNullReverseSchemaName_ShouldReturnSchemaNameTaken()
+    {
+        // Arrange
+        var (order, customerId) = await CreateOrderWithCustomerIdAsync();
+        var existing = BuildReference(customerId, "customer", "buyer", "paidOrders", true) with { ReverseSchemaName = null, RelationshipId = null };
+        var incoming = BuildReference(customerId, "customer", "buyer", "paidOrders", true) with { ReverseSchemaName = null, RelationshipId = null };
+        await order.ApplyAddReferenceAsync(existing);
+
+        // Act
+        var result = await order.ApplyAddReferenceAsync(incoming);
+
+        // Assert
+        result.IsSuccess.ShouldBeFalse();
+        result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.SchemaNameTakenCode);
+    }
+
     private async Task<(IEntityDefinitionGrain Order, Guid CustomerId)> CreateOrderWithCustomerIdAsync()
     {
         var tenantId = Guid.CreateVersion7();

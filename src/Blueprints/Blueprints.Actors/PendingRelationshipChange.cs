@@ -28,17 +28,11 @@ public sealed class PendingRelationshipChange
     public List<PendingRelationshipStep> Steps { get; set; } = [];
 
     [Id(8)]
-    public PlannedEntityDefinitionGrainDto? EntityToCreate { get; set; }
-
-    [Id(9)]
-    public EntityReferenceGrainDto? RemovedReference { get; set; }
-
-    [Id(10)]
     public int ApplyAttempts { get; set; }
 
-    [Id(11)]
+    [Id(9)]
     public int RollbackAttempts { get; set; }
 
-    [Id(12)]
+    [Id(10)]
     public DateTime CreatedAtUtc { get; set; }
 }

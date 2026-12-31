@@ -61,7 +61,6 @@ public partial class EntityRelationshipGrain
         {
             pending.Phase = PendingChangePhase.RollingBack;
             pending.Steps.Clear();
-            pending.EntityToCreate = null;
         }
     }
 
@@ -83,7 +82,7 @@ public partial class EntityRelationshipGrain
     {
         if (index >= pending.Steps.Count)
         {
-            return await FinishApplyAfterStepsAsync(pending, lastResult);
+            return (pending.Steps.Count, StepExecutionOutcome.Succeeded(lastResult!));
         }
 
         var step = pending.Steps[index];
@@ -95,36 +94,18 @@ public partial class EntityRelationshipGrain
 
         return (index, outcome);
 
-        Task<EntityDefinitionGrainResult> ApplyStepAsync() => ExecuteApplyStepAsync(pending.Kind, step);
+        Task<EntityDefinitionGrainResult> ApplyStepAsync() => ExecuteApplyStepAsync(step);
     }
 
-    private async Task<(int StepIndex, StepExecutionOutcome Outcome)> FinishApplyAfterStepsAsync(
-        PendingRelationshipChange pending,
-        EntityDefinitionGrainResult? lastResult)
-    {
-        if (pending.Kind == PendingChangeKind.CreateEntity)
+    private Task<EntityDefinitionGrainResult> ExecuteApplyStepAsync(PendingRelationshipStep step) =>
+        step.Kind switch
         {
-            var outcome = await RunStepWithRetriesAsync(pending, pending.SourceEntityId, isRollback: false, CreateEntityStepAsync);
-            return (pending.Steps.Count, outcome);
-        }
-
-        return (pending.Steps.Count, StepExecutionOutcome.Succeeded(lastResult!));
-
-        Task<EntityDefinitionGrainResult> CreateEntityStepAsync() =>
-            Entity(pending.SourceEntityId).ApplyCreateEntityAsync(pending.EntityToCreate!);
-    }
-
-    private Task<EntityDefinitionGrainResult> ExecuteApplyStepAsync(
-        PendingChangeKind kind,
-        PendingRelationshipStep step) =>
-        kind switch
-        {
-            PendingChangeKind.Add => Entity(step.EntityId).ApplyAddReferenceAsync(step.After!),
-            PendingChangeKind.CreateEntity => Entity(step.EntityId).ApplyAddReferenceAsync(step.After!),
-            PendingChangeKind.Update => Entity(step.EntityId).ApplyUpdateReferenceAsync(step.After!),
-            PendingChangeKind.Remove => Entity(step.EntityId).ApplyRemoveReferenceAsync(
-                step.Before!.SchemaName, step.KeepNameFreeOnUndo),
-            _ => throw new InvalidOperationException($"Unsupported pending change kind '{kind}'.")
+            PendingStepKind.AddReference => Entity(step.EntityId).ApplyAddReferenceAsync(step.After!),
+            PendingStepKind.UpdateReference => Entity(step.EntityId).ApplyUpdateReferenceAsync(step.After!),
+            PendingStepKind.RemoveReference => Entity(step.EntityId).ApplyRemoveReferenceAsync(
+                step.Before!.SchemaName, step.KeepNameFree),
+            PendingStepKind.CreateEntity => Entity(step.EntityId).ApplyCreateEntityAsync(step.EntityToCreate!),
+            _ => throw new InvalidOperationException($"Unsupported pending step kind '{step.Kind}'.")
         };
 
     private async Task<EntityDefinitionGrainResult> CompleteApplySuccessAsync(
@@ -133,7 +114,8 @@ public partial class EntityRelationshipGrain
     {
         await ClearPendingAndUnregisterAsync();
 
-        if (pending.Kind == PendingChangeKind.Remove && sourceResult.Entity is { } entity && pending.RemovedReference is { } removed)
+        var removed = pending.Kind == PendingChangeKind.Remove ? pending.Steps.LastOrDefault()?.Before : null;
+        if (removed is { } && sourceResult.Entity is { } entity)
         {
             return EntityDefinitionGrainResult.Success(entity, removed);
         }
@@ -192,11 +174,6 @@ public partial class EntityRelationshipGrain
 
     private static void TrimUnappliedStepsForRefusal(PendingRelationshipChange pending, int failedIndex)
     {
-        if (pending.Kind == PendingChangeKind.CreateEntity)
-        {
-            pending.EntityToCreate = null;
-        }
-
         if (failedIndex < pending.Steps.Count)
         {
             pending.Steps.RemoveRange(failedIndex, pending.Steps.Count - failedIndex);
@@ -210,7 +187,7 @@ public partial class EntityRelationshipGrain
         EntityDefinitionGrainResult refusal)
     {
         var isSourceStep = failedEntityId == pending.SourceEntityId && failedIndex == pending.Steps.Count - 1;
-        if (isSourceStep || failedIndex >= pending.Steps.Count)
+        if (isSourceStep)
         {
             return refusal;
         }
@@ -233,6 +210,14 @@ public partial class EntityRelationshipGrain
     private async Task TransitionToRollbackAsync(PendingRelationshipChange pending)
     {
         pending.Phase = PendingChangePhase.RollingBack;
-        await _state.WriteStateAsync();
+        try
+        {
+            await RunStorageWithRetriesAsync(_state.WriteStateAsync);
+        }
+        catch (Exception)
+        {
+            DeactivateOnIdle();
+            throw;
+        }
     }
 }

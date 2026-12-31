@@ -21,12 +21,6 @@ public interface IEntityDefinitionGrain : IGrainWithGuidCompoundKey
     /// <summary>Changes the texts of both sides of a relationship.</summary>
     Task<EntityDefinitionGrainResult> UpdateReferenceAsync(UpdateEntityReferenceGrainCommand command);
 
-    /// <summary>Saves this side exactly as given. Never calls the related entity.</summary>
-    Task<EntityDefinitionGrainResult> PutReferenceAsync(EntityReferenceGrainDto reference);
-
-    /// <summary>Saves new texts of an existing side, unless it takes a name in use. Never calls the related entity.</summary>
-    Task<EntityDefinitionGrainResult> RenameReferenceAsync(EntityReferenceGrainDto reference);
-
     /// <summary>Applies adding a single reference side idempotently. Never calls another entity grain.</summary>
     Task<EntityDefinitionGrainResult> ApplyAddReferenceAsync(EntityReferenceGrainDto reference);
 

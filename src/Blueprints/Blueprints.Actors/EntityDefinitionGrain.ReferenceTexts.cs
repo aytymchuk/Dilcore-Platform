@@ -18,16 +18,6 @@ public partial class EntityDefinitionGrain
         return await UpdateExistingReferenceAsync(command);
     }
 
-    public async Task<EntityDefinitionGrainResult> PutReferenceAsync(EntityReferenceGrainDto reference)
-    {
-        if (_state.State.IsCreated)
-        {
-            return await SaveReferenceAsync(reference);
-        }
-
-        return EntityDefinitionGrainResult.NotFound($"Entity definition '{this.GetPrimaryKey()}' does not exist.");
-    }
-
     private async Task<EntityDefinitionGrainResult> SaveReferenceAsync(EntityReferenceGrainDto reference)
     {
         Upsert(reference);
@@ -133,7 +123,7 @@ public partial class EntityDefinitionGrain
         EntityReferenceGrainDto counterpart)
     {
         var reverse = counterpart with { Name = command.ReverseName, Description = command.ReverseDescription };
-        var reverseResult = await GetRelatedGrain(side.RelatedEntityDefinitionId).RenameReferenceAsync(reverse);
+        var reverseResult = await GetRelatedGrain(side.RelatedEntityDefinitionId).ApplyUpdateReferenceAsync(reverse);
         if (reverseResult.IsSuccess)
         {
             return await SaveOwnSideAsync(command, side, counterpart);

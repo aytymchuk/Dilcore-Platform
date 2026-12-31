@@ -28,24 +28,10 @@ public partial class EntityRelationshipGrain
     {
         _logger.LogRelationshipSagaRollbackStarted(pending.ChangeId, pending.Kind.ToString(), pending.Steps.Count);
 
-        await RollbackCreatedEntityIfNeededAsync(pending);
         await RollbackStepsFromIndexAsync(pending, pending.Steps.Count - 1);
         await ClearPendingAndUnregisterAsync();
 
         _logger.LogRelationshipSagaRollbackCompleted(pending.ChangeId, pending.Kind.ToString());
-    }
-
-    private async Task RollbackCreatedEntityIfNeededAsync(PendingRelationshipChange pending)
-    {
-        var shouldRollbackCreate = pending.Kind == PendingChangeKind.CreateEntity && pending.EntityToCreate is { };
-        if (shouldRollbackCreate)
-        {
-            var outcome = await RunStepWithRetriesAsync(pending, pending.SourceEntityId, isRollback: true, RollbackCreateAsync);
-            await HandleRollbackStepOutcomeAsync(pending, pending.SourceEntityId, outcome);
-        }
-
-        Task<EntityDefinitionGrainResult> RollbackCreateAsync() =>
-            Entity(pending.SourceEntityId).ApplyRollbackCreateAsync();
     }
 
     private async Task RollbackStepsFromIndexAsync(PendingRelationshipChange pending, int index)
@@ -61,23 +47,20 @@ public partial class EntityRelationshipGrain
 
         await RollbackStepsFromIndexAsync(pending, index - 1);
 
-        Task<EntityDefinitionGrainResult> UndoStepAsync() => ExecuteRollbackStepAsync(pending.Kind, step);
+        Task<EntityDefinitionGrainResult> UndoStepAsync() => ExecuteRollbackStepAsync(step);
     }
 
-    private Task<EntityDefinitionGrainResult> ExecuteRollbackStepAsync(
-        PendingChangeKind kind,
-        PendingRelationshipStep step) =>
-        kind switch
+    private Task<EntityDefinitionGrainResult> ExecuteRollbackStepAsync(PendingRelationshipStep step) =>
+        step.Kind switch
         {
-            PendingChangeKind.Add => Entity(step.EntityId).ApplyRemoveReferenceAsync(
+            PendingStepKind.AddReference => Entity(step.EntityId).ApplyRemoveReferenceAsync(
                 step.After!.SchemaName, keepNameFree: true),
-            PendingChangeKind.CreateEntity => Entity(step.EntityId).ApplyRemoveReferenceAsync(
-                step.After!.SchemaName, keepNameFree: true),
-            PendingChangeKind.Update => Entity(step.EntityId).RestoreReferenceAsync(
+            PendingStepKind.UpdateReference => Entity(step.EntityId).RestoreReferenceAsync(
                 step.Before!, freeRetiredName: false),
-            PendingChangeKind.Remove => Entity(step.EntityId).RestoreReferenceAsync(
+            PendingStepKind.RemoveReference => Entity(step.EntityId).RestoreReferenceAsync(
                 step.Before!, freeRetiredName: true),
-            _ => throw new InvalidOperationException($"Unsupported pending change kind '{kind}'.")
+            PendingStepKind.CreateEntity => Entity(step.EntityId).ApplyRollbackCreateAsync(),
+            _ => throw new InvalidOperationException($"Unsupported pending step kind '{step.Kind}'.")
         };
 
     private async Task HandleRollbackStepOutcomeAsync(
@@ -170,6 +153,32 @@ public partial class EntityRelationshipGrain
         return await AttemptStepAsync(pending, entityId, isRollback, action, retryNumber + 1);
     }
 
+    private Task RunStorageWithRetriesAsync(Func<Task> action) =>
+        AttemptStorageAsync(action, 0);
+
+    private async Task AttemptStorageAsync(Func<Task> action, int retryNumber)
+    {
+        try
+        {
+            await action();
+        }
+        catch (Exception ex)
+        {
+            await RetryStorageOrThrowAsync(action, retryNumber, ex);
+        }
+    }
+
+    private async Task RetryStorageOrThrowAsync(Func<Task> action, int retryNumber, Exception ex)
+    {
+        if (retryNumber >= _options.MaxRetryAttempts)
+        {
+            ExceptionDispatchInfo.Capture(ex).Throw();
+        }
+
+        await DelayBeforeRetryAsync();
+        await AttemptStorageAsync(action, retryNumber + 1);
+    }
+
     private static void IncrementAttemptCount(PendingRelationshipChange pending, bool isRollback)
     {
         if (isRollback)
@@ -185,7 +194,7 @@ public partial class EntityRelationshipGrain
     {
         if (_options.RetryDelay > TimeSpan.Zero)
         {
-            return Task.Delay(_options.RetryDelay);
+            return Task.Delay(_options.RetryDelay, _timeProvider);
         }
 
         return Task.CompletedTask;
@@ -193,7 +202,7 @@ public partial class EntityRelationshipGrain
 
     private async Task ClearPendingAndUnregisterAsync()
     {
-        await _state.ClearStateAsync();
+        await RunStorageWithRetriesAsync(_state.ClearStateAsync);
         _state.State.Pending = null;
         await TryUnregisterRecoveryReminderAsync();
     }

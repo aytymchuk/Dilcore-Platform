@@ -320,13 +320,32 @@ public class EntityRelationshipGrainRecoveryTests
     }
 
     [Test]
-    public async Task AddAsync_WhenPendingClearFailsOnce_ShouldKeepPendingUntilNextDrain()
+    public async Task AddAsync_WhenPendingClearFailsOnce_ShouldRetryAndSucceed()
     {
         // Arrange
         var tenantId = Guid.CreateVersion7();
         var (order, orderId, customer, customerId) = await CreateOrderAndCustomerAsync(Cluster, tenantId);
         var gate = Gate(Cluster, tenantId);
         PendingStoreSpy.FailNextClear(tenantId);
+
+        // Act
+        var result = await gate.AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue(result.ErrorMessage);
+        PendingStoreSpy.GetSnapshot(tenantId).ShouldBeNull();
+        (await NamesInAsync(order)).ShouldBe(["buyer"]);
+        (await NamesInAsync(customer)).ShouldBe(["paidOrders"]);
+    }
+
+    [Test]
+    public async Task AddAsync_WhenPendingClearExhaustsRetries_ShouldKeepPendingUntilNextDrain()
+    {
+        // Arrange
+        var tenantId = Guid.CreateVersion7();
+        var (order, orderId, customer, customerId) = await CreateOrderAndCustomerAsync(Cluster, tenantId);
+        var gate = Gate(Cluster, tenantId);
+        PendingStoreSpy.FailNextClear(tenantId, 4);
 
         // Act
         await Should.ThrowAsync<OrleansException>(AddBuyerAsync);
@@ -339,6 +358,27 @@ public class EntityRelationshipGrainRecoveryTests
         (await NamesInAsync(customer)).ShouldBe(["paidOrders"]);
 
         Task AddBuyerAsync() => gate.AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
+    }
+
+    [Test]
+    public async Task AddAsync_WhenTransitionToRollbackWriteFailsOnce_ShouldRetryTransitionAndRollback()
+    {
+        // Arrange
+        var tenantId = Guid.CreateVersion7();
+        var (order, orderId, customer, customerId) = await CreateOrderAndCustomerAsync(Cluster, tenantId);
+        FailingWrites.FailNext(orderId, 4);
+        FailingWrites.OnWrite(orderId, FailTransitionWrite);
+
+        // Act
+        await Should.ThrowAsync<OrleansException>(AddBuyerAsync);
+
+        // Assert
+        PendingStoreSpy.GetSnapshot(tenantId).ShouldBeNull();
+        (await NamesInAsync(order)).ShouldBeEmpty();
+        (await NamesInAsync(customer)).ShouldBeEmpty();
+
+        void FailTransitionWrite() => PendingStoreSpy.FailNextWrite(tenantId);
+        Task AddBuyerAsync() => Gate(Cluster, tenantId).AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
     }
 
     [Test]
