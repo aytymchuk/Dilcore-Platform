@@ -1,6 +1,6 @@
 # Data.Store
 
-MongoDB persistence for tenant-scoped data records. `DataStorageNames` is the single place that builds database (`<storage-prefix>_data`) and collection (`<schemaName>`) names. `RecordRepository` inserts, reads by id and checks for records, and answers an insert with the values as stored. `RecordBsonConverter` is the single place that converts between record JSON and BSON types. `AddDataDatabase` registers the `Data` database with `TenantDatabasePrefixResolver`. Uses `Dilcore.MongoDB` and `Dilcore.MongoDB.NewtonsoftJson`.
+MongoDB persistence for tenant-scoped data records. `DataStorageNames` is the single place that builds database (`<storage-prefix>_data`) and collection (`<schemaName>`) names. `RecordRepository` inserts, reads by id and checks for records, and answers an insert with the values as stored. `RecordBsonConverter` is the single place that converts between record JSON and BSON types. `AddDataDatabase` registers the `Data` database with `TenantDatabasePrefixResolver`. Uses `Dilcore.MongoDB` and `Newtonsoft.Json`.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 
