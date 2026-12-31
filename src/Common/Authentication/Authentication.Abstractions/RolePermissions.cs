@@ -11,7 +11,14 @@ public static class RolePermissions
         [
             Permissions.WorkspaceAdminAccess,
             Permissions.WorkspaceSettingsUpdate,
-            Permissions.WorkspaceBlueprintsManage
+            Permissions.WorkspaceBlueprintsManage,
+            Permissions.WorkspaceDataRead,
+            Permissions.WorkspaceDataWrite
+        ],
+        [Roles.Member] =
+        [
+            Permissions.WorkspaceDataRead,
+            Permissions.WorkspaceDataWrite
         ]
     };
 

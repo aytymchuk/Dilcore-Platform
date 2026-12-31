@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Data\Data.WebApi\Data.WebApi.csproj" />
+  </ItemGroup>
+</Project>

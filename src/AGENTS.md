@@ -4,17 +4,18 @@
 
 ## Modules
 
-Identity, Tenancy, and Blueprints follow the same layer set: Domain, Contracts, Actors.Abstractions, Core, Store, Infrastructure, Actors, and WebApi. Infrastructure is present in all three modules and currently has no implementation code.
+Identity, Tenancy, Blueprints, and Data follow the same layer set: Domain, Contracts, Actors.Abstractions, Core, Store, Infrastructure, Actors, and WebApi. Infrastructure is present in all four modules and currently has no implementation code.
 
 - **Identity** registers the current user and returns that user's profile. Other modules ask Identity grains for registration state and tenant roles.
 - **Tenancy** creates and reads tenants. The tenant system name is the grain key and the usual current-tenant identifier.
 - **Blueprints** stores tenant entity definitions, fields, inheritance, tags, and relationships. Schema names are the stable identifiers.
+- **Data** is the tenant-scoped record module scaffold wired into the API host with MongoDB `Data` database registration and `/data` route group.
 
 A module WebApi library maps routes and DI. It is not the process host.
 
 ## Hosts and client
 
-`WebApi` is the API and Orleans host. It wires Common HTTP concerns and maps Identity, Tenancy, and Blueprints endpoints.
+`WebApi` is the API and Orleans host. It wires Common HTTP concerns and maps Identity, Tenancy, Blueprints, and Data endpoints.
 
 `WebApi.Client` is the consumer SDK. It exposes typed clients over Contracts DTOs.
 

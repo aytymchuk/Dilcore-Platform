@@ -1,8 +1,11 @@
 using Dilcore.Authentication.Http.Extensions;
 using Dilcore.Blueprints.Store;
+using Dilcore.Data.Store;
+using Dilcore.Data.WebApi;
 using Dilcore.Identity.Store;
 using Dilcore.MongoDB.DependencyInjection;
 using Dilcore.MongoDB.Extensions;
+using Dilcore.MongoDB.NewtonsoftJson;
 using Finbuckle.MultiTenant;
 using Dilcore.Tenancy.Store;
 using Microsoft.AspNetCore.Authentication;
@@ -73,6 +76,7 @@ internal static class ServiceCollectionExtensions
         builder.AddIdentityModule();
         builder.AddTenancyModule();
         builder.AddBlueprintsModule();
+        builder.AddDataModule();
         return builder;
     }
 
@@ -91,6 +95,7 @@ internal static class ServiceCollectionExtensions
     {
         const string clusterName = "primary";
         builder.Services.AddMongoDb(ConfigureMongo);
+        builder.Services.AddNewtonsoftJsonDocuments();
 
         void ConfigureMongo(IMongoDbBuilder mongo)
         {
@@ -98,7 +103,8 @@ internal static class ServiceCollectionExtensions
                 .AddCluster(clusterName, ConfigureCluster)
                 .AddIdentityDatabase(clusterName)
                 .AddTenancyDatabase(clusterName)
-                .AddBlueprintsDatabase(clusterName);
+                .AddBlueprintsDatabase(clusterName)
+                .AddDataDatabase(clusterName);
         }
 
         void ConfigureCluster(IMongoClusterBuilder cluster) => cluster.UseConnectionString(connectionString);

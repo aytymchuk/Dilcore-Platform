@@ -1,5 +1,6 @@
 using Azure.Data.Tables;
 using Dilcore.Blueprints.Actors;
+using Dilcore.Data.Actors;
 using Dilcore.Identity.Actors;
 using Dilcore.Authentication.Orleans.Extensions;
 using Dilcore.MultiTenant.Orleans.Extensions;
@@ -69,6 +70,7 @@ internal static class OrleansExtensions
         siloBuilder.AddUserGrainStorage();
         siloBuilder.AddTenancyActors();
         siloBuilder.AddBlueprintsActors();
+        siloBuilder.AddDataActors();
         siloBuilder.AddActivityPropagation();
         siloBuilder.AddOrleansTenantContext();
         siloBuilder.AddOrleansUserContext();

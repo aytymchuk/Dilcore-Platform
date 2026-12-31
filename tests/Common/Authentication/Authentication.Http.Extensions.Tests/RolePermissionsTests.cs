@@ -17,12 +17,28 @@ public class RolePermissionsTests
             [
                 "workspace.admin.access",
                 "workspace.settings.update",
-                "workspace.blueprints.manage"
+                "workspace.blueprints.manage",
+                "workspace.data.read",
+                "workspace.data.write"
             ],
             ignoreOrder: true);
     }
 
-    [TestCase("Member")]
+    [Test]
+    public void For_Member_ReturnsDataReadAndWritePermissions()
+    {
+        // Act
+        var permissions = RolePermissions.For([Roles.Member]);
+
+        // Assert
+        permissions.ShouldBe(
+            [
+                "workspace.data.read",
+                "workspace.data.write"
+            ],
+            ignoreOrder: true);
+    }
+
     [TestCase("Auditor")]
     [TestCase("owner")]
     public void For_RoleWithoutPermissions_ReturnsNone(string role)

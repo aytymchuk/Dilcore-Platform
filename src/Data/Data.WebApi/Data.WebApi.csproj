@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Finbuckle.MultiTenant.AspNetCore" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Common\FluentValidation\FluentValidation.Extensions.MinimalApi\FluentValidation.Extensions.MinimalApi.csproj" />
+    <ProjectReference Include="..\Data.Contracts\Data.Contracts.csproj" />
+    <ProjectReference Include="..\Data.Core\Data.Core.csproj" />
+    <ProjectReference Include="..\Data.Store\Data.Store.csproj" />
+    <ProjectReference Include="..\Data.Actors\Data.Actors.csproj" />
+    <ProjectReference Include="..\Data.Actors.Abstractions\Data.Actors.Abstractions.csproj" />
+    <ProjectReference Include="..\Data.Domain\Data.Domain.csproj" />
+    <ProjectReference Include="..\Data.Infrastructure\Data.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Common\FluentResults\Results.Extensions.Api\Results.Extensions.Api.csproj" />
+    <ProjectReference Include="..\..\Common\Authentication\Authentication.Http.Extensions\Authentication.Http.Extensions.csproj" />
+  </ItemGroup>
+</Project>

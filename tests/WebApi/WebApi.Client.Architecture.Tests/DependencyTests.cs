@@ -34,7 +34,8 @@ public class DependencyTests
             .That().ResideInAssembly(typeof(IIdentityClient).Assembly)
             .Should().NotDependOnAny(Types()
                 .That().ResideInNamespace("Dilcore.Identity.Infrastructure")
-                .Or().ResideInNamespace("Dilcore.Tenancy.Infrastructure"))
+                .Or().ResideInNamespace("Dilcore.Tenancy.Infrastructure")
+                .Or().ResideInNamespace("Dilcore.Data.Infrastructure"))
             .Because("the client library should not depend on infrastructure projects")
             .WithoutRequiringPositiveResults()
             .Check(Architecture);
@@ -52,7 +53,10 @@ public class DependencyTests
                 .Or().ResideInNamespace("Dilcore.Identity.Actors")
                 .Or().ResideInNamespace("Dilcore.Tenancy.Core")
                 .Or().ResideInNamespace("Dilcore.Tenancy.Domain")
-                .Or().ResideInNamespace("Dilcore.Tenancy.Actors"))
+                .Or().ResideInNamespace("Dilcore.Tenancy.Actors")
+                .Or().ResideInNamespace("Dilcore.Data.Core")
+                .Or().ResideInNamespace("Dilcore.Data.Domain")
+                .Or().ResideInNamespace("Dilcore.Data.Actors"))
             .Because("the client library should only depend on *.Contracts projects, not Core, Domain, or Actors")
             .WithoutRequiringPositiveResults()
             .Check(Architecture);
@@ -64,10 +68,12 @@ public class DependencyTests
         // Act
         var identityClientType = typeof(IIdentityClient);
         var tenancyClientType = typeof(ITenancyClient);
+        var dataClientType = typeof(IDataClient);
 
         // Assert
         identityClientType.IsPublic.ShouldBeTrue("IIdentityClient should be public");
         tenancyClientType.IsPublic.ShouldBeTrue("ITenancyClient should be public");
+        dataClientType.IsPublic.ShouldBeTrue("IDataClient should be public");
     }
 
     [Test]
