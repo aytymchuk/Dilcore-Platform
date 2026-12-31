@@ -18,12 +18,12 @@ public readonly record struct RecordGrainKey(Guid TenantId, string EntitySchemaN
 
     public static RecordGrainKey Parse(string? rawKey)
     {
-        if (!TryParse(rawKey, out var parsed))
+        if (TryParse(rawKey, out var parsed))
         {
-            throw new InvalidOperationException("Grain key is missing valid record identity components.");
+            return parsed;
         }
 
-        return parsed;
+        throw new InvalidOperationException("Grain key is missing valid record identity components.");
     }
 
     public static bool TryParse(string? rawKey, out RecordGrainKey key)
@@ -35,12 +35,9 @@ public readonly record struct RecordGrainKey(Guid TenantId, string EntitySchemaN
         }
 
         var parts = rawKey.Split(Separator);
-        if (parts.Length != ComponentCount)
-        {
-            return false;
-        }
+        var hasAllParts = parts.Length == ComponentCount;
 
-        return TryParseParts(parts, out key);
+        return hasAllParts && TryParseParts(parts, out key);
     }
 
     private static bool TryParseParts(string[] parts, out RecordGrainKey key)
@@ -49,13 +46,13 @@ public readonly record struct RecordGrainKey(Guid TenantId, string EntitySchemaN
         var hasTenant = TenantGrainKey.TryParseTenantId(parts[0], out var tenantId);
         var hasSchema = !string.IsNullOrWhiteSpace(parts[1]);
         var hasRecord = TryParseRecordId(parts[2], out var recordId);
-        if (!hasTenant || !hasSchema || !hasRecord)
+        var isValid = hasTenant && hasSchema && hasRecord;
+        if (isValid)
         {
-            return false;
+            key = new RecordGrainKey(tenantId, parts[1], recordId);
         }
 
-        key = new RecordGrainKey(tenantId, parts[1], recordId);
-        return true;
+        return isValid;
     }
 
     private static bool TryParseRecordId(string rawRecordId, out Guid recordId)

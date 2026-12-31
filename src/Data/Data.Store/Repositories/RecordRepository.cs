@@ -1,4 +1,3 @@
-using Dilcore.Data.Core.Abstractions;
 using Dilcore.Data.Domain;
 using Dilcore.MongoDB.Abstractions;
 using Dilcore.MongoDB.Abstractions.Keys;
@@ -51,7 +50,7 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         var collectionName = DataStorageNames.CollectionName(request.EntitySchemaName);
         var result = await ExecuteAsync(collectionName, ExecuteInsertAsync, cancellationToken);
 
-        return MapInsertResult(result, request);
+        return MapInsertResult(result, document, request.Id);
 
         Task<Result> ExecuteInsertAsync(IMongoCollection<BsonDocument> collection) =>
             InsertDocumentAsync(collection, document, request.Id, cancellationToken);
@@ -143,16 +142,11 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         return null;
     }
 
-    private Result<StoredRecord> MapInsertResult(Result result, InsertRecordRequest request)
+    private Result<StoredRecord> MapInsertResult(Result result, BsonDocument document, Guid recordId)
     {
         if (result.IsSuccess)
         {
-            return Result.Ok(new StoredRecord(
-                request.Id,
-                request.ETag,
-                request.CreatedAt,
-                request.UpdatedAt,
-                request.DataJson));
+            return Result.Ok(RecordBsonConverter.ToStoredRecord(document));
         }
 
         if (IsDuplicateConflict(result))
@@ -160,7 +154,7 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
             return Result.Fail<StoredRecord>(new ConflictError(DuplicateRecordMessage));
         }
 
-        _logger.LogRecordStorageFailure(null, "insert", request.Id);
+        _logger.LogRecordStorageFailure(null, "insert", recordId);
         return Result.Fail<StoredRecord>(new UnexpectedError(SanitizedStorageFailureMessage));
     }
 

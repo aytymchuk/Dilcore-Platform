@@ -183,6 +183,25 @@ public class EntitySchemaGrainTests
         Task<EntitySchemaGrainResult> CallWithOtherKeyAsync() => GetGrain(otherTenant).GetBySchemaNameAsync("customer");
     }
 
+    [Test]
+    public async Task GetBySchemaNameAsync_WithRelationships_ShouldReturnOwnAndInheritedSides()
+    {
+        // Arrange
+        var basis = CreateRelated("party", null, CreateOrderReference());
+        var child = CreateRelated("customer", basis.Id, CreateOrderReference() with { SchemaName = "invoices" });
+        SetupBySchemaName("customer", Result.Ok<EntityDefinition?>(child));
+        SetupById(basis.Id, Result.Ok<EntityDefinition?>(basis));
+
+        // Act
+        var result = await GetGrain(_tenantId).GetBySchemaNameAsync("customer");
+
+        // Assert
+        var references = result.Entity.ShouldNotBeNull().References;
+        references.Select(SideNameOf).ShouldBe(["invoices", "orders"]);
+        references[1].RelationshipId.ShouldBe(basis.IdOf(basis.References[0]));
+        references[1].OwnsLink.ShouldBe(basis.IsLinkOwner(basis.References[0]));
+    }
+
     private IEntitySchemaGrain GetGrain(Guid tenantId) =>
         _fixture.Cluster.GrainFactory.GetGrain<IEntitySchemaGrain>(TenantGrainKey.Format(tenantId));
 
@@ -267,6 +286,17 @@ public class EntitySchemaGrainTests
         SetupById(betaId, Result.Ok<EntityDefinition?>(beta));
         SetupById(alphaId, Result.Ok<EntityDefinition?>(alpha));
     }
+
+    private static EntityDefinition CreateRelated(string schemaName, Guid? baseId, EntityReference side) =>
+        new([], [side])
+        {
+            Id = Guid.CreateVersion7(),
+            SchemaName = schemaName,
+            DisplayName = schemaName,
+            ExtendsEntityId = baseId
+        };
+
+    private static string SideNameOf(EntityReferenceGrainDto side) => side.SchemaName;
 
     private static FieldDefinition Field(string schemaName, string displayName) =>
         new() { SchemaName = schemaName, DisplayName = displayName, Type = FieldType.String };

@@ -8,11 +8,16 @@ internal static class RecordIdReader
 {
     public static Guid Read(JObject body, List<ValidationError> errors)
     {
-        if (!body.TryGetValue(RecordSystemFields.Id, StringComparison.Ordinal, out var token))
+        if (body.TryGetValue(RecordSystemFields.Id, StringComparison.Ordinal, out var token))
         {
-            return Guid.CreateVersion7();
+            return ReadSent(token, errors);
         }
 
+        return Guid.CreateVersion7();
+    }
+
+    private static Guid ReadSent(JToken token, List<ValidationError> errors)
+    {
         if (token.Type == JTokenType.String && IsNonEmptyUuid(token.Value<string>(), out var id))
         {
             return id;

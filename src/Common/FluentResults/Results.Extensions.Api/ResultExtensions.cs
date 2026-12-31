@@ -135,13 +135,13 @@ public static class ResultExtensions
     private static void AddErrorToGroup(Dictionary<string, List<string>> grouped, IError error)
     {
         var key = ResolveErrorPath(error);
-        if (!grouped.TryGetValue(key, out var messages))
+        if (grouped.TryGetValue(key, out var messages))
         {
-            messages = [];
-            grouped[key] = messages;
+            messages.Add(error.Message);
+            return;
         }
 
-        messages.Add(error.Message);
+        grouped[key] = [error.Message];
     }
 
     private static string ResolveErrorPath(IError error) =>

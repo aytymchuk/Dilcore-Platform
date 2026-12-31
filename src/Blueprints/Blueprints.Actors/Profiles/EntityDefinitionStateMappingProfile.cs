@@ -74,21 +74,7 @@ public class EntityDefinitionStateMappingProfile : Profile
         };
 
     private static List<EntityReferenceGrainDto> MapReferences(IReadOnlyList<EntityReference> references) =>
-        references.Select(ToReferenceDto).ToList();
-
-    private static EntityReferenceGrainDto ToReferenceDto(EntityReference reference) =>
-        new()
-        {
-            SchemaName = reference.SchemaName,
-            ReferenceType = reference.ReferenceType.ToString(),
-            RelatedEntityDefinitionId = reference.RelatedEntityDefinitionId,
-            RelatedEntitySchemaName = reference.RelatedEntitySchemaName,
-            ReverseSchemaName = reference.ReverseSchemaName,
-            OwnsLink = reference.OwnsLink,
-            Name = reference.Name,
-            Description = reference.Description,
-            RelationshipId = reference.RelationshipId
-        };
+        references.Select(EntityReferenceMapper.ToGrainDto).ToList();
 
     private static List<FieldDefinition> MapFieldDtos(List<FieldDefinitionGrainDto> dtos) =>
         dtos.Select(FieldDefinitionMapper.ToFieldDefinition).ToList();

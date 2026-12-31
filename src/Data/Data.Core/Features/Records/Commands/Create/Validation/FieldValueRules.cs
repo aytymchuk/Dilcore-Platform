@@ -24,12 +24,9 @@ internal static partial class FieldValueRules
     public static bool IsDateTime(JToken token)
     {
         var text = token.Type == JTokenType.String ? token.Value<string>() : null;
-        if (text is null || !IsoDateTime().IsMatch(text))
-        {
-            return false;
-        }
+        var isIsoText = text is { } && IsoDateTime().IsMatch(text);
 
-        return DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out _);
+        return isIsoText && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out _);
     }
 
     public static bool IsIdentifier(JToken token) =>

@@ -41,6 +41,24 @@ public class RecordRepositoryTests
     }
 
     [Test]
+    public async Task InsertAsync_DateTimeWithOffset_ReturnsTheStoredUtcValue()
+    {
+        // Arrange
+        var sut = CreateRepositoryWithInsertCapture(new InsertCapture());
+        var request = CreateSampleInsertRequest() with
+        {
+            DataJson = """{"at":"2026-05-01T12:00:00.1234567+02:00"}""",
+            Fields = [new RecordFieldSchema("at", RecordFieldType.DateTime)]
+        };
+
+        // Act
+        var result = await sut.InsertAsync(request);
+
+        // Assert
+        result.Value.DataJson.ShouldBe("""{"at":"2026-05-01T10:00:00.123Z"}""");
+    }
+
+    [Test]
     public async Task InsertAsync_DuplicateKey_ReturnsSanitizedConflictErrorWithoutTenantPrefix()
     {
         // Arrange

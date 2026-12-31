@@ -49,13 +49,19 @@ public class CreateRecordHandler : ICommandHandler<CreateRecordCommand, CreatedR
             return Result.Fail<CreatedRecord>(new ConflictError($"A record with id '{requestedId:D}' already exists."));
         }
 
-        if (!result.Succeeded || result.DataJson is null)
+        if (result is { Succeeded: true, DataJson: { } dataJson })
         {
-            return Result.Fail<CreatedRecord>(new UnexpectedError("Failed to create record."));
+            return Result.Ok(ToCreatedRecord(schema, result, dataJson));
         }
 
+        return Result.Fail<CreatedRecord>(new UnexpectedError("Failed to create record."));
+    }
+
+    private static CreatedRecord ToCreatedRecord(EntitySchemaGrainDto schema, CreateRecordGrainResult result, string dataJson)
+    {
         var eTag = result.ETag.ToString(CultureInfo.InvariantCulture);
-        var json = RecordResponseBuilder.Build(result.Id, eTag, result.CreatedAt, result.UpdatedAt, result.DataJson, schema.Fields);
-        return Result.Ok(new CreatedRecord(schema.SchemaName, result.Id, json));
+        var json = RecordResponseBuilder.Build(result.Id, eTag, result.CreatedAt, result.UpdatedAt, dataJson, schema.Fields);
+
+        return new CreatedRecord(schema.SchemaName, result.Id, json);
     }
 }

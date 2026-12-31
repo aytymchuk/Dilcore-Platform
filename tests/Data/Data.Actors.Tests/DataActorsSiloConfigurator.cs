@@ -22,6 +22,6 @@ public class DataActorsSiloConfigurator : ISiloConfigurator
         services.AddScoped(ResolveRepository);
     }
 
-    private static Dilcore.Data.Core.Abstractions.IRecordRepository ResolveRepository(IServiceProvider _) =>
+    private static Dilcore.Data.Domain.IRecordRepository ResolveRepository(IServiceProvider _) =>
         DataActorsTestStore.ResolveRepository();
 }

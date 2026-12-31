@@ -1,6 +1,6 @@
 # Data.WebApi
 
-Data HTTP surface under `/data` and module DI via `AddDataModule`. Operations require authorization. The API host maps these endpoints and registers Data actors and storage.
+Data HTTP surface under `/data` and module DI via `AddDataModule`. `POST /data/{entitySchemaName}` needs `workspace.data.write`, reads the body as text and answers 201 with the record and its `Location`. The API host maps these endpoints and registers Data actors and storage.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

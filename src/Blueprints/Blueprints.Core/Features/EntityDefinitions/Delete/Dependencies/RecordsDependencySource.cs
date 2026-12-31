@@ -6,7 +6,7 @@ using Orleans;
 
 namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.Delete.Dependencies;
 
-/// <summary>Stored records of a concrete entity definition.</summary>
+/// <summary>Stored records of an entity definition.</summary>
 public class RecordsDependencySource : IEntityDependencySource
 {
     private readonly IGrainFactory _grainFactory;
@@ -21,11 +21,7 @@ public class RecordsDependencySource : IEntityDependencySource
     public async Task<Result<IReadOnlyList<Blocker>>> FindAsync(
         EntityDefinition entity, CancellationToken cancellationToken)
     {
-        if (entity.IsAbstract)
-        {
-            return Result.Ok<IReadOnlyList<Blocker>>([]);
-        }
-
+        // An entity can be made abstract after its records were stored, so every entity is asked about.
         var grain = _grainFactory.GetGrain<IEntityRecordsGrain>(TenantGrainKey.Format(_tenantContext.Id));
         var hasRecords = await grain.HasRecordsAsync(entity.SchemaName);
         if (hasRecords)

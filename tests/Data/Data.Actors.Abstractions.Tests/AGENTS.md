@@ -1,6 +1,6 @@
 # Data.Actors.Abstractions.Tests
 
-Unit tests for `Data.Actors.Abstractions`. Currently an empty scaffold awaiting grain contracts.
+Unit tests for `Data.Actors.Abstractions`, covering grain results.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

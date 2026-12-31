@@ -1,6 +1,6 @@
 # Data.Store.Tests
 
-Unit tests for `Data.Store`, covering `DataStorageNames` database/collection naming and `AddDataDatabase` registration.
+Unit tests for `Data.Store`: database and collection names, registration, BSON conversion and the records repository.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

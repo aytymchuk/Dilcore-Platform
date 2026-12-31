@@ -132,4 +132,20 @@ public class RecordBsonConverterTests
         parsed["address"]!["city"]!.Value<string>().ShouldBe("Berlin");
         parsed["items"]![0]!["price"]!.Value<decimal>().ShouldBe(10m);
     }
+
+    [TestCase("""{"total":5}""", """{"total":5}""")]
+    [TestCase("""{"total":5.50}""", """{"total":5.50}""")]
+    public void ToStoredRecord_Number_KeepsWholeNumbersWhole(string sent, string expected)
+    {
+        // Arrange
+        RecordFieldSchema[] fields = [new("total", RecordFieldType.Number)];
+        var document = RecordBsonConverter.ToBsonDocument(
+            Guid.CreateVersion7(), 1, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, sent, fields);
+
+        // Act
+        var stored = RecordBsonConverter.ToStoredRecord(document);
+
+        // Assert
+        stored.DataJson.ShouldBe(expected);
+    }
 }

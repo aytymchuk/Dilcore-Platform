@@ -112,8 +112,16 @@ public class EntitySchemaGrain : Grain, IEntitySchemaGrain
             SchemaName = entity.SchemaName,
             DisplayName = entity.DisplayName,
             IsAbstract = entity.IsAbstract,
-            Fields = CombineFields(entity, bases)
+            Fields = CombineFields(entity, bases),
+            References = CombineReferences(entity, bases)
         };
+
+    private static EntityReferenceGrainDto[] CombineReferences(
+        EntityDefinition entity, IReadOnlyList<EntityDefinition> bases) =>
+        bases.Prepend(entity)
+            .SelectMany(EntityReferenceMapper.ToResolvedGrainDtos)
+            .DistinctBy(SideSchemaName, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
 
     private static FieldDefinitionGrainDto[] CombineFields(
         EntityDefinition entity, IReadOnlyList<EntityDefinition> bases) =>
@@ -126,6 +134,8 @@ public class EntitySchemaGrain : Grain, IEntitySchemaGrain
     private static IReadOnlyList<FieldDefinition> FieldsOf(EntityDefinition definition) => definition.Fields;
 
     private static string FieldSchemaName(FieldDefinition field) => field.SchemaName;
+
+    private static string SideSchemaName(EntityReferenceGrainDto side) => side.SchemaName;
 
     private static string FirstError(ResultBase result) =>
         result.Errors.Count > 0 ? result.Errors[0].Message : "Failed to read entity schema.";

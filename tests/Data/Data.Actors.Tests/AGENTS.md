@@ -1,6 +1,6 @@
 # Data.Actors.Tests
 
-Unit tests for `Data.Actors`. Currently an empty scaffold awaiting grain implementations.
+Unit tests for `EntityDataGrain` and `EntityRecordsGrain` in an Orleans test cluster with a mocked repository.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

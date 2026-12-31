@@ -32,11 +32,17 @@ internal static class RecordJsonParser
     private static Result<JObject> ReadObject(string raw)
     {
         using var reader = RecordJson.CreateReader(raw);
-        if (!reader.Read() || reader.TokenType != JsonToken.StartObject)
+        var startsObject = reader.Read() && reader.TokenType == JsonToken.StartObject;
+        if (startsObject)
         {
-            return Invalid("The request body must be a JSON object.");
+            return ReadRoot(reader);
         }
 
+        return Invalid("The request body must be a JSON object.");
+    }
+
+    private static Result<JObject> ReadRoot(JsonTextReader reader)
+    {
         var root = JObject.Load(reader, LoadSettings);
         return reader.Read()
             ? Invalid("The request body has content after the JSON object.")

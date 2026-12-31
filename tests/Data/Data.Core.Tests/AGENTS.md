@@ -1,6 +1,6 @@
 # Data.Core.Tests
 
-Unit tests for `Data.Core`. Currently an empty scaffold awaiting application handlers.
+Unit tests for `Data.Core`: record validation, response building, the create behaviors and the handler.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

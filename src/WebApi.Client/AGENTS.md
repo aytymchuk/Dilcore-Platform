@@ -1,6 +1,6 @@
 # WebApi.Client
 
-Packable Refit client `Dilcore.WebApi.Client`. Public clients are `IIdentityClient`, `ITenancyClient`, and `IBlueprintsClient`, registered through `AddPlatformApiClients`; `IDataClient` is an empty scaffold awaiting endpoints. Safe extensions wrap HTTP failures as platform results. The package depends on module Contracts and Results.Abstractions only.
+Packable Refit client `Dilcore.WebApi.Client`. Public clients are `IIdentityClient`, `ITenancyClient`, `IBlueprintsClient`, and `IDataClient` (records as `JsonObject`), registered through `AddPlatformApiClients`. Safe extensions wrap HTTP failures as platform results. The package depends on module Contracts and Results.Abstractions only.
 
 Integration tests consume this client.
 

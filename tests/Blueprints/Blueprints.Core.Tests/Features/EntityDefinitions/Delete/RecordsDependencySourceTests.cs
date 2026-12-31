@@ -33,18 +33,17 @@ public class RecordsDependencySourceTests
     }
 
     [Test]
-    public async Task FindAsync_WhenEntityIsAbstract_ShouldReturnEmptyWithoutCallingGrain()
+    public async Task FindAsync_WhenEntityBecameAbstractAfterRecordsWereStored_ShouldReturnRecordsBlocker()
     {
         // Arrange
-        var abstractEntity = _customer with { IsAbstract = true };
+        _tenantARecords.Setup(x => x.HasRecordsAsync("customer")).ReturnsAsync(true);
         var sut = CreateSource(_tenantA);
 
         // Act
-        var result = await sut.FindAsync(abstractEntity, CancellationToken.None);
+        var result = await sut.FindAsync(_customer with { IsAbstract = true }, CancellationToken.None);
 
         // Assert
-        result.Value.ShouldBeEmpty();
-        _grainFactory.Verify(x => x.GetGrain<IEntityRecordsGrain>(It.IsAny<string>(), null), Times.Never);
+        result.Value.ShouldHaveSingleItem().Kind.ShouldBe(DependencyKinds.Records);
     }
 
     [Test]

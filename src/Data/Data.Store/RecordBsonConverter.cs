@@ -88,14 +88,15 @@ public static class RecordBsonConverter
 
     private static JObject ReadSingleObject(JsonTextReader reader)
     {
-        if (!reader.Read() || reader.TokenType != JsonToken.StartObject)
+        var startsObject = reader.Read() && reader.TokenType == JsonToken.StartObject;
+        if (startsObject)
         {
-            throw new JsonReaderException("Expected a JSON object.");
+            var obj = JObject.Load(reader, LoadSettings);
+            EnsureNoTrailingTokens(reader);
+            return obj;
         }
 
-        var obj = JObject.Load(reader, LoadSettings);
-        EnsureNoTrailingTokens(reader);
-        return obj;
+        throw new JsonReaderException("Expected a JSON object.");
     }
 
     private static void EnsureNoTrailingTokens(JsonTextReader reader)
@@ -108,10 +109,12 @@ public static class RecordBsonConverter
 
     private static void ThrowIfNonCommentToken(JsonToken tokenType)
     {
-        if (tokenType != JsonToken.Comment)
+        if (tokenType == JsonToken.Comment)
         {
-            throw new JsonReaderException("Unexpected trailing JSON content.");
+            return;
         }
+
+        throw new JsonReaderException("Unexpected trailing JSON content.");
     }
 
     private static BsonDocument ConvertObject(JObject source, IReadOnlyList<RecordFieldSchema> fields)
@@ -142,12 +145,10 @@ public static class RecordBsonConverter
         JProperty property,
         Dictionary<string, RecordFieldSchema> schemaByName)
     {
-        if (!schemaByName.TryGetValue(property.Name, out var field))
+        if (schemaByName.TryGetValue(property.Name, out var field))
         {
-            return;
+            target.Add(field.SchemaName, ConvertFieldValue(property.Value, field));
         }
-
-        target.Add(field.SchemaName, ConvertFieldValue(property.Value, field));
     }
 
     private static BsonValue ConvertFieldValue(JToken token, RecordFieldSchema field)
@@ -173,20 +174,17 @@ public static class RecordBsonConverter
 
     private static BsonDocument ConvertNestedObject(JToken token, IReadOnlyList<RecordFieldSchema> fields)
     {
-        if (token is not JObject nestedObject)
+        if (token is JObject nestedObject)
         {
-            throw new FormatException("Expected a JSON object for an Object field.");
+            return ConvertObject(nestedObject, fields);
         }
 
-        return ConvertObject(nestedObject, fields);
+        throw new FormatException("Expected a JSON object for an Object field.");
     }
 
     private static BsonArray ConvertNestedArray(JToken token, IReadOnlyList<RecordFieldSchema> fields)
     {
-        if (token is not JArray jsonArray)
-        {
-            throw new FormatException("Expected a JSON array for an Array field.");
-        }
+        var jsonArray = token as JArray ?? throw new FormatException("Expected a JSON array for an Array field.");
 
         var bsonArray = new BsonArray(jsonArray.Count);
         foreach (var item in jsonArray)
@@ -199,55 +197,54 @@ public static class RecordBsonConverter
 
     private static string ReadRequiredString(JToken token)
     {
-        if (token.Type != JTokenType.String)
+        if (token.Type == JTokenType.String)
         {
-            throw new FormatException("Expected a JSON string.");
+            return token.Value<string>()!;
         }
 
-        return token.Value<string>()!;
+        throw new FormatException("Expected a JSON string.");
     }
 
     private static Decimal128 ReadDecimal128(JToken token)
     {
-        if (token.Type is not (JTokenType.Integer or JTokenType.Float))
+        if (token.Type is JTokenType.Integer or JTokenType.Float)
         {
-            throw new FormatException("Expected a JSON number.");
+            var rawValue = ((JValue)token).Value;
+            return new Decimal128(Convert.ToDecimal(rawValue, CultureInfo.InvariantCulture));
         }
 
-        var rawValue = ((JValue)token).Value;
-        var decimalValue = Convert.ToDecimal(rawValue, CultureInfo.InvariantCulture);
-        return new Decimal128(decimalValue);
+        throw new FormatException("Expected a JSON number.");
     }
 
     private static bool ReadBoolean(JToken token)
     {
-        if (token.Type != JTokenType.Boolean)
+        if (token.Type == JTokenType.Boolean)
         {
-            throw new FormatException("Expected a JSON boolean.");
+            return token.Value<bool>();
         }
 
-        return token.Value<bool>();
+        throw new FormatException("Expected a JSON boolean.");
     }
 
     private static DateTime ParseIsoUtcDateTime(string text)
     {
         var styles = DateTimeStyles.RoundtripKind;
-        if (!DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, styles, out var parsed))
+        if (DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, styles, out var parsed))
         {
-            throw new FormatException("Expected an ISO 8601 date-time with UTC or explicit offset.");
+            return parsed.UtcDateTime;
         }
 
-        return parsed.UtcDateTime;
+        throw new FormatException("Expected an ISO 8601 date-time with UTC or explicit offset.");
     }
 
     private static Guid ParseIdentifier(string text)
     {
-        if (!Guid.TryParseExact(text, "D", out var id))
+        if (Guid.TryParseExact(text, "D", out var id))
         {
-            throw new FormatException("Expected a standard hyphenated UUID.");
+            return id;
         }
 
-        return id;
+        throw new FormatException("Expected a standard hyphenated UUID.");
     }
 
     private static DateTimeOffset ReadUtcTimestamp(BsonValue value) =>
@@ -271,7 +268,7 @@ public static class RecordBsonConverter
             BsonType.Null => JValue.CreateNull(),
             BsonType.String => new JValue(value.AsString),
             BsonType.Boolean => new JValue(value.AsBoolean),
-            BsonType.Decimal128 => new JValue(Decimal128.ToDecimal(value.AsDecimal128)),
+            BsonType.Decimal128 => ToNumber(Decimal128.ToDecimal(value.AsDecimal128)),
             BsonType.Int32 => new JValue(value.AsInt32),
             BsonType.Int64 => new JValue(value.AsInt64),
             BsonType.Double => new JValue(value.AsDouble),
@@ -281,6 +278,13 @@ public static class RecordBsonConverter
             BsonType.Array => BsonArrayToJArray(value.AsBsonArray),
             _ => throw new InvalidOperationException($"Unsupported BSON type '{value.BsonType}'.")
         };
+    }
+
+    // A whole number is answered as one, not as 5.0.
+    private static JValue ToNumber(decimal number)
+    {
+        var isWhole = number.Scale == 0 && number is >= long.MinValue and <= long.MaxValue;
+        return isWhole ? new JValue((long)number) : new JValue(number);
     }
 
     private static JArray BsonArrayToJArray(BsonArray bsonArray)

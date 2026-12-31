@@ -78,12 +78,12 @@ internal sealed class RecordFieldsValidator
 
     private JToken ValidateArray(JToken value, FieldDefinitionGrainDto field, string path)
     {
-        if (value is not JArray items)
+        if (value is JArray items)
         {
-            return Fail(path, "The value must be an array of objects.");
+            return ValidateItems(items, field, path);
         }
 
-        return ValidateItems(items, field, path);
+        return Fail(path, "The value must be an array of objects.");
     }
 
     private JArray ValidateItems(JArray items, FieldDefinitionGrainDto field, string path)

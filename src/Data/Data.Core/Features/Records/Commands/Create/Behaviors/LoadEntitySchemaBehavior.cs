@@ -23,13 +23,13 @@ public class LoadEntitySchemaBehavior : IPipelineBehavior<CreateRecordCommand, R
     {
         var schemaResult = await _grains.GetEntitySchema().GetBySchemaNameAsync(request.EntitySchemaName);
         var error = ValidateSchema(request.EntitySchemaName, schemaResult);
-        if (error is not null)
+        if (error is null)
         {
-            return Result.Fail<CreatedRecord>(error);
+            _context.Schema = schemaResult.Entity;
+            return await next(cancellationToken);
         }
 
-        _context.Schema = schemaResult.Entity;
-        return await next(cancellationToken);
+        return Result.Fail<CreatedRecord>(error);
     }
 
     private static AppError? ValidateSchema(string requestedName, EntitySchemaGrainResult result)
@@ -39,16 +39,16 @@ public class LoadEntitySchemaBehavior : IPipelineBehavior<CreateRecordCommand, R
             return new NotFoundError($"Entity '{requestedName}' was not found.");
         }
 
-        if (!result.IsFound || result.Entity is null)
+        if (result is { IsFound: true, Entity: { } entity })
         {
-            return new UnexpectedError("Failed to load entity schema.");
+            return RefuseAbstract(entity);
         }
 
-        if (result.Entity.IsAbstract)
-        {
-            return new ValidationError($"Cannot create a record of abstract entity '{result.Entity.SchemaName}'.");
-        }
-
-        return null;
+        return new UnexpectedError("Failed to load entity schema.");
     }
+
+    private static ValidationError? RefuseAbstract(EntitySchemaGrainDto entity) =>
+        entity.IsAbstract
+            ? new ValidationError($"Cannot create a record of abstract entity '{entity.SchemaName}'.")
+            : null;
 }
