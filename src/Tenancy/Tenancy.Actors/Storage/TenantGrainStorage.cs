@@ -84,6 +84,7 @@ public sealed class TenantGrainStorage : IGrainStorage
     private void ApplyWriteResult<T>(string systemName, IGrainState<T> grainState, FluentResults.Result<Tenant> result)
     {
         ThrowIfOutdated(result, systemName);
+        ThrowIfDuplicateStorageIdentifier(result, systemName);
         ThrowIfFailed(result, systemName, "write", _logger.LogWriteStateError);
         SetLoadedState(grainState, result.Value, result.Value.ETag);
         _logger.LogTenantStateWritten(systemName);
@@ -94,6 +95,15 @@ public sealed class TenantGrainStorage : IGrainStorage
         if (result.HasError<ConflictError>())
         {
             throw new InconsistentStateException($"Tenant '{systemName}' was changed by another write.");
+        }
+    }
+
+    private static void ThrowIfDuplicateStorageIdentifier(FluentResults.ResultBase result, string systemName)
+    {
+        if (result.HasError<DuplicateStorageIdentifierError>())
+        {
+            throw new DuplicateStorageIdentifierException(
+                $"Tenant '{systemName}' generated a storage identifier that already exists.");
         }
     }
 

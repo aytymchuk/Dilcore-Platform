@@ -136,11 +136,32 @@ public class FieldSchemaProcessorTests
     [TestCaseSource(nameof(ReservedSchemaNames))]
     public void ValidateSchemaNames_ReservedNames_ShouldReturnError(string reserved)
     {
+        // Arrange
         var fields = new[] { Field(reserved, reserved) };
 
+        // Act
         var result = FieldSchemaProcessor.ValidateSchemaNames(fields);
 
+        // Assert
         result!.Message.ShouldContain("reserved");
+    }
+
+    [TestCaseSource(nameof(ReservedSchemaNames))]
+    public void ValidateSchemaNames_NestedReservedNames_ShouldReturnErrorWithPath(string reserved)
+    {
+        // Arrange
+        var fields = new[]
+        {
+            Field("details", "Details", "Object", [Field(reserved, reserved)])
+        };
+
+        // Act
+        var result = FieldSchemaProcessor.ValidateSchemaNames(fields);
+
+        // Assert
+        result.ShouldNotBeNull();
+        result.Path.ShouldBe("fields[0].fields[0]");
+        result.Message.ShouldContain("reserved");
     }
 
     [Test]

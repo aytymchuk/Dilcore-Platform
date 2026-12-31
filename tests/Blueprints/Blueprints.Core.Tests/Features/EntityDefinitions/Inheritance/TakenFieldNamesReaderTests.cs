@@ -19,7 +19,7 @@ public class TakenFieldNamesReaderTests
         var names = await _stored.TakenNames.ReadForCreateAsync(contact.Id, CancellationToken.None);
 
         // Assert
-        names.Value.Select(Describe).ShouldBe(["Contact:email:False", "Party:code:False"]);
+        names.Value.Select(Describe).ShouldBe(["Contact:email:False:False", "Party:code:False:False"]);
     }
 
     [Test]
@@ -32,7 +32,7 @@ public class TakenFieldNamesReaderTests
         var names = await _stored.TakenNames.ReadForCreateAsync(contact.Id, CancellationToken.None);
 
         // Assert
-        names.Value.Select(Describe).ShouldBe(["Contact:email:False"]);
+        names.Value.Select(Describe).ShouldBe(["Contact:email:False:False"]);
     }
 
     [Test]
@@ -63,7 +63,7 @@ public class TakenFieldNamesReaderTests
 
         // Assert
         names.Value.Select(Describe)
-            .ShouldBe(["Party:code:False", "Person:born:True", "Employee:salary:True"]);
+            .ShouldBe(["Party:code:False:False", "Person:born:True:False", "Employee:salary:True:False"]);
     }
 
     [Test]
@@ -90,6 +90,48 @@ public class TakenFieldNamesReaderTests
         names.IsFailed.ShouldBeTrue();
     }
 
+    [Test]
+    public async Task ReadForCreateAsync_WithRetiredAncestorFields_ShouldIncludeTopLevelRetiredNames()
+    {
+        // Arrange
+        var party = _stored.Store("Party", field: "code");
+        _stored.Replace(party with { RetiredFieldPaths = ["legacyCode", "address.zip"] });
+        var contact = _stored.Store("Contact", party.Id, "email");
+        _stored.Replace(contact with { RetiredFieldPaths = ["oldEmail", "contact.fax"] });
+
+        // Act
+        var names = await _stored.TakenNames.ReadForCreateAsync(contact.Id, CancellationToken.None);
+
+        // Assert
+        names.Value.Select(Describe).ShouldBe(
+        [
+            "Contact:email:False:False",
+            "Contact:oldEmail:False:True",
+            "Party:code:False:False",
+            "Party:legacyCode:False:True"
+        ]);
+    }
+
+    [Test]
+    public async Task ReadForUpdateAsync_WithRetiredAncestorAndDescendantFields_ShouldIncludeBoth()
+    {
+        // Arrange
+        var party = _stored.Store("Party", field: "code");
+        _stored.Replace(party with { RetiredFieldPaths = ["partyOld", "meta.tag"] });
+        var contact = _stored.Store("Contact", party.Id, "email");
+        var person = _stored.Store("Person", contact.Id, "born");
+        _stored.Replace(person with { RetiredFieldPaths = ["nickname", "home.city"] });
+
+        // Act
+        var names = await _stored.TakenNames.ReadForUpdateAsync(contact.Id, CancellationToken.None);
+
+        // Assert
+        names.Value.Select(Describe).ShouldBe([
+            "Party:code:False:False", "Party:partyOld:False:True",
+            "Person:born:True:False", "Person:nickname:True:True"
+        ]);
+    }
+
     private static string Describe(TakenFieldName name) =>
-        $"{name.OwnerDisplayName}:{name.SchemaName}:{name.IsOwnerDerived}";
+        $"{name.OwnerDisplayName}:{name.SchemaName}:{name.IsOwnerDerived}:{name.IsRetired}";
 }

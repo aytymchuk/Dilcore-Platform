@@ -190,6 +190,43 @@ public class EntityInheritanceEndpointTests
     }
 
     [Test]
+    public async Task Create_WithRetiredAncestorFieldName_ShouldBeRefused()
+    {
+        // Arrange
+        var party = await CreateAsync("Party", null, Field("Legacy Code", "String"));
+        var updatedParty = await UpdateAsync(party);
+        updatedParty.IsSuccess.ShouldBeTrue();
+        var contact = await CreateAsync("Contact", party.Id);
+        var request = NewCreateDto(
+            extendsEntityId: contact.Id, fields: [Field("Legacy Code", "String")]);
+
+        // Act
+        var result = await _client.SafeCreateEntityDefinitionAsync(request);
+
+        // Assert
+        AssertRefusedAt(result, "fields[0].schemaName",
+            $"\"{party.DisplayName}\" already used and removed a field with the schema name \"legacyCode\".");
+    }
+
+    [Test]
+    public async Task Update_WithRetiredDescendantFieldName_ShouldBeRefused()
+    {
+        // Arrange
+        var party = await CreateAsync("Party", null);
+        var contact = await CreateAsync("Contact", party.Id);
+        var person = await CreateAsync("Person", contact.Id, Field("Old Note", "String"));
+        var updatedPerson = await UpdateAsync(person);
+        updatedPerson.IsSuccess.ShouldBeTrue();
+
+        // Act
+        var result = await UpdateAsync(party, Field("Old Note", "String"));
+
+        // Assert
+        AssertRefusedAt(result, "fields[0].schemaName",
+            $"\"{person.DisplayName}\", which is based on this entity, already used and removed a field with the schema name \"oldNote\".");
+    }
+
+    [Test]
     public async Task MissingBase_ShouldBeReportedAndStillAllowSaving()
     {
         // Arrange

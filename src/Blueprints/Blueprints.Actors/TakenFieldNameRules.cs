@@ -38,7 +38,8 @@ internal static class TakenFieldNameRules
     private static string Describe(TakenFieldName holder)
     {
         var relation = holder.IsOwnerDerived ? ", which is based on this entity," : string.Empty;
-        return $"\"{holder.OwnerDisplayName}\"{relation} already has a field with the schema name \"{holder.SchemaName}\".";
+        var verb = holder.IsRetired ? "already used and removed" : "already has";
+        return $"\"{holder.OwnerDisplayName}\"{relation} {verb} a field with the schema name \"{holder.SchemaName}\".";
     }
 
     private static string NameOf(FieldDefinitionGrainDto field) => field.SchemaName;

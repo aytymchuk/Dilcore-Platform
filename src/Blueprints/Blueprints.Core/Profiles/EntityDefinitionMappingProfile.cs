@@ -103,6 +103,7 @@ public class EntityDefinitionMappingProfile : Profile
             .ForMember(dest => dest.Description, MapFieldDescription);
         CreateMap<EntityDefinition, EntityDefinitionDto>()
             .ForMember(dest => dest.Fields, MapContractFields)
+            .ForMember(dest => dest.SystemFields, MapContractSystemFields)
             .ForMember(dest => dest.References, MapContractReferences)
             .ForMember(dest => dest.Tags, MapContractTags)
             .ForMember(dest => dest.Bases, MapContractBases)
@@ -294,6 +295,10 @@ public class EntityDefinitionMappingProfile : Profile
     private static void MapContractFields(
         IMemberConfigurationExpression<EntityDefinition, EntityDefinitionDto, List<ContractFieldDto>> opt) =>
         opt.MapFrom(src => src.Fields);
+
+    private static void MapContractSystemFields(
+        IMemberConfigurationExpression<EntityDefinition, EntityDefinitionDto, List<ContractFieldDto>> opt) =>
+        opt.MapFrom(_ => SystemFields.All);
 
     private static void MapContractReferences(
         IMemberConfigurationExpression<EntityDefinition, EntityDefinitionDto, List<EntityReferenceDto>> opt) =>
