@@ -82,7 +82,7 @@ public partial class EntityDefinitionGrain
         }
 
         StagePlannedEntity(entity);
-        await WriteOrUndoAsync(ResetStagedCreateStateAsync);
+        await WriteCreateOrResetAsync();
         _logger.LogEntityDefinitionCreated(entity.Id, entity.SchemaName);
 
         return EntityDefinitionGrainResult.Success(_state.State.ToGrainDto());
@@ -132,7 +132,7 @@ public partial class EntityDefinitionGrain
 
         _state.State.References.Add(reference);
         _state.State.TouchUpdatedAt(_timeProvider);
-        await WriteOrUndoAsync(KeepRelatedAsync);
+        await WriteOrReloadAsync();
         _logger.LogEntityDefinitionReferenceAdded(this.GetPrimaryKey(), reference.SchemaName);
 
         return EntityDefinitionGrainResult.Success(_state.State.ToGrainDto());
@@ -189,7 +189,7 @@ public partial class EntityDefinitionGrain
     {
         Upsert(updated);
         _state.State.TouchUpdatedAt(_timeProvider);
-        await WriteOrUndoAsync(KeepRelatedAsync);
+        await WriteOrReloadAsync();
 
         return EntityDefinitionGrainResult.Success(_state.State.ToGrainDto());
     }
@@ -200,7 +200,7 @@ public partial class EntityDefinitionGrain
         _state.State.References.RemoveAt(index);
         RetireSagaReferenceIfRequested(removed.SchemaName, keepNameFree);
         _state.State.TouchUpdatedAt(_timeProvider);
-        await WriteOrUndoAsync(KeepRelatedAsync);
+        await WriteOrReloadAsync();
         _logger.LogEntityDefinitionReferenceRemoved(this.GetPrimaryKey(), removed.SchemaName);
 
         return EntityDefinitionGrainResult.Success(_state.State.ToGrainDto(), removed);
@@ -243,7 +243,7 @@ public partial class EntityDefinitionGrain
         Upsert(reference);
         FreeRetiredSagaReferenceIfRequested(reference.SchemaName, freeRetiredName);
         _state.State.TouchUpdatedAt(_timeProvider);
-        await WriteOrUndoAsync(KeepRelatedAsync);
+        await WriteOrReloadAsync();
 
         return EntityDefinitionGrainResult.Success(_state.State.ToGrainDto());
     }
@@ -284,12 +284,6 @@ public partial class EntityDefinitionGrain
         _state.State.CreatedAt = planned.CreatedAtUtc;
         _state.State.UpdatedAt = planned.CreatedAtUtc;
         _state.State.IsCreated = true;
-    }
-
-    private Task ResetStagedCreateStateAsync()
-    {
-        _state.State = new EntityDefinitionState();
-        return Task.CompletedTask;
     }
 
     private static bool IsSamePlannedReference(EntityReferenceGrainDto existing, EntityReferenceGrainDto incoming)

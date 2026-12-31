@@ -61,7 +61,7 @@ internal static class RelationshipSagaTestHelpers
             TenantId = tenantId,
             TenantName = "tenant",
             TenantStorageIdentifier = "storage",
-            Kind = PendingChangeKind.Add,
+            Kind = PendingStepKind.AddReference,
             Phase = PendingChangePhase.Applying,
             SourceEntityId = sourceId,
             Steps = [Step(targetId, reverse), Step(sourceId, forward)],

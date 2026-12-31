@@ -36,17 +36,6 @@ public static partial class LoggerExtensions
     [LoggerMessage(LogLevel.Information, "Entity definition reference removed: {GrainId}, SchemaName: {SchemaName}")]
     public static partial void LogEntityDefinitionReferenceRemoved(this ILogger logger, Guid grainId, string schemaName);
 
-    [LoggerMessage(LogLevel.Warning, "Entity definition create failed while adding reverse references: SourceGrainId={GrainId}, SchemaName={SchemaName}, Error={ErrorMessage}")]
-    public static partial void LogEntityDefinitionCreateReverseReferenceFailed(this ILogger logger, Guid grainId, string schemaName, string errorMessage);
-
-    [LoggerMessage(LogLevel.Critical, "Entity definition reverse-reference compensation failed: SourceGrainId={SourceGrainId}, TargetGrainId={TargetGrainId}, ReverseSchemaName={ReverseSchemaName}")]
-    public static partial void LogEntityDefinitionReverseReferenceCompensationFailed(
-        this ILogger logger,
-        Exception? ex,
-        Guid sourceGrainId,
-        Guid targetGrainId,
-        string reverseSchemaName);
-
     [LoggerMessage(LogLevel.Critical, "Entity definition create compensation failed while rolling back staged state: GrainId={GrainId}, SchemaName={SchemaName}")]
     public static partial void LogEntityDefinitionCreateRollbackFailed(
         this ILogger logger,
@@ -81,12 +70,6 @@ public static partial class LoggerExtensions
 
     [LoggerMessage(LogLevel.Error, "Error clearing {StateType} state: {Id}")]
     public static partial void LogClearStateError(this ILogger logger, Exception? ex, string stateType, Guid id);
-
-    [LoggerMessage(LogLevel.Error, "Could not undo the change on the related entity of: {EntityDefinitionId}")]
-    public static partial void LogEntityDefinitionUndoFailed(
-        this ILogger logger,
-        Exception ex,
-        Guid entityDefinitionId);
 
     [LoggerMessage(LogLevel.Error, "Could not read the saved state again: {EntityDefinitionId}")]
     public static partial void LogEntityDefinitionReloadFailed(

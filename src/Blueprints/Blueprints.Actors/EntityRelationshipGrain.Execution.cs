@@ -68,7 +68,7 @@ public partial class EntityRelationshipGrain
         PendingRelationshipChange pending,
         bool isDrain)
     {
-        var (failedIndex, outcome) = await ApplyStepsFromIndexAsync(pending, 0, null);
+        var (failedIndex, outcome) = await ApplyAllStepsAsync(pending);
         if (outcome.IsSuccess)
         {
             return await CompleteApplySuccessAsync(pending, outcome.Result!);
@@ -77,24 +77,43 @@ public partial class EntityRelationshipGrain
         return await HandleApplyFailureAsync(pending, failedIndex, outcome, isDrain);
     }
 
-    private async Task<(int StepIndex, StepExecutionOutcome Outcome)> ApplyStepsFromIndexAsync(
-        PendingRelationshipChange pending, int index, EntityDefinitionGrainResult? lastResult)
+    private async Task<(int StepIndex, StepExecutionOutcome Outcome)> ApplyAllStepsAsync(
+        PendingRelationshipChange pending)
     {
-        if (index >= pending.Steps.Count)
+        var index = 0;
+        EntityDefinitionGrainResult? lastResult = null;
+        var hasFailed = false;
+        StepExecutionOutcome? failure = null;
+
+        while (index < pending.Steps.Count && hasFailed == false)
         {
-            return (pending.Steps.Count, StepExecutionOutcome.Succeeded(lastResult!));
+            var outcome = await ApplySingleStepAsync(pending, pending.Steps[index]);
+            (index, lastResult, hasFailed, failure) = AdvanceApplyCursor(index, lastResult, outcome);
         }
 
-        var step = pending.Steps[index];
-        var outcome = await RunStepWithRetriesAsync(pending, step.EntityId, isRollback: false, ApplyStepAsync);
-        if (outcome.IsSuccess)
-        {
-            return await ApplyStepsFromIndexAsync(pending, index + 1, outcome.Result);
-        }
+        return failure is { }
+            ? (index, failure)
+            : (pending.Steps.Count, StepExecutionOutcome.Succeeded(lastResult!));
+    }
 
-        return (index, outcome);
+    private Task<StepExecutionOutcome> ApplySingleStepAsync(
+        PendingRelationshipChange pending,
+        PendingRelationshipStep step)
+    {
+        return RunStepWithRetriesAsync(pending, step.EntityId, isRollback: false, ApplyStepAsync);
 
         Task<EntityDefinitionGrainResult> ApplyStepAsync() => ExecuteApplyStepAsync(step);
+    }
+
+    private static (int Index, EntityDefinitionGrainResult? Last, bool HasFailed, StepExecutionOutcome? Failure)
+        AdvanceApplyCursor(int index, EntityDefinitionGrainResult? lastResult, StepExecutionOutcome outcome)
+    {
+        if (outcome.IsSuccess)
+        {
+            return (index + 1, outcome.Result, false, null);
+        }
+
+        return (index, lastResult, true, outcome);
     }
 
     private Task<EntityDefinitionGrainResult> ExecuteApplyStepAsync(PendingRelationshipStep step) =>
@@ -114,7 +133,9 @@ public partial class EntityRelationshipGrain
     {
         await ClearPendingAndUnregisterAsync();
 
-        var removed = pending.Kind == PendingChangeKind.Remove ? pending.Steps.LastOrDefault()?.Before : null;
+        var removed = pending.Kind == PendingStepKind.RemoveReference
+            ? pending.Steps.LastOrDefault()?.Before
+            : null;
         if (removed is { } && sourceResult.Entity is { } entity)
         {
             return EntityDefinitionGrainResult.Success(entity, removed);
@@ -196,14 +217,14 @@ public partial class EntityRelationshipGrain
     }
 
     private static EntityDefinitionGrainResult MapRelatedApplyRefusal(
-        PendingChangeKind kind,
+        PendingStepKind kind,
         Guid targetEntityId,
         EntityDefinitionGrainResult refusal) =>
         kind switch
         {
-            PendingChangeKind.Add => ReferenceSidePlanner.MapRemoteReverseRefusal(refusal),
-            PendingChangeKind.Update => refusal.AsRelated(),
-            PendingChangeKind.CreateEntity => ReferenceSidePlanner.DescribeReverseFailure(targetEntityId, refusal),
+            PendingStepKind.AddReference => ReferenceSidePlanner.MapRemoteReverseRefusal(refusal),
+            PendingStepKind.UpdateReference => refusal.AsRelated(),
+            PendingStepKind.CreateEntity => ReferenceSidePlanner.DescribeReverseFailure(targetEntityId, refusal),
             _ => EntityDefinitionGrainResult.Validation(refusal.ErrorMessage ?? "Failed to apply relationship change.")
         };
 

@@ -77,27 +77,36 @@ public sealed class BlueprintRelationshipStorage : IGrainStorage
         ApplyWriteResult(stateTypeName, tenantId, grainState, result);
     }
 
-    private async Task<Result<PendingRelationshipChangeDocument?>> ReadFromStoreAsync(Guid tenantId)
+    private async Task<TResult> RunWithRepositoryAsync<TArg, TResult>(
+        TArg arg,
+        Func<IPendingRelationshipChangeRepository, TArg, Task<TResult>> operation)
     {
         using var scope = _scopeFactory.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IPendingRelationshipChangeRepository>();
-        return await repository.GetByTenantIdAsync(tenantId);
+        return await operation(repository, arg);
     }
 
-    private async Task<Result<PendingRelationshipChangeDocument>> WriteToStoreAsync(
-        PendingRelationshipChangeDocument document)
-    {
-        using var scope = _scopeFactory.CreateScope();
-        var repository = scope.ServiceProvider.GetRequiredService<IPendingRelationshipChangeRepository>();
-        return await repository.StoreAsync(document);
-    }
+    private Task<Result<PendingRelationshipChangeDocument?>> ReadFromStoreAsync(Guid tenantId) =>
+        RunWithRepositoryAsync(tenantId, GetByTenantIdAsync);
 
-    private async Task<Result> DeleteFromStoreAsync(Guid tenantId)
-    {
-        using var scope = _scopeFactory.CreateScope();
-        var repository = scope.ServiceProvider.GetRequiredService<IPendingRelationshipChangeRepository>();
-        return await repository.DeleteAsync(tenantId);
-    }
+    private Task<Result<PendingRelationshipChangeDocument>> WriteToStoreAsync(
+        PendingRelationshipChangeDocument document) =>
+        RunWithRepositoryAsync(document, StoreDocumentAsync);
+
+    private Task<Result> DeleteFromStoreAsync(Guid tenantId) =>
+        RunWithRepositoryAsync(tenantId, DeleteByTenantIdAsync);
+
+    private static Task<Result<PendingRelationshipChangeDocument?>> GetByTenantIdAsync(
+        IPendingRelationshipChangeRepository repository, Guid tenantId) =>
+        repository.GetByTenantIdAsync(tenantId);
+
+    private static Task<Result<PendingRelationshipChangeDocument>> StoreDocumentAsync(
+        IPendingRelationshipChangeRepository repository, PendingRelationshipChangeDocument document) =>
+        repository.StoreAsync(document);
+
+    private static Task<Result> DeleteByTenantIdAsync(
+        IPendingRelationshipChangeRepository repository, Guid tenantId) =>
+        repository.DeleteAsync(tenantId);
 
     private void ApplyReadResult<T>(
         string stateTypeName,

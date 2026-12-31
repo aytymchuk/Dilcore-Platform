@@ -219,7 +219,7 @@ public class BlueprintRelationshipStorageTests
             TenantId = tenantId,
             TenantName = "acme",
             TenantStorageIdentifier = "acme-db",
-            Kind = PendingChangeKind.CreateEntity,
+            Kind = PendingStepKind.CreateEntity,
             Phase = PendingChangePhase.RollingBack,
             SourceEntityId = sourceId,
             Steps =

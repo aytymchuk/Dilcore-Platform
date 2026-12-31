@@ -24,11 +24,11 @@ public class EntityDefinitionGrainRetiredReferenceTests
     {
         // Arrange
         var (order, customer, customerId) = await CreatePairAsync();
-        await order.AddReferenceAsync(Add(customerId, "Customer"));
-        await RemoveAsync(order, "orderCustomer");
+        await Gate(Cluster).AddAsync(order.GetPrimaryKey(), Add(customerId, "Customer"));
+        await RemoveAsync(Cluster, order.GetPrimaryKey(), "orderCustomer");
 
         // Act
-        await order.AddReferenceAsync(Add(customerId, "Customer"));
+        await Gate(Cluster).AddAsync(order.GetPrimaryKey(), Add(customerId, "Customer"));
 
         // Assert
         (await ReadNamesAsync(order)).ShouldBe(["orderCustomer2"]);
@@ -42,12 +42,12 @@ public class EntityDefinitionGrainRetiredReferenceTests
     {
         // Arrange
         var (order, customer, customerId) = await CreatePairAsync();
-        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer").Named());
-        await RemoveAsync(order, "buyer");
+        await Gate(Cluster).AddAsync(order.GetPrimaryKey(), Add(customerId, "Customer", "buyer").Named());
+        await RemoveAsync(Cluster, order.GetPrimaryKey(), "buyer");
 
         // Act
         var command = Add(customerId, "Customer", name) with { RequestedReverseSchemaName = reverseName };
-        var result = await order.AddReferenceAsync(command);
+        var result = await Gate(Cluster).AddAsync(order.GetPrimaryKey(), command);
 
         // Assert
         result.ErrorCode.ShouldBe(code);
@@ -65,7 +65,7 @@ public class EntityDefinitionGrainRetiredReferenceTests
         var (person, personId) = await CreateEntityAsync(Cluster, "Person");
         await person.AddReferenceAsync(
             Add(personId, "Person", "lead") with { RequestedReverseSchemaName = "reports" });
-        await RemoveAsync(person, "lead");
+        await RemoveAsync(Cluster, personId, "lead");
 
         // Act
         var result = await person.AddReferenceAsync(
@@ -81,12 +81,13 @@ public class EntityDefinitionGrainRetiredReferenceTests
     {
         // Arrange
         var (order, _, customerId) = await CreatePairAsync();
-        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer").Named());
-        await RemoveAsync(order, "buyer");
+        await Gate(Cluster).AddAsync(order.GetPrimaryKey(), Add(customerId, "Customer", "buyer").Named());
+        await RemoveAsync(Cluster, order.GetPrimaryKey(), "buyer");
         var side = Parameter(customerId, "ManyToOne") with { RequestedReverseSchemaName = "paidOrders" };
 
         // Act
-        var result = await EntityDefinitionGrainSetup.GetGrain(Cluster).CreateAsync(
+        var result = await Gate(Cluster).CreateEntityAsync(
+            Guid.CreateVersion7(),
             EntityDefinitionGrainCommands.Create(displayName: "Invoice", references: [side]));
 
         // Assert
@@ -101,7 +102,7 @@ public class EntityDefinitionGrainRetiredReferenceTests
         await AddNumberedSidesAsync(order, customerId, "side", EntityDefinitionLimits.MaxReferencesPerEntity);
 
         // Act
-        var result = await order.AddReferenceAsync(Add(customerId, "Customer"));
+        var result = await Gate(Cluster).AddAsync(order.GetPrimaryKey(), Add(customerId, "Customer"));
 
         // Assert
         result.ErrorMessage.ShouldBe(
@@ -115,7 +116,7 @@ public class EntityDefinitionGrainRetiredReferenceTests
         var (person, personId) = await CreateEntityAsync(Cluster, "Person");
         await person.AddReferenceAsync(Add(personId, "Person"));
         var removed = await ReadNamesAsync(person);
-        await RemoveAsync(person, removed[0]);
+        await RemoveAsync(Cluster, personId, removed[0]);
 
         // Act
         var result = await person.AddReferenceAsync(Add(personId, "Person"));
@@ -132,10 +133,10 @@ public class EntityDefinitionGrainRetiredReferenceTests
     {
         // Arrange
         var (order, _, customerId) = await CreatePairAsync();
-        await AddAndRemoveAsync(order, customerId, EntityDefinitionLimits.MaxReferencesPerEntity);
+        await AddAndRemoveAsync(Cluster, order.GetPrimaryKey(), customerId, EntityDefinitionLimits.MaxReferencesPerEntity);
 
         // Act
-        var result = await order.AddReferenceAsync(Add(customerId, "Customer"));
+        var result = await Gate(Cluster).AddAsync(order.GetPrimaryKey(), Add(customerId, "Customer"));
 
         // Assert
         result.IsSuccess.ShouldBeTrue(result.ErrorMessage);
@@ -166,12 +167,12 @@ public class EntityDefinitionGrainRetiredReferenceTests
         }
     }
 
-    private static async Task AddAndRemoveAsync(IEntityDefinitionGrain order, Guid customerId, int times)
+    private static async Task AddAndRemoveAsync(TestCluster cluster, Guid orderId, Guid customerId, int times)
     {
         foreach (var _ in Enumerable.Range(0, times))
         {
-            var added = await order.AddReferenceAsync(Add(customerId, "Customer"));
-            await RemoveAsync(order, added.Entity!.References[0].SchemaName);
+            var added = await Gate(cluster).AddAsync(orderId, Add(customerId, "Customer"));
+            await RemoveAsync(cluster, orderId, added.Entity!.References[0].SchemaName);
         }
     }
 

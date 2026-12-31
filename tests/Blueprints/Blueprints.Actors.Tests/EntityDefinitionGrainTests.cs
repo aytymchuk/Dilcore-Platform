@@ -250,7 +250,9 @@ public class EntityDefinitionGrainTests
         var (sourceGrain, targetGrain, sourceId, targetId) = await CreateOrderCustomerPairAsync();
 
         // Act
-        var result = await sourceGrain.CreateAsync(CreateOrderWithCustomerReference(targetId));
+        var result = await EntityDefinitionGrainSetup.GetGate(Cluster).CreateEntityAsync(
+            sourceId,
+            CreateOrderWithCustomerReference(targetId));
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
@@ -667,7 +669,7 @@ public class EntityDefinitionGrainTests
         var (sourceGrain, _, _, targetId) = await EntityDefinitionGrainSetup.CreateNamedPairAsync(
             Cluster, "Order", "Customer");
         var addReferenceResult = await EntityDefinitionGrainSetup.AddReferenceAsync(
-            sourceGrain, targetId, "customer", "OneToMany", "customer");
+            Cluster, sourceGrain.GetPrimaryKey(), targetId, "customer", "OneToMany", "customer");
         addReferenceResult.IsSuccess.ShouldBeTrue();
 
         // Act
@@ -747,7 +749,7 @@ public class EntityDefinitionGrainTests
 
         // Act
         var result = await EntityDefinitionGrainSetup.AddReferenceAsync(
-            sourceGrain, targetId, "customer", "OneToMany", "customer");
+            Cluster, sourceGrain.GetPrimaryKey(), targetId, "customer", "OneToMany", "customer");
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
@@ -763,7 +765,7 @@ public class EntityDefinitionGrainTests
 
         // Act
         var result = await EntityDefinitionGrainSetup.AddReferenceAsync(
-            sourceGrain, targetId, "customer", "OneToMany", "customer");
+            Cluster, sourceGrain.GetPrimaryKey(), targetId, "customer", "OneToMany", "customer");
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
@@ -780,7 +782,7 @@ public class EntityDefinitionGrainTests
 
         // Act
         await EntityDefinitionGrainSetup.AddReferenceAsync(
-            sourceGrain, targetId, "profile", "OneToOne", "profile");
+            Cluster, sourceGrain.GetPrimaryKey(), targetId, "profile", "OneToOne", "profile");
 
         // Assert
         EntityDefinitionGrainAssertions.AssertReverseReference(
@@ -796,7 +798,7 @@ public class EntityDefinitionGrainTests
 
         // Act
         await EntityDefinitionGrainSetup.AddReferenceAsync(
-            sourceGrain, targetId, "customer", "ManyToOne", "customer");
+            Cluster, sourceGrain.GetPrimaryKey(), targetId, "customer", "ManyToOne", "customer");
 
         // Assert
         EntityDefinitionGrainAssertions.AssertReverseReference(
@@ -813,7 +815,7 @@ public class EntityDefinitionGrainTests
         // Act
         await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "Employee"));
         var result = await EntityDefinitionGrainSetup.AddReferenceAsync(
-            grain, grainId, "manager", "ManyToOne", "employee");
+            Cluster, grainId, grainId, "manager", "ManyToOne", "employee");
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
@@ -830,7 +832,7 @@ public class EntityDefinitionGrainTests
 
         // Act
         var result = await EntityDefinitionGrainSetup.AddReferenceAsync(
-            sourceGrain, secondTargetId, "customer", "OneToOne", "customerGroup");
+            Cluster, sourceGrain.GetPrimaryKey(), secondTargetId, "customer", "OneToOne", "customerGroup");
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
@@ -848,9 +850,9 @@ public class EntityDefinitionGrainTests
 
         // Act
         var firstResult = await EntityDefinitionGrainSetup.AddReferenceAsync(
-            sourceGrain, targetId, "", "OneToMany", "customer");
+            Cluster, sourceGrain.GetPrimaryKey(), targetId, "", "OneToMany", "customer");
         var secondResult = await EntityDefinitionGrainSetup.AddReferenceAsync(
-            sourceGrain, targetId, "", "OneToOne", "customer");
+            Cluster, sourceGrain.GetPrimaryKey(), targetId, "", "OneToOne", "customer");
 
         // Assert
         AssertGeneratedOrderCustomerNames(firstResult, secondResult);
@@ -896,10 +898,12 @@ public class EntityDefinitionGrainTests
         var (sourceGrain, _, _, targetId) = await EntityDefinitionGrainSetup.CreateNamedPairAsync(
             Cluster, "Order", "Customer");
         await EntityDefinitionGrainSetup.AddReferenceAsync(
-            sourceGrain, targetId, "customer", "OneToMany", "customer");
+            Cluster, sourceGrain.GetPrimaryKey(), targetId, "customer", "OneToMany", "customer");
 
         // Act
-        var result = await sourceGrain.RemoveReferenceAsync(new RemoveEntityReferenceGrainCommand { SchemaName = "customer" });
+        var result = await EntityDefinitionGrainSetup.GetGate(Cluster).RemoveAsync(
+            sourceGrain.GetPrimaryKey(),
+            new RemoveEntityReferenceGrainCommand { SchemaName = "customer" });
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
@@ -915,7 +919,7 @@ public class EntityDefinitionGrainTests
 
         // Act
         await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "Employee"));
-        await EntityDefinitionGrainSetup.AddReferenceAsync(grain, grainId, "manager", "ManyToOne", "employee");
+        await EntityDefinitionGrainSetup.AddReferenceAsync(Cluster, grainId, grainId, "manager", "ManyToOne", "employee");
         var result = await grain.RemoveReferenceAsync(new RemoveEntityReferenceGrainCommand { SchemaName = "manager" });
 
         // Assert
@@ -930,10 +934,11 @@ public class EntityDefinitionGrainTests
         var (sourceGrain, targetGrain, _, targetId) = await EntityDefinitionGrainSetup.CreateNamedPairAsync(
             Cluster, "Order", "Customer");
         await EntityDefinitionGrainSetup.AddReferenceAsync(
-            sourceGrain, targetId, "customer", "OneToMany", "customer");
+            Cluster, sourceGrain.GetPrimaryKey(), targetId, "customer", "OneToMany", "customer");
 
         // Act
-        var removeResult = await sourceGrain.RemoveReferenceAsync(
+        var removeResult = await EntityDefinitionGrainSetup.GetGate(Cluster).RemoveAsync(
+            sourceGrain.GetPrimaryKey(),
             new RemoveEntityReferenceGrainCommand { SchemaName = "customer" });
 
         // Assert
@@ -1070,7 +1075,7 @@ public class EntityDefinitionGrainTests
         var secondTargetGrain = EntityDefinitionGrainSetup.GetGrain(Cluster, secondTargetId);
         await secondTargetGrain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "Customer Group"));
         await EntityDefinitionGrainSetup.AddReferenceAsync(
-            sourceGrain, targetId, "customer", "OneToMany", "customer");
+            Cluster, sourceGrain.GetPrimaryKey(), targetId, "customer", "OneToMany", "customer");
         return (sourceGrain, targetGrain, secondTargetId);
     }
 

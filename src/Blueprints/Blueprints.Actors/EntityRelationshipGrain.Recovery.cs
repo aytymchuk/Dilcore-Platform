@@ -28,24 +28,19 @@ public partial class EntityRelationshipGrain
     {
         _logger.LogRelationshipSagaRollbackStarted(pending.ChangeId, pending.Kind.ToString(), pending.Steps.Count);
 
-        await RollbackStepsFromIndexAsync(pending, pending.Steps.Count - 1);
-        await ClearPendingAndUnregisterAsync();
+        for (var index = pending.Steps.Count - 1; index >= 0; index--)
+        {
+            await RollbackSingleStepAsync(pending, pending.Steps[index]);
+        }
 
+        await ClearPendingAndUnregisterAsync();
         _logger.LogRelationshipSagaRollbackCompleted(pending.ChangeId, pending.Kind.ToString());
     }
 
-    private async Task RollbackStepsFromIndexAsync(PendingRelationshipChange pending, int index)
+    private async Task RollbackSingleStepAsync(PendingRelationshipChange pending, PendingRelationshipStep step)
     {
-        if (index < 0)
-        {
-            return;
-        }
-
-        var step = pending.Steps[index];
         var outcome = await RunStepWithRetriesAsync(pending, step.EntityId, isRollback: true, UndoStepAsync);
         await HandleRollbackStepOutcomeAsync(pending, step.EntityId, outcome);
-
-        await RollbackStepsFromIndexAsync(pending, index - 1);
 
         Task<EntityDefinitionGrainResult> UndoStepAsync() => ExecuteRollbackStepAsync(step);
     }
@@ -153,30 +148,38 @@ public partial class EntityRelationshipGrain
         return await AttemptStepAsync(pending, entityId, isRollback, action, retryNumber + 1);
     }
 
-    private Task RunStorageWithRetriesAsync(Func<Task> action) =>
-        AttemptStorageAsync(action, 0);
+    private async Task RunStorageWithRetriesAsync(Func<Task> action)
+    {
+        var attempt = 0;
+        ExceptionDispatchInfo? lastFailure = await TryRunStorageOnceAsync(action);
+        while (lastFailure is { })
+        {
+            ThrowIfExhausted(lastFailure, attempt);
+            await DelayBeforeRetryAsync();
+            attempt++;
+            lastFailure = await TryRunStorageOnceAsync(action);
+        }
+    }
 
-    private async Task AttemptStorageAsync(Func<Task> action, int retryNumber)
+    private static async Task<ExceptionDispatchInfo?> TryRunStorageOnceAsync(Func<Task> action)
     {
         try
         {
             await action();
+            return null;
         }
         catch (Exception ex)
         {
-            await RetryStorageOrThrowAsync(action, retryNumber, ex);
+            return ExceptionDispatchInfo.Capture(ex);
         }
     }
 
-    private async Task RetryStorageOrThrowAsync(Func<Task> action, int retryNumber, Exception ex)
+    private void ThrowIfExhausted(ExceptionDispatchInfo failure, int attempt)
     {
-        if (retryNumber >= _options.MaxRetryAttempts)
+        if (attempt >= _options.MaxRetryAttempts)
         {
-            ExceptionDispatchInfo.Capture(ex).Throw();
+            failure.Throw();
         }
-
-        await DelayBeforeRetryAsync();
-        await AttemptStorageAsync(action, retryNumber + 1);
     }
 
     private static void IncrementAttemptCount(PendingRelationshipChange pending, bool isRollback)

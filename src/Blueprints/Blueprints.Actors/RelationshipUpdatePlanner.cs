@@ -7,7 +7,7 @@ internal static class RelationshipUpdatePlanner
 {
     private const string MissingSideMessage = "The other side of this relationship is missing.";
 
-    public static PlannedRelationshipUpdate Plan(
+    public static PlannedRelationshipChange Plan(
         EntityDefinitionGrainDto source,
         EntityDefinitionGrainDto? target,
         UpdateEntityReferenceGrainCommand command)
@@ -15,14 +15,14 @@ internal static class RelationshipUpdatePlanner
         var isStale = command.ETag != source.ETag;
         if (isStale)
         {
-            return PlannedRelationshipUpdate.Failed(EntityDefinitionGrainResult.ETagMismatch(
+            return PlannedRelationshipChange.Failed(EntityDefinitionGrainResult.ETagMismatch(
                 $"ETag mismatch for entity definition '{source.Id}'. Expected {source.ETag}, got {command.ETag}."));
         }
 
         return PlanMatchedSide(source, target, command);
     }
 
-    private static PlannedRelationshipUpdate PlanMatchedSide(
+    private static PlannedRelationshipChange PlanMatchedSide(
         EntityDefinitionGrainDto source,
         EntityDefinitionGrainDto? target,
         UpdateEntityReferenceGrainCommand command)
@@ -30,14 +30,14 @@ internal static class RelationshipUpdatePlanner
         var index = source.References.FindIndexBySchemaName(command.SchemaName);
         if (index < 0)
         {
-            return PlannedRelationshipUpdate.Failed(EntityDefinitionGrainResult.NotFound(
+            return PlannedRelationshipChange.Failed(EntityDefinitionGrainResult.NotFound(
                 $"Reference with schema name '{command.SchemaName}' does not exist on this entity."));
         }
 
         return PlanWithCounterpart(source, target, source.References[index], command);
     }
 
-    private static PlannedRelationshipUpdate PlanWithCounterpart(
+    private static PlannedRelationshipChange PlanWithCounterpart(
         EntityDefinitionGrainDto source,
         EntityDefinitionGrainDto? target,
         EntityReferenceGrainDto side,
@@ -46,13 +46,13 @@ internal static class RelationshipUpdatePlanner
         var counterpart = target?.References.FindCounterpart(side, source.Id, source.SchemaName);
         if (target is null || counterpart is null)
         {
-            return PlannedRelationshipUpdate.Failed(EntityDefinitionGrainResult.Validation(MissingSideMessage));
+            return PlannedRelationshipChange.Failed(EntityDefinitionGrainResult.Validation(MissingSideMessage));
         }
 
         return ValidateAndBuildPlan(source, target, side, counterpart, command);
     }
 
-    private static PlannedRelationshipUpdate ValidateAndBuildPlan(
+    private static PlannedRelationshipChange ValidateAndBuildPlan(
         EntityDefinitionGrainDto source,
         EntityDefinitionGrainDto target,
         EntityReferenceGrainDto side,
@@ -64,11 +64,21 @@ internal static class RelationshipUpdatePlanner
 
         if (FindRefusal(source, target, side, afterSource, counterpart, afterTarget, command) is { } refusal)
         {
-            return PlannedRelationshipUpdate.Failed(refusal);
+            return PlannedRelationshipChange.Failed(refusal);
         }
 
-        return PlannedRelationshipUpdate.Succeeded(side, afterSource, counterpart, afterTarget);
+        return BuildUpdateSteps(source.Id, target.Id, side, afterSource, counterpart, afterTarget);
     }
+
+    private static PlannedRelationshipChange BuildUpdateSteps(
+        Guid sourceId, Guid targetId,
+        EntityReferenceGrainDto side, EntityReferenceGrainDto afterSource,
+        EntityReferenceGrainDto counterpart, EntityReferenceGrainDto afterTarget) =>
+        PlannedRelationshipChange.Succeeded(
+        [
+            new PendingRelationshipStep { Kind = PendingStepKind.UpdateReference, EntityId = targetId, Before = counterpart, After = afterTarget },
+            new PendingRelationshipStep { Kind = PendingStepKind.UpdateReference, EntityId = sourceId, Before = side, After = afterSource }
+        ]);
 
     private static EntityDefinitionGrainResult? FindRefusal(
         EntityDefinitionGrainDto source,

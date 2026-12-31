@@ -16,7 +16,7 @@ public sealed class PendingRelationshipChange
     public string? TenantStorageIdentifier { get; set; }
 
     [Id(4)]
-    public PendingChangeKind Kind { get; set; }
+    public PendingStepKind Kind { get; set; }
 
     [Id(5)]
     public PendingChangePhase Phase { get; set; }

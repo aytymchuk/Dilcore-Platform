@@ -12,6 +12,9 @@ internal static class EntityDefinitionGrainSetup
     public static IEntityDefinitionGrain GetGrain(TestCluster cluster, Guid id, Guid tenantId) =>
         cluster.GrainFactory.GetGrain<IEntityDefinitionGrain>(id, tenantId.ToString("D"));
 
+    public static IEntityRelationshipGrain GetGate(TestCluster cluster, Guid? tenantId = null) =>
+        cluster.GrainFactory.GetGrain<IEntityRelationshipGrain>((tenantId ?? TenantId).ToString("D"));
+
     public static async Task<(IEntityDefinitionGrain Source, IEntityDefinitionGrain Target, Guid SourceId, Guid TargetId)>
         CreateNamedPairAsync(TestCluster cluster, string sourceName, string targetName)
     {
@@ -27,13 +30,14 @@ internal static class EntityDefinitionGrainSetup
     }
 
     public static Task<EntityDefinitionGrainResult> AddReferenceAsync(
-        IEntityDefinitionGrain source,
+        TestCluster cluster,
+        Guid sourceId,
         Guid targetId,
         string schemaName,
         string referenceType,
         string relatedSchemaName)
     {
-        return source.AddReferenceAsync(new AddEntityReferenceGrainCommand
+        return GetGate(cluster).AddAsync(sourceId, new AddEntityReferenceGrainCommand
         {
             SchemaName = schemaName,
             ReferenceType = referenceType,

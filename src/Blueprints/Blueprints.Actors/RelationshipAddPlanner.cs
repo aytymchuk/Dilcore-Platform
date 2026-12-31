@@ -3,7 +3,7 @@ namespace Dilcore.Blueprints.Actors;
 /// <summary>Validates and plans both sides of a cross-entity relationship add without mutating any grain.</summary>
 internal static class RelationshipAddPlanner
 {
-    public static PlannedRelationshipAdd Plan(
+    public static PlannedRelationshipChange Plan(
         EntityDefinitionGrainDto source,
         EntityDefinitionGrainDto target,
         AddEntityReferenceGrainCommand command)
@@ -13,14 +13,14 @@ internal static class RelationshipAddPlanner
         var (forwardError, forward) = ReferenceSidePlanner.PlanSide(sourceContext, declaring);
         if (forwardError is { } || forward is null)
         {
-            return PlannedRelationshipAdd.Failed(
+            return PlannedRelationshipChange.Failed(
                 forwardError ?? EntityDefinitionGrainResult.Validation("Failed to create reference."));
         }
 
         return PlanReverseSide(source, target, declaring, forward);
     }
 
-    private static PlannedRelationshipAdd PlanReverseSide(
+    private static PlannedRelationshipChange PlanReverseSide(
         EntityDefinitionGrainDto source,
         EntityDefinitionGrainDto target,
         AddEntityReferenceGrainCommand declaring,
@@ -34,9 +34,17 @@ internal static class RelationshipAddPlanner
         if (reverseError is { } || reverse is null)
         {
             var refusal = reverseError ?? EntityDefinitionGrainResult.Validation("Failed to add reverse reference.");
-            return PlannedRelationshipAdd.Failed(ReferenceSidePlanner.MapRemoteReverseRefusal(refusal));
+            return PlannedRelationshipChange.Failed(ReferenceSidePlanner.MapRemoteReverseRefusal(refusal));
         }
 
-        return PlannedRelationshipAdd.Succeeded(forward with { ReverseSchemaName = reverse.SchemaName }, reverse);
+        return BuildAddSteps(source.Id, target.Id, forward, reverse);
     }
+
+    private static PlannedRelationshipChange BuildAddSteps(
+        Guid sourceId, Guid targetId, EntityReferenceGrainDto forward, EntityReferenceGrainDto reverse) =>
+        PlannedRelationshipChange.Succeeded(
+        [
+            new PendingRelationshipStep { Kind = PendingStepKind.AddReference, EntityId = targetId, After = reverse },
+            new PendingRelationshipStep { Kind = PendingStepKind.AddReference, EntityId = sourceId, After = forward with { ReverseSchemaName = reverse.SchemaName } }
+        ]);
 }

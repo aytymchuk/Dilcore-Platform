@@ -5,7 +5,7 @@ namespace Dilcore.Blueprints.Actors;
 /// <summary>Validates and plans an entity creation with external references without mutating any grain.</summary>
 internal static class RelationshipCreatePlanner
 {
-    public static PlannedRelationshipCreate Plan(
+    public static PlannedRelationshipChange Plan(
         Guid entityId,
         CreateEntityDefinitionGrainCommand command,
         IReadOnlyDictionary<Guid, EntityDefinitionGrainDto> targets,
@@ -18,11 +18,11 @@ internal static class RelationshipCreatePlanner
         catch (ArgumentException ex)
         {
             var error = EntityDefinitionGrainResult.Validation(ex.Message, (ex as FieldSchemaNameException)?.Path);
-            return PlannedRelationshipCreate.Failed(error);
+            return PlannedRelationshipChange.Failed(error);
         }
     }
 
-    private static PlannedRelationshipCreate PlanValidated(
+    private static PlannedRelationshipChange PlanValidated(
         Guid entityId,
         CreateEntityDefinitionGrainCommand command,
         IReadOnlyDictionary<Guid, EntityDefinitionGrainDto> targets,
@@ -32,12 +32,12 @@ internal static class RelationshipCreatePlanner
         var (schemaError, entitySchemaName) = ResolveCreateSchemaName(command);
         if (schemaError is { })
         {
-            return PlannedRelationshipCreate.Failed(schemaError);
+            return PlannedRelationshipChange.Failed(schemaError);
         }
 
         if (ValidateCreateFields(fields, command.TakenFieldNames) is { } fieldError)
         {
-            return PlannedRelationshipCreate.Failed(fieldError);
+            return PlannedRelationshipChange.Failed(fieldError);
         }
 
         return PlanReferences(entityId, entitySchemaName!, fields, command, targets, createdAtUtc);
@@ -81,7 +81,7 @@ internal static class RelationshipCreatePlanner
             : EntityDefinitionGrainResult.Validation(fieldError.Message, fieldError.Path);
     }
 
-    private static PlannedRelationshipCreate PlanReferences(
+    private static PlannedRelationshipChange PlanReferences(
         Guid entityId,
         string entitySchemaName,
         List<FieldDefinitionGrainDto> fields,
@@ -94,7 +94,7 @@ internal static class RelationshipCreatePlanner
         var forwardError = PlanForwardReferences(sourceContext, command.References, targets, externalForwards);
         if (forwardError is { })
         {
-            return PlannedRelationshipCreate.Failed(forwardError);
+            return PlannedRelationshipChange.Failed(forwardError);
         }
 
         return PlanReverseReferences(sourceContext, fields, command, targets, externalForwards, createdAtUtc);
@@ -104,28 +104,17 @@ internal static class RelationshipCreatePlanner
         ReferencePlanContext sourceContext,
         EntityReferenceGrainParameter[] references,
         IReadOnlyDictionary<Guid, EntityDefinitionGrainDto> targets,
-        List<PendingForwardReference> externalForwards) =>
-        PlanForwardReferenceAtIndex(sourceContext, references, targets, externalForwards, 0);
-
-    private static EntityDefinitionGrainResult? PlanForwardReferenceAtIndex(
-        ReferencePlanContext sourceContext,
-        EntityReferenceGrainParameter[] references,
-        IReadOnlyDictionary<Guid, EntityDefinitionGrainDto> targets,
-        List<PendingForwardReference> externalForwards,
-        int index)
+        List<PendingForwardReference> externalForwards)
     {
-        if (index >= references.Length)
+        var index = 0;
+        EntityDefinitionGrainResult? error = null;
+        while (index < references.Length && error is null)
         {
-            return null;
+            error = PlanSingleForwardReference(sourceContext, references[index], index, targets, externalForwards)?.AtReference(index);
+            index++;
         }
 
-        var error = PlanSingleForwardReference(sourceContext, references[index], index, targets, externalForwards);
-        if (error is { })
-        {
-            return error.AtReference(index);
-        }
-
-        return PlanForwardReferenceAtIndex(sourceContext, references, targets, externalForwards, index + 1);
+        return error;
     }
 
     private static EntityDefinitionGrainResult? PlanSingleForwardReference(
@@ -231,21 +220,20 @@ internal static class RelationshipCreatePlanner
         return null;
     }
 
-    private static PlannedRelationshipCreate PlanReverseReferences(
+    private static PlannedRelationshipChange PlanReverseReferences(
         ReferencePlanContext sourceContext, List<FieldDefinitionGrainDto> fields,
         CreateEntityDefinitionGrainCommand command, IReadOnlyDictionary<Guid, EntityDefinitionGrainDto> targets,
         List<PendingForwardReference> externalForwards, DateTime createdAtUtc)
     {
         var steps = new List<PendingRelationshipStep>();
-        var reverseError = StageReverseReferenceAtIndex(
-            sourceContext, targets, [], [], externalForwards, steps, 0);
+        var reverseError = StageAllReverseReferences(sourceContext, targets, externalForwards, steps);
         if (reverseError is { })
         {
-            return PlannedRelationshipCreate.Failed(reverseError);
+            return PlannedRelationshipChange.Failed(reverseError);
         }
 
         steps.Add(BuildCreateEntityStep(sourceContext, fields, command, createdAtUtc));
-        return PlannedRelationshipCreate.Succeeded(steps);
+        return PlannedRelationshipChange.Succeeded(steps);
     }
 
     private static PendingRelationshipStep BuildCreateEntityStep(
@@ -260,25 +248,24 @@ internal static class RelationshipCreatePlanner
             EntityToCreate = BuildPlannedEntity(sourceContext, fields, command, createdAtUtc)
         };
 
-    private static EntityDefinitionGrainResult? StageReverseReferenceAtIndex(
-        ReferencePlanContext sourceContext, IReadOnlyDictionary<Guid, EntityDefinitionGrainDto> targets,
-        Dictionary<Guid, ReferencePlanContext> targetContexts, List<CreatedReverseSide> createdSides,
-        List<PendingForwardReference> externalForwards, List<PendingRelationshipStep> steps, int index)
+    private static EntityDefinitionGrainResult? StageAllReverseReferences(
+        ReferencePlanContext sourceContext,
+        IReadOnlyDictionary<Guid, EntityDefinitionGrainDto> targets,
+        List<PendingForwardReference> externalForwards,
+        List<PendingRelationshipStep> steps)
     {
-        if (index >= externalForwards.Count)
+        var targetContexts = new Dictionary<Guid, ReferencePlanContext>();
+        var createdSides = new List<CreatedReverseSide>();
+        var index = 0;
+        EntityDefinitionGrainResult? error = null;
+        while (index < externalForwards.Count && error is null)
         {
-            return null;
+            var item = externalForwards[index];
+            error = StageSingleReverseReference(sourceContext, targets, targetContexts, createdSides, item, steps)?.AtReference(item.ParameterIndex);
+            index++;
         }
 
-        var item = externalForwards[index];
-        var error = StageSingleReverseReference(sourceContext, targets, targetContexts, createdSides, item, steps);
-        if (error is { })
-        {
-            return error.AtReference(item.ParameterIndex);
-        }
-
-        return StageReverseReferenceAtIndex(
-            sourceContext, targets, targetContexts, createdSides, externalForwards, steps, index + 1);
+        return error;
     }
 
     private static EntityDefinitionGrainResult? StageSingleReverseReference(

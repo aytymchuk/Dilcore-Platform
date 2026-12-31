@@ -23,27 +23,8 @@ public partial class EntityRelationshipGrain
                 $"Entity definition '{command.RelatedEntityDefinitionId}' does not exist.");
         }
 
-        return await ExecutePlannedAddAsync(source, target, command);
-    }
-
-    private async Task<EntityDefinitionGrainResult> ExecutePlannedAddAsync(
-        EntityDefinitionGrainDto source,
-        EntityDefinitionGrainDto target,
-        AddEntityReferenceGrainCommand command)
-    {
         var plan = RelationshipAddPlanner.Plan(source, target, command);
-        if (plan.Error is { })
-        {
-            return plan.Error;
-        }
-
-        var steps = new List<PendingRelationshipStep>
-        {
-            new() { Kind = PendingStepKind.AddReference, EntityId = target.Id, After = plan.Reverse },
-            new() { Kind = PendingStepKind.AddReference, EntityId = source.Id, After = plan.Forward }
-        };
-        var pending = BuildPendingChange(PendingChangeKind.Add, source.Id, steps);
-        return await StartAndExecuteSagaAsync(pending);
+        return await StartPlannedSagaAsync(PendingStepKind.AddReference, source.Id, plan);
     }
 
     private async Task<EntityDefinitionGrainResult> PlanAndExecuteUpdateAsync(
@@ -74,26 +55,7 @@ public partial class EntityRelationshipGrain
             ? await Entity(source.References[sideIndex].RelatedEntityDefinitionId).GetAsync()
             : null;
         var plan = RelationshipUpdatePlanner.Plan(source, target, command);
-        if (plan.Error is { })
-        {
-            return plan.Error;
-        }
-
-        return await ExecutePlannedUpdateAsync(source, target!, plan);
-    }
-
-    private Task<EntityDefinitionGrainResult> ExecutePlannedUpdateAsync(
-        EntityDefinitionGrainDto source,
-        EntityDefinitionGrainDto target,
-        PlannedRelationshipUpdate plan)
-    {
-        var steps = new List<PendingRelationshipStep>
-        {
-            new() { Kind = PendingStepKind.UpdateReference, EntityId = target.Id, Before = plan.BeforeTarget, After = plan.AfterTarget },
-            new() { Kind = PendingStepKind.UpdateReference, EntityId = source.Id, Before = plan.BeforeSource, After = plan.AfterSource }
-        };
-        var pending = BuildPendingChange(PendingChangeKind.Update, source.Id, steps);
-        return StartAndExecuteSagaAsync(pending);
+        return await StartPlannedSagaAsync(PendingStepKind.UpdateReference, source.Id, plan);
     }
 
     private async Task<EntityDefinitionGrainResult> PlanAndExecuteRemoveAsync(
@@ -137,20 +99,19 @@ public partial class EntityRelationshipGrain
         return await ExecuteCrossEntityRemoveAsync(source, target!, side, counterpart, command);
     }
 
-    private async Task<EntityDefinitionGrainResult> ExecuteCrossEntityRemoveAsync(
+    private Task<EntityDefinitionGrainResult> ExecuteCrossEntityRemoveAsync(
         EntityDefinitionGrainDto source,
         EntityDefinitionGrainDto target,
         EntityReferenceGrainDto side,
         EntityReferenceGrainDto counterpart,
         RemoveEntityReferenceGrainCommand command)
     {
-        var steps = new List<PendingRelationshipStep>
-        {
-            new() { Kind = PendingStepKind.RemoveReference, EntityId = target.Id, Before = counterpart, KeepNameFree = false },
-            new() { Kind = PendingStepKind.RemoveReference, EntityId = source.Id, Before = side, KeepNameFree = command.KeepsNameFree }
-        };
-        var pending = BuildPendingChange(PendingChangeKind.Remove, source.Id, steps);
-        return await StartAndExecuteSagaAsync(pending);
+        var plan = PlannedRelationshipChange.Succeeded(
+        [
+            new PendingRelationshipStep { Kind = PendingStepKind.RemoveReference, EntityId = target.Id, Before = counterpart, KeepNameFree = false },
+            new PendingRelationshipStep { Kind = PendingStepKind.RemoveReference, EntityId = source.Id, Before = side, KeepNameFree = command.KeepsNameFree }
+        ]);
+        return StartPlannedSagaAsync(PendingStepKind.RemoveReference, source.Id, plan);
     }
 
     private async Task<EntityDefinitionGrainResult> PlanAndExecuteCreateEntityAsync(
@@ -165,27 +126,43 @@ public partial class EntityRelationshipGrain
 
         var targets = await LoadExternalTargetsAsync(entityId, command.References);
         var plan = RelationshipCreatePlanner.Plan(entityId, command, targets, _timeProvider.GetUtcNow().UtcDateTime);
+        return await StartPlannedSagaAsync(PendingStepKind.CreateEntity, entityId, plan);
+    }
+
+    private Task<EntityDefinitionGrainResult> StartPlannedSagaAsync(
+        PendingStepKind kind,
+        Guid sourceEntityId,
+        PlannedRelationshipChange plan)
+    {
         if (plan.Error is { })
         {
-            return plan.Error;
+            return Task.FromResult(plan.Error);
         }
 
-        var pending = BuildPendingChange(PendingChangeKind.CreateEntity, entityId, plan.Steps);
-        return await StartAndExecuteSagaAsync(pending);
+        var pending = BuildPendingChange(kind, sourceEntityId, plan.Steps);
+        return StartAndExecuteSagaAsync(pending);
     }
 
     private async Task<Dictionary<Guid, EntityDefinitionGrainDto>> LoadExternalTargetsAsync(
         Guid entityId,
         EntityReferenceGrainParameter[] references)
     {
-        var targetIds = references
+        var targets = new Dictionary<Guid, EntityDefinitionGrainDto>();
+        foreach (var targetId in GetExternalTargetIds(entityId, references))
+        {
+            await LoadTargetAsync(targetId, targets);
+        }
+
+        return targets;
+    }
+
+    private static Guid[] GetExternalTargetIds(Guid entityId, EntityReferenceGrainParameter[] references)
+    {
+        return references
             .Where(IsExternal)
             .Select(GetTargetId)
             .Distinct()
             .ToArray();
-        var targets = new Dictionary<Guid, EntityDefinitionGrainDto>();
-        await LoadTargetAtIndexAsync(targetIds, 0, targets);
-        return targets;
 
         bool IsExternal(EntityReferenceGrainParameter reference) =>
             reference.RelatedEntityDefinitionId != entityId;
@@ -194,28 +171,17 @@ public partial class EntityRelationshipGrain
             reference.RelatedEntityDefinitionId;
     }
 
-    private async Task LoadTargetAtIndexAsync(
-        Guid[] targetIds,
-        int index,
-        Dictionary<Guid, EntityDefinitionGrainDto> targets)
+    private async Task LoadTargetAsync(Guid targetId, Dictionary<Guid, EntityDefinitionGrainDto> targets)
     {
-        if (index >= targetIds.Length)
-        {
-            return;
-        }
-
-        var targetId = targetIds[index];
         var dto = await Entity(targetId).GetAsync();
         if (dto is { })
         {
             targets[targetId] = dto;
         }
-
-        await LoadTargetAtIndexAsync(targetIds, index + 1, targets);
     }
 
     private PendingRelationshipChange BuildPendingChange(
-        PendingChangeKind kind,
+        PendingStepKind kind,
         Guid sourceEntityId,
         List<PendingRelationshipStep> steps)
     {

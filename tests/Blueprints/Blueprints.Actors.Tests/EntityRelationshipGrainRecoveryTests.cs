@@ -382,6 +382,27 @@ public class EntityRelationshipGrainRecoveryTests
     }
 
     [Test]
+    public async Task EntityDefinitionGrain_DirectCrossEntityOperations_ShouldThrow()
+    {
+        // Arrange
+        var tenantId = Guid.CreateVersion7();
+        var (order, orderId, _, customerId) = await CreateLinkedOrderAndCustomerAsync(Cluster, tenantId);
+        var newOrder = EntityDefinitionGrainSetup.GetGrain(Cluster, Guid.CreateVersion7(), tenantId);
+        var eTag = await ETagAsync(order);
+
+        // Act & Assert
+        await Should.ThrowAsync<InvalidOperationException>(CreateCrossEntityAsync);
+        await Should.ThrowAsync<InvalidOperationException>(AddCrossEntityAsync);
+        await Should.ThrowAsync<InvalidOperationException>(UpdateCrossEntityAsync);
+        await Should.ThrowAsync<InvalidOperationException>(RemoveCrossEntityAsync);
+
+        Task CreateCrossEntityAsync() => newOrder.CreateAsync(OrderWithBuyerCommand(customerId));
+        Task AddCrossEntityAsync() => order.AddReferenceAsync(Add(customerId, "Customer", "other"));
+        Task UpdateCrossEntityAsync() => order.UpdateReferenceAsync(UpdateBuyer(eTag));
+        Task RemoveCrossEntityAsync() => order.RemoveReferenceAsync(new RemoveEntityReferenceGrainCommand { SchemaName = "buyer" });
+    }
+
+    [Test]
     public async Task AddAsync_WhenInitialPendingWriteFails_ShouldNotApplyAbortedChangeOnNextDrain()
     {
         // Arrange
