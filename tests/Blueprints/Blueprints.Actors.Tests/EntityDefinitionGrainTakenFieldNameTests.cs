@@ -98,11 +98,53 @@ public class EntityDefinitionGrainTakenFieldNameTests
         long eTag, FieldDefinitionGrainDto[] fields, TakenFieldName taken) =>
         new() { ETag = eTag, Fields = fields, TakenFieldNames = [taken] };
 
+    [Test]
+    public async Task CreateAsync_RetiredInheritedName_ShouldRefuseWithRemovedFieldMessage()
+    {
+        // Arrange
+        var grain = EntityDefinitionGrainSetup.GetGrain(Cluster);
+        var command = EntityDefinitionGrainCommands.Create(fields: [Text("Email")]) with
+        {
+            TakenFieldNames = [RetiredInherited("email", "Contact")]
+        };
+
+        // Act
+        var result = await grain.CreateAsync(command);
+
+        // Assert
+        result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.ValidationErrorCode);
+        result.ErrorPath.ShouldBe("fields[0].schemaName");
+        result.ErrorMessage.ShouldBe(
+            "\"Contact\" already used and removed a field with the schema name \"email\".");
+    }
+
+    [Test]
+    public async Task UpdateAsync_RetiredNameOfADerivedEntity_ShouldNameThatEntity()
+    {
+        // Arrange
+        var (grain, eTag) = await CreateAsync(Text("Name"));
+        var command = Update(eTag, [Text("Name"), Text("Email")], RetiredDerived("email", "Person"));
+
+        // Act
+        var result = await grain.UpdateAsync(command);
+
+        // Assert
+        result.ErrorPath.ShouldBe("fields[1].schemaName");
+        result.ErrorMessage.ShouldBe(
+            "\"Person\", which is based on this entity, already used and removed a field with the schema name \"email\".");
+    }
+
     private static TakenFieldName Inherited(string schemaName, string owner) =>
         new() { SchemaName = schemaName, OwnerDisplayName = owner };
 
     private static TakenFieldName Derived(string schemaName, string owner) =>
         new() { SchemaName = schemaName, OwnerDisplayName = owner, IsOwnerDerived = true };
+
+    private static TakenFieldName RetiredInherited(string schemaName, string owner) =>
+        new() { SchemaName = schemaName, OwnerDisplayName = owner, IsRetired = true };
+
+    private static TakenFieldName RetiredDerived(string schemaName, string owner) =>
+        new() { SchemaName = schemaName, OwnerDisplayName = owner, IsOwnerDerived = true, IsRetired = true };
 
     private static FieldDefinitionGrainDto Text(string displayName, string schemaName = "") =>
         FieldDefinitionGrainDtoFactory.Create(schemaName, displayName, "String");
