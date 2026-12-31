@@ -22,6 +22,19 @@ public static class FieldDefinitionMapper
                 Description = dto.Description
             };
 
+    public static FieldDefinitionGrainDto ToGrainDto(FieldDefinition field) =>
+        new()
+        {
+            SchemaName = field.SchemaName,
+            DisplayName = field.DisplayName,
+            Type = field.Type.ToString(),
+            Description = field.Description,
+            Fields = field is ComplexFieldDefinition complex ? ToGrainDtos(complex.Fields) : null
+        };
+
+    public static FieldDefinitionGrainDto[] ToGrainDtos(IEnumerable<FieldDefinition> fields) =>
+        fields.Select(ToGrainDto).ToArray();
+
     public static bool IsComplexType(string type) =>
         type is nameof(FieldType.Object) or nameof(FieldType.Array);
 }

@@ -50,7 +50,7 @@ public static class ResultExtensions
 
     private static IResult CreateProblemDetails(ResultBase result)
     {
-        var error = result.Errors.First(); // Use primary error for main status
+        var error = result.Errors[0]; // Use primary error for main status
         var (statusCode, title, code) = ResolveProblemDetails(error);
         var extensions = CreateProblemExtensions(result, code);
         AddBlockers(extensions, error);
@@ -110,11 +110,54 @@ public static class ResultExtensions
     // An error about one value is listed under its place, so that an app can show it there.
     private static object DescribeErrors(ResultBase result)
     {
-        if (result.Errors[0] is AppError { Path: { } path } located)
+        if (result.Errors.Any(HasPath))
         {
-            return new Dictionary<string, string[]> { [path] = [located.Message] };
+            return GroupErrorsByPath(result.Errors);
         }
 
-        return result.Errors.Select(e => new { e.Message }).ToArray();
+        return result.Errors.Select(ToErrorMessage).ToArray();
     }
+
+    private static bool HasPath(IError error) =>
+        error is AppError { Path: not null };
+
+    private static Dictionary<string, string[]> GroupErrorsByPath(IReadOnlyList<IError> errors)
+    {
+        var grouped = new Dictionary<string, List<string>>();
+        foreach (var error in errors)
+        {
+            AddErrorToGroup(grouped, error);
+        }
+
+        return ToMessageArrays(grouped);
+    }
+
+    private static void AddErrorToGroup(Dictionary<string, List<string>> grouped, IError error)
+    {
+        var key = ResolveErrorPath(error);
+        if (!grouped.TryGetValue(key, out var messages))
+        {
+            messages = [];
+            grouped[key] = messages;
+        }
+
+        messages.Add(error.Message);
+    }
+
+    private static string ResolveErrorPath(IError error) =>
+        error is AppError { Path: { } path } ? path : string.Empty;
+
+    private static Dictionary<string, string[]> ToMessageArrays(Dictionary<string, List<string>> grouped)
+    {
+        var output = new Dictionary<string, string[]>(grouped.Count);
+        foreach (var pair in grouped)
+        {
+            output[pair.Key] = pair.Value.ToArray();
+        }
+
+        return output;
+    }
+
+    private static object ToErrorMessage(IError error) =>
+        new { error.Message };
 }

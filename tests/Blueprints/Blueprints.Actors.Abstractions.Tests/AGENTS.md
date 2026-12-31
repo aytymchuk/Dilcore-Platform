@@ -1,6 +1,6 @@
 # Blueprints.Actors.Abstractions.Tests
 
-Scaffold for Blueprints grain-contract tests. The project currently has no test classes.
+Covers `EntitySchemaGrainResult` status factories and `FieldDefinitionMapper` domain-to-grain field translation.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

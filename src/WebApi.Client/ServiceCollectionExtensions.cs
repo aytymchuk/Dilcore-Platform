@@ -13,7 +13,7 @@ public static class ServiceCollectionExtensions
     /// <summary>
     /// Adds the Platform API clients to the service collection.
     /// Registers <see cref="IIdentityClient"/>, <see cref="ITenancyClient"/>,
-    /// and <see cref="IBlueprintsClient"/> as independent Refit services.
+    /// <see cref="IBlueprintsClient"/>, and <see cref="IDataClient"/> as independent Refit services.
     /// </summary>
     /// <param name="services">The service collection.</param>
     /// <param name="configureOptions">Action to configure client options.</param>
@@ -32,7 +32,7 @@ public static class ServiceCollectionExtensions
         RegisterRefitClient<IIdentityClient>(services, options, configureClient);
         RegisterRefitClient<ITenancyClient>(services, options, configureClient);
         RegisterRefitClient<IBlueprintsClient>(services, options, configureClient);
-        // Register IDataClient here once it defines at least one Refit endpoint.
+        RegisterRefitClient<IDataClient>(services, options, configureClient);
 
         return services;
     }

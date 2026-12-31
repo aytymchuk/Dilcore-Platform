@@ -49,6 +49,7 @@ public static class ServiceCollectionExtensions
     {
         services.AddScoped<IEntityDependencySource, BasedOnDependencySource>();
         services.AddScoped<IEntityDependencySource, RelationshipDependencySource>();
+        services.AddScoped<IEntityDependencySource, RecordsDependencySource>();
     }
 
     private static void AddBlueprintsMaps(IMapperConfigurationExpression cfg)

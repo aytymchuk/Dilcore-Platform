@@ -2,5 +2,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Common\Domain\Domain.Abstractions\Domain.Abstractions.csproj" />
     <ProjectReference Include="..\..\Common\FluentResults\Results.Abstractions\Results.Abstractions.csproj" />
+    <ProjectReference Include="..\..\Common\MultiTenant\MultiTenant.Abstractions\MultiTenant.Abstractions.csproj" />
   </ItemGroup>
 </Project>

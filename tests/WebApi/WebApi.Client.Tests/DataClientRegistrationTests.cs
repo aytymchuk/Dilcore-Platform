@@ -7,7 +7,7 @@ namespace Dilcore.WebApi.Client.Tests;
 public class DataClientRegistrationTests
 {
     [Test]
-    public void AddPlatformApiClients_WithEmptyDataClient_DoesNotFailExistingClients()
+    public void AddPlatformApiClients_RegistersDataClient()
     {
         // Arrange
         var services = new ServiceCollection();
@@ -20,7 +20,7 @@ public class DataClientRegistrationTests
 
         // Assert
         blueprintsClient.ShouldNotBeNull();
-        dataClient.ShouldBeNull();
+        dataClient.ShouldNotBeNull();
     }
 
     private static void ConfigureOptions(ApiSettings options)

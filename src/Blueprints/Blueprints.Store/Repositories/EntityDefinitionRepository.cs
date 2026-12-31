@@ -64,6 +64,19 @@ public sealed class EntityDefinitionRepository : IEntityDefinitionRepository
         return MapOptional(result);
     }
 
+    public async Task<Result<EntityDefinition?>> GetBySchemaNameAsync(
+        string schemaName, CancellationToken cancellationToken = default)
+    {
+        var indexes = await EnsureIndexesAsync(cancellationToken);
+        if (indexes.IsFailed)
+        {
+            return indexes.ToResult<EntityDefinition?>();
+        }
+
+        var result = await _repository.GetAsync(SameSchemaName(schemaName), cancellationToken);
+        return MapOptional(result);
+    }
+
     public async Task<Result<IReadOnlyList<EntityDefinition>>> GetAllAsync(
         CancellationToken cancellationToken = default)
     {
