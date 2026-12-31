@@ -17,12 +17,14 @@ const loader = () => document.querySelector('[data-slot="full-screen-loader"]')
 const answer = (status: number) => Response.json({}, { status })
 
 // Holds the answer to one request back until the test lets it go.
-function held(matches: (path: string) => boolean) {
+function held(matches: (path: string) => boolean, respond = signedInFetch) {
   let resolve = () => {}
   const promise = new Promise<void>((done) => void (resolve = done))
   const fetch: typeof globalThis.fetch = async (input, init) => {
     if (matches(String(input))) {
       await promise
+
+      return respond(input, init)
     }
 
     return signedInFetch(input, init)
@@ -30,6 +32,8 @@ function held(matches: (path: string) => boolean) {
 
   return { fetch, release: () => resolve() }
 }
+
+const noEntities = async () => Response.json({ items: [], totalCount: 0, pageSize: 20 })
 
 function renderApp(path: string, fetch: typeof globalThis.fetch) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
@@ -137,7 +141,7 @@ test('App_PageInsideTheWorkspace_DoesNotUseTheLoader', async () => {
 
 test('App_OpeningAPageWhoseContentIsSlow_KeepsTheLoaderUntilItIsReady', async () => {
   // Arrange
-  const entities = held((path) => path.startsWith('/bff/workspaces/acme/entities'))
+  const entities = held((path) => path.startsWith('/bff/workspaces/acme/entities'), noEntities)
 
   // Act
   const screen = await renderApp('/workspaces/acme/admin/entities', entities.fetch).rendered
@@ -148,12 +152,14 @@ test('App_OpeningAPageWhoseContentIsSlow_KeepsTheLoaderUntilItIsReady', async ()
   expect(loader()?.textContent).toContain('Dilcore')
   entities.release()
   await expect.poll(loader).toBeNull()
-  await expect.element(screen.getByRole('main')).toBeVisible()
+  await expect
+    .element(screen.getByRole('heading', { name: 'Nothing to keep track of yet' }))
+    .toBeVisible()
 })
 
 test('App_SlowPageAfterTheAppHasOpened_ShowsPlaceholdersAndNotTheLoader', async () => {
   // Arrange
-  const entities = held((path) => path.startsWith('/bff/workspaces/acme/entities'))
+  const entities = held((path) => path.startsWith('/bff/workspaces/acme/entities'), noEntities)
   const { router, rendered } = renderApp('/workspaces/acme', entities.fetch)
   const screen = await rendered
   await expect.element(screen.getByRole('heading', { name: 'Set up your workspace' })).toBeVisible()
