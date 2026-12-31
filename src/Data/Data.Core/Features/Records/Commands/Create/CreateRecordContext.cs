@@ -5,7 +5,7 @@ namespace Dilcore.Data.Core.Features.Records.Commands.Create;
 
 public class CreateRecordContext
 {
-    public EntitySchemaGrainDto? Schema { get; set; }
+    public EntityDefinitionGrainDto? Schema { get; set; }
 
     public ValidatedRecord? ValidatedRecord { get; set; }
 }

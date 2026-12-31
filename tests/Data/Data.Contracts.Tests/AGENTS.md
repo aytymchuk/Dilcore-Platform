@@ -1,6 +1,6 @@
 # Data.Contracts.Tests
 
-Unit tests for `Data.Contracts`. Currently an empty scaffold awaiting DTOs and validators.
+Unit tests for `Data.Contracts`: what `JObjectJsonConverter` accepts and keeps.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

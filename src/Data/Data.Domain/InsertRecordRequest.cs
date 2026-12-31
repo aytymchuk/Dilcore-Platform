@@ -6,5 +6,4 @@ public record InsertRecordRequest(
     long ETag,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    string DataJson,
-    IReadOnlyList<RecordFieldSchema> Fields);
+    string DataJson);

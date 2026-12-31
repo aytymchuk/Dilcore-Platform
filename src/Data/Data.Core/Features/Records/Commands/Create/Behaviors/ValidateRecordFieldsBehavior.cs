@@ -24,7 +24,7 @@ public class ValidateRecordFieldsBehavior : IPipelineBehavior<CreateRecordComman
             return Task.FromResult(Result.Fail<CreatedRecord>(new UnexpectedError("Entity schema was not loaded.")));
         }
 
-        var validated = RecordValidator.Validate(request.RawJson, _context.Schema.Fields);
+        var validated = RecordValidator.Validate(request.Record, _context.Schema.Fields);
         if (validated.IsFailed)
         {
             return Task.FromResult(validated.ToResult<CreatedRecord>());

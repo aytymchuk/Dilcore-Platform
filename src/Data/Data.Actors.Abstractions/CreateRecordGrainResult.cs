@@ -5,45 +5,18 @@ namespace Dilcore.Data.Actors.Abstractions;
 [Alias("Dilcore.Data.Actors.Abstractions.CreateRecordGrainResult")]
 public sealed record CreateRecordGrainResult
 {
-    public const string AlreadyExistsCode = "ALREADY_EXISTS";
-
+    /// <summary>False when a record with this id is already stored.</summary>
     [Id(0)]
     public bool Succeeded { get; init; }
 
     [Id(1)]
-    public string? ErrorCode { get; init; }
-
-    [Id(2)]
-    public Guid Id { get; init; }
-
-    [Id(3)]
     public long ETag { get; init; }
 
-    [Id(4)]
+    [Id(2)]
     public DateTimeOffset CreatedAt { get; init; }
 
-    [Id(5)]
-    public DateTimeOffset UpdatedAt { get; init; }
+    public static CreateRecordGrainResult Success(long eTag, DateTimeOffset createdAt) =>
+        new() { Succeeded = true, ETag = eTag, CreatedAt = createdAt };
 
-    [Id(6)]
-    public string? DataJson { get; init; }
-
-    public static CreateRecordGrainResult Success(
-        Guid id,
-        long eTag,
-        DateTimeOffset createdAt,
-        DateTimeOffset updatedAt,
-        string dataJson) =>
-        new()
-        {
-            Succeeded = true,
-            Id = id,
-            ETag = eTag,
-            CreatedAt = createdAt,
-            UpdatedAt = updatedAt,
-            DataJson = dataJson
-        };
-
-    public static CreateRecordGrainResult AlreadyExists() =>
-        new() { Succeeded = false, ErrorCode = AlreadyExistsCode };
+    public static CreateRecordGrainResult AlreadyExists() => new();
 }

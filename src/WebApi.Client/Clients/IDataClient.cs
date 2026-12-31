@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+using Newtonsoft.Json.Linq;
 
 namespace Dilcore.WebApi.Client.Clients;
 
@@ -15,8 +15,8 @@ public interface IDataClient
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The created flat record JSON object.</returns>
     [Post("/data/{entitySchemaName}")]
-    Task<JsonObject> CreateRecordAsync(
+    Task<JObject> CreateRecordAsync(
         string entitySchemaName,
-        [Body] JsonObject record,
+        [Body] JObject record,
         CancellationToken cancellationToken = default);
 }

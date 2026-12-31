@@ -4,7 +4,7 @@ Blueprints domain model: `EntityDefinition`, field definitions, entity reference
 
 Each side of a relationship is an `EntityReference` that names the other side and has its own name and description; `FindCounterpart` is the one rule for matching the two sides. Each side has its own id; read it through `EntityDefinition.IdOf`, which derives a stable one for sides saved without it. Exactly one side stores the link for records; read it through `EntityDefinition.IsLinkOwner`, which also derives it for relationships saved without it.
 
-`BaseChainWalker` follows the bases of an entity, nearest first, and stops at a missing base or a loop; `BaseChainReading` walks it over reads that can fail and keeps why one did. `EntityDefinition.Inheritance` holds the bases and derived entities of a returned definition; nothing stores it.
+`BaseChainWalker` follows the bases of an entity, nearest first, and stops at a missing base or a loop. `EntityDefinition.Inheritance` holds the bases and derived entities of a returned definition; nothing stores it.
 
 `IsInBetween` derives from the relationships whether an entity is an entity in between; nothing stores it.
 

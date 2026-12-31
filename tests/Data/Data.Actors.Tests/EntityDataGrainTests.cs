@@ -46,7 +46,7 @@ public class EntityDataGrainTests
 
         // Assert
         var expectedTime = new DateTimeOffset(2026, 5, 1, 10, 20, 30, 456, TimeSpan.Zero);
-        AssertCreated(result, recordId, expectedTime);
+        AssertCreated(result, expectedTime);
     }
 
     [Test]
@@ -54,18 +54,15 @@ public class EntityDataGrainTests
     {
         // Arrange
         var recordId = Guid.CreateVersion7();
-        var now = new DateTimeOffset(2026, 5, 1, 10, 0, 0, TimeSpan.Zero);
-        var existing = new StoredRecord(recordId, 1L, now, now, "{\"name\":\"Acme\"}");
         DataActorsTestStore.Repository
-            .Setup(x => x.GetByIdAsync("customer", recordId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Ok<StoredRecord?>(existing));
+            .Setup(x => x.ExistsAsync("customer", recordId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Ok(true));
 
         // Act
         var result = await GetGrain(_tenantId, "customer", recordId).CreateAsync(CreateSampleRequest());
 
         // Assert
         result.Succeeded.ShouldBeFalse();
-        result.ErrorCode.ShouldBe(CreateRecordGrainResult.AlreadyExistsCode);
     }
 
     [Test]
@@ -76,14 +73,13 @@ public class EntityDataGrainTests
         SetupMissingOnRead("customer", recordId);
         DataActorsTestStore.Repository
             .Setup(x => x.InsertAsync(It.IsAny<InsertRecordRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Fail<StoredRecord>(new ConflictError("Duplicate record.")));
+            .ReturnsAsync(Result.Fail(new ConflictError("Duplicate record.")));
 
         // Act
         var result = await GetGrain(_tenantId, "customer", recordId).CreateAsync(CreateSampleRequest());
 
         // Assert
         result.Succeeded.ShouldBeFalse();
-        result.ErrorCode.ShouldBe(CreateRecordGrainResult.AlreadyExistsCode);
     }
 
     [Test]
@@ -94,7 +90,8 @@ public class EntityDataGrainTests
         var recordId = Guid.CreateVersion7();
 
         // Act & Assert
-        await Should.ThrowAsync<InvalidOperationException>(InvokeWithWrongTenantAsync);
+        var exception = await Should.ThrowAsync<OrleansException>(InvokeWithWrongTenantAsync);
+        exception.ToString().ShouldContain("Grain tenant does not match");
 
         Task InvokeWithWrongTenantAsync() =>
             GetGrain(otherTenant, "customer", recordId).CreateAsync(CreateSampleRequest());
@@ -105,17 +102,13 @@ public class EntityDataGrainTests
             RecordGrainKey.Format(tenantId, schemaName, recordId));
 
     private static CreateRecordGrainRequest CreateSampleRequest() =>
-        new()
-        {
-            DataJson = "{\"name\":\"Acme\"}",
-            Fields = [new RecordFieldSchema("name", RecordFieldType.String)]
-        };
+        new() { DataJson = "{\"name\":\"Acme\"}" };
 
     private static void SetupMissingOnRead(string schemaName, Guid recordId)
     {
         DataActorsTestStore.Repository
-            .Setup(x => x.GetByIdAsync(schemaName, recordId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Ok<StoredRecord?>(null));
+            .Setup(x => x.ExistsAsync(schemaName, recordId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Ok(false));
     }
 
     private static void SetupMissingThenInsertSuccess(string schemaName, Guid recordId)
@@ -123,20 +116,14 @@ public class EntityDataGrainTests
         SetupMissingOnRead(schemaName, recordId);
         DataActorsTestStore.Repository
             .Setup(x => x.InsertAsync(It.IsAny<InsertRecordRequest>(), It.IsAny<CancellationToken>()))
-            .Returns<InsertRecordRequest, CancellationToken>(EchoStoredRecordAsync);
+            .ReturnsAsync(Result.Ok());
     }
 
-    private static Task<Result<StoredRecord>> EchoStoredRecordAsync(InsertRecordRequest req, CancellationToken _) =>
-        Task.FromResult(Result.Ok(new StoredRecord(req.Id, req.ETag, req.CreatedAt, req.UpdatedAt, req.DataJson)));
-
-    private static void AssertCreated(CreateRecordGrainResult result, Guid recordId, DateTimeOffset expectedTime)
+    private static void AssertCreated(CreateRecordGrainResult result, DateTimeOffset expectedTime)
     {
         result.Succeeded.ShouldBeTrue();
-        result.Id.ShouldBe(recordId);
         result.ETag.ShouldBe(1L);
         result.CreatedAt.ShouldBe(expectedTime);
-        result.UpdatedAt.ShouldBe(expectedTime);
-        result.DataJson.ShouldBe("{\"name\":\"Acme\"}");
     }
 
     private static void SetCurrentTenant(Guid tenantId) =>

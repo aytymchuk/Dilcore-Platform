@@ -1,3 +1,6 @@
+using Dilcore.Data.Contracts;
+using Newtonsoft.Json.Linq;
+
 namespace Dilcore.Data.Core.Tests.Features.Records.Commands.Create;
 
 internal static class RecordTestSchemas
@@ -19,7 +22,7 @@ internal static class RecordTestSchemas
             Fields = fields
         };
 
-    public static EntitySchemaGrainDto Entity(string schemaName, bool isAbstract = false, params FieldDefinitionGrainDto[] fields) =>
+    public static EntityDefinitionGrainDto Entity(string schemaName, bool isAbstract = false, params FieldDefinitionGrainDto[] fields) =>
         new()
         {
             Id = Guid.CreateVersion7(),
@@ -28,6 +31,13 @@ internal static class RecordTestSchemas
             IsAbstract = isAbstract,
             Fields = fields
         };
+
+    /// <summary>Reads a body as the API does: dates stay text and numbers keep their precision.</summary>
+    public static JObject Read(string json) =>
+        System.Text.Json.JsonSerializer.Deserialize<JObject>(json, Options)!;
+
+    private static readonly System.Text.Json.JsonSerializerOptions Options =
+        new() { Converters = { new JObjectJsonConverter() } };
 
     public static FieldDefinitionGrainDto[] OrderFields() =>
     [

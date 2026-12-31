@@ -1,7 +1,9 @@
+using Dilcore.Data.Contracts;
 using Dilcore.WebApi.Client.Clients;
 using Microsoft.Extensions.DependencyInjection;
 using Polly;
 using Polly.Extensions.Http;
+using Refit;
 
 namespace Dilcore.WebApi.Client;
 
@@ -38,6 +40,17 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
+    /// The settings the clients use, for one that is made without this registration.
+    /// </summary>
+    public static RefitSettings CreateRefitSettings()
+    {
+        var options = SystemTextJsonContentSerializer.GetDefaultJsonSerializerOptions();
+        options.Converters.Add(new JObjectJsonConverter());
+
+        return new RefitSettings(new SystemTextJsonContentSerializer(options));
+    }
+
+    /// <summary>
     /// Registers a Refit client with common configuration.
     /// </summary>
     private static void RegisterRefitClient<TClient>(
@@ -47,7 +60,7 @@ public static class ServiceCollectionExtensions
         where TClient : class
     {
         var builder = services
-            .AddRefitClient<TClient>()
+            .AddRefitClient<TClient>(CreateRefitSettings())
             .ConfigureHttpClient(ConfigureClient)
             .AddPolicyHandler(GetRetryPolicy(options));
 

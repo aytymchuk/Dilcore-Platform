@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+using Newtonsoft.Json.Linq;
 
 namespace Dilcore.WebApi.Client.Tests;
 
@@ -17,7 +17,7 @@ public class DataClientTests
         _mockHttp = new MockHttpMessageHandler();
         var httpClient = _mockHttp.ToHttpClient();
         httpClient.BaseAddress = new Uri(BaseUrl);
-        _client = Refit.RestService.For<IDataClient>(httpClient);
+        _client = Refit.RestService.For<IDataClient>(httpClient, ServiceCollectionExtensions.CreateRefitSettings());
     }
 
     [TearDown]
@@ -27,20 +27,20 @@ public class DataClientTests
     }
 
     [Test]
-    public async Task CreateRecordAsync_ValidPayload_ReturnsCreatedJsonObject()
+    public async Task CreateRecordAsync_ValidPayload_ReturnsCreatedJObject()
     {
         // Arrange
         const string responseJson = """{"id":"01950000-0000-7000-8000-000000000001","eTag":"1","title":"Desk"}""";
         _mockHttp.When(HttpMethod.Post, OrdersPath)
             .Respond(HttpStatusCode.Created, "application/json", responseJson);
-        var payload = new JsonObject { ["title"] = "Desk" };
+        var payload = new JObject { ["title"] = "Desk" };
 
         // Act
         var created = await _client.CreateRecordAsync("order", payload);
 
         // Assert
-        created["eTag"]?.GetValue<string>().ShouldBe("1");
-        created["title"]?.GetValue<string>().ShouldBe("Desk");
+        created["eTag"]?.Value<string>().ShouldBe("1");
+        created["title"]?.Value<string>().ShouldBe("Desk");
     }
 
     [Test]
@@ -49,11 +49,11 @@ public class DataClientTests
         // Arrange
         _mockHttp.When(HttpMethod.Post, OrdersPath)
             .Respond(HttpStatusCode.Conflict);
-        var payload = new JsonObject { ["title"] = "Desk" };
+        var payload = new JObject { ["title"] = "Desk" };
 
         // Act & Assert
         await Should.ThrowAsync<Refit.ApiException>(CreateAsync);
 
-        Task<JsonObject> CreateAsync() => _client.CreateRecordAsync("order", payload);
+        Task<JObject> CreateAsync() => _client.CreateRecordAsync("order", payload);
     }
 }

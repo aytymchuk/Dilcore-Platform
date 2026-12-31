@@ -1,3 +1,4 @@
+using Newtonsoft.Json.Linq;
 using Dilcore.Data.Actors.Abstractions;
 using Dilcore.MultiTenant.Abstractions;
 using MediatR;
@@ -19,14 +20,14 @@ public class CreateRecordPipelineTests
         var grainFactory = new Mock<IGrainFactory>();
         var schemaGrain = new Mock<IEntitySchemaGrain>();
         var schema = RecordTestSchemas.Entity("order", false, RecordTestSchemas.Scalar("total", RecordFieldType.Number));
-        schemaGrain.Setup(g => g.GetBySchemaNameAsync("order")).ReturnsAsync(EntitySchemaGrainResult.Found(schema));
+        schemaGrain.Setup(g => g.GetBySchemaNameAsync("order")).ReturnsAsync(schema);
         grainFactory.Setup(f => f.GetGrain<IEntitySchemaGrain>(TenantGrainKey.Format(_tenantId), null)).Returns(schemaGrain.Object);
         using var provider = BuildProvider(grainFactory.Object);
         using var scope = provider.CreateScope();
         var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
 
         // Act
-        var result = await mediator.Send(new CreateRecordCommand("order", """{"total":"not-a-number"}"""));
+        var result = await mediator.Send(new CreateRecordCommand("order", JObject.Parse("""{"total":"not-a-number"}""")));
 
         // Assert
         result.IsFailed.ShouldBeTrue();

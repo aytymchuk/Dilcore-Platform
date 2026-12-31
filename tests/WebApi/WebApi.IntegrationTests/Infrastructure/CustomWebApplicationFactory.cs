@@ -42,7 +42,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     public IDisposableClient<TClient> CreateTypedClient<TClient>(string? tenantId = null) where TClient : class
     {
         var httpClient = CreateTenantHttpClient(tenantId);
-        var typedClient = RestService.For<TClient>(httpClient);
+        var typedClient = RestService.For<TClient>(httpClient, Dilcore.WebApi.Client.ServiceCollectionExtensions.CreateRefitSettings());
         return new DisposableClient<TClient>(typedClient, httpClient);
     }
 

@@ -74,13 +74,39 @@ public class EntityDefinitionStateMappingProfile : Profile
         };
 
     private static List<EntityReferenceGrainDto> MapReferences(IReadOnlyList<EntityReference> references) =>
-        references.Select(EntityReferenceMapper.ToGrainDto).ToList();
+        references.Select(ToReferenceDto).ToList();
+
+    private static EntityReferenceGrainDto ToReferenceDto(EntityReference reference) =>
+        new()
+        {
+            SchemaName = reference.SchemaName,
+            ReferenceType = reference.ReferenceType.ToString(),
+            RelatedEntityDefinitionId = reference.RelatedEntityDefinitionId,
+            RelatedEntitySchemaName = reference.RelatedEntitySchemaName,
+            ReverseSchemaName = reference.ReverseSchemaName,
+            OwnsLink = reference.OwnsLink,
+            Name = reference.Name,
+            Description = reference.Description,
+            RelationshipId = reference.RelationshipId
+        };
 
     private static List<FieldDefinition> MapFieldDtos(List<FieldDefinitionGrainDto> dtos) =>
         dtos.Select(FieldDefinitionMapper.ToFieldDefinition).ToList();
 
     private static List<FieldDefinitionGrainDto> MapFields(IReadOnlyList<FieldDefinition> fields) =>
-        fields.Select(FieldDefinitionMapper.ToGrainDto).ToList();
+        fields.Select(MapField).ToList();
+
+    private static FieldDefinitionGrainDto MapField(FieldDefinition field) =>
+        new()
+        {
+            SchemaName = field.SchemaName,
+            DisplayName = field.DisplayName,
+            Type = field.Type.ToString(),
+            Description = field.Description,
+            Fields = field is ComplexFieldDefinition complex
+                ? complex.Fields.Select(MapField).ToArray()
+                : null
+        };
 
     private static void MapFieldsFromState(ICtorParamConfigurationExpression<EntityDefinitionState> opt) =>
         opt.MapFrom(src => MapFieldDtos(src.Fields));

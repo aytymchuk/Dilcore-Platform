@@ -11,6 +11,7 @@ public class EntitySchemaStoreConfigurator : ISiloConfigurator
     public void Configure(ISiloBuilder siloBuilder)
     {
         siloBuilder.AddOrleansTenantContext();
+        siloBuilder.AddBlueprintsActors();
         siloBuilder.ConfigureServices(RegisterServices);
     }
 

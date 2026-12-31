@@ -17,7 +17,7 @@ public class ValidateRecordFieldsBehaviorTests
         var behavior = new ValidateRecordFieldsBehavior(context);
 
         // Act
-        var result = await behavior.Handle(new CreateRecordCommand("order", """{"total":"bad"}"""), NeverNextAsync, CancellationToken.None);
+        var result = await behavior.Handle(new CreateRecordCommand("order", JObject.Parse("""{"total":"bad"}""")), NeverNextAsync, CancellationToken.None);
 
         // Assert
         result.IsFailed.ShouldBeTrue();
@@ -36,7 +36,7 @@ public class ValidateRecordFieldsBehaviorTests
         var behavior = new ValidateRecordFieldsBehavior(context);
 
         // Act
-        var result = await behavior.Handle(new CreateRecordCommand("order", """{"title":"Desk"}"""), OkNextAsync, CancellationToken.None);
+        var result = await behavior.Handle(new CreateRecordCommand("order", JObject.Parse("""{"title":"Desk"}""")), OkNextAsync, CancellationToken.None);
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
@@ -48,5 +48,5 @@ public class ValidateRecordFieldsBehaviorTests
         throw new InvalidOperationException("Next delegate must not run.");
 
     private static Task<Result<CreatedRecord>> OkNextAsync(CancellationToken _) =>
-        Task.FromResult(Result.Ok(new CreatedRecord("order", Guid.CreateVersion7(), "{}")));
+        Task.FromResult(Result.Ok(new CreatedRecord("order", Guid.CreateVersion7(), new JObject())));
 }

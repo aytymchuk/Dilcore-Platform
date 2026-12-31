@@ -56,8 +56,8 @@ internal sealed class RecordFieldsValidator
             RecordFieldType.String => ValidateToken(value, JTokenType.String, "a string", path),
             RecordFieldType.Boolean => ValidateToken(value, JTokenType.Boolean, "a boolean", path),
             RecordFieldType.Number => ValidateNumber(value, path),
-            RecordFieldType.DateTime => FieldValueRules.IsDateTime(value) ? value : Fail(path, "The value must be an ISO 8601 date and time with Z or an offset."),
-            RecordFieldType.Identifier => FieldValueRules.IsIdentifier(value) ? value : Fail(path, "The value must be a UUID in D format."),
+            RecordFieldType.DateTime => ValidateDateTime(value, path),
+            RecordFieldType.Identifier => ValidateIdentifier(value, path),
             RecordFieldType.Object => ValidateNested(value, field, path, "The value must be an object."),
             RecordFieldType.Array => ValidateArray(value, field, path),
             _ => Fail(path, "A file field accepts only null.")
@@ -67,9 +67,19 @@ internal sealed class RecordFieldsValidator
         value.Type == expected ? value : Fail(path, $"The value must be {description}.");
 
     private JToken ValidateNumber(JToken value, string path) =>
-        FieldValueRules.TryNormalizeNumber(value, out var normalized)
-            ? normalized
+        FieldValueRules.TryReadNumber(value, out var number)
+            ? ExtendedJson.Number(number)
             : Fail(path, "The value must be a finite number.");
+
+    private JToken ValidateDateTime(JToken value, string path) =>
+        FieldValueRules.TryReadDateTime(value, out var date)
+            ? ExtendedJson.Date(date)
+            : Fail(path, "The value must be an ISO 8601 date and time with Z or an offset.");
+
+    private JToken ValidateIdentifier(JToken value, string path) =>
+        FieldValueRules.TryReadUuid(value, out var id)
+            ? ExtendedJson.Uuid(id)
+            : Fail(path, "The value must be a UUID in D format.");
 
     private JToken ValidateNested(JToken value, FieldDefinitionGrainDto field, string path, string refusal) =>
         value is JObject nested

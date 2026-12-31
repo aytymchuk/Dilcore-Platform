@@ -38,13 +38,13 @@ public class EntitySchemaGrainTests
         // Arrange
         var entity = CreateEntityWithAddress();
         SetupBySchemaName("customer", Result.Ok<EntityDefinition?>(entity));
+        SetupById(entity.Id, Result.Ok<EntityDefinition?>(entity));
 
         // Act
         var result = await GetGrain(_tenantId).GetBySchemaNameAsync("customer");
 
         // Assert
         AssertCustomerWithAddress(result, entity.Id);
-        EntitySchemaTestStore.Resolutions.ShouldBe(1);
     }
 
     [Test]
@@ -57,8 +57,7 @@ public class EntitySchemaGrainTests
         var result = await GetGrain(_tenantId).GetBySchemaNameAsync("vipCustomer");
 
         // Assert
-        result.Status.ShouldBe(EntitySchemaGrainStatus.Found);
-        var fields = result.Entity.ShouldNotBeNull().Fields;
+        var fields = result.ShouldNotBeNull().Fields;
         fields.Select(SchemaNameOf).ShouldBe(["CODE", "email", "notes", "tier", "region"]);
         fields.Select(DisplayNameOf).ShouldBe(["Child Code", "Email", "Parent Notes", "Tier", "Region"]);
     }
@@ -69,17 +68,17 @@ public class EntitySchemaGrainTests
         // Arrange
         var entity = new EntityDefinition { Id = Guid.CreateVersion7(), SchemaName = "party", DisplayName = "Party", IsAbstract = true };
         SetupBySchemaName("party", Result.Ok<EntityDefinition?>(entity));
+        SetupById(entity.Id, Result.Ok<EntityDefinition?>(entity));
 
         // Act
         var result = await GetGrain(_tenantId).GetBySchemaNameAsync("party");
 
         // Assert
-        result.IsFound.ShouldBeTrue();
-        result.Entity.ShouldNotBeNull().IsAbstract.ShouldBeTrue();
+        result.ShouldNotBeNull().IsAbstract.ShouldBeTrue();
     }
 
     [Test]
-    public async Task GetBySchemaNameAsync_WhenEntityDoesNotExist_ShouldReturnNotFound()
+    public async Task GetBySchemaNameAsync_WhenEntityDoesNotExist_ShouldReturnNull()
     {
         // Arrange
         SetupBySchemaName("unknown", Result.Ok<EntityDefinition?>(null));
@@ -88,45 +87,40 @@ public class EntitySchemaGrainTests
         var result = await GetGrain(_tenantId).GetBySchemaNameAsync("unknown");
 
         // Assert
-        result.Status.ShouldBe(EntitySchemaGrainStatus.NotFound);
-        result.Entity.ShouldBeNull();
-        result.ErrorMessage.ShouldNotBeNullOrWhiteSpace();
+        result.ShouldBeNull();
     }
 
     [Test]
-    public async Task GetBySchemaNameAsync_WhenRepositoryReadFails_ShouldReturnFailed()
+    public async Task GetBySchemaNameAsync_WhenRepositoryReadFails_ShouldThrow()
     {
         // Arrange
         SetupBySchemaName("customer", Result.Fail<EntityDefinition?>("storage down"));
 
-        // Act
-        var result = await GetGrain(_tenantId).GetBySchemaNameAsync("customer");
+        // Act & Assert
+        await Should.ThrowAsync<InvalidOperationException>(CallCustomerAsync);
 
-        // Assert
-        result.Status.ShouldBe(EntitySchemaGrainStatus.Failed);
-        result.Entity.ShouldBeNull();
-        result.ErrorMessage.ShouldNotBeNull().ShouldContain("storage down");
+        Task CallCustomerAsync() => GetGrain(_tenantId).GetBySchemaNameAsync("customer");
     }
 
     [Test]
-    public async Task GetBySchemaNameAsync_WhenBaseIsMissing_ShouldReturnFailed()
+    public async Task GetBySchemaNameAsync_WhenBaseIsMissing_ShouldThrow()
     {
         // Arrange
         var missingBaseId = Guid.CreateVersion7();
-        var child = new EntityDefinition { Id = Guid.CreateVersion7(), SchemaName = "child", DisplayName = "Child", ExtendsEntityId = missingBaseId };
+        var child = CreateNamedEntity("child", missingBaseId);
         SetupBySchemaName("child", Result.Ok<EntityDefinition?>(child));
+        SetupById(child.Id, Result.Ok<EntityDefinition?>(child));
         SetupById(missingBaseId, Result.Ok<EntityDefinition?>(null));
 
-        // Act
-        var result = await GetGrain(_tenantId).GetBySchemaNameAsync("child");
+        // Act & Assert
+        var exception = await Should.ThrowAsync<InvalidOperationException>(CallChildAsync);
+        exception.Message.ShouldContain("incomplete");
 
-        // Assert
-        result.Status.ShouldBe(EntitySchemaGrainStatus.Failed);
-        result.Entity.ShouldBeNull();
+        Task CallChildAsync() => GetGrain(_tenantId).GetBySchemaNameAsync("child");
     }
 
     [Test]
-    public async Task GetBySchemaNameAsync_WhenBaseChainCycles_ShouldReturnFailed()
+    public async Task GetBySchemaNameAsync_WhenBaseChainCycles_ShouldStop()
     {
         // Arrange
         SetupCyclicHierarchy();
@@ -135,52 +129,7 @@ public class EntitySchemaGrainTests
         var result = await GetGrain(_tenantId).GetBySchemaNameAsync("alpha");
 
         // Assert
-        result.Status.ShouldBe(EntitySchemaGrainStatus.Failed);
-        result.Entity.ShouldBeNull();
-    }
-
-    [Test]
-    public async Task GetBySchemaNameAsync_WhenBaseReadFails_ShouldReturnFailed()
-    {
-        // Arrange
-        var baseId = Guid.CreateVersion7();
-        var child = new EntityDefinition { Id = Guid.CreateVersion7(), SchemaName = "child", DisplayName = "Child", ExtendsEntityId = baseId };
-        SetupBySchemaName("child", Result.Ok<EntityDefinition?>(child));
-        SetupById(baseId, Result.Fail<EntityDefinition?>("base read failed"));
-
-        // Act
-        var result = await GetGrain(_tenantId).GetBySchemaNameAsync("child");
-
-        // Assert
-        result.Status.ShouldBe(EntitySchemaGrainStatus.Failed);
-        result.ErrorMessage.ShouldNotBeNull().ShouldContain("base read failed");
-    }
-
-    [Test]
-    public async Task GetBySchemaNameAsync_WhenTenantContextIsMissing_ShouldThrowInvalidOperationException()
-    {
-        // Arrange
-        RequestContext.Clear();
-
-        // Act & Assert
-        var exception = await Should.ThrowAsync<InvalidOperationException>(CallCustomerAsync);
-        exception.Message.ShouldContain("Tenant context");
-        EntitySchemaTestStore.Resolutions.ShouldBe(0);
-
-        Task<EntitySchemaGrainResult> CallCustomerAsync() => GetGrain(_tenantId).GetBySchemaNameAsync("customer");
-    }
-
-    [Test]
-    public async Task GetBySchemaNameAsync_WhenKeyTenantDiffersFromContext_ShouldThrowInvalidOperationException()
-    {
-        // Arrange
-        var otherTenant = Guid.CreateVersion7();
-
-        // Act & Assert
-        await Should.ThrowAsync<InvalidOperationException>(CallWithOtherKeyAsync);
-        EntitySchemaTestStore.Resolutions.ShouldBe(0);
-
-        Task<EntitySchemaGrainResult> CallWithOtherKeyAsync() => GetGrain(otherTenant).GetBySchemaNameAsync("customer");
+        result.ShouldNotBeNull().SchemaName.ShouldBe("alpha");
     }
 
     [Test]
@@ -190,16 +139,15 @@ public class EntitySchemaGrainTests
         var basis = CreateRelated("party", null, CreateOrderReference());
         var child = CreateRelated("customer", basis.Id, CreateOrderReference() with { SchemaName = "invoices" });
         SetupBySchemaName("customer", Result.Ok<EntityDefinition?>(child));
+        SetupById(child.Id, Result.Ok<EntityDefinition?>(child));
         SetupById(basis.Id, Result.Ok<EntityDefinition?>(basis));
 
         // Act
         var result = await GetGrain(_tenantId).GetBySchemaNameAsync("customer");
 
         // Assert
-        var references = result.Entity.ShouldNotBeNull().References;
+        var references = result.ShouldNotBeNull().References;
         references.Select(SideNameOf).ShouldBe(["invoices", "orders"]);
-        references[1].RelationshipId.ShouldBe(basis.IdOf(basis.References[0]));
-        references[1].OwnsLink.ShouldBe(basis.IsLinkOwner(basis.References[0]));
     }
 
     private IEntitySchemaGrain GetGrain(Guid tenantId) =>
@@ -244,10 +192,9 @@ public class EntitySchemaGrainTests
             RelatedEntitySchemaName = "order"
         };
 
-    private static void AssertCustomerWithAddress(EntitySchemaGrainResult result, Guid expectedId)
+    private static void AssertCustomerWithAddress(EntityDefinitionGrainDto? result, Guid expectedId)
     {
-        result.Status.ShouldBe(EntitySchemaGrainStatus.Found);
-        var dto = result.Entity.ShouldNotBeNull();
+        var dto = result.ShouldNotBeNull();
         dto.Id.ShouldBe(expectedId);
         dto.SchemaName.ShouldBe("customer");
         dto.DisplayName.ShouldBe("Customer");
@@ -263,6 +210,7 @@ public class EntitySchemaGrainTests
         var parent = CreateNamedEntity("customer", grand.Id, Field("notes", "Parent Notes"), Field("tier", "Tier"));
         var child = CreateNamedEntity("vipCustomer", parent.Id, Field("CODE", "Child Code"), Field("email", "Email"));
         SetupBySchemaName("vipCustomer", Result.Ok<EntityDefinition?>(child));
+        SetupById(child.Id, Result.Ok<EntityDefinition?>(child));
         SetupById(parent.Id, Result.Ok<EntityDefinition?>(parent));
         SetupById(grand.Id, Result.Ok<EntityDefinition?>(grand));
     }

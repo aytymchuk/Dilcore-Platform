@@ -40,7 +40,7 @@ public class CreateRecordHandlerTests
             .ReturnsAsync(CreateRecordGrainResult.AlreadyExists());
 
         // Act
-        var result = await _handler.Handle(new CreateRecordCommand("CustomerOrder", "{}"), CancellationToken.None);
+        var result = await _handler.Handle(new CreateRecordCommand("CustomerOrder", new JObject()), CancellationToken.None);
 
         // Assert
         result.IsFailed.ShouldBeTrue();
@@ -53,15 +53,15 @@ public class CreateRecordHandlerTests
         // Arrange
         var now = new DateTimeOffset(2026, 3, 15, 10, 0, 0, TimeSpan.Zero);
         _dataGrain.Setup(g => g.CreateAsync(It.IsAny<CreateRecordGrainRequest>()))
-            .ReturnsAsync(CreateRecordGrainResult.Success(_recordId, 1, now, now, """{"title":"Desk"}"""));
+            .ReturnsAsync(CreateRecordGrainResult.Success(1, now));
 
         // Act
-        var result = await _handler.Handle(new CreateRecordCommand("CustomerOrder", "{}"), CancellationToken.None);
+        var result = await _handler.Handle(new CreateRecordCommand("CustomerOrder", new JObject()), CancellationToken.None);
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.EntitySchemaName.ShouldBe("customerOrder");
-        var body = JObject.Parse(result.Value.Json);
+        var body = result.Value.Body;
         body["eTag"]!.Value<string>().ShouldBe("1");
         body["notes"]!.Type.ShouldBe(JTokenType.Null);
     }

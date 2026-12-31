@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+using Newtonsoft.Json.Linq;
 
 namespace Dilcore.WebApi.Client.Tests;
 
@@ -17,7 +17,7 @@ public class DataClientSafeExtensionsTests
         _mockHttp = new MockHttpMessageHandler();
         var httpClient = _mockHttp.ToHttpClient();
         httpClient.BaseAddress = new Uri(BaseUrl);
-        _client = Refit.RestService.For<IDataClient>(httpClient);
+        _client = Refit.RestService.For<IDataClient>(httpClient, ServiceCollectionExtensions.CreateRefitSettings());
     }
 
     [TearDown]
@@ -35,11 +35,11 @@ public class DataClientSafeExtensionsTests
             .Respond(HttpStatusCode.Created, "application/json", responseJson);
 
         // Act
-        var result = await _client.SafeCreateRecordAsync("order", new JsonObject { ["title"] = "Desk" });
+        var result = await _client.SafeCreateRecordAsync("order", new JObject { ["title"] = "Desk" });
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
-        result.Value["title"]?.GetValue<string>().ShouldBe("Desk");
+        result.Value["title"]?.Value<string>().ShouldBe("Desk");
     }
 
     [Test]
@@ -49,7 +49,7 @@ public class DataClientSafeExtensionsTests
         RespondProblem(HttpStatusCode.BadRequest, ProblemDetailsConstants.DataValidationFailed, "The value must be a finite number.");
 
         // Act
-        var result = await _client.SafeCreateRecordAsync("order", new JsonObject { ["total"] = "bad" });
+        var result = await _client.SafeCreateRecordAsync("order", new JObject { ["total"] = "bad" });
 
         // Assert
         result.IsFailed.ShouldBeTrue();
@@ -65,7 +65,7 @@ public class DataClientSafeExtensionsTests
         RespondProblem(HttpStatusCode.NotFound, ProblemDetailsConstants.NotFound, "Entity 'order' was not found.");
 
         // Act
-        var result = await _client.SafeCreateRecordAsync("order", new JsonObject());
+        var result = await _client.SafeCreateRecordAsync("order", new JObject());
 
         // Assert
         result.IsFailed.ShouldBeTrue();

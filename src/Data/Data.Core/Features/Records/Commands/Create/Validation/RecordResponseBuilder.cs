@@ -10,32 +10,24 @@ public static class RecordResponseBuilder
 {
     private const string TimestampFormat = "yyyy-MM-dd'T'HH:mm:ss.fff'Z'";
 
-    public static string Build(
+    public static JObject Build(
         Guid id,
         string eTag,
         DateTimeOffset createdAt,
-        DateTimeOffset updatedAt,
-        string storedJson,
+        JObject stored,
         IReadOnlyList<FieldDefinitionGrainDto> fields)
     {
-        var body = CreateSystemFields(id, eTag, createdAt, updatedAt);
-        var projected = Project(RecordJson.Load(storedJson), fields);
-        foreach (var property in projected.Properties())
-        {
-            body[property.Name] = property.Value;
-        }
-
-        return body.ToString(Formatting.None);
-    }
-
-    private static JObject CreateSystemFields(Guid id, string eTag, DateTimeOffset createdAt, DateTimeOffset updatedAt) =>
-        new()
+        var body = new JObject
         {
             [RecordSystemFields.Id] = id.ToString("D"),
             [RecordSystemFields.ETag] = eTag,
             [RecordSystemFields.CreatedAt] = FormatTimestamp(createdAt),
-            [RecordSystemFields.UpdatedAt] = FormatTimestamp(updatedAt)
+            [RecordSystemFields.UpdatedAt] = FormatTimestamp(createdAt)
         };
+        body.Merge(Project(stored, fields), new JsonMergeSettings { MergeNullValueHandling = MergeNullValueHandling.Merge });
+
+        return body;
+    }
 
     private static string FormatTimestamp(DateTimeOffset value) =>
         value.UtcDateTime.ToString(TimestampFormat, CultureInfo.InvariantCulture);
@@ -59,10 +51,13 @@ public static class RecordResponseBuilder
     private static JToken ProjectValue(JToken value, FieldDefinitionGrainDto field) =>
         value switch
         {
-            JObject nested => Project(nested, field.Fields ?? []),
             JArray items => ProjectItems(items, field),
-            _ => value.DeepClone()
+            JObject nested when IsObject(field) => Project(nested, field.Fields ?? []),
+            _ => ExtendedJson.Plain(value)
         };
+
+    private static bool IsObject(FieldDefinitionGrainDto field) =>
+        string.Equals(field.Type, nameof(RecordFieldType.Object), StringComparison.OrdinalIgnoreCase);
 
     private static JArray ProjectItems(JArray items, FieldDefinitionGrainDto field)
     {

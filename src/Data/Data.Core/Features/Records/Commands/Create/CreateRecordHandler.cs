@@ -30,38 +30,22 @@ public class CreateRecordHandler : ICommandHandler<CreateRecordCommand, CreatedR
         var schema = _context.Schema;
         var validated = _context.ValidatedRecord;
         var grain = _grains.GetEntityData(schema.SchemaName, validated.Id);
-        var grainResult = await grain.CreateAsync(BuildRequest(schema, validated));
-
-        return MapGrainResult(schema, validated.Id, grainResult);
-    }
-
-    private static CreateRecordGrainRequest BuildRequest(EntitySchemaGrainDto schema, ValidatedRecord validated) =>
-        new()
+        var write = new CreateRecordGrainRequest { DataJson = validated.Data.ToString(Formatting.None) };
+        var stored = await grain.CreateAsync(write);
+        if (stored.Succeeded)
         {
-            DataJson = validated.Data.ToString(Formatting.None),
-            Fields = RecordFieldSchemaMapper.MapAll(schema.Fields)
-        };
-
-    private static Result<CreatedRecord> MapGrainResult(EntitySchemaGrainDto schema, Guid requestedId, CreateRecordGrainResult result)
-    {
-        if (result.ErrorCode == CreateRecordGrainResult.AlreadyExistsCode)
-        {
-            return Result.Fail<CreatedRecord>(new ConflictError($"A record with id '{requestedId:D}' already exists."));
+            return Result.Ok(ToCreatedRecord(schema, validated, stored));
         }
 
-        if (result is { Succeeded: true, DataJson: { } dataJson })
-        {
-            return Result.Ok(ToCreatedRecord(schema, result, dataJson));
-        }
-
-        return Result.Fail<CreatedRecord>(new UnexpectedError("Failed to create record."));
+        return Result.Fail<CreatedRecord>(new ConflictError($"A record with id '{validated.Id:D}' already exists."));
     }
 
-    private static CreatedRecord ToCreatedRecord(EntitySchemaGrainDto schema, CreateRecordGrainResult result, string dataJson)
+    private static CreatedRecord ToCreatedRecord(
+        EntityDefinitionGrainDto schema, ValidatedRecord validated, CreateRecordGrainResult stored)
     {
-        var eTag = result.ETag.ToString(CultureInfo.InvariantCulture);
-        var json = RecordResponseBuilder.Build(result.Id, eTag, result.CreatedAt, result.UpdatedAt, dataJson, schema.Fields);
+        var eTag = stored.ETag.ToString(CultureInfo.InvariantCulture);
+        var body = RecordResponseBuilder.Build(validated.Id, eTag, stored.CreatedAt, validated.Data, schema.Fields);
 
-        return new CreatedRecord(schema.SchemaName, result.Id, json);
+        return new CreatedRecord(schema.SchemaName, validated.Id, body);
     }
 }

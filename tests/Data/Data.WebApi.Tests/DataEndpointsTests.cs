@@ -1,3 +1,4 @@
+using Dilcore.Data.Contracts;
 using System.Net;
 using System.Security.Claims;
 using System.Text;
@@ -14,6 +15,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
+using Newtonsoft.Json.Linq;
 using Shouldly;
 
 namespace Dilcore.Data.WebApi.Tests;
@@ -79,9 +81,9 @@ public class DataEndpointsTests
 
     private static void SetupMediatorSuccess(Mock<IMediator> mediator, Guid recordId)
     {
-        var created = new CreatedRecord("customerOrder", recordId, RecordJson);
+        var created = new CreatedRecord("customerOrder", recordId, JObject.Parse(RecordJson));
         mediator.Setup(m => m.Send(
-                It.Is<CreateRecordCommand>(c => c.EntitySchemaName == "CustomerOrder" && c.RawJson == """{"title":"Desk"}"""),
+                It.Is<CreateRecordCommand>(c => c.EntitySchemaName == "CustomerOrder" && c.Record.Value<string>("title") == "Desk"),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Ok(created));
     }
@@ -110,8 +112,12 @@ public class DataEndpointsTests
     private static void ConfigureServices(IServiceCollection services, IMediator mediator)
     {
         services.AddSingleton(mediator);
+        services.ConfigureHttpJsonOptions(AddRecordJson);
         services.AddAuthentication(TestPermissionAuthHandler.SchemeName)
             .AddScheme<AuthenticationSchemeOptions, TestPermissionAuthHandler>(TestPermissionAuthHandler.SchemeName, null);
         services.AddAuthorization();
     }
+
+    private static void AddRecordJson(Microsoft.AspNetCore.Http.Json.JsonOptions options) =>
+        options.SerializerOptions.Converters.Add(new JObjectJsonConverter());
 }

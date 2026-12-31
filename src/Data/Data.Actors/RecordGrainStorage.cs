@@ -8,7 +8,7 @@ using Orleans.Storage;
 
 namespace Dilcore.Data.Actors;
 
-/// <summary>Grain storage of one record, over the records repository. A record is only read and inserted.</summary>
+/// <summary>Passes a record grain's state to the repository, for the tenant of its key only.</summary>
 public class RecordGrainStorage : IGrainStorage
 {
     private readonly IServiceScopeFactory _scopeFactory;
@@ -20,64 +20,46 @@ public class RecordGrainStorage : IGrainStorage
         _tenantContextResolver = tenantContextResolver;
     }
 
-    // Another tenant reads nothing. The grain refuses its call, where the caller gets the reason.
     public async Task ReadStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState)
     {
-        var key = RecordGrainKey.Parse(grainId.Key.ToString());
-        if (_tenantContextResolver.IsCurrentTenant(key.TenantId))
-        {
-            await LoadAsync(key, grainState);
-        }
-    }
-
-    private async Task LoadAsync<T>(RecordGrainKey key, IGrainState<T> grainState)
-    {
-        var state = ToRecordState(grainState);
+        var key = ReadKey(grainId);
 
         using var scope = _scopeFactory.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IRecordRepository>();
-        var read = await repository.GetByIdAsync(key.EntitySchemaName, key.RecordId);
-        ThrowIfFailed(read, "read");
+        var exists = await repository.ExistsAsync(key.EntitySchemaName, key.RecordId);
+        ThrowIfFailed(exists, "read");
 
-        state.Record = read.Value;
-        grainState.RecordExists = read.Value is { };
+        grainState.RecordExists = exists.Value;
     }
 
     public async Task WriteStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState)
     {
-        var key = RecordGrainKey.Parse(grainId.Key.ToString());
-        _tenantContextResolver.EnsureCurrentTenant(key.TenantId);
-        var state = ToRecordState(grainState);
+        var key = ReadKey(grainId);
+        var state = (RecordState)(object)grainState.State!;
 
         using var scope = _scopeFactory.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IRecordRepository>();
-        var inserted = await repository.InsertAsync(ToInsertRequest(key, state));
+        var inserted = await repository.InsertAsync(new InsertRecordRequest(
+            key.EntitySchemaName, key.RecordId, state.ETag, state.CreatedAt, state.CreatedAt, state.DataJson));
         ThrowIfTaken(inserted);
         ThrowIfFailed(inserted, "write");
 
-        state.Record = inserted.Value;
         grainState.RecordExists = true;
     }
 
     public Task ClearStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState) =>
         throw new NotSupportedException("A record cannot be deleted yet.");
 
-    private static RecordState ToRecordState<T>(IGrainState<T> grainState) =>
-        grainState.State as RecordState
-        ?? throw new InvalidOperationException($"Record storage cannot hold {typeof(T).Name}.");
-
-    private static InsertRecordRequest ToInsertRequest(RecordGrainKey key, RecordState state)
+    private RecordGrainKey ReadKey(GrainId grainId)
     {
-        var record = state.Record ?? throw new InvalidOperationException("There is no record to write.");
+        var key = RecordGrainKey.Parse(grainId.Key.ToString());
+        var isCurrent = _tenantContextResolver.TryResolve(out var tenant) && tenant?.Id == key.TenantId;
+        if (isCurrent)
+        {
+            return key;
+        }
 
-        return new InsertRecordRequest(
-            key.EntitySchemaName,
-            key.RecordId,
-            record.ETag,
-            record.CreatedAt,
-            record.UpdatedAt,
-            record.DataJson,
-            state.Fields);
+        throw new InvalidOperationException("Grain tenant does not match the current tenant.");
     }
 
     private static void ThrowIfTaken(ResultBase result)

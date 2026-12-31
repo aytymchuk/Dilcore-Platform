@@ -8,6 +8,7 @@ using Dilcore.WebApi.Client.Extensions;
 using Dilcore.WebApi.IntegrationTests.Infrastructure;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using Newtonsoft.Json.Linq;
 using Shouldly;
 using static Dilcore.WebApi.IntegrationTests.EntityDefinitionEndpointDtos;
 
@@ -71,7 +72,7 @@ public class RecordCreationEndpointTests
         // Arrange
         var entity = await CreateEntityAsync();
         var id = Guid.CreateVersion7();
-        var record = new JsonObject { ["id"] = id.ToString(), ["total"] = 1.5m, ["since"] = "2026-05-01T10:00:00Z" };
+        var record = new JObject { ["id"] = id.ToString(), ["total"] = 1.5m, ["since"] = "2026-05-01T10:00:00Z" };
 
         // Act
         var created = await _data.Client.SafeCreateRecordAsync(entity.SchemaName, record);

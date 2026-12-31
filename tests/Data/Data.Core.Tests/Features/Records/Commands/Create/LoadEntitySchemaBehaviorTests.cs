@@ -1,6 +1,7 @@
 using Dilcore.Data.Core.Features.Records.Commands.Create.Behaviors;
 using Dilcore.MultiTenant.Abstractions;
 using Moq;
+using Newtonsoft.Json.Linq;
 
 namespace Dilcore.Data.Core.Tests.Features.Records.Commands.Create;
 
@@ -34,10 +35,10 @@ public class LoadEntitySchemaBehaviorTests
     {
         // Arrange
         _schemaGrain.Setup(g => g.GetBySchemaNameAsync("missing"))
-            .ReturnsAsync(EntitySchemaGrainResult.NotFound("Not found"));
+            .ReturnsAsync((EntityDefinitionGrainDto?)null);
 
         // Act
-        var result = await _behavior.Handle(new CreateRecordCommand("missing", "{}"), NeverNextAsync, CancellationToken.None);
+        var result = await _behavior.Handle(new CreateRecordCommand("missing", new JObject()), NeverNextAsync, CancellationToken.None);
 
         // Assert
         result.IsFailed.ShouldBeTrue();
@@ -50,10 +51,10 @@ public class LoadEntitySchemaBehaviorTests
         // Arrange
         var abstractSchema = RecordTestSchemas.Entity("baseRecord", isAbstract: true);
         _schemaGrain.Setup(g => g.GetBySchemaNameAsync("baseRecord"))
-            .ReturnsAsync(EntitySchemaGrainResult.Found(abstractSchema));
+            .ReturnsAsync(abstractSchema);
 
         // Act
-        var result = await _behavior.Handle(new CreateRecordCommand("baseRecord", "{}"), NeverNextAsync, CancellationToken.None);
+        var result = await _behavior.Handle(new CreateRecordCommand("baseRecord", new JObject()), NeverNextAsync, CancellationToken.None);
 
         // Assert
         result.IsFailed.ShouldBeTrue();
@@ -66,10 +67,10 @@ public class LoadEntitySchemaBehaviorTests
         // Arrange
         var canonical = RecordTestSchemas.Entity("customerOrder", isAbstract: false);
         _schemaGrain.Setup(g => g.GetBySchemaNameAsync("CustomerOrder"))
-            .ReturnsAsync(EntitySchemaGrainResult.Found(canonical));
+            .ReturnsAsync(canonical);
 
         // Act
-        var result = await _behavior.Handle(new CreateRecordCommand("CustomerOrder", "{}"), OkNextAsync, CancellationToken.None);
+        var result = await _behavior.Handle(new CreateRecordCommand("CustomerOrder", new JObject()), OkNextAsync, CancellationToken.None);
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
@@ -80,5 +81,5 @@ public class LoadEntitySchemaBehaviorTests
         throw new InvalidOperationException("Next delegate must not run.");
 
     private static Task<Result<CreatedRecord>> OkNextAsync(CancellationToken _) =>
-        Task.FromResult(Result.Ok(new CreatedRecord("customerOrder", Guid.CreateVersion7(), "{}")));
+        Task.FromResult(Result.Ok(new CreatedRecord("customerOrder", Guid.CreateVersion7(), new JObject())));
 }

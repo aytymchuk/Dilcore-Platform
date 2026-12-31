@@ -18,7 +18,8 @@ internal static class RecordIdReader
 
     private static Guid ReadSent(JToken token, List<ValidationError> errors)
     {
-        if (token.Type == JTokenType.String && IsNonEmptyUuid(token.Value<string>(), out var id))
+        var isId = FieldValueRules.TryReadUuid(token, out var id) && id != Guid.Empty;
+        if (isId)
         {
             return id;
         }
@@ -26,7 +27,4 @@ internal static class RecordIdReader
         errors.Add(RecordErrors.At(RecordSystemFields.Id, "The id must be a non-empty UUID in D format."));
         return Guid.Empty;
     }
-
-    private static bool IsNonEmptyUuid(string? text, out Guid id) =>
-        FieldValueRules.TryParseUuid(text, out id) && id != Guid.Empty;
 }

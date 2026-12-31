@@ -49,18 +49,6 @@ public class EntityRecordsGrainTests
     }
 
     [Test]
-    public async Task HasRecordsAsync_TenantMismatch_ThrowsInvalidOperationException()
-    {
-        // Arrange
-        var otherTenant = Guid.CreateVersion7();
-
-        // Act & Assert
-        await Should.ThrowAsync<InvalidOperationException>(InvokeWithWrongTenantAsync);
-
-        Task InvokeWithWrongTenantAsync() => GetGrain(otherTenant).HasRecordsAsync("customer");
-    }
-
-    [Test]
     public async Task HasRecordsAsync_RepositoryFailure_ThrowsInvalidOperationException()
     {
         // Arrange

@@ -1,107 +1,74 @@
 using Dilcore.Blueprints.Core.Abstractions;
-using Dilcore.Blueprints.Domain;
-using Dilcore.Blueprints.Domain.Entities;
-using Dilcore.Blueprints.Domain.Entities.Fields;
-using Dilcore.MultiTenant.Abstractions;
-using FluentResults;
 using Microsoft.Extensions.DependencyInjection;
 using Orleans.Concurrency;
 
 namespace Dilcore.Blueprints.Actors;
 
+/// <summary>Looks the id up by schema name and asks the definition grains for the rest.</summary>
 [StatelessWorker]
 public class EntitySchemaGrain : Grain, IEntitySchemaGrain
 {
     private readonly IServiceScopeFactory _scopeFactory;
-    private readonly ITenantContextResolver _tenantContextResolver;
 
-    public EntitySchemaGrain(
-        IServiceScopeFactory scopeFactory,
-        ITenantContextResolver tenantContextResolver)
+    public EntitySchemaGrain(IServiceScopeFactory scopeFactory)
     {
         _scopeFactory = scopeFactory;
-        _tenantContextResolver = tenantContextResolver;
     }
 
-    public async Task<EntitySchemaGrainResult> GetBySchemaNameAsync(string schemaName)
+    public async Task<EntityDefinitionGrainDto?> GetBySchemaNameAsync(string schemaName)
     {
-        _tenantContextResolver.EnsureCurrentTenant(TenantGrainKey.ParseTenantId(this.GetPrimaryKeyString()));
+        if (await FindIdAsync(schemaName) is { } id && await GetDefinitionAsync(id) is { } entity)
+        {
+            return await InheritAsync(entity);
+        }
 
+        return null;
+    }
+
+    private async Task<Guid?> FindIdAsync(string schemaName)
+    {
         using var scope = _scopeFactory.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IEntityDefinitionRepository>();
-        return await ReadSchemaAsync(repository, schemaName);
-    }
-
-    private static async Task<EntitySchemaGrainResult> ReadSchemaAsync(
-        IEntityDefinitionRepository repository, string schemaName)
-    {
         var read = await repository.GetBySchemaNameAsync(schemaName);
-        if (read.IsFailed)
+        if (read.IsSuccess)
         {
-            return EntitySchemaGrainResult.Failed(FirstError(read));
+            return read.Value?.Id;
         }
 
-        if (read.Value is { } entity)
-        {
-            return await BuildSchemaAsync(repository, entity);
-        }
-
-        return EntitySchemaGrainResult.NotFound($"Entity definition '{schemaName}' was not found.");
+        throw new InvalidOperationException($"Failed to find entity definition '{schemaName}'.");
     }
 
-    private static async Task<EntitySchemaGrainResult> BuildSchemaAsync(
-        IEntityDefinitionRepository repository, EntityDefinition entity)
+    private Task<EntityDefinitionGrainDto?> GetDefinitionAsync(Guid id) =>
+        GrainFactory.GetGrain<IEntityDefinitionGrain>(id, this.GetPrimaryKeyString()).GetAsync();
+
+    // No base is asked twice, so a chain that loops ends.
+    private async Task<EntityDefinitionGrainDto> InheritAsync(EntityDefinitionGrainDto entity)
     {
-        var (chain, storage) = await BaseChainReading.ReadAsync(entity.Id, entity.ExtendsEntityId, ReadBaseAsync);
-        if (storage.IsFailed)
+        var asked = new HashSet<Guid> { entity.Id };
+        var result = entity;
+        var baseId = entity.ExtendsEntityId;
+        while (baseId is { } id && asked.Add(id))
         {
-            return EntitySchemaGrainResult.Failed(FirstError(storage));
+            var found = await GetBaseAsync(entity, id);
+            result = Merge(result, found);
+            baseId = found.ExtendsEntityId;
         }
 
-        if (chain.IsIncomplete)
-        {
-            return EntitySchemaGrainResult.Failed(
-                $"Base chain for entity definition '{entity.SchemaName}' is incomplete.");
-        }
-
-        return EntitySchemaGrainResult.Found(ToSchemaDto(entity, chain.Bases));
-
-        Task<Result<EntityDefinition?>> ReadBaseAsync(Guid id) => repository.GetByIdAsync(id);
+        return result;
     }
 
-    private static EntitySchemaGrainDto ToSchemaDto(
-        EntityDefinition entity, IReadOnlyList<EntityDefinition> bases) =>
-        new()
+    private async Task<EntityDefinitionGrainDto> GetBaseAsync(EntityDefinitionGrainDto entity, Guid id) =>
+        await GetDefinitionAsync(id)
+        ?? throw new InvalidOperationException($"Base chain for entity definition '{entity.SchemaName}' is incomplete.");
+
+    private static EntityDefinitionGrainDto Merge(EntityDefinitionGrainDto own, EntityDefinitionGrainDto inherited) =>
+        own with
         {
-            Id = entity.Id,
-            SchemaName = entity.SchemaName,
-            DisplayName = entity.DisplayName,
-            IsAbstract = entity.IsAbstract,
-            Fields = CombineFields(entity, bases),
-            References = CombineReferences(entity, bases)
+            Fields = own.Fields.UnionBy(inherited.Fields, FieldName, StringComparer.OrdinalIgnoreCase).ToArray(),
+            References = own.References.UnionBy(inherited.References, SideName, StringComparer.OrdinalIgnoreCase).ToArray()
         };
 
-    private static EntityReferenceGrainDto[] CombineReferences(
-        EntityDefinition entity, IReadOnlyList<EntityDefinition> bases) =>
-        bases.Prepend(entity)
-            .SelectMany(EntityReferenceMapper.ToResolvedGrainDtos)
-            .DistinctBy(SideSchemaName, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+    private static string FieldName(FieldDefinitionGrainDto field) => field.SchemaName;
 
-    private static FieldDefinitionGrainDto[] CombineFields(
-        EntityDefinition entity, IReadOnlyList<EntityDefinition> bases) =>
-        entity.Fields
-            .Concat(bases.SelectMany(FieldsOf))
-            .DistinctBy(FieldSchemaName, StringComparer.OrdinalIgnoreCase)
-            .Select(FieldDefinitionMapper.ToGrainDto)
-            .ToArray();
-
-    private static IReadOnlyList<FieldDefinition> FieldsOf(EntityDefinition definition) => definition.Fields;
-
-    private static string FieldSchemaName(FieldDefinition field) => field.SchemaName;
-
-    private static string SideSchemaName(EntityReferenceGrainDto side) => side.SchemaName;
-
-    private static string FirstError(ResultBase result) =>
-        result.Errors.Count > 0 ? result.Errors[0].Message : "Failed to read entity schema.";
+    private static string SideName(EntityReferenceGrainDto side) => side.SchemaName;
 }

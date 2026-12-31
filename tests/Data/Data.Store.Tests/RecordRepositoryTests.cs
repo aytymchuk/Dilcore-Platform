@@ -4,9 +4,14 @@ using System.Runtime.CompilerServices;
 using Dilcore.Data.Domain;
 using Dilcore.Data.Store.Repositories;
 using Dilcore.MongoDB.Abstractions;
+using Dilcore.MongoDB.Abstractions.Json;
+using Dilcore.MongoDB.Extensions;
+using Dilcore.MongoDB.NewtonsoftJson;
 using Dilcore.MongoDB.Abstractions.Keys;
+using Dilcore.MongoDB.DependencyInjection;
 using Dilcore.Results.Abstractions;
 using FluentResults;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using MongoDB.Bson;
 using MongoDB.Driver;
@@ -35,27 +40,24 @@ public class RecordRepositoryTests
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
-        result.Value.Id.ShouldBe(request.Id);
         capture.Token.ShouldBe(cts.Token);
         capture.Document!["_id"].ShouldBe(new BsonBinaryData(request.Id, GuidRepresentation.Standard));
+        capture.Document["eTag"].BsonType.ShouldBe(BsonType.Int64);
     }
 
     [Test]
-    public async Task InsertAsync_DateTimeWithOffset_ReturnsTheStoredUtcValue()
+    public async Task InsertAsync_ExtendedJsonValues_AreStoredWithTheirTypes()
     {
         // Arrange
-        var sut = CreateRepositoryWithInsertCapture(new InsertCapture());
-        var request = CreateSampleInsertRequest() with
-        {
-            DataJson = """{"at":"2026-05-01T12:00:00.1234567+02:00"}""",
-            Fields = [new RecordFieldSchema("at", RecordFieldType.DateTime)]
-        };
+        var capture = new InsertCapture();
+        var sut = CreateRepositoryWithInsertCapture(capture);
+        var request = CreateSampleInsertRequest() with { DataJson = TypedJson };
 
         // Act
-        var result = await sut.InsertAsync(request);
+        await sut.InsertAsync(request);
 
         // Assert
-        result.Value.DataJson.ShouldBe("""{"at":"2026-05-01T10:00:00.123Z"}""");
+        AssertTypes(capture.Document!["data"].AsBsonDocument);
     }
 
     [Test]
@@ -93,38 +95,19 @@ public class RecordRepositoryTests
         error.Message.ShouldNotContain("_data");
     }
 
-    [Test]
-    public async Task GetByIdAsync_ExistingDocument_ReturnsStoredRecordAndForwardsCancellationToken()
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task ExistsAsync_EvaluatesWhetherTheRecordIsStored(bool hasDocument)
     {
         // Arrange
-        var request = CreateSampleInsertRequest();
-        var doc = BuildStoredDoc(request);
-        using var cts = new CancellationTokenSource();
-        var capture = new FindCapture();
-        var sut = CreateRepository(SetupCollectionFactory(SetupCollectionWithDocs([doc], capture).Object));
+        var docs = hasDocument ? new[] { new BsonDocument("_id", 1) } : [];
+        var sut = CreateRepository(SetupCollectionFactory(SetupCollectionWithDocs(docs, new FindCapture()).Object));
 
         // Act
-        var result = await sut.GetByIdAsync("customer", request.Id, cts.Token);
+        var result = await sut.ExistsAsync("customer", Guid.CreateVersion7());
 
         // Assert
-        result.IsSuccess.ShouldBeTrue();
-        result.Value!.Id.ShouldBe(request.Id);
-        capture.Token.ShouldBe(cts.Token);
-    }
-
-    [Test]
-    public async Task GetByIdAsync_MissingDocument_ReturnsNull()
-    {
-        // Arrange
-        var collection = SetupCollectionWithDocs([], new FindCapture());
-        var sut = CreateRepository(SetupCollectionFactory(collection.Object));
-
-        // Act
-        var result = await sut.GetByIdAsync("customer", Guid.CreateVersion7());
-
-        // Assert
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.ShouldBeNull();
+        result.Value.ShouldBe(hasDocument);
     }
 
     [TestCase(true)]
@@ -146,8 +129,38 @@ public class RecordRepositoryTests
         capture.Token.ShouldBe(cts.Token);
     }
 
+    private const string TypedJson = """
+        {"total":{"$numberDecimal":"5"},"at":{"$date":"2026-05-01T10:00:00.123Z"},
+         "owner":{"$uuid":"01950000-0000-7000-8000-000000000001"},"note":"2026-05-01T10:00:00Z",
+         "items":[{"price":{"$numberDecimal":"1.50"}}]}
+        """;
+
+    private static void AssertTypes(BsonDocument data)
+    {
+        data["total"].BsonType.ShouldBe(BsonType.Decimal128);
+        data["at"].BsonType.ShouldBe(BsonType.DateTime);
+        data["owner"].AsBsonBinaryData.SubType.ShouldBe(BsonBinarySubType.UuidStandard);
+        data["note"].BsonType.ShouldBe(BsonType.String);
+        data["items"][0]["price"].BsonType.ShouldBe(BsonType.Decimal128);
+    }
+
     private static RecordRepository CreateRepository(Mock<IMongoDbCollectionFactory> factory) =>
-        new(factory.Object, NullLogger<RecordRepository>.Instance);
+        new(factory.Object, CreateConverter(), NullLogger<RecordRepository>.Instance);
+
+    private static IBsonJsonConverter CreateConverter()
+    {
+        var services = new ServiceCollection();
+        services.AddMongoDb(AddDatabase);
+        services.AddNewtonsoftJsonDocuments();
+        return services.BuildServiceProvider().CreateScope().ServiceProvider.GetRequiredService<IBsonJsonConverter>();
+    }
+
+    private static void AddDatabase(IMongoDbBuilder builder) =>
+        builder.AddCluster("test", UseLocalhost).AddDatabase("test", OnTestCluster);
+
+    private static void UseLocalhost(IMongoClusterBuilder cluster) => cluster.UseConnectionString("mongodb://localhost");
+
+    private static void OnTestCluster(IMongoDatabaseBuilder database) => database.OnCluster("test");
 
     private static RecordRepository CreateRepositoryWithInsertCapture(InsertCapture capture)
     {
@@ -159,10 +172,6 @@ public class RecordRepositoryTests
         return CreateRepository(SetupCollectionFactory(collection.Object));
     }
 
-    private static BsonDocument BuildStoredDoc(InsertRecordRequest request) =>
-        RecordBsonConverter.ToBsonDocument(
-            request.Id, request.ETag, request.CreatedAt, request.UpdatedAt, request.DataJson, request.Fields);
-
     private static InsertRecordRequest CreateSampleInsertRequest()
     {
         var now = new DateTimeOffset(2026, 5, 1, 10, 0, 0, TimeSpan.Zero);
@@ -172,8 +181,7 @@ public class RecordRepositoryTests
             1L,
             now,
             now,
-            "{\"name\":\"Acme\"}",
-            [new RecordFieldSchema("name", RecordFieldType.String)]);
+            "{\"name\":\"Acme\"}");
     }
 
     private static Mock<IMongoDbCollectionFactory> SetupCollectionFactory(IMongoCollection<BsonDocument> collection)

@@ -50,13 +50,14 @@ public class RecordValidatorTests
         var fields = RecordTestSchemas.OrderFields();
 
         // Act
-        var result = RecordValidator.Validate(ValidAllTypesJson, fields);
+        var result = RecordValidator.Validate(Read(ValidAllTypesJson), fields);
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.Id.ShouldNotBe(Guid.Empty);
         result.Value.Id.Version.ShouldBe(7);
-        result.Value.Data["total"]!.Value<decimal>().ShouldBe(199.95m);
+        result.Value.Data["total"]!["$numberDecimal"]!.Value<string>().ShouldBe("199.95");
+        result.Value.Data["orderedAt"]!["$date"]!.Value<string>().ShouldBe("2026-03-15T12:30:00Z");
     }
 
     [Test]
@@ -67,7 +68,7 @@ public class RecordValidatorTests
         var json = $$"""{"id":"{{supplied}}","title":"Desk"}""";
 
         // Act
-        var result = RecordValidator.Validate(json, [RecordTestSchemas.Scalar("title", RecordFieldType.String)]);
+        var result = RecordValidator.Validate(Read(json), [RecordTestSchemas.Scalar("title", RecordFieldType.String)]);
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
@@ -87,7 +88,7 @@ public class RecordValidatorTests
         var json = $$"""{"id":{{rawId}},"title":"Desk"}""";
 
         // Act
-        var result = RecordValidator.Validate(json, [RecordTestSchemas.Scalar("title", RecordFieldType.String)]);
+        var result = RecordValidator.Validate(Read(json), [RecordTestSchemas.Scalar("title", RecordFieldType.String)]);
 
         // Assert
         AssertSingleErrorAt(result, "id");
@@ -100,7 +101,7 @@ public class RecordValidatorTests
         var fields = RecordTestSchemas.OrderFields();
 
         // Act
-        var result = RecordValidator.Validate(SystemAndUnknownFieldsJson, fields);
+        var result = RecordValidator.Validate(Read(SystemAndUnknownFieldsJson), fields);
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
@@ -114,12 +115,14 @@ public class RecordValidatorTests
         var fields = RecordTestSchemas.OrderFields();
 
         // Act
-        var result = RecordValidator.Validate(AllNullFieldsJson, fields);
+        var result = RecordValidator.Validate(Read(AllNullFieldsJson), fields);
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.Data["attachment"]!.Type.ShouldBe(JTokenType.Null);
     }
+
+    private static JObject Read(string json) => RecordTestSchemas.Read(json);
 
     private static void AssertSingleErrorAt(Result<ValidatedRecord> result, string expectedPath)
     {

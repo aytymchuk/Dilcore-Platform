@@ -11,10 +11,11 @@ public class RecordResponseBuilderTests
         // Arrange
         var id = Guid.ParseExact("01950000-0000-7000-8000-000000000001", "D");
         var timestamp = new DateTimeOffset(2026, 3, 15, 12, 30, 45, 123, TimeSpan.Zero);
-        const string storedJson = """{"title":"Desk","total":49.5,"address":{"city":"Kyiv"},"items":[{"sku":"A1"}]}""";
+        var stored = RecordTestSchemas.Read(
+            """{"title":"Desk","total":{"$numberDecimal":"49.5"},"address":{"city":"Kyiv"},"items":[{"sku":"A1"}]}""");
 
         // Act
-        var json = RecordResponseBuilder.Build(id, "1", timestamp, timestamp, storedJson, RecordTestSchemas.OrderFields());
+        var json = RecordResponseBuilder.Build(id, "1", timestamp, stored, RecordTestSchemas.OrderFields()).ToString();
 
         // Assert
         using var document = JsonDocument.Parse(json);

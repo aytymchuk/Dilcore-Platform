@@ -1,6 +1,6 @@
 # Data.Contracts
 
-HTTP request/response DTOs and FluentValidation validators for the Data module. Currently an empty scaffold awaiting record operations.
+The HTTP shape of the Data module. A record has no fixed DTO: it travels as a `JObject`, and `JObjectJsonConverter` is the System.Text.Json converter that the API and `WebApi.Client` both use for it. It keeps dates as text and numbers exact, and refuses duplicate names.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

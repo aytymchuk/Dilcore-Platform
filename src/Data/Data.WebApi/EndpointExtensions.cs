@@ -1,5 +1,3 @@
-using System.Net.Mime;
-using System.Text;
 using Dilcore.Authentication.Abstractions;
 using Dilcore.Authentication.Http.Extensions;
 using Dilcore.Data.Core.Features.Records.Commands.Create;
@@ -8,6 +6,7 @@ using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Newtonsoft.Json.Linq;
 
 namespace Dilcore.Data.WebApi;
 
@@ -33,7 +32,6 @@ public static class EndpointExtensions
         records.MapPost("/{entitySchemaName}", CreateAsync)
             .WithName("CreateRecord")
             .RequirePermission(Permissions.WorkspaceDataWrite)
-            .Accepts<object>(MediaTypeNames.Application.Json)
             .Produces<object>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -42,19 +40,16 @@ public static class EndpointExtensions
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
-    // The body is read as text: the fields are those of the entity, not of a type known here.
     private static async Task<IResult> CreateAsync(
         string entitySchemaName,
-        HttpRequest request,
+        JObject record,
         IMediator mediator,
         CancellationToken ct)
     {
-        using var reader = new StreamReader(request.Body, Encoding.UTF8);
-        var body = await reader.ReadToEndAsync(ct);
-
-        var result = await mediator.Send(new CreateRecordCommand(entitySchemaName, body), ct);
+        var result = await mediator.Send(new CreateRecordCommand(entitySchemaName, record), ct);
         return result.ToMinimalApiResult(Created);
     }
 
-    private static IResult Created(CreatedRecord record) => new CreatedRecordResult(record);
+    private static IResult Created(CreatedRecord record) =>
+        Microsoft.AspNetCore.Http.Results.Created($"/data/{record.EntitySchemaName}/{record.Id:D}", record.Body);
 }

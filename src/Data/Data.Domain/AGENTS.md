@@ -1,6 +1,6 @@
 # Data.Domain
 
-Domain types of tenant-scoped records: `StoredRecord`, `InsertRecordRequest`, `RecordFieldSchema` with `RecordFieldType`, `RecordGrainKey` and `RecordSystemFields`.
+Domain types of tenant-scoped records: `InsertRecordRequest`, `RecordFieldType`, `RecordGrainKey` and `RecordSystemFields`.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 
