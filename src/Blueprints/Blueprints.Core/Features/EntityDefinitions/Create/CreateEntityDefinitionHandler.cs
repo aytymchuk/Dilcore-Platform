@@ -66,8 +66,8 @@ public class CreateEntityDefinitionHandler
 
     private async Task<Result<EntityDefinition>> CreateAsync(CreateEntityDefinitionGrainCommand command)
     {
-        var grain = _grains.Get(Guid.CreateVersion7());
-        var result = await grain.CreateAsync(command);
+        var relationships = _grains.GetRelationships();
+        var result = await relationships.CreateEntityAsync(Guid.CreateVersion7(), command);
 
         return MapCreateResult(result);
     }

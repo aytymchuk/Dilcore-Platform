@@ -51,6 +51,7 @@ public class SerializeModelChangesBehavior<TRequest, TResponse>
         var renewal = RenewUntilAsync(modelLock, holder, finished.Token);
         try
         {
+            await _grains.GetRelationships().DrainPendingAsync();
             return await next(cancellationToken);
         }
         finally

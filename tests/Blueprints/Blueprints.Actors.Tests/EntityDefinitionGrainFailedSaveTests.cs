@@ -20,13 +20,20 @@ public class EntityDefinitionGrainFailedSaveTests
     [OneTimeTearDown]
     public void OneTimeTearDown() => _fixture.Dispose();
 
+    [SetUp]
+    public void SetUp()
+    {
+        FailingWrites.Reset();
+        PendingStoreSpy.Reset();
+    }
+
     [Test]
     public async Task AddReferenceAsync_WhenOwnSaveFails_ShouldLeaveNeitherSide()
     {
         // Arrange
         var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        FailingWrites.FailNext(orderId);
+        FailingWrites.FailNext(orderId, 4);
 
         // Act
         await Should.ThrowAsync<OrleansException>(ActAsync);
@@ -35,7 +42,7 @@ public class EntityDefinitionGrainFailedSaveTests
         (await ReadNamesAsync(order)).ShouldBeEmpty();
         (await ReadNamesAsync(customer)).ShouldBeEmpty();
 
-        Task ActAsync() => order.AddReferenceAsync(Add(customerId, "Customer", "buyer"));
+        Task ActAsync() => Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer"));
     }
 
     [Test]
@@ -47,7 +54,7 @@ public class EntityDefinitionGrainFailedSaveTests
         var order = EntityDefinitionGrainSetup.GetGrain(Cluster, orderId);
         var command = EntityDefinitionGrainCommands.Create(
             displayName: "Order", references: [Parameter(customerId, "ManyToOne", "buyer")]);
-        FailingWrites.FailNext(orderId);
+        FailingWrites.FailNext(orderId, 4);
 
         // Act
         await Should.ThrowAsync<OrleansException>(ActAsync);
@@ -56,7 +63,7 @@ public class EntityDefinitionGrainFailedSaveTests
         (await order.GetAsync()).ShouldBeNull();
         (await ReadNamesAsync(customer)).ShouldBeEmpty();
 
-        Task ActAsync() => order.CreateAsync(command);
+        Task ActAsync() => Gate(Cluster).CreateEntityAsync(orderId, command);
     }
 
     [Test]
@@ -68,7 +75,7 @@ public class EntityDefinitionGrainFailedSaveTests
         var linkId = Guid.CreateVersion7();
         var link = EntityDefinitionGrainSetup.GetGrain(Cluster, linkId);
         var command = CreateLinkCommand(orderId, productId);
-        FailingWrites.FailNext(linkId);
+        FailingWrites.FailNext(linkId, 4);
 
         // Act
         await Should.ThrowAsync<OrleansException>(ActAsync);
@@ -78,7 +85,7 @@ public class EntityDefinitionGrainFailedSaveTests
         (await ReadNamesAsync(order)).ShouldBeEmpty();
         (await ReadNamesAsync(product)).ShouldBeEmpty();
 
-        Task ActAsync() => link.CreateAsync(command);
+        Task ActAsync() => Gate(Cluster).CreateEntityAsync(linkId, command);
     }
 
     [Test]
@@ -87,8 +94,8 @@ public class EntityDefinitionGrainFailedSaveTests
         // Arrange
         var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer").Named());
-        FailingWrites.FailNext(orderId);
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
+        FailingWrites.FailNext(orderId, 4);
 
         // Act
         await Should.ThrowAsync<OrleansException>(ActAsync);
@@ -97,7 +104,7 @@ public class EntityDefinitionGrainFailedSaveTests
         (await ReadNamesAsync(order)).ShouldBe(["buyer"]);
         (await SideAsync(customer, "paidOrders")).Name.ShouldBe("Paid orders");
 
-        Task ActAsync() => RemoveAsync(order, "buyer");
+        Task ActAsync() => RemoveAsync(Cluster, orderId, "buyer");
     }
 
     [Test]
@@ -106,9 +113,9 @@ public class EntityDefinitionGrainFailedSaveTests
         // Arrange
         var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer").Named());
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
         var command = Update(await ETagAsync(order), "buyer");
-        FailingWrites.FailNext(orderId);
+        FailingWrites.FailNext(orderId, 4);
 
         // Act
         await Should.ThrowAsync<OrleansException>(ActAsync);
@@ -116,18 +123,18 @@ public class EntityDefinitionGrainFailedSaveTests
         // Assert
         await AssertOriginalTextsAsync(order, customer);
 
-        Task ActAsync() => order.UpdateReferenceAsync(command);
+        Task ActAsync() => Gate(Cluster).UpdateAsync(orderId, command);
     }
 
     [Test]
     public async Task UpdateReferenceAsync_WhenTheOtherSaveFails_ShouldChangeNothing()
     {
         // Arrange
-        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer").Named());
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
         var command = Update(await ETagAsync(order), "buyer");
-        FailingWrites.FailNext(customerId);
+        FailingWrites.FailNext(customerId, 4);
 
         // Act
         await Should.ThrowAsync<OrleansException>(ActAsync);
@@ -135,7 +142,7 @@ public class EntityDefinitionGrainFailedSaveTests
         // Assert
         await AssertOriginalTextsAsync(order, customer);
 
-        Task ActAsync() => order.UpdateReferenceAsync(command);
+        Task ActAsync() => Gate(Cluster).UpdateAsync(orderId, command);
     }
 
     [Test]
@@ -144,7 +151,7 @@ public class EntityDefinitionGrainFailedSaveTests
         // Arrange
         var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        FailingWrites.FailNext(orderId);
+        FailingWrites.FailNext(orderId, 4);
         await Should.ThrowAsync<OrleansException>(ActAsync);
 
         // Act
@@ -155,7 +162,7 @@ public class EntityDefinitionGrainFailedSaveTests
         (await ReadNamesAsync(customer)).ShouldBe(["paidOrders"]);
 
         Task<EntityDefinitionGrainResult> ActAsync() =>
-            order.AddReferenceAsync(Add(customerId, "Customer", "buyer").Named());
+            Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
     }
 
     [Test]
@@ -164,19 +171,19 @@ public class EntityDefinitionGrainFailedSaveTests
         // Arrange
         var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer").Named());
-        FailingWrites.FailNext(orderId);
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
+        FailingWrites.FailNext(orderId, 4);
         await Should.ThrowAsync<OrleansException>(ActAsync);
 
         // Act
         var command = Add(customerId, "Customer", "second") with { RequestedReverseSchemaName = "paidOrders" };
-        var result = await order.AddReferenceAsync(command);
+        var result = await Gate(Cluster).AddAsync(orderId, command);
 
         // Assert
         result.IsSuccess.ShouldBeTrue(result.ErrorMessage);
         (await ReadNamesAsync(customer)).ShouldBe(["paidOrders", "paidOrders2"]);
 
-        Task ActAsync() => RemoveAsync(order, "buyer");
+        Task ActAsync() => RemoveAsync(Cluster, orderId, "buyer");
     }
 
     [Test]

@@ -43,4 +43,7 @@ public sealed record EntityDefinitionGrainDto
 
     [Id(12)]
     public string[] RetiredFieldPaths { get; init; } = [];
+
+    [Id(13)]
+    public string[] RetiredReferenceSchemaNames { get; init; } = [];
 }

@@ -22,11 +22,11 @@ public class EntityDefinitionGrainRelationshipNameTests
     public async Task AddReferenceAsync_NewRelationship_ShouldGiveEachSideItsOwnId()
     {
         // Arrange
-        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
 
         // Act
-        var result = await order.AddReferenceAsync(Add(customerId, "Customer"));
+        var result = await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer"));
 
         // Assert
         var forward = result.Entity!.References.Single().RelationshipId.ShouldNotBeNull();
@@ -39,12 +39,12 @@ public class EntityDefinitionGrainRelationshipNameTests
     public async Task AddReferenceAsync_TakenName_ShouldFailAndSaveNothing(string name)
     {
         // Arrange
-        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await order.AddReferenceAsync(Add(customerId, "Customer") with { Name = "Buyer" });
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer") with { Name = "Buyer" });
 
         // Act
-        var result = await order.AddReferenceAsync(Add(customerId, "Customer") with { Name = name, ReverseName = "Other" });
+        var result = await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer") with { Name = name, ReverseName = "Other" });
 
         // Assert
         result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.NameTakenCode);
@@ -56,12 +56,13 @@ public class EntityDefinitionGrainRelationshipNameTests
     public async Task AddReferenceAsync_TakenReverseName_ShouldFailAndSaveNothing()
     {
         // Arrange
-        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await order.AddReferenceAsync(Add(customerId, "Customer") with { Name = "Buyer", ReverseName = "Orders" });
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer") with { Name = "Buyer", ReverseName = "Orders" });
 
         // Act
-        var result = await order.AddReferenceAsync(
+        var result = await Gate(Cluster).AddAsync(
+            orderId,
             Add(customerId, "Customer") with { Name = "Payer", ReverseName = "orders" });
 
         // Assert
@@ -74,12 +75,12 @@ public class EntityDefinitionGrainRelationshipNameTests
     public async Task AddReferenceAsync_BlankNames_ShouldNumberTheTakenDefault()
     {
         // Arrange
-        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await order.AddReferenceAsync(Add(customerId, "Customer"));
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer"));
 
         // Act
-        await order.AddReferenceAsync(Add(customerId, "Customer"));
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer"));
 
         // Assert
         (await order.GetAsync())!.References.Select(NameOf).ShouldBe(["Customer", "Customer 2"]);
@@ -90,13 +91,14 @@ public class EntityDefinitionGrainRelationshipNameTests
     public async Task UpdateReferenceAsync_TakenName_ShouldFail()
     {
         // Arrange
-        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (_, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer") with { Name = "Buyer" });
-        await order.AddReferenceAsync(Add(customerId, "Customer", "payer") with { Name = "Payer", ReverseName = "Paid" });
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer") with { Name = "Buyer" });
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "payer") with { Name = "Payer", ReverseName = "Paid" });
 
         // Act
-        var result = await order.UpdateReferenceAsync(
+        var result = await Gate(Cluster).UpdateAsync(
+            orderId,
             Update(await ETagAsync(order), "buyer") with { Name = "payer" });
 
         // Assert
@@ -107,13 +109,14 @@ public class EntityDefinitionGrainRelationshipNameTests
     public async Task UpdateReferenceAsync_TakenReverseName_ShouldFailAndKeepBothSides()
     {
         // Arrange
-        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer") with { Name = "Buyer" });
-        await order.AddReferenceAsync(Add(customerId, "Customer", "payer") with { Name = "Payer", ReverseName = "Paid" });
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer") with { Name = "Buyer" });
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "payer") with { Name = "Payer", ReverseName = "Paid" });
 
         // Act
-        var result = await order.UpdateReferenceAsync(
+        var result = await Gate(Cluster).UpdateAsync(
+            orderId,
             Update(await ETagAsync(order), "buyer") with { Name = "Buyer", ReverseName = "Paid" });
 
         // Assert
@@ -131,7 +134,8 @@ public class EntityDefinitionGrainRelationshipNameTests
         var side = Parameter(customerId, "ManyToOne") with { Name = "Buyer" };
 
         // Act
-        var result = await order.CreateAsync(
+        var result = await Gate(Cluster).CreateEntityAsync(
+            order.GetPrimaryKey(),
             EntityDefinitionGrainCommands.Create(displayName: "Order", references: [side, side]));
 
         // Assert
@@ -187,9 +191,11 @@ public class EntityDefinitionGrainRelationshipNameTests
         var side = Parameter(customerId, "ManyToOne") with { ReverseName = "Orders" };
 
         // Act
-        var result = await order.CreateAsync(EntityDefinitionGrainCommands.Create(
-            displayName: "Order",
-            references: [side with { Name = "Buyer" }, side with { Name = "Payer" }]));
+        var result = await Gate(Cluster).CreateEntityAsync(
+            order.GetPrimaryKey(),
+            EntityDefinitionGrainCommands.Create(
+                displayName: "Order",
+                references: [side with { Name = "Buyer" }, side with { Name = "Payer" }]));
 
         // Assert
         result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.RelatedNameTakenCode);

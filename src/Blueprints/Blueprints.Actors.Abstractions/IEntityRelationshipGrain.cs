@@ -11,4 +11,8 @@ public interface IEntityRelationshipGrain : IGrainWithStringKey
     Task<EntityDefinitionGrainResult> RemoveAsync(Guid entityId, RemoveEntityReferenceGrainCommand command);
 
     Task<EntityDefinitionGrainResult> UpdateAsync(Guid entityId, UpdateEntityReferenceGrainCommand command);
+
+    Task<EntityDefinitionGrainResult> CreateEntityAsync(Guid entityId, CreateEntityDefinitionGrainCommand command);
+
+    Task DrainPendingAsync();
 }

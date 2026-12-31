@@ -12,6 +12,7 @@ public static class ServiceCollectionExtensions
         services.AddAutoMapper(AddBlueprintsStoreMaps);
         services.AddSingleton<BlueprintsIndexInitializer>();
         services.AddScoped<IEntityDefinitionRepository, EntityDefinitionRepository>();
+        services.AddScoped<IPendingRelationshipChangeRepository, PendingRelationshipChangeRepository>();
 
         return services;
     }

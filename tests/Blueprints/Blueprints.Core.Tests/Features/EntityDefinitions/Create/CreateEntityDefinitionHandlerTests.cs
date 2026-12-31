@@ -7,7 +7,7 @@ namespace Dilcore.Blueprints.Core.Tests.Features.EntityDefinitions.Create;
 public class CreateEntityDefinitionHandlerTests
 {
     private EntityDefinitionGrainAccessorFixture _grains = null!;
-    private Mock<IEntityDefinitionGrain> _grainMock = null!;
+    private Mock<IEntityRelationshipGrain> _relationshipsMock = null!;
     private Mock<IMapper> _mapperMock = null!;
     private InheritanceRepositoryFixture _stored = null!;
     private CreateEntityDefinitionHandler _sut = null!;
@@ -16,7 +16,7 @@ public class CreateEntityDefinitionHandlerTests
     public void Setup()
     {
         _grains = new EntityDefinitionGrainAccessorFixture();
-        _grainMock = new Mock<IEntityDefinitionGrain>();
+        _relationshipsMock = new Mock<IEntityRelationshipGrain>();
         _mapperMock = new Mock<IMapper>();
         _stored = new InheritanceRepositoryFixture();
 
@@ -40,7 +40,7 @@ public class CreateEntityDefinitionHandlerTests
         // Assert
         result.IsFailed.ShouldBeTrue();
         result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>().Message.ShouldContain("DisplayName is required");
-        _grains.VerifyNeverCalled();
+        _grains.VerifyRelationshipsNeverCalled();
     }
 
     [Test]
@@ -174,7 +174,7 @@ public class CreateEntityDefinitionHandlerTests
 
         // Assert
         result.IsFailed.ShouldBeTrue();
-        _grains.VerifyNeverCalled();
+        _grains.VerifyRelationshipsNeverCalled();
     }
 
     [Test]
@@ -190,18 +190,18 @@ public class CreateEntityDefinitionHandlerTests
 
         // Assert
         result.IsFailed.ShouldBeTrue();
-        _grains.VerifyNeverCalled();
+        _grains.VerifyRelationshipsNeverCalled();
     }
 
     private void SetupGrainFactory()
     {
-        _grains.SetupAnyGrain(_grainMock.Object);
+        _grains.SetupRelationships(_relationshipsMock.Object);
     }
 
     private void SetupCreateResult(EntityDefinitionGrainResult result)
     {
-        _grainMock
-            .Setup(x => x.CreateAsync(It.IsAny<CreateEntityDefinitionGrainCommand>()))
+        _relationshipsMock
+            .Setup(x => x.CreateEntityAsync(It.IsAny<Guid>(), It.IsAny<CreateEntityDefinitionGrainCommand>()))
             .ReturnsAsync(result);
         _mapperMock
             .Setup(x => x.Map<CreateEntityDefinitionGrainCommand>(It.IsAny<CreateEntityDefinitionCommand>()))
