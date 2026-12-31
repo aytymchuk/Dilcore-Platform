@@ -44,20 +44,38 @@ public static class MongoDbExtensions
         return builder;
     }
 
+    /// <summary>
+    /// Name of the unique partial index on <see cref="TenantDocument.SystemName"/>.
+    /// </summary>
+    internal const string SystemNameIndexName = "tenants_system_name";
+
+    /// <summary>
+    /// Name of the unique partial index on <see cref="TenantDocument.StorageIdentifier"/>.
+    /// </summary>
+    internal const string StorageIdentifierIndexName = "tenants_storage_identifier";
+
     internal static CreateIndexModel<TenantDocument>[] CreateIndexes()
     {
         return
         [
-            new CreateIndexModel<TenantDocument>(
-                Builders<TenantDocument>.IndexKeys.Ascending(x => x.SystemName),
-                new CreateIndexOptions<TenantDocument>
-                {
-                    Name = "tenants_system_name",
-                    Unique = true,
-                    Collation = new Collation("en", strength: CollationStrength.Secondary),
-                    PartialFilterExpression = Builders<TenantDocument>.Filter.Eq(x => x.IsDeleted, false)
-                })
+            CreateUniqueActiveIndex(x => x.SystemName, SystemNameIndexName),
+            CreateUniqueActiveIndex(x => x.StorageIdentifier, StorageIdentifierIndexName)
         ];
+    }
+
+    private static CreateIndexModel<TenantDocument> CreateUniqueActiveIndex(
+        System.Linq.Expressions.Expression<Func<TenantDocument, object>> field,
+        string name)
+    {
+        return new CreateIndexModel<TenantDocument>(
+            Builders<TenantDocument>.IndexKeys.Ascending(field),
+            new CreateIndexOptions<TenantDocument>
+            {
+                Name = name,
+                Unique = true,
+                Collation = new Collation("en", strength: CollationStrength.Secondary),
+                PartialFilterExpression = Builders<TenantDocument>.Filter.Eq(x => x.IsDeleted, false)
+            });
     }
 
     /// <summary>
