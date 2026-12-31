@@ -43,13 +43,26 @@ public class TakenFieldNamesReader
 
     private static IEnumerable<TakenFieldName> NamesOf(EntityDefinition owner, bool isDerived)
     {
-        return owner.Fields.Select(ToTakenName);
+        var activeNames = owner.Fields.Select(SchemaNameOf).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var active = owner.Fields.Select(ToActive);
+        var retired = owner.RetiredFieldPaths.Where(IsTopLevelRetired).Select(ToRetired);
 
-        TakenFieldName ToTakenName(FieldDefinition field) => new()
-        {
-            SchemaName = field.SchemaName,
-            OwnerDisplayName = owner.DisplayName,
-            IsOwnerDerived = isDerived
-        };
+        return active.Concat(retired);
+
+        bool IsTopLevelRetired(string path) => !path.Contains('.') && !activeNames.Contains(path);
+        TakenFieldName ToActive(FieldDefinition field) => ToTakenName(owner, field.SchemaName, isDerived, false);
+        TakenFieldName ToRetired(string schemaName) => ToTakenName(owner, schemaName, isDerived, true);
     }
+
+    private static TakenFieldName ToTakenName(
+        EntityDefinition owner, string schemaName, bool isDerived, bool isRetired) =>
+        new()
+        {
+            SchemaName = schemaName,
+            OwnerDisplayName = owner.DisplayName,
+            IsOwnerDerived = isDerived,
+            IsRetired = isRetired
+        };
+
+    private static string SchemaNameOf(FieldDefinition field) => field.SchemaName;
 }
