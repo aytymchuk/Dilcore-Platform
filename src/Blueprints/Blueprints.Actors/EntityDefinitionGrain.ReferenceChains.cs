@@ -65,17 +65,8 @@ public partial class EntityDefinitionGrain
 
     // Only a changed name is checked, so that names that already clash can still be saved.
     private static EntityDefinitionGrainResult? FindChangedNameHolder(
-        ReferenceChain chain, EntityReferenceGrainDto before, string? after, string subject)
-    {
-        var isKept = RelationshipNameExtensions.IsSameName(before.Name, after);
-        if (isKept)
-        {
-            return null;
-        }
-
-        var holder = chain.FindByName(after);
-        return holder is null ? null : ReferenceChainRefusals.Name(holder, subject);
-    }
+        ReferenceChain chain, EntityReferenceGrainDto before, string? after, string subject) =>
+        ReferenceRenameValidator.FindChangedNameHolder(chain, before, after, subject);
 
     // Both sides are on this entity: its own names first, then those along the chain.
     private EntityDefinitionGrainResult? FindSelfRenameRefusal(

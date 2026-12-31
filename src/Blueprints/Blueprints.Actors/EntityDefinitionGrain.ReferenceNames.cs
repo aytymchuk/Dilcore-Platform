@@ -60,22 +60,9 @@ public partial class EntityDefinitionGrain
     // Only a name that changes is checked, so that sides saved with one name can still be edited.
     // Answers the first side whose new name is taken.
     private EntityReferenceGrainDto? FindRenameClash(
-        params (EntityReferenceGrainDto Before, EntityReferenceGrainDto After)[] changes)
-    {
-        var proposed = _state.State.References.Select(Proposed).ToList();
-        return changes.Where(IsClash).Select(SideAfter).FirstOrDefault();
+        params (EntityReferenceGrainDto Before, EntityReferenceGrainDto After)[] changes) =>
+        ReferenceRenameValidator.FindRenameClash(_state.State.References, changes);
 
-        EntityReferenceGrainDto Proposed(EntityReferenceGrainDto side) =>
-            changes.FirstOrDefault(change => change.Before.SchemaName == side.SchemaName).After ?? side;
-
-        bool IsClash((EntityReferenceGrainDto Before, EntityReferenceGrainDto After) change) =>
-            RelationshipNameExtensions.IsSameName(change.Before.Name, change.After.Name) == false
-            && proposed.CountNamed(change.After.Name) > 1;
-
-        static EntityReferenceGrainDto SideAfter((EntityReferenceGrainDto Before, EntityReferenceGrainDto After) change) =>
-            change.After;
-    }
-
-    private EntityDefinitionGrainResult NameTaken(string name) => EntityDefinitionGrainResult.NameTaken(
-        $"A relationship named '{name.Trim()}' already exists on entity '{_state.State.DisplayName}'.");
+    private EntityDefinitionGrainResult NameTaken(string name) =>
+        ReferenceSidePlanner.NameTakenResult(_state.State.DisplayName, name);
 }

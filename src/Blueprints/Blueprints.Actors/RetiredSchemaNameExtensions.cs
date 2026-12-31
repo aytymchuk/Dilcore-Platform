@@ -18,6 +18,11 @@ internal static class RetiredSchemaNameExtensions
         state.RetiredReferenceSchemaNames.Add(referenceSchemaName);
     }
 
-    public static void Free(this EntityDefinitionState state, string referenceSchemaName) =>
-        state.RetiredReferenceSchemaNames.Remove(referenceSchemaName);
+    public static void Free(this EntityDefinitionState state, string referenceSchemaName)
+    {
+        state.RetiredReferenceSchemaNames.RemoveAll(Matches);
+
+        bool Matches(string existing) =>
+            string.Equals(existing, referenceSchemaName, StringComparison.OrdinalIgnoreCase);
+    }
 }

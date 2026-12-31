@@ -93,4 +93,89 @@ public static partial class LoggerExtensions
         this ILogger logger,
         Exception ex,
         Guid entityDefinitionId);
+
+    // Relationship Saga & Recovery
+    [LoggerMessage(LogLevel.Information, "Relationship saga started: ChangeId={ChangeId}, Kind={Kind}, SourceEntityId={SourceEntityId}, StepCount={StepCount}")]
+    public static partial void LogRelationshipSagaStarted(
+        this ILogger logger,
+        Guid changeId,
+        string kind,
+        Guid sourceEntityId,
+        int stepCount);
+
+    [LoggerMessage(LogLevel.Warning, "Relationship saga step failed transiently and will retry: ChangeId={ChangeId}, Kind={Kind}, Phase={Phase}, EntityId={EntityId}, Attempt={Attempt}")]
+    public static partial void LogRelationshipSagaStepRetrying(
+        this ILogger logger,
+        Exception ex,
+        Guid changeId,
+        string kind,
+        string phase,
+        Guid entityId,
+        int attempt);
+
+    [LoggerMessage(LogLevel.Warning, "Relationship saga step returned permanent refusal and triggered rollback: ChangeId={ChangeId}, Kind={Kind}, EntityId={EntityId}, ErrorCode={ErrorCode}, Error={ErrorMessage}")]
+    public static partial void LogRelationshipSagaPermanentRefusal(
+        this ILogger logger,
+        Guid changeId,
+        string kind,
+        Guid entityId,
+        string? errorCode,
+        string? errorMessage);
+
+    [LoggerMessage(LogLevel.Warning, "Relationship saga rollback started: ChangeId={ChangeId}, Kind={Kind}, StepCount={StepCount}")]
+    public static partial void LogRelationshipSagaRollbackStarted(
+        this ILogger logger,
+        Guid changeId,
+        string kind,
+        int stepCount);
+
+    [LoggerMessage(LogLevel.Information, "Relationship saga rollback completed: ChangeId={ChangeId}, Kind={Kind}")]
+    public static partial void LogRelationshipSagaRollbackCompleted(
+        this ILogger logger,
+        Guid changeId,
+        string kind);
+
+    [LoggerMessage(LogLevel.Error, "Relationship saga rollback failed and remains pending for reminder recovery: ChangeId={ChangeId}, Kind={Kind}, EntityId={EntityId}")]
+    public static partial void LogRelationshipSagaRollbackFailed(
+        this ILogger logger,
+        Exception ex,
+        Guid changeId,
+        string kind,
+        Guid entityId);
+
+    [LoggerMessage(LogLevel.Warning, "Relationship saga rollback step returned permanent refusal and was skipped: ChangeId={ChangeId}, Kind={Kind}, EntityId={EntityId}, ErrorCode={ErrorCode}, Error={ErrorMessage}")]
+    public static partial void LogRelationshipSagaRollbackRefusal(
+        this ILogger logger,
+        Guid changeId,
+        string kind,
+        Guid entityId,
+        string? errorCode,
+        string? errorMessage);
+
+    [LoggerMessage(LogLevel.Information, "Draining pending relationship saga: ChangeId={ChangeId}, Kind={Kind}, Phase={Phase}")]
+    public static partial void LogRelationshipSagaDraining(
+        this ILogger logger,
+        Guid changeId,
+        string kind,
+        string phase);
+
+    [LoggerMessage(LogLevel.Information, "Relationship saga reminder recovery started: ChangeId={ChangeId}, Kind={Kind}, Phase={Phase}")]
+    public static partial void LogRelationshipSagaReminderRecoveryStarted(
+        this ILogger logger,
+        Guid changeId,
+        string kind,
+        string phase);
+
+    [LoggerMessage(LogLevel.Error, "Relationship saga reminder recovery failed and will retry on next tick: ChangeId={ChangeId}, Kind={Kind}, Phase={Phase}")]
+    public static partial void LogRelationshipSagaReminderRecoveryFailed(
+        this ILogger logger,
+        Exception ex,
+        Guid changeId,
+        string kind,
+        string phase);
+
+    [LoggerMessage(LogLevel.Warning, "Could not unregister relationship recovery reminder after clearing pending state")]
+    public static partial void LogRelationshipSagaReminderUnregisterFailed(
+        this ILogger logger,
+        Exception ex);
 }

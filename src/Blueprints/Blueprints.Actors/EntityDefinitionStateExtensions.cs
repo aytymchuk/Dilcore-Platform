@@ -19,6 +19,7 @@ public static class EntityDefinitionStateExtensions
         References = state.References.ToArray(),
         Tags = state.Tags.ToArray(),
         RetiredFieldPaths = state.RetiredFieldPaths.ToArray(),
+        RetiredReferenceSchemaNames = state.RetiredReferenceSchemaNames.ToArray(),
         CreatedAt = state.CreatedAt,
         UpdatedAt = state.UpdatedAt,
         ETag = state.ETag

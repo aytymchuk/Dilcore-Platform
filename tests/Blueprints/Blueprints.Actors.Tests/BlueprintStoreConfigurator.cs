@@ -8,6 +8,8 @@ public class BlueprintStoreConfigurator : ISiloConfigurator
     public void Configure(ISiloBuilder siloBuilder)
     {
         siloBuilder.AddMemoryGrainStorage(SiloBuilderExtensions.StoreName);
+        siloBuilder.AddMemoryGrainStorage(SiloBuilderExtensions.RelationshipStoreName);
+        siloBuilder.UseInMemoryReminderService();
         siloBuilder.ConfigureServices(RegisterTimeProvider);
     }
 
