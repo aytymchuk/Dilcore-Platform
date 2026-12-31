@@ -1,8 +1,8 @@
 using Dilcore.Authentication.Abstractions;
 using Dilcore.Identity.Actors.Abstractions;
 using Dilcore.Tenancy.Actors.Abstractions;
+using Dilcore.Tenancy.Actors.Storage;
 using Orleans.Storage;
-using System.Text.RegularExpressions;
 
 namespace Dilcore.Tenancy.Actors;
 
@@ -13,6 +13,7 @@ namespace Dilcore.Tenancy.Actors;
 public partial class TenantGrain : Grain, ITenantGrain, IRemindable
 {
     private const string AssignRoleReminder = "assign-role-to-owner";
+    private const int MaxStorageIdentifierAttempts = 5;
     private readonly IPersistentState<TenantState> _state;
     private readonly IGrainFactory _grainFactory;
     private readonly IUserContextResolver _userContext;
@@ -55,11 +56,69 @@ public partial class TenantGrain : Grain, ITenantGrain, IRemindable
             return TenantCreationResult.Failure($"Tenant '{tenantName}' already exists.");
         }
 
-        ApplyCreation(tenantName, command);
-        await _state.WriteStateAsync();
+        if (!await PersistCreationAsync(tenantName, command))
+        {
+            return TenantCreationResult.Failure(
+                $"Failed to allocate a unique storage identifier for tenant '{tenantName}'.");
+        }
+
         await AssignCreatorAccessAsync(tenantName);
         _logger.LogTenantCreated(tenantName, command.DisplayName);
         return TenantCreationResult.Success(ToDto());
+    }
+
+    private async Task<bool> PersistCreationAsync(string tenantName, CreateTenantGrainCommand command)
+    {
+        var attempt = 1;
+        var saved = false;
+        while (attempt <= MaxStorageIdentifierAttempts && !saved)
+        {
+            saved = await TryCreateAttemptAsync(tenantName, command, attempt);
+            attempt++;
+        }
+
+        return saved || ResetAndFail();
+    }
+
+    private bool ResetAndFail()
+    {
+        ResetUnpersistedCreation();
+        return false;
+    }
+
+    private async Task<bool> TryCreateAttemptAsync(string tenantName, CreateTenantGrainCommand command, int attempt)
+    {
+        ApplyCreation(tenantName, command);
+        return await TryWriteCreationAsync(tenantName, attempt);
+    }
+
+    private async Task<bool> TryWriteCreationAsync(string tenantName, int attempt)
+    {
+        try
+        {
+            await _state.WriteStateAsync();
+            return true;
+        }
+        catch (Exception ex) when (IsDuplicateStorageIdentifier(ex))
+        {
+            _logger.LogStorageIdentifierCollision(tenantName, _state.State.StorageIdentifier, attempt);
+            return false;
+        }
+        catch
+        {
+            ResetUnpersistedCreation();
+            throw;
+        }
+    }
+
+    private static bool IsDuplicateStorageIdentifier(Exception exception) =>
+        exception is DuplicateStorageIdentifierException ||
+        exception.InnerException is DuplicateStorageIdentifierException;
+
+    private void ResetUnpersistedCreation()
+    {
+        _state.State.IsCreated = false;
+        DeactivateOnIdle();
     }
 
     private void ApplyCreation(string tenantName, CreateTenantGrainCommand command)
@@ -70,7 +129,7 @@ public partial class TenantGrain : Grain, ITenantGrain, IRemindable
         _state.State.IsCreated = true;
         _state.State.Id = Guid.CreateVersion7();
         _state.State.CreatedAt = _timeProvider.GetUtcNow().UtcDateTime;
-        _state.State.StorageIdentifier = GenerateStorageIdentifier(command.DisplayName, _state.State.Id);
+        _state.State.StorageIdentifier = StorageIdentifierGenerator.Generate(command.DisplayName, _state.State.Id);
         _state.State.CreatedById = ResolveCreatedById(tenantName);
     }
 
@@ -216,22 +275,4 @@ public partial class TenantGrain : Grain, ITenantGrain, IRemindable
         _state.State.CreatedAt,
         _state.State.CreatedById,
         _state.State.ETag);
-
-    private string GenerateStorageIdentifier(string displayName, Guid id)
-    {
-        var cleansed = NonAlphanumericRegex().Replace(displayName, "").ToLowerInvariant();
-
-        if (string.IsNullOrWhiteSpace(cleansed))
-        {
-            throw new ArgumentException("Tenant display name must contain at least one alphanumeric character.", nameof(displayName));
-        }
-
-        var prefix = cleansed.Length >= 4 ? cleansed[..4] : cleansed;
-        var idString = id.ToString();
-        var suffix = idString[^4..];
-        return $"{prefix}-{suffix}";
-    }
-
-    [GeneratedRegex("[^a-zA-Z0-9]")]
-    private static partial Regex NonAlphanumericRegex();
 }

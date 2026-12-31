@@ -25,18 +25,22 @@ public sealed class TenantRepository : ITenantRepository
     {
         var document = TenantDocument.FromDomain(tenant);
         var result = await _repository.StoreAsync(document, cancellationToken);
+        return MapStoreResult(result);
+    }
 
+    private static Result<Tenant> MapStoreResult(Result<TenantDocument> result)
+    {
         if (result.HasError<ConcurrencyConflictError>())
         {
             return Result.Fail<Tenant>(new ConflictError("The tenant was changed by another write."));
         }
 
-        if (result.IsFailed)
+        if (IsDuplicateStorageIdentifier(result))
         {
-            return result.ToResult<Tenant>();
+            return Result.Fail<Tenant>(new DuplicateStorageIdentifierError());
         }
 
-        return Result.Ok(result.Value.ToDomain());
+        return result.IsFailed ? result.ToResult<Tenant>() : Result.Ok(result.Value.ToDomain());
     }
 
     public async Task<Result<Tenant?>> GetBySystemNameAsync(string systemName, CancellationToken cancellationToken = default)
@@ -93,4 +97,26 @@ public sealed class TenantRepository : ITenantRepository
     }
 
     private static Tenant MapTenant(TenantDocument document) => document.ToDomain();
+
+    private static bool IsDuplicateStorageIdentifier(ResultBase result)
+    {
+        return result.Errors.OfType<DuplicateKeyError>().Any(MatchesStorageIdentifierIndex);
+    }
+
+    private static bool MatchesStorageIdentifierIndex(DuplicateKeyError error)
+    {
+        if (ContainsStorageIdentifierIndexName(error.Message))
+        {
+            return true;
+        }
+
+        return error.Reasons.Any(HasStorageIdentifierIndexName);
+    }
+
+    private static bool HasStorageIdentifierIndexName(IError reason) =>
+        ContainsStorageIdentifierIndexName(reason.Message);
+
+    private static bool ContainsStorageIdentifierIndexName(string? message) =>
+        message is not null &&
+        message.Contains(MongoDbExtensions.StorageIdentifierIndexName, StringComparison.OrdinalIgnoreCase);
 }

@@ -10,10 +10,40 @@ namespace Dilcore.Tenancy.Actors.Tests;
 public class InMemoryTenantRepository : ITenantRepository
 {
     private readonly ConcurrentDictionary<string, Tenant> _tenants = new();
+    private readonly ConcurrentQueue<string> _queuedErrors = new();
     private long _lastETag;
+    private int _remainingStorageIdentifierCollisions;
+
+    public void ResetFaults()
+    {
+        _remainingStorageIdentifierCollisions = 0;
+        while (_queuedErrors.TryDequeue(out _))
+        {
+        }
+    }
+
+    public void FailNextWritesWithDuplicateStorageIdentifier(int count)
+    {
+        _remainingStorageIdentifierCollisions = count;
+    }
+
+    public void FailNextWriteWithDuplicateSystemName()
+    {
+        _queuedErrors.Enqueue("E11000 duplicate key error index: Tenancy.tenants.$tenants_system_name");
+    }
+
+    public void SeedLegacyTenant(Tenant tenant)
+    {
+        Save(tenant);
+    }
 
     public Task<Result<Tenant>> StoreAsync(Tenant tenant, CancellationToken cancellationToken = default)
     {
+        if (TryDequeueCollision(out var collision))
+        {
+            return Task.FromResult(collision);
+        }
+
         var storedETag = _tenants.TryGetValue(tenant.SystemName, out var stored) ? stored.ETag : 0;
         if (tenant.ETag == storedETag)
         {
@@ -21,6 +51,25 @@ public class InMemoryTenantRepository : ITenantRepository
         }
 
         return Task.FromResult(Result.Fail<Tenant>(new ConflictError("Outdated.")));
+    }
+
+    private bool TryDequeueCollision(out Result<Tenant> failure)
+    {
+        if (_remainingStorageIdentifierCollisions > 0)
+        {
+            _remainingStorageIdentifierCollisions--;
+            failure = Result.Fail<Tenant>(new DuplicateStorageIdentifierError());
+            return true;
+        }
+
+        if (_queuedErrors.TryDequeue(out var message))
+        {
+            failure = Result.Fail<Tenant>(new Error(message));
+            return true;
+        }
+
+        failure = default!;
+        return false;
     }
 
     public Task<Result<Tenant?>> GetBySystemNameAsync(string systemName, CancellationToken cancellationToken = default) =>

@@ -43,6 +43,9 @@ public static partial class LoggerExtensions
     [LoggerMessage(LogLevel.Information, "Tenant updated: {TenantName}")]
     public static partial void LogTenantUpdated(this ILogger logger, string tenantName);
 
+    [LoggerMessage(LogLevel.Warning, "Tenant {TenantName} storage identifier {StorageIdentifier} collided on attempt {Attempt}; retrying.")]
+    public static partial void LogStorageIdentifierCollision(this ILogger logger, string tenantName, string storageIdentifier, int attempt);
+
     [LoggerMessage(LogLevel.Warning, "Tenant {TenantName} not updated: the change was based on an outdated version.")]
     public static partial void LogTenantUpdateOutdated(this ILogger logger, string tenantName);
 
