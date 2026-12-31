@@ -111,7 +111,7 @@ test('AppHome_PermissionsOnTheirWay_ShowsNeitherText', async () => {
   await renderApp(withPermissions(() => held))
 
   // Assert
-  await expect.element(main().getByRole('status')).toBeInTheDocument()
+  await expect.poll(() => document.querySelector('[data-slot="full-screen-loader"]')).not.toBeNull()
   expect(main().getByRole('heading').query()).toBeNull()
   answer(granting([]))
   await expect.element(heading('Nothing here yet')).toBeVisible()

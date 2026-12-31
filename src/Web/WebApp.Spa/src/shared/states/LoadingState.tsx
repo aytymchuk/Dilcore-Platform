@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 
+import { OpeningContext } from '@/shared/loading/loaderContext'
+import { ScreenLoading } from '@/shared/loading/ScreenLoading'
 import { serverIsWaking, takesAMinute } from '@/shared/loading/wakingUp'
 import { Button } from '@/shared/ui/button'
 import { Skeleton } from '@/shared/ui/skeleton'
@@ -33,7 +35,7 @@ function SlowNotice({ onCancel }: { onCancel?: () => void }) {
   )
 }
 
-export function LoadingState({ onCancel }: { onCancel?: () => void }) {
+function Placeholders({ onCancel }: { onCancel?: () => void }) {
   const isSlow = useIsSlow()
 
   return (
@@ -45,4 +47,15 @@ export function LoadingState({ onCancel }: { onCancel?: () => void }) {
       {isSlow && <SlowNotice onCancel={onCancel} />}
     </div>
   )
+}
+
+// While the app opens, the full-screen loader stays until the first page is ready.
+export function LoadingState({ onCancel }: { onCancel?: () => void }) {
+  const isOpening = useContext(OpeningContext)
+
+  if (isOpening) {
+    return <ScreenLoading onCancel={onCancel} />
+  }
+
+  return <Placeholders onCancel={onCancel} />
 }

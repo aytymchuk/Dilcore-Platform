@@ -57,7 +57,7 @@ test('TenantList_WhileLoading_SaysSo', async () => {
   const { screen } = await renderList(() => new Promise<Response>(() => {}))
 
   // Assert
-  await expect.element(screen.getByRole('status', { name: 'Loading' })).toBeVisible()
+  await expect.element(screen.getByText('Loading', { exact: true })).toBeInTheDocument()
 })
 
 test('TenantList_Failure_ShowsTheErrorAndLoadsAgainOnRetry', async () => {

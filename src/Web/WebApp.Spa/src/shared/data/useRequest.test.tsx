@@ -38,7 +38,7 @@ test('RequestQuery_Pending_ShowsLoading', async () => {
   const screen = await renderWithServices(<Greeting />, testServices({ mediator }))
 
   // Assert
-  await expect.element(screen.getByRole('status', { name: 'Loading' })).toBeVisible()
+  await expect.element(screen.getByText('Loading', { exact: true })).toBeInTheDocument()
 })
 
 test('RequestQuery_FailureThenRetry_ShowsErrorThenValue', async () => {

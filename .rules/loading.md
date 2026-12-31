@@ -7,11 +7,12 @@ Applies to the React app, `src/Web/WebApp.Spa`. A feature gets this behaviour fr
 | Waiting for | Show | Use |
 |---|---|---|
 | The app, or a workspace, before any page can be shown | The full-screen loader | `loading={renderScreenLoading}` on `QueryState` |
-| Content inside a page | Placeholders in the content area | `QueryState` |
+| The first page after the app is opened or reloaded | The full-screen loader, until its content is there | `QueryState` |
+| Content inside a page, after that | Placeholders in the content area | `QueryState` |
 | A change the user asked for | A spinning circle in the button | `LoadingButton` |
 
 - When something cannot be opened, the error takes the loader's place, with a title that names it (`errorTitle` on `QueryState`).
-- There is one full-screen loader, owned by `LoaderProvider`. Do not draw another, and do not use it for a page inside a workspace.
+- There is one full-screen loader, owned by `LoaderProvider`. Do not draw another, and do not use it for a page inside a workspace once the app has opened.
 - The loader in `index.html` is a copy for the time before the code arrives. Change it together with `FullScreenLoader`.
 
 ## Forms and buttons that change data
