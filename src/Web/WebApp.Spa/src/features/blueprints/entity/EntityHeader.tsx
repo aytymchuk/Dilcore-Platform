@@ -2,6 +2,7 @@ import { cn } from 'cn'
 import { Link, NavLink } from 'react-router'
 
 import { BaseLines } from './BaseLines'
+import { BasesNote } from './BasesNote'
 import type { Entity } from './entity'
 import { sections } from './sections'
 
@@ -34,11 +35,7 @@ export function EntityHeader({ entity, listPath, isViewOnly }: Props) {
           You can look around here. Ask the workspace owner if you need to change something.
         </p>
       )}
-      {entity.basesIncomplete && (
-        <p className="rounded-md border bg-card p-3">
-          Some fields and relationships from a base are missing.
-        </p>
-      )}
+      {entity.basesIncomplete && <BasesNote />}
       <nav aria-label="Parts of this entity" className="flex flex-wrap border-b">
         {sections.map((section) => (
           <NavLink key={section.path} to={`${listPath}/${id}/${section.path}`} className={tabStyle}>

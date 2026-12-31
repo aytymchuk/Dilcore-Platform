@@ -285,6 +285,30 @@ test('LongList_Scrolled_ShowsTheEntityAndKeepsTheSearch', async () => {
   await expect.element(button('Add field')).toBeInViewport()
 })
 
+// A busy browser can deliver what it saw before and after a scroll in one call.
+test('LongList_TwoReportsAtOnce_FollowsTheLatest', async () => {
+  // Arrange
+  class Batched {
+    private report: IntersectionObserverCallback
+    constructor(report: IntersectionObserverCallback) {
+      this.report = report
+    }
+    observe() {
+      const entries = [{ isIntersecting: true }, { isIntersecting: false }]
+      this.report(entries as IntersectionObserverEntry[], this as unknown as IntersectionObserver)
+    }
+    disconnect() {}
+  }
+  vi.stubGlobal('IntersectionObserver', Batched)
+
+  // Act
+  await open({ fields: many })
+
+  // Assert
+  await expect.poll(() => document.querySelector('[data-stuck]')).not.toBeNull()
+  vi.unstubAllGlobals()
+})
+
 test('AddField_Popup_HasNameTypeDescriptionAndSchemaName', async () => {
   // Arrange
   await open()

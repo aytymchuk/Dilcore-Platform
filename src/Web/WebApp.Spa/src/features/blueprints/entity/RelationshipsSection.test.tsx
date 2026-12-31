@@ -131,8 +131,8 @@ test('RelationshipsSection_ViewOnly_OffersNoChanges', async () => {
   await openRelationships({ relationships: [relationship()], isViewOnly: true })
 
   // Assert
-  await expect.element(text('Billing customer')).toBeVisible()
-  expect(page.getByRole('button').elements()).toHaveLength(0)
+  await expect.element(page.getByRole('listitem').getByText('Billing customer')).toBeVisible()
+  expect(page.getByRole('button').elements()).toEqual([button('Full screen').element()])
 })
 
 test('RelationshipsSection_ViewOnlyWithoutAny_DoesNotOfferToAdd', async () => {

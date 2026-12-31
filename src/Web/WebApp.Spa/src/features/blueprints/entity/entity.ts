@@ -26,6 +26,8 @@ const namedSchema = z.object({ id: z.string(), name: z.string() })
 
 // An entity based on this one, with what its relationships are called.
 const derivedSchema = namedSchema.extend({
+  // The entity it is directly based on.
+  basedOnId: z.string().nullish(),
   relationships: z
     .array(z.object({ schemaName: z.string(), name: z.string().nullish() }))
     .default([]),
