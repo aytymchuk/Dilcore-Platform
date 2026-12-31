@@ -8,6 +8,7 @@ using Dilcore.WebApi.Client.Clients;
 using Dilcore.WebApi.Client.Extensions;
 using Dilcore.WebApi.IntegrationTests.Infrastructure;
 using Shouldly;
+using static Dilcore.WebApi.IntegrationTests.EntityDefinitionEndpointAssertions;
 using static Dilcore.WebApi.IntegrationTests.EntityDefinitionEndpointDtos;
 
 namespace Dilcore.WebApi.IntegrationTests;
@@ -113,7 +114,7 @@ public class SystemFieldsEndpointTests
         var result = await _client.SafeCreateEntityDefinitionAsync(request);
 
         // Assert
-        result.IsFailed.ShouldBeTrue();
+        AssertFailed(result, (int)HttpStatusCode.BadRequest);
     }
 
     [TestCase("id")]
@@ -132,7 +133,7 @@ public class SystemFieldsEndpointTests
         var result = await _client.SafeUpdateEntityDefinitionAsync(created.Value.Id, update);
 
         // Assert
-        result.IsFailed.ShouldBeTrue();
+        AssertFailed(result, (int)HttpStatusCode.BadRequest);
     }
 
     private async Task<EntityDefinitionDto> SendCustomSystemFieldsUpdateAsync(EntityDefinitionDto created)
