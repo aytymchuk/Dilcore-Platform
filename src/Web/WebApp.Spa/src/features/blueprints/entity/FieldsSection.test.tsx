@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { beforeEach, expect, test, vi, onTestFinished } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 
 import '@/shared/styles/global.css'
@@ -283,6 +283,29 @@ test('LongList_Scrolled_ShowsTheEntityAndKeepsTheSearch', async () => {
   await expect.element(page.getByText('Order /')).toBeInViewport()
   await expect.element(search()).toBeInViewport()
   await expect.element(button('Add field')).toBeInViewport()
+})
+
+// A busy browser hands over what happened since the last time in one go, oldest first.
+test('LongList_ScrolledBeforeTheObserverReported_ShowsTheEntity', async () => {
+  // Arrange
+  class LateObserver {
+    private readonly report: (entries: { isIntersecting: boolean }[]) => void
+    constructor(report: LateObserver['report']) {
+      this.report = report
+    }
+    observe() {
+      this.report([{ isIntersecting: true }, { isIntersecting: false }])
+    }
+    disconnect() {}
+  }
+  vi.stubGlobal('IntersectionObserver', LateObserver)
+  onTestFinished(() => void vi.unstubAllGlobals())
+
+  // Act
+  await open({ fields: many })
+
+  // Assert
+  await expect.element(page.getByText('Order /')).toBeInTheDocument()
 })
 
 test('AddField_Popup_HasNameTypeDescriptionAndSchemaName', async () => {
