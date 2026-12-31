@@ -93,24 +93,80 @@ test.each([8, 30])('DiagramFigure_%iNeighbors_ShowsEveryOne', async (count) => {
   ).toHaveLength(count)
 })
 
-test('DiagramFigure_TwoWithOneNeighbor_ShowsOneBoxWithBothNames', async () => {
+const words = (text: string) => figure().getByText(text, { exact: true })
+
+const named = (names: string[], more: Partial<Relationship> = {}) =>
+  names.map((name) => relationship({ schemaName: name, name, ...more }))
+
+function rectOf(element: Element) {
+  return element.getBoundingClientRect()
+}
+
+function meet(one: DOMRect, other: DOMRect) {
+  const isApartSideways = one.right <= other.left || other.right <= one.left
+  const isApartDown = one.bottom <= other.top || other.bottom <= one.top
+
+  return isApartSideways === false && isApartDown === false
+}
+
+// No words lie on other words or on a box.
+function overlapping(names: string[]) {
+  const boxes = [...figure().element().querySelectorAll('a[title], span[title].border')]
+  const texts = names.map((name) => words(name).element())
+
+  return texts.flatMap((text, index) =>
+    [...texts.slice(index + 1), ...boxes].filter((other) => meet(rectOf(text), rectOf(other))),
+  )
+}
+
+test.each([[['Billing', 'Delivery']], [['Billing', 'Delivery', 'Buyer']]])(
+  'DiagramFigure_SeveralWithOneNeighbor_HasALineForEach %#',
+  async (names) => {
+    // Act
+    await open({ relationships: named(names) })
+
+    // Assert
+    await expect.element(words(names[0])).toBeVisible()
+    expect(box('Customer').elements()).toHaveLength(1)
+    expect(figure().element().querySelectorAll('path[d*="C"]')).toHaveLength(names.length)
+    expect(overlapping(names)).toEqual([])
+  },
+)
+
+test('DiagramFigure_TwoThroughAnEntityBackToItself_ShowsTheEntityInBetween', async () => {
+  // Arrange
+  const names = ['Buy Order links', 'Sell Order links']
+  const between = {
+    type: 'OneToMany' as const,
+    entityId: 'x',
+    entityName: 'Order link',
+    leadsTo: { entityId: 'o', entityName: 'Order' },
+  }
+
   // Act
-  await open({
-    relationships: [relationship(), relationship({ schemaName: 'other', name: 'Buyer' })],
-  })
+  await open({ relationships: [...named(names, between), relationship()] })
 
   // Assert
-  await expect.element(figure().getByText('Billing customer and Buyer')).toBeVisible()
-  expect(box('Customer').elements()).toHaveLength(1)
+  await expect.element(box('Order link')).toBeVisible()
+  await expect.element(words(names[1])).toBeVisible()
+  await expect.element(words('belongs to one customer')).toBeVisible()
+  expect(box('Order').elements()).toHaveLength(1)
+  expect(overlapping([...names, 'belongs to one customer'])).toEqual([])
 })
 
-test('DiagramFigure_ToItself_SaysSoInItsBox', async () => {
-  // Act
-  await open({ relationships: [relationship({ entityId: 'o', entityName: 'Order' })] })
+test.each([[['Parent']], [['Parent', 'Manager']]])(
+  'DiagramFigure_ToItself_HasALoopForEachAndNoNote %#',
+  async (names) => {
+    // Act
+    await open({ relationships: named(names, { entityId: 'o', entityName: 'Order' }) })
 
-  // Assert
-  await expect.element(box('Order')).toMatchTextContent(/belongs to one other order/)
-})
+    // Assert
+    await expect.element(words(names[0])).toBeVisible()
+    expect(box('Order').element().textContent).toBe('Order')
+    expect(figure().element().querySelectorAll('path[d*="C"]')).toHaveLength(names.length)
+    expect(overlapping(names)).toEqual([])
+  },
+)
 
 test('DiagramFigure_Base_ShowsItAboveWithItsNeighbors', async () => {
   // Act
@@ -294,6 +350,35 @@ test.each(['light', 'dark'])('DiagramFigure_LongNames%s_AreCutWithTheFullName', 
   await expect.element(box(long)).toBeVisible()
   expect(box(long).element().getBoundingClientRect().width).toBe(132)
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(768)
+})
+
+test('DiagramPopup_SeveralAndToItself_DrawsTheSameLines', async () => {
+  // Arrange
+  const self = relationship({ schemaName: 'parent', name: 'Parent', entityId: 'o' })
+  await open({
+    relationships: [...named(['Billing', 'Delivery']), { ...self, entityName: 'Order' }],
+  })
+
+  // Act
+  await button('Full screen').click()
+
+  // Assert
+  await expect.element(dialog().getByText('Delivery', { exact: true })).toBeVisible()
+  await expect.element(dialog().getByText('Parent', { exact: true })).toBeVisible()
+  expect(dialog().element().querySelectorAll('path[d*="C"]')).toHaveLength(3)
+})
+
+test('DiagramFigure_LongLineNames_AreCutWithTheFullName', async () => {
+  // Arrange
+  const names = ['a'.repeat(128), 'b'.repeat(128)]
+
+  // Act
+  await open({ relationships: named(names) })
+
+  // Assert
+  const line = figure().getByTitle(names[0], { exact: true })
+  await expect.element(line).toBeVisible()
+  expect(line.element().scrollWidth).toBeGreaterThan(line.element().clientWidth)
 })
 
 test.each(['light', 'dark'])('DiagramFigure_CurrentBox%s_HidesTheLinesBehindIt', async (theme) => {

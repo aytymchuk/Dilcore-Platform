@@ -1,4 +1,14 @@
-import type { DiagramModel, Named, Neighbor } from './diagram'
+import type { DiagramModel, Named } from './diagram'
+import {
+  boxHeight,
+  boxWidth,
+  type Curved,
+  loopedHeight,
+  loopWords,
+  placeColumns,
+  placeLoops,
+  spread,
+} from './diagramCurves'
 
 // Where the boxes, lines and words of a diagram go. The rules are fixed: the base and related
 // entities stand in rows above and below the entity, and those based on it in rows below.
@@ -12,14 +22,15 @@ export type Box = Named & {
   y: number
   width: number
   height: number
-  note?: string
 }
 
 export type Point = [x: number, y: number]
 
-export type Line = { points: Point[]; isDashed: boolean }
+// A curved line is a start, then three points for each of its parts, as in a Bézier curve.
+export type Line = { points: Point[]; isDashed: boolean; isCurved?: boolean }
 
-export type Label = { text: string; x: number; y: number; width: number }
+// The words are centred on their point, unless they start or end there.
+export type Label = { text: string; x: number; y: number; width: number; align?: 'start' | 'end' }
 
 export type Layout = {
   width: number
@@ -33,6 +44,9 @@ type Sizes = {
   width: number
   boxWidth: number
   perRow: number
+  // From line to line where a neighbor has several, and the most room for the words of a loop.
+  pitch: number
+  loopLabelWidth: number
   step: number
   labelWidth: number
   derivedPerRow: number
@@ -49,8 +63,10 @@ type Sizes = {
 const sizes: Record<Variant, Sizes> = {
   small: {
     width: 440,
-    boxWidth: 132,
+    boxWidth,
     perRow: 2,
+    pitch: 168,
+    loopLabelWidth: 150,
     step: 220,
     labelWidth: 210,
     derivedPerRow: 2,
@@ -64,6 +80,8 @@ const sizes: Record<Variant, Sizes> = {
     width: 980,
     boxWidth: 148,
     perRow: 4,
+    pitch: 224,
+    loopLabelWidth: 200,
     step: 240,
     labelWidth: 230,
     derivedPerRow: 6,
@@ -75,17 +93,20 @@ const sizes: Record<Variant, Sizes> = {
   },
 }
 
-const boxHeight = 44
-const notedHeight = 64
 const margin = 16
 const rowStart = 140
 const rowPitch = 120
 // From the middle of a row to where the lines to the next one turn aside.
 const turn = 32
+// Two lines to one neighbor stand as far apart as in the mockups, in both diagrams.
+const pairPitch = 224
+// From the middle of the entity to the row of the neighbors with several lines.
+const curvedStart = 200
 
-type Item = (Neighbor | (Named & { label: string })) & { kind: 'base' | 'neighbor' }
+export type Parts = Pick<Layout, 'boxes' | 'lines' | 'labels'>
 
-type Parts = Pick<Layout, 'boxes' | 'lines' | 'labels'>
+// How far loops push the rows out, and whether there are any to keep clear of.
+type Loops = { extra: number; isLooped: boolean }
 
 function empty(): Parts {
   return { boxes: [], lines: [], labels: [] }
@@ -99,21 +120,38 @@ function chunk<T>(items: T[], size: number) {
 
 // The middles of `count` boxes side by side, around the middle of the diagram.
 function columns({ width }: Sizes, count: number, step: number) {
-  return Array.from({ length: count }, (_, index) => width / 2 + (index - (count - 1) / 2) * step)
+  return spread(width / 2, count, step)
+}
+
+type Spot = { x: number; row: number; direction: number }
+
+// Where the line turns aside and where its words stand. With loops at the sides of the entity, a line
+// leaves from its top or bottom.
+function heights({ row, direction }: Spot, { extra, isLooped }: Loops) {
+  const start = rowStart + extra
+  const isNearest = row === 0
+  const first = isLooped ? boxHeight / 2 + extra + 16 : 0
+  const junction = isNearest ? first : start + rowPitch * (row - 1) + turn
+  const nearEdge = start + rowPitch * row - boxHeight / 2
+  const isFromSide = isNearest && isLooped === false
+  const labelY = isFromSide ? start / 2 : (junction + nearEdge) / 2
+
+  return {
+    y: direction * (start + rowPitch * row),
+    junction: direction * junction,
+    labelY: direction * labelY,
+  }
 }
 
 // The base or a related entity, with its line from the entity and the words on that line.
-function place(parts: Parts, size: Sizes, item: Item, x: number, row: number, direction: number) {
-  const { kind, label, id, name } = item
+function place(parts: Parts, size: Sizes, item: Curved, spot: Spot, loops: Loops) {
+  const { kind, labels, id, name } = item
+  const { x } = spot
   const center = size.width / 2
-  const y = direction * (rowStart + rowPitch * row)
-  const previous = rowStart + rowPitch * (row - 1) + turn
-  const junction = row === 0 ? 0 : direction * previous
-  const nearEdge = direction * (rowStart + rowPitch * row - boxHeight / 2)
-  const labelY = row === 0 ? (direction * rowStart) / 2 : (junction + nearEdge) / 2
+  const { y, junction, labelY } = heights(spot, loops)
 
   parts.boxes.push({ id, name, kind, x, y, width: size.boxWidth, height: boxHeight })
-  parts.labels.push({ text: label, x, y: labelY, width: size.labelWidth })
+  parts.labels.push({ text: labels[0], x, y: labelY, width: size.labelWidth })
   parts.lines.push({
     isDashed: kind === 'base',
     points: [
@@ -126,10 +164,12 @@ function place(parts: Parts, size: Sizes, item: Item, x: number, row: number, di
 }
 
 // Full rows stand nearest, so that a row with a box in the middle has no line to pass through it.
-function placeRows(parts: Parts, size: Sizes, items: Item[], direction: number) {
+function placeRows(parts: Parts, size: Sizes, items: Curved[], direction: number, loops: Loops) {
   chunk(items, size.perRow).forEach((rowItems, row) => {
     const xs = columns(size, rowItems.length, size.step)
-    rowItems.forEach((item, index) => place(parts, size, item, xs[index], row, direction))
+    rowItems.forEach((item, index) =>
+      place(parts, size, item, { x: xs[index], row, direction }, loops),
+    )
   })
 }
 
@@ -147,21 +187,26 @@ function derivedLine(size: Sizes, x: number, y: number, row: number): Point[] {
   ]
 }
 
-function placeDerived(parts: Parts, size: Sizes, derived: Named[]) {
+function placeDerived(parts: Parts, size: Sizes, derived: Named[], { extra }: Loops) {
   const count = Math.min(derived.length, size.derivedPerRow)
   const xs = columns(size, count, size.derivedStep)
 
   derived.forEach(({ id, name }, index) => {
     const row = Math.floor(index / size.derivedPerRow)
     const x = xs[index % size.derivedPerRow]
-    const y = size.derivedFirst + size.derivedPitch * row
+    const y = size.derivedFirst + extra + size.derivedPitch * row
 
     parts.boxes.push({ id, name, kind: 'derived', x, y, width: size.boxWidth, height: boxHeight })
     parts.lines.push({ isDashed: true, points: derivedLine(size, x, y, row) })
   })
   if (derived.length > 0) {
     const text = 'base for'
-    parts.labels.push({ text, x: size.width / 2, y: size.derivedLabel, width: size.labelWidth })
+    parts.labels.push({
+      text,
+      x: size.width / 2,
+      y: size.derivedLabel + extra,
+      width: size.labelWidth,
+    })
   }
 }
 
@@ -170,13 +215,64 @@ function aboveCount({ derived }: DiagramModel, count: number) {
   return derived.length > 0 ? count : Math.min(count, Math.max(1, Math.floor(count / 2)))
 }
 
-function placeAround(parts: Parts, size: Sizes, model: DiagramModel) {
-  const neighbors: Item[] = model.neighbors.map((neighbor) => ({ ...neighbor, kind: 'neighbor' }))
-  const base: Item[] = model.base ? [{ ...model.base, kind: 'base', label: 'based on' }] : []
-  const above = aboveCount(model, neighbors.length)
+type Sides = { above: Curved[]; below: Curved[] }
 
-  placeRows(parts, size, [...base, ...neighbors.slice(0, above)], -1)
-  placeRows(parts, size, neighbors.slice(above), 1)
+const hasSeveral = (item: Curved) => item.labels.length > 1
+
+// Neighbors with several lines take a side of their own, when nothing is based on the entity.
+function sidesOf(model: DiagramModel): Sides {
+  const neighbors: Curved[] = model.neighbors.map((one) => ({ ...one, kind: 'neighbor' }))
+  const base: Curved[] = model.base ? [{ ...model.base, kind: 'base', labels: ['based on'] }] : []
+  const several = neighbors.filter(hasSeveral)
+  if (several.length === 0 || model.derived.length > 0) {
+    const above = aboveCount(model, neighbors.length)
+
+    return { above: [...base, ...neighbors.slice(0, above)], below: neighbors.slice(above) }
+  }
+
+  const single = [...base, ...neighbors.filter((one) => hasSeveral(one) === false)]
+  const isSeveralAbove = base.length === 0 && hasSeveral(neighbors[0])
+
+  return isSeveralAbove ? { above: several, below: single } : { above: single, below: several }
+}
+
+// A side with a neighbor of several lines is one row, with a column for each line.
+function columnsOf(items: Curved[]) {
+  return items.some(hasSeveral) ? items.reduce((sum, item) => sum + item.labels.length, 0) : 0
+}
+
+function pitchOf(size: Sizes, count: number) {
+  return count === 2 ? pairPitch : size.pitch
+}
+
+// Wide enough for every column and the words of the loops.
+function widthOf(size: Sizes, { above, below }: Sides, loops: number) {
+  const rows = [above, below].map((items) => {
+    const count = columnsOf(items)
+    const pitch = pitchOf(size, count)
+
+    return count ? (count - 1) * pitch + pitch - 24 + margin : 0
+  })
+  const reach = size.boxWidth / 2 + loopWords + size.loopLabelWidth + margin / 2
+
+  return Math.max(size.width, ...rows, loops ? reach * 2 : 0)
+}
+
+function placeSide(parts: Parts, size: Sizes, items: Curved[], direction: number, loops: Loops) {
+  const count = columnsOf(items)
+  if (count === 0) {
+    placeRows(parts, size, items, direction, loops)
+
+    return
+  }
+
+  placeColumns(parts, {
+    items,
+    center: size.width / 2,
+    y: direction * (curvedStart + loops.extra),
+    from: direction * (boxHeight / 2 + loops.extra),
+    pitch: pitchOf(size, count),
+  })
 }
 
 // Moves everything down, so that the highest box stands below the top edge.
@@ -196,21 +292,20 @@ function framed({ boxes, lines, labels }: Parts) {
 }
 
 export function layoutOf(model: DiagramModel, variant: Variant): Layout {
-  const size = sizes[variant]
+  const { current, self, derived } = model
+  const sides = sidesOf(model)
+  const width = widthOf(sizes[variant], sides, self.length)
+  const size = { ...sizes[variant], width }
+  const height = loopedHeight(self.length)
+  const loops = { extra: (height - boxHeight) / 2, isLooped: self.length > 0 }
   const parts = empty()
-  const { current, note } = model
 
-  parts.boxes.push({
-    ...current,
-    kind: 'current',
-    note,
-    x: size.width / 2,
-    y: 0,
-    width: size.boxWidth,
-    height: note ? notedHeight : boxHeight,
-  })
-  placeAround(parts, size, model)
-  placeDerived(parts, size, model.derived)
+  const box = size.boxWidth
+  parts.boxes.push({ ...current, kind: 'current', x: width / 2, y: 0, width: box, height })
+  placeLoops(parts, self, { center: width / 2, box, width: size.loopLabelWidth })
+  placeSide(parts, size, sides.above, -1, loops)
+  placeSide(parts, size, sides.below, 1, loops)
+  placeDerived(parts, size, derived, loops)
 
-  return { width: size.width, ...framed(parts) }
+  return { width, ...framed(parts) }
 }
