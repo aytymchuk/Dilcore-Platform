@@ -32,6 +32,7 @@ public static class ServiceCollectionExtensions
         RegisterRefitClient<IIdentityClient>(services, options, configureClient);
         RegisterRefitClient<ITenancyClient>(services, options, configureClient);
         RegisterRefitClient<IBlueprintsClient>(services, options, configureClient);
+        // Register IDataClient here once it defines at least one Refit endpoint.
 
         return services;
     }

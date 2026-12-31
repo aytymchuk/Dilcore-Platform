@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Data\Data.Domain\Data.Domain.csproj" />
+  </ItemGroup>
+</Project>

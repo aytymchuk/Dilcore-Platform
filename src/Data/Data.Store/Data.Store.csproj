@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="AutoMapper" />
+    <PackageReference Include="Dilcore.MongoDB" />
+    <PackageReference Include="Dilcore.MongoDB.NewtonsoftJson" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Common\MultiTenant\MultiTenant.Abstractions\MultiTenant.Abstractions.csproj" />
+    <ProjectReference Include="..\..\Common\MultiTenant\MultiTenant.MongoDb\MultiTenant.MongoDb.csproj" />
+    <ProjectReference Include="..\Data.Core\Data.Core.csproj" />
+    <ProjectReference Include="..\Data.Domain\Data.Domain.csproj" />
+  </ItemGroup>
+</Project>

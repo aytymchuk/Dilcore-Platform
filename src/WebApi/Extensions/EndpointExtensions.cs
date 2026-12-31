@@ -1,4 +1,5 @@
 using Dilcore.Blueprints.WebApi;
+using Dilcore.Data.WebApi;
 using Dilcore.Identity.WebApi;
 using Dilcore.Tenancy.WebApi;
 
@@ -12,6 +13,7 @@ public static class EndpointExtensions
         app.MapIdentityEndpoints();
         app.MapTenancyEndpoints();
         app.MapBlueprintsEndpoints();
+        app.MapDataEndpoints();
 
         return app;
     }

@@ -10,7 +10,7 @@ Unit tests isolate domain rules, validators, handlers, grains, stores, and share
 
 | Path | What it covers |
 |---|---|
-| `tests/Identity/`, `tests/Tenancy/`, `tests/Blueprints/` | Per-layer module tests and module architecture tests. |
+| `tests/Identity/`, `tests/Tenancy/`, `tests/Blueprints/`, `tests/Data/` | Per-layer module tests and module architecture tests. |
 | `tests/Common/` | Shared library tests and `Tests.Common`. |
 | `tests/WebApi/WebApi.Tests/` | API host wiring, claims, tenant authorization, and exception handling. |
 | `tests/WebApi/WebApi.IntegrationTests/` | Full HTTP flows for users, tenants, and entity definitions, plus legacy MongoDB index initialization. |

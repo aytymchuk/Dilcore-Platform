@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Data\Data.Actors.Abstractions\Data.Actors.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

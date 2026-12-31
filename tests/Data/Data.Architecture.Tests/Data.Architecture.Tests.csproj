@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Data\Data.WebApi\Data.WebApi.csproj" />
+    <ProjectReference Include="..\..\..\src\Data\Data.Core\Data.Core.csproj" />
+    <ProjectReference Include="..\..\..\src\Data\Data.Store\Data.Store.csproj" />
+    <ProjectReference Include="..\..\..\src\Data\Data.Infrastructure\Data.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\src\Data\Data.Domain\Data.Domain.csproj" />
+    <ProjectReference Include="..\..\..\src\Data\Data.Actors\Data.Actors.csproj" />
+    <ProjectReference Include="..\..\..\src\Data\Data.Actors.Abstractions\Data.Actors.Abstractions.csproj" />
+    <ProjectReference Include="..\..\..\src\Data\Data.Contracts\Data.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="TngTech.ArchUnitNET.NUnit" />
+  </ItemGroup>
+</Project>

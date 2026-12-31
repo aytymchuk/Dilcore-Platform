@@ -53,15 +53,22 @@ public class CurrentUserPermissionsTests
         answer.Permissions.ShouldBe(RolePermissions.For([Roles.Owner]), ignoreOrder: true);
     }
 
-    [TestCase("member")]
-    [TestCase("unknown")]
-    public async Task GetPermissions_RoleWithoutPermissions_ReturnsNone(string role)
+    [Test]
+    public async Task GetPermissions_Member_ReturnsDataPermissionsForTheWorkspace()
     {
-        // Arrange
-        var userId = role == "member" ? Member : Unknown;
-
         // Act
-        var answer = await GetPermissionsAsync(userId, Workspace);
+        var answer = await GetPermissionsAsync(Member, Workspace);
+
+        // Assert
+        answer.Tenant.ShouldBe(Workspace);
+        answer.Permissions.ShouldBe(RolePermissions.For([Roles.Member]), ignoreOrder: true);
+    }
+
+    [Test]
+    public async Task GetPermissions_RoleWithoutPermissions_ReturnsNone()
+    {
+        // Act
+        var answer = await GetPermissionsAsync(Unknown, Workspace);
 
         // Assert
         answer.Tenant.ShouldBe(Workspace);
