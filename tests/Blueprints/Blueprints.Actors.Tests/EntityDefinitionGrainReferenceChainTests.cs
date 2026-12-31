@@ -24,12 +24,12 @@ public class EntityDefinitionGrainReferenceChainTests
     public async Task AddReferenceAsync_TakenName_ShouldNameTheHolder(string name, string reverseName, string code)
     {
         // Arrange
-        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
         var command = Add(customerId, "Customer") with { Name = name, ReverseName = reverseName };
 
         // Act
-        var result = await order.AddReferenceAsync(command with
+        var result = await Gate(Cluster).AddAsync(orderId, command with
         {
             Chain = Chain("Employer"),
             RelatedChain = Chain("Employer")
@@ -46,12 +46,12 @@ public class EntityDefinitionGrainReferenceChainTests
     public async Task AddReferenceAsync_NameOfADerivedEntityOfTheRelatedOne_ShouldNameThatOne()
     {
         // Arrange
-        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (_, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (_, customerId) = await CreateEntityAsync(Cluster, "Customer");
         var command = Add(customerId, "Customer") with { ReverseName = "Orders" };
 
         // Act
-        var result = await order.AddReferenceAsync(command with { RelatedChain = Chain("Orders", isDerived: true) });
+        var result = await Gate(Cluster).AddAsync(orderId, command with { RelatedChain = Chain("Orders", isDerived: true) });
 
         // Assert
         result.ErrorMessage.ShouldBe(
@@ -63,12 +63,12 @@ public class EntityDefinitionGrainReferenceChainTests
     public async Task AddReferenceAsync_TakenSchemaName_ShouldBeRefused(string? schema, string? reverse, string code)
     {
         // Arrange
-        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (_, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (_, customerId) = await CreateEntityAsync(Cluster, "Customer");
         var command = Add(customerId, "Customer") with { SchemaName = schema, RequestedReverseSchemaName = reverse };
 
         // Act
-        var result = await order.AddReferenceAsync(command with
+        var result = await Gate(Cluster).AddAsync(orderId, command with
         {
             Chain = Chain("Employer"),
             RelatedChain = Chain("Employer")
@@ -82,12 +82,12 @@ public class EntityDefinitionGrainReferenceChainTests
     public async Task AddReferenceAsync_TakenNameAndSchemaName_ShouldRefuseTheName()
     {
         // Arrange
-        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (_, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (_, customerId) = await CreateEntityAsync(Cluster, "Customer");
         var command = Add(customerId, "Customer", "employer") with { Name = "Employer" };
 
         // Act
-        var result = await order.AddReferenceAsync(command with { Chain = Chain("Employer") });
+        var result = await Gate(Cluster).AddAsync(orderId, command with { Chain = Chain("Employer") });
 
         // Assert
         result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.NameTakenCode);
@@ -97,13 +97,13 @@ public class EntityDefinitionGrainReferenceChainTests
     public async Task AddReferenceAsync_BlankNames_ShouldNumberAroundTheChain()
     {
         // Arrange
-        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (_, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (_, customerId) = await CreateEntityAsync(Cluster, "Customer");
         var chain = Chain("Customer", "orderCustomer");
         var command = Add(customerId, "Customer") with { RelatedEntityDisplayName = "Customer", SchemaName = null };
 
         // Act
-        var result = await order.AddReferenceAsync(command with { Chain = chain });
+        var result = await Gate(Cluster).AddAsync(orderId, command with { Chain = chain });
 
         // Assert
         var side = result.Entity!.References.Single();
@@ -116,13 +116,13 @@ public class EntityDefinitionGrainReferenceChainTests
     public async Task UpdateReferenceAsync_NewTakenName_ShouldBeRefused(string name, string reverseName, string code)
     {
         // Arrange
-        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (_, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer") with { Name = "Buyer" });
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer") with { Name = "Buyer" });
         var command = Update(await ETagAsync(order), "buyer") with { Name = name, ReverseName = reverseName };
 
         // Act
-        var result = await order.UpdateReferenceAsync(command with
+        var result = await Gate(Cluster).UpdateAsync(orderId, command with
         {
             Chain = Chain("Employer"),
             RelatedChain = Chain("Employer")
@@ -136,13 +136,14 @@ public class EntityDefinitionGrainReferenceChainTests
     public async Task UpdateReferenceAsync_NameOfADerivedEntityOfTheRelatedOne_ShouldNameThatOne()
     {
         // Arrange
-        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (_, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer"));
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer"));
         var command = Update(await ETagAsync(order), "buyer") with { ReverseName = "Orders" };
 
         // Act
-        var result = await order.UpdateReferenceAsync(
+        var result = await Gate(Cluster).UpdateAsync(
+            orderId,
             command with { RelatedChain = Chain("Orders", isDerived: true) });
 
         // Assert
@@ -154,12 +155,13 @@ public class EntityDefinitionGrainReferenceChainTests
     public async Task AddReferenceAsync_NameTheRelatedEntityHas_ShouldSayItWithoutAnId()
     {
         // Arrange
-        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (_, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (_, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer") with { ReverseName = "Orders" });
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer") with { ReverseName = "Orders" });
 
         // Act
-        var result = await order.AddReferenceAsync(
+        var result = await Gate(Cluster).AddAsync(
+            orderId,
             Add(customerId, "Customer", "payer") with { Name = "Payer", ReverseName = "Orders" });
 
         // Assert
@@ -171,14 +173,15 @@ public class EntityDefinitionGrainReferenceChainTests
     public async Task CreateAsync_NameTheRelatedEntityHas_ShouldSayItWithoutAnId()
     {
         // Arrange
-        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (_, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (_, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer") with { ReverseName = "Orders" });
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer") with { ReverseName = "Orders" });
         var side = Parameter(customerId, "ManyToOne") with { Name = "Client", ReverseName = "Orders" };
         var invoice = EntityDefinitionGrainSetup.GetGrain(Cluster);
 
         // Act
-        var result = await invoice.CreateAsync(
+        var result = await Gate(Cluster).CreateEntityAsync(
+            invoice.GetPrimaryKey(),
             EntityDefinitionGrainCommands.Create(displayName: "Invoice", references: [side]));
 
         // Assert
@@ -190,14 +193,15 @@ public class EntityDefinitionGrainReferenceChainTests
     public async Task UpdateReferenceAsync_UnchangedClashingNames_ShouldStaySaveable()
     {
         // Arrange
-        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (_, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await order.AddReferenceAsync(
+        await Gate(Cluster).AddAsync(
+            orderId,
             Add(customerId, "Customer", "buyer") with { Name = "Employer", ReverseName = "Orders" });
         var command = Update(await ETagAsync(order), "buyer") with { Name = "Employer", ReverseName = "Orders" };
 
         // Act
-        var result = await order.UpdateReferenceAsync(command with
+        var result = await Gate(Cluster).UpdateAsync(orderId, command with
         {
             Chain = Chain("Employer"),
             RelatedChain = Chain("Orders")
@@ -213,11 +217,11 @@ public class EntityDefinitionGrainReferenceChainTests
         // Arrange
         var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (_, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer"));
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer"));
         var command = Update(await ETagAsync(order), "buyer") with { Name = "Peer", ReverseName = "Peer" };
 
         // Act
-        var result = await order.UpdateReferenceAsync(command with
+        var result = await Gate(Cluster).UpdateAsync(orderId, command with
         {
             Chain = new ReferenceChain { BaseIds = [customerId] },
             RelatedChain = new ReferenceChain { DerivedIds = [orderId] }
@@ -236,7 +240,8 @@ public class EntityDefinitionGrainReferenceChainTests
         var side = OnItsBase(contactId, "Mentor", "Mentor");
 
         // Act
-        var result = await person.CreateAsync(
+        var result = await Gate(Cluster).CreateEntityAsync(
+            person.GetPrimaryKey(),
             EntityDefinitionGrainCommands.Create(displayName: "Person", references: [side]));
 
         // Assert

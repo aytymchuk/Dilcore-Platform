@@ -13,4 +13,7 @@ public sealed record TakenFieldName
 
     [Id(2)]
     public bool IsOwnerDerived { get; init; }
+
+    [Id(3)]
+    public bool IsRetired { get; init; }
 }

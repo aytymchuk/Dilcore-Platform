@@ -22,11 +22,11 @@ public class EntityDefinitionGrainRelationshipTextTests
     public async Task AddReferenceAsync_WithoutNames_ShouldSuggestTheRelatedEntityName()
     {
         // Arrange
-        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
 
         // Act
-        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer"));
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer"));
 
         // Assert
         (await SideAsync(order, "buyer")).Name.ShouldBe("Customer");
@@ -37,11 +37,11 @@ public class EntityDefinitionGrainRelationshipTextTests
     public async Task AddReferenceAsync_WithBothSides_ShouldKeepEachSidesValues()
     {
         // Arrange
-        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
 
         // Act
-        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer").Named());
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
 
         // Assert
         var forward = await SideAsync(order, "buyer");
@@ -61,7 +61,7 @@ public class EntityDefinitionGrainRelationshipTextTests
         var order = EntityDefinitionGrainSetup.GetGrain(Cluster);
 
         // Act
-        var created = await order.CreateAsync(OrderWithTwoCustomers(customerId));
+        var created = await Gate(Cluster).CreateEntityAsync(order.GetPrimaryKey(), OrderWithTwoCustomers(customerId));
 
         // Assert
         created.IsSuccess.ShouldBeTrue(created.ErrorMessage);
@@ -89,12 +89,12 @@ public class EntityDefinitionGrainRelationshipTextTests
     public async Task UpdateReferenceAsync_FromTheOtherSide_ShouldChangeBothSides()
     {
         // Arrange
-        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer").Named());
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
 
         // Act
-        var result = await customer.UpdateReferenceAsync(Update(await ETagAsync(customer), "paidOrders"));
+        var result = await Gate(Cluster).UpdateAsync(customerId, Update(await ETagAsync(customer), "paidOrders"));
 
         // Assert
         result.IsSuccess.ShouldBeTrue(result.ErrorMessage);
@@ -109,12 +109,12 @@ public class EntityDefinitionGrainRelationshipTextTests
     public async Task UpdateReferenceAsync_WithOldETag_ShouldChangeNothing()
     {
         // Arrange
-        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer"));
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer"));
 
         // Act
-        var result = await order.UpdateReferenceAsync(Update(await ETagAsync(order) + 1, "buyer"));
+        var result = await Gate(Cluster).UpdateAsync(orderId, Update(await ETagAsync(order) + 1, "buyer"));
 
         // Assert
         result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.ETagMismatchCode);
@@ -155,12 +155,12 @@ public class EntityDefinitionGrainRelationshipTextTests
     public async Task UpdateReferenceAsync_WithoutTheOtherSide_ShouldChangeNothing()
     {
         // Arrange
-        var (order, _) = await CreateEntityAsync(Cluster, "Order");
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (_, customerId) = await CreateEntityAsync(Cluster, "Customer");
         await AddOldSideAsync(order, customerId, "buyer");
 
         // Act
-        var result = await order.UpdateReferenceAsync(Update(await ETagAsync(order), "buyer"));
+        var result = await Gate(Cluster).UpdateAsync(orderId, Update(await ETagAsync(order), "buyer"));
 
         // Assert
         result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.ValidationErrorCode);
@@ -173,8 +173,8 @@ public class EntityDefinitionGrainRelationshipTextTests
         // Arrange
         var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await order.AddReferenceAsync(Add(customerId, "Customer", "buyer"));
-        await customer.AddReferenceAsync(Add(orderId, "Order", "lastOrder"));
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer"));
+        await Gate(Cluster).AddAsync(customerId, Add(orderId, "Order", "lastOrder"));
 
         // Act
         var results = await Task.WhenAll(

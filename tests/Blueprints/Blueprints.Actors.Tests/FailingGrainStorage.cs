@@ -14,8 +14,7 @@ internal sealed class FailingGrainStorage : IGrainStorage
 
     public Task WriteStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState)
     {
-        var fails = grainId.TryGetGuidKey(out var entityId, out _) && FailingWrites.Take(entityId);
-        if (fails)
+        if (ShouldFailWrite(grainId))
         {
             throw new InvalidOperationException("The save failed.");
         }
@@ -23,6 +22,27 @@ internal sealed class FailingGrainStorage : IGrainStorage
         return _inner.WriteStateAsync(stateName, grainId, grainState);
     }
 
-    public Task ClearStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState) =>
-        _inner.ClearStateAsync(stateName, grainId, grainState);
+    public Task ClearStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState)
+    {
+        if (ShouldFailClear(grainId))
+        {
+            throw new InvalidOperationException("The clear failed.");
+        }
+
+        return _inner.ClearStateAsync(stateName, grainId, grainState);
+    }
+
+    private static bool ShouldFailWrite(GrainId grainId)
+    {
+        if (grainId.TryGetGuidKey(out var entityId, out _) == false)
+        {
+            return false;
+        }
+
+        FailingWrites.RecordAttempt(entityId);
+        return FailingWrites.Take(entityId);
+    }
+
+    private static bool ShouldFailClear(GrainId grainId) =>
+        grainId.TryGetGuidKey(out var entityId, out _) && FailingWrites.TakeClear(entityId);
 }

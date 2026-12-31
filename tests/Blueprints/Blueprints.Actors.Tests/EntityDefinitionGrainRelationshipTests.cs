@@ -33,7 +33,7 @@ public class EntityDefinitionGrainRelationshipTests
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
 
         // Act
-        await EntityDefinitionGrainSetup.AddReferenceAsync(order, customerId, "buyer", type, "customer");
+        await EntityDefinitionGrainSetup.AddReferenceAsync(Cluster, order.GetPrimaryKey(), customerId, "buyer", type, "customer");
 
         // Assert
         var forward = (await order.GetAsync())!.References.Single();
@@ -51,8 +51,9 @@ public class EntityDefinitionGrainRelationshipTests
         var order = EntityDefinitionGrainSetup.GetGrain(Cluster);
 
         // Act
-        var created = await order.CreateAsync(EntityDefinitionGrainCommands.Create(
-            displayName: "Order", references: [Parameter(customerId, type, "buyer")]));
+        var created = await EntityDefinitionGrainSetup.GetGate(Cluster).CreateEntityAsync(
+            order.GetPrimaryKey(),
+            EntityDefinitionGrainCommands.Create(displayName: "Order", references: [Parameter(customerId, type, "buyer")]));
 
         // Assert
         var reverse = (await customer.GetAsync())!.References.Single();
@@ -67,9 +68,11 @@ public class EntityDefinitionGrainRelationshipTests
         var order = EntityDefinitionGrainSetup.GetGrain(Cluster);
 
         // Act
-        var created = await order.CreateAsync(EntityDefinitionGrainCommands.Create(
-            displayName: "Order",
-            references: [Parameter(customerId, "ManyToOne", "buyer"), Parameter(customerId, "ManyToOne", "buyer")]));
+        var created = await EntityDefinitionGrainSetup.GetGate(Cluster).CreateEntityAsync(
+            order.GetPrimaryKey(),
+            EntityDefinitionGrainCommands.Create(
+                displayName: "Order",
+                references: [Parameter(customerId, "ManyToOne", "buyer"), Parameter(customerId, "ManyToOne", "buyer")]));
 
         // Assert
         AssertSuffixedPairs(created.Entity!, (await customer.GetAsync())!, ["buyer", "buyer2"]);
@@ -83,8 +86,8 @@ public class EntityDefinitionGrainRelationshipTests
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
 
         // Act
-        await EntityDefinitionGrainSetup.AddReferenceAsync(order, customerId, "", "ManyToOne", "customer");
-        await EntityDefinitionGrainSetup.AddReferenceAsync(order, customerId, "", "OneToOne", "customer");
+        await EntityDefinitionGrainSetup.AddReferenceAsync(Cluster, order.GetPrimaryKey(), customerId, "", "ManyToOne", "customer");
+        await EntityDefinitionGrainSetup.AddReferenceAsync(Cluster, order.GetPrimaryKey(), customerId, "", "OneToOne", "customer");
 
         // Assert
         AssertSuffixedPairs(
@@ -100,7 +103,7 @@ public class EntityDefinitionGrainRelationshipTests
         var (employee, employeeId) = await CreateEntityAsync(Cluster, "Employee");
 
         // Act
-        await EntityDefinitionGrainSetup.AddReferenceAsync(employee, employeeId, "employee", type, "employee");
+        await EntityDefinitionGrainSetup.AddReferenceAsync(Cluster, employeeId, employeeId, "employee", type, "employee");
 
         // Assert
         AssertSelfPair((await employee.GetAsync())!.References);
@@ -129,7 +132,7 @@ public class EntityDefinitionGrainRelationshipTests
         var (entity, entityId) = await CreateEntityAsync(Cluster, name);
 
         // Act
-        var result = await EntityDefinitionGrainSetup.AddReferenceAsync(entity, entityId, name, "OneToOne", name);
+        var result = await EntityDefinitionGrainSetup.AddReferenceAsync(Cluster, entityId, entityId, name, "OneToOne", name);
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
@@ -144,8 +147,9 @@ public class EntityDefinitionGrainRelationshipTests
         var order = EntityDefinitionGrainSetup.GetGrain(Cluster);
 
         // Act
-        var result = await order.CreateAsync(EntityDefinitionGrainCommands.Create(
-            displayName: "Order", references: [Parameter(customerId, "invalid")]));
+        var result = await EntityDefinitionGrainSetup.GetGate(Cluster).CreateEntityAsync(
+            order.GetPrimaryKey(),
+            EntityDefinitionGrainCommands.Create(displayName: "Order", references: [Parameter(customerId, "invalid")]));
 
         // Assert
         result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.ValidationErrorCode);
@@ -162,7 +166,7 @@ public class EntityDefinitionGrainRelationshipTests
         var (order, customer) = await CreateTwoRelationshipsAsync();
 
         // Act
-        await RemoveAsync(customer, removed);
+        await RemoveAsync(Cluster, customer.GetPrimaryKey(), removed);
 
         // Assert
         (await ReadNamesAsync(order)).ShouldBe([keptOnOrder]);
@@ -176,7 +180,7 @@ public class EntityDefinitionGrainRelationshipTests
         var (order, customer) = await CreateOldRelationshipAsync();
 
         // Act
-        var result = await RemoveAsync(customer, "order");
+        var result = await RemoveAsync(Cluster, customer.GetPrimaryKey(), "order");
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
@@ -190,7 +194,7 @@ public class EntityDefinitionGrainRelationshipTests
         var (order, customer) = await CreateOldRelationshipAsync();
 
         // Act
-        await RemoveAsync(order, "buyer");
+        await RemoveAsync(Cluster, order.GetPrimaryKey(), "buyer");
 
         // Assert
         (await ReadNamesAsync(customer)).ShouldBeEmpty();
@@ -207,7 +211,7 @@ public class EntityDefinitionGrainRelationshipTests
         await AddOldSideAsync(customer, orderId, "order", reverseSchemaName: "buyer");
 
         // Act
-        await RemoveAsync(order, "leftover");
+        await RemoveAsync(Cluster, order.GetPrimaryKey(), "leftover");
 
         // Assert
         (await ReadNamesAsync(customer)).ShouldBe(["order"]);
@@ -217,8 +221,8 @@ public class EntityDefinitionGrainRelationshipTests
     {
         var (order, _) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await EntityDefinitionGrainSetup.AddReferenceAsync(order, customerId, "buyer", "ManyToOne", "customer");
-        await EntityDefinitionGrainSetup.AddReferenceAsync(order, customerId, "payer", "ManyToOne", "customer");
+        await EntityDefinitionGrainSetup.AddReferenceAsync(Cluster, order.GetPrimaryKey(), customerId, "buyer", "ManyToOne", "customer");
+        await EntityDefinitionGrainSetup.AddReferenceAsync(Cluster, order.GetPrimaryKey(), customerId, "payer", "ManyToOne", "customer");
         return (order, customer);
     }
 

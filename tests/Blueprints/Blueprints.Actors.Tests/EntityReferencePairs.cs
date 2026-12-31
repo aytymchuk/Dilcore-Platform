@@ -38,8 +38,9 @@ internal static class EntityReferencePairs
         return entity!.References.Select(SchemaNameOf).ToArray();
     }
 
-    public static Task<EntityDefinitionGrainResult> RemoveAsync(IEntityDefinitionGrain grain, string schemaName) =>
-        grain.RemoveReferenceAsync(new RemoveEntityReferenceGrainCommand { SchemaName = schemaName });
+    public static Task<EntityDefinitionGrainResult> RemoveAsync(TestCluster cluster, Guid entityId, string schemaName) =>
+        EntityDefinitionGrainSetup.GetGate(cluster).RemoveAsync(
+            entityId, new RemoveEntityReferenceGrainCommand { SchemaName = schemaName });
 
     public static string SchemaNameOf(EntityReferenceGrainDto reference) => reference.SchemaName;
 

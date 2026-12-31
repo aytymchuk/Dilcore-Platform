@@ -16,6 +16,7 @@ public class SerializeModelChangesBehaviorTests
     private const int Attempts = 3;
 
     private Mock<IEntityModelLockGrain> _lock = null!;
+    private Mock<IEntityRelationshipGrain> _relationships = null!;
     private SerializeModelChangesBehavior<DeleteEntityDefinitionCommand, Result> _sut = null!;
     private int _runs;
 
@@ -24,8 +25,11 @@ public class SerializeModelChangesBehaviorTests
     {
         _runs = 0;
         _lock = new Mock<IEntityModelLockGrain>();
+        _relationships = new Mock<IEntityRelationshipGrain>();
+        _relationships.Setup(x => x.DrainPendingAsync()).Returns(Task.CompletedTask);
         var fixture = new EntityDefinitionGrainAccessorFixture();
         fixture.SetupModelLock(_lock.Object);
+        fixture.SetupRelationships(_relationships.Object);
         var timing = new ModelLockWait(Attempts, TimeSpan.Zero, TimeSpan.FromMilliseconds(5));
         _sut = new(fixture.Accessor, timing, NullLogger<SerializeModelChangesBehavior<DeleteEntityDefinitionCommand, Result>>.Instance);
     }
@@ -71,6 +75,41 @@ public class SerializeModelChangesBehaviorTests
         await Should.ThrowAsync<InvalidOperationException>(SendThrowingAsync);
 
         // Assert
+        _lock.Verify(x => x.ReleaseAsync(It.IsAny<Guid>()), Times.Once);
+    }
+
+    [Test]
+    public async Task Handle_WhenLockIsAcquired_ShouldDrainPendingAfterAcquireAndBeforeNext()
+    {
+        // Arrange
+        var order = new List<string>();
+        _lock.Setup(x => x.TryAcquireAsync(It.IsAny<Guid>())).Callback(RecordAcquire).ReturnsAsync(true);
+        _relationships.Setup(x => x.DrainPendingAsync()).Callback(RecordDrain).Returns(Task.CompletedTask);
+
+        // Act
+        var result = await SendAsync(RecordNextAsync);
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        order.ShouldBe(["acquire", "drain", "next"]);
+
+        void RecordAcquire() => order.Add("acquire");
+        void RecordDrain() => order.Add("drain");
+        Task<Result> RecordNextAsync() => RecordAndSucceedAsync(order);
+    }
+
+    [Test]
+    public async Task Handle_WhenDrainPendingThrows_ShouldNotRunNextAndShouldReleaseLock()
+    {
+        // Arrange
+        _lock.Setup(x => x.TryAcquireAsync(It.IsAny<Guid>())).ReturnsAsync(true);
+        _relationships.Setup(x => x.DrainPendingAsync()).ThrowsAsync(new InvalidOperationException("Drain failed."));
+
+        // Act
+        await Should.ThrowAsync<InvalidOperationException>(SendSucceedAsync);
+
+        // Assert
+        _runs.ShouldBe(0);
         _lock.Verify(x => x.ReleaseAsync(It.IsAny<Guid>()), Times.Once);
     }
 
@@ -130,6 +169,8 @@ public class SerializeModelChangesBehaviorTests
         return Task.FromResult(Result.Ok());
     }
 
+    private Task<Result> SendSucceedAsync() => SendAsync(SucceedAsync);
+
     private Task<Result> SendThrowingAsync() => SendAsync(ThrowAsync);
 
     private Task SetupRenewalsAsync(Task answer)
@@ -153,6 +194,12 @@ public class SerializeModelChangesBehaviorTests
     {
         await renewed.WaitAsync(TimeSpan.FromSeconds(5));
         return Result.Ok();
+    }
+
+    private static Task<Result> RecordAndSucceedAsync(List<string> order)
+    {
+        order.Add("next");
+        return Task.FromResult(Result.Ok());
     }
 
     private static Task<Result> ThrowAsync() => throw new InvalidOperationException("Storage failed.");

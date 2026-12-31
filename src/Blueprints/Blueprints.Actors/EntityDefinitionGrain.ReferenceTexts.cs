@@ -2,7 +2,7 @@ using Dilcore.Blueprints.Domain.Entities;
 
 namespace Dilcore.Blueprints.Actors;
 
-/// <summary>Changes the names and descriptions of a relationship. Schema names and the rule stay as they are.</summary>
+/// <summary>Changes the names and descriptions of a self-relationship. Cross-entity updates go through <see cref="EntityRelationshipGrain"/>.</summary>
 public partial class EntityDefinitionGrain
 {
     private const string MissingSideMessage = "The other side of this relationship is missing.";
@@ -18,22 +18,12 @@ public partial class EntityDefinitionGrain
         return await UpdateExistingReferenceAsync(command);
     }
 
-    public async Task<EntityDefinitionGrainResult> PutReferenceAsync(EntityReferenceGrainDto reference)
-    {
-        if (_state.State.IsCreated)
-        {
-            return await SaveReferenceAsync(reference);
-        }
-
-        return EntityDefinitionGrainResult.NotFound($"Entity definition '{this.GetPrimaryKey()}' does not exist.");
-    }
-
     private async Task<EntityDefinitionGrainResult> SaveReferenceAsync(EntityReferenceGrainDto reference)
     {
         Upsert(reference);
         _state.State.Free(reference.SchemaName);
         _state.State.TouchUpdatedAt(_timeProvider);
-        await WriteOrUndoAsync(KeepRelatedAsync);
+        await WriteOrReloadAsync();
 
         return EntityDefinitionGrainResult.Success(_state.State.ToGrainDto());
     }
@@ -60,9 +50,12 @@ public partial class EntityDefinitionGrain
         }
 
         var side = _state.State.References[index];
-        return side.RelatedEntityDefinitionId == this.GetPrimaryKey()
-            ? UpdateSelfReferenceAsync(command, side)
-            : UpdateRelatedReferenceAsync(command, side);
+        if (side.RelatedEntityDefinitionId == this.GetPrimaryKey())
+        {
+            return UpdateSelfReferenceAsync(command, side);
+        }
+
+        throw new InvalidOperationException(CrossEntityViaRelationshipGrainMessage);
     }
 
     // Both entries live in this grain, so one save changes them together.
@@ -86,6 +79,22 @@ public partial class EntityDefinitionGrain
         return await SaveReferenceAsync(forward);
     }
 
+    private EntityDefinitionGrainResult? FindSelfRenameRefusal(
+        UpdateEntityReferenceGrainCommand command,
+        EntityReferenceGrainDto side,
+        EntityReferenceGrainDto counterpart)
+    {
+        var (forward, reverse) = WithTexts(command, side, counterpart);
+        if (FindRenameClash((side, forward), (counterpart, reverse)) is { } clash)
+        {
+            return RefuseSelfRename(clash, counterpart);
+        }
+
+        const string subject = ReferenceChainRefusals.ThisEntity;
+        return ReferenceRenameValidator.FindChangedNameHolder(command.Chain, side, command.Name, subject)
+            ?? ReferenceRenameValidator.FindChangedNameHolder(command.Chain, counterpart, command.ReverseName, subject)?.AsRelated();
+    }
+
     private EntityDefinitionGrainResult RefuseSelfRename(
         EntityReferenceGrainDto clash,
         EntityReferenceGrainDto counterpart)
@@ -106,53 +115,4 @@ public partial class EntityDefinitionGrain
         EntityReferenceGrainDto counterpart) =>
         (side with { Name = command.Name, Description = command.Description },
             counterpart with { Name = command.ReverseName, Description = command.ReverseDescription });
-
-    private async Task<EntityDefinitionGrainResult> UpdateRelatedReferenceAsync(
-        UpdateEntityReferenceGrainCommand command,
-        EntityReferenceGrainDto side)
-    {
-        var target = GetRelatedGrain(side.RelatedEntityDefinitionId);
-        var related = await target.GetAsync();
-        var counterpart = related?.References.FindCounterpart(side, this.GetPrimaryKey(), _state.State.SchemaName);
-        if (counterpart is null)
-        {
-            return EntityDefinitionGrainResult.Validation(MissingSideMessage);
-        }
-
-        if (FindRenameRefusal(command, side, counterpart, related!.DisplayName) is { } refusal)
-        {
-            return refusal;
-        }
-
-        return await SaveBothSidesAsync(command, side, counterpart);
-    }
-
-    private async Task<EntityDefinitionGrainResult> SaveBothSidesAsync(
-        UpdateEntityReferenceGrainCommand command,
-        EntityReferenceGrainDto side,
-        EntityReferenceGrainDto counterpart)
-    {
-        var reverse = counterpart with { Name = command.ReverseName, Description = command.ReverseDescription };
-        var reverseResult = await GetRelatedGrain(side.RelatedEntityDefinitionId).RenameReferenceAsync(reverse);
-        if (reverseResult.IsSuccess)
-        {
-            return await SaveOwnSideAsync(command, side, counterpart);
-        }
-
-        return reverseResult.AsRelated();
-    }
-
-    private async Task<EntityDefinitionGrainResult> SaveOwnSideAsync(
-        UpdateEntityReferenceGrainCommand command,
-        EntityReferenceGrainDto side,
-        EntityReferenceGrainDto counterpart)
-    {
-        Upsert(side with { Name = command.Name, Description = command.Description });
-        _state.State.TouchUpdatedAt(_timeProvider);
-        await WriteOrUndoAsync(UndoAsync);
-
-        return EntityDefinitionGrainResult.Success(_state.State.ToGrainDto());
-
-        Task UndoAsync() => RestoreCounterpartAsync(side.RelatedEntityDefinitionId, counterpart);
-    }
 }

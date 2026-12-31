@@ -11,6 +11,7 @@ internal sealed class EntityDefinitionGrainAccessorFixture
         GrainFactory = new Mock<IGrainFactory>();
         TenantContextResolver = new Mock<ITenantContextResolver>();
         SetupTenant(TenantId);
+        SetupDefaultRelationships();
         Accessor = new EntityDefinitionGrainAccessor(GrainFactory.Object, TenantContextResolver.Object);
     }
 
@@ -55,6 +56,20 @@ internal sealed class EntityDefinitionGrainAccessorFixture
         GrainFactory.Verify(
             factory => factory.GetGrain<IEntityDefinitionGrain>(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>()),
             Times.Never);
+    }
+
+    public void VerifyRelationshipsNeverCalled()
+    {
+        GrainFactory.Verify(
+            factory => factory.GetGrain<IEntityRelationshipGrain>(It.IsAny<string>(), It.IsAny<string>()),
+            Times.Never);
+    }
+
+    private void SetupDefaultRelationships()
+    {
+        var relationships = new Mock<IEntityRelationshipGrain>();
+        relationships.Setup(grain => grain.DrainPendingAsync()).Returns(Task.CompletedTask);
+        SetupRelationships(relationships.Object);
     }
 
     private void SetupTenant(Guid tenantId)

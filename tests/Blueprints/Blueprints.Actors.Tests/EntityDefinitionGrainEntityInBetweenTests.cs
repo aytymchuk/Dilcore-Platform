@@ -60,7 +60,7 @@ public class EntityDefinitionGrainEntityInBetweenTests
         // Arrange
         var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (product, productId) = await CreateEntityAsync(Cluster, "Product");
-        await product.AddReferenceAsync(Add(orderId, "Order") with { ReverseName = "Old", Name = "Links" });
+        await Gate(Cluster).AddAsync(productId, Add(orderId, "Order") with { ReverseName = "Old", Name = "Links" });
         var second = Link(productId, name, reverseName);
 
         // Act
@@ -79,7 +79,7 @@ public class EntityDefinitionGrainEntityInBetweenTests
         // Arrange
         var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (product, productId) = await CreateEntityAsync(Cluster, "Product");
-        await product.AddReferenceAsync(Add(orderId, "Order") with { ReverseName = "Old", Name = "Links" });
+        await Gate(Cluster).AddAsync(productId, Add(orderId, "Order") with { ReverseName = "Old", Name = "Links" });
 
         // Act
         var result = await CreateLinkAsync(Link(orderId, "Order", "Old"), Link(productId, "Product", "Links"));
@@ -107,7 +107,8 @@ public class EntityDefinitionGrainEntityInBetweenTests
     }
 
     private Task<EntityDefinitionGrainResult> CreateLinkAsync(params EntityReferenceGrainParameter[] references) =>
-        EntityDefinitionGrainSetup.GetGrain(Cluster).CreateAsync(
+        Gate(Cluster).CreateEntityAsync(
+            Guid.CreateVersion7(),
             EntityDefinitionGrainCommands.Create(displayName: "Order product", references: references));
 
     private static EntityReferenceGrainParameter Link(Guid targetId, string name, string reverseName) =>

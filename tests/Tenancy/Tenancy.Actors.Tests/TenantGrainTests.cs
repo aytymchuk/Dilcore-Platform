@@ -28,6 +28,12 @@ public class TenantGrainTests
         _fixture.Dispose();
     }
 
+    [TearDown]
+    public void TearDown()
+    {
+        TenantStoreConfigurator.Repository.ResetFaults();
+    }
+
     [Test]
     public async Task CreateAsync_ShouldCreateTenant_WhenNotExists()
     {
@@ -258,5 +264,103 @@ public class TenantGrainTests
         var exception = await Should.ThrowAsync<ArgumentException>(CreateInvalidTenantAsync);
 
         exception.Message.ShouldContain("must contain at least one alphanumeric character");
+    }
+
+    [Test]
+    public async Task CreateAsync_WhenStorageIdentifierCollides_RetriesWithNewIdentifierAndSucceeds()
+    {
+        // Arrange
+        var tenantName = $"collision-retry-{Guid.CreateVersion7():N}";
+        var grain = Cluster.GrainFactory.GetGrain<ITenantGrain>(tenantName);
+        TenantStoreConfigurator.Repository.FailNextWritesWithDuplicateStorageIdentifier(2);
+
+        // Act
+        var result = await grain.CreateAsync(CreateCommand("Acme Corp", "Collision retry test"));
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Tenant.ShouldNotBeNull();
+        result.Tenant.StorageIdentifier.ShouldStartWith("acme-");
+        result.Tenant.StorageIdentifier.Length.ShouldBe(17);
+    }
+
+    [Test]
+    public async Task CreateAsync_WhenStorageIdentifierAlwaysCollides_StopsAfterMaxAttempts()
+    {
+        // Arrange
+        var grain = Cluster.GrainFactory.GetGrain<ITenantGrain>($"collision-exhausted-{Guid.CreateVersion7():N}");
+        TenantStoreConfigurator.Repository.FailNextWritesWithDuplicateStorageIdentifier(10);
+
+        // Act
+        var result = await CreateAndResetCollisionsAsync(grain, "Acme Corp", "Exhausted retry test");
+
+        // Assert
+        result.IsSuccess.ShouldBeFalse();
+        result.ErrorMessage.ShouldNotBeNullOrEmpty();
+        (await grain.GetAsync()).ShouldBeNull();
+    }
+
+    [Test]
+    public async Task CreateAsync_WhenSystemNameDuplicates_FailsWithoutRetrying()
+    {
+        // Arrange
+        var grain = Cluster.GrainFactory.GetGrain<ITenantGrain>($"dup-system-name-{Guid.CreateVersion7():N}");
+        TenantStoreConfigurator.Repository.FailNextWriteWithDuplicateSystemName();
+
+        // Act & Assert
+        var exception = await Should.ThrowAsync<Orleans.Runtime.OrleansException>(CreateDuplicate);
+        exception.InnerException.ShouldBeOfType<InvalidOperationException>();
+        exception.InnerException.Message.ShouldContain("tenants_system_name");
+        (await grain.GetAsync()).ShouldBeNull();
+
+        Task CreateDuplicate() => grain.CreateAsync(CreateCommand("Acme Corp", "Duplicate system name"));
+    }
+
+    [Test]
+    public async Task GetAndUpdateAsync_WhenExistingTenantHasShortLegacyIdentifier_KeepsIdentifierUnchanged()
+    {
+        // Arrange
+        var tenantName = $"legacy-{Guid.CreateVersion7():N}";
+        const string legacyIdentifier = "acme-1a2b";
+        SeedLegacyTenant(tenantName, legacyIdentifier);
+        var grain = Cluster.GrainFactory.GetGrain<ITenantGrain>(tenantName);
+
+        // Act
+        var loaded = await grain.GetAsync();
+        var updated = await grain.UpdateAsync(UpdateCommand("Acme Renamed", "Updated", loaded!.ETag));
+
+        // Assert
+        loaded.StorageIdentifier.ShouldBe(legacyIdentifier);
+        updated.Status.ShouldBe(TenantUpdateStatus.Updated);
+        updated.Tenant!.StorageIdentifier.ShouldBe(legacyIdentifier);
+    }
+
+    private static async Task<TenantCreationResult> CreateAndResetCollisionsAsync(
+        ITenantGrain grain,
+        string displayName,
+        string description)
+    {
+        try
+        {
+            return await grain.CreateAsync(CreateCommand(displayName, description));
+        }
+        finally
+        {
+            TenantStoreConfigurator.Repository.FailNextWritesWithDuplicateStorageIdentifier(0);
+        }
+    }
+
+    private static void SeedLegacyTenant(string tenantName, string storageIdentifier)
+    {
+        TenantStoreConfigurator.Repository.SeedLegacyTenant(new Dilcore.Tenancy.Domain.Tenant
+        {
+            Id = Guid.CreateVersion7(),
+            SystemName = tenantName,
+            Name = "Acme Legacy",
+            Description = "Old tenant",
+            StorageIdentifier = storageIdentifier,
+            CreatedById = "test-user-id",
+            CreatedAt = DateTime.UtcNow
+        });
     }
 }

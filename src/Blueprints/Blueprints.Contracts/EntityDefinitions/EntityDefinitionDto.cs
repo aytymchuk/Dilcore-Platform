@@ -14,6 +14,8 @@ public class EntityDefinitionDto
     public bool IsAbstract { get; set; }
     public Guid? ExtendsEntityId { get; set; }
     public List<FieldDefinitionDto> Fields { get; set; } = [];
+    // Platform-managed fields present on every entity definition. Read only and not part of create or update requests.
+    public List<FieldDefinitionDto> SystemFields { get; set; } = [];
     // Schema name paths, such as "address.zip", of removed fields. They cannot be used again.
     public List<string> RetiredFieldPaths { get; set; } = [];
     public List<EntityReferenceDto> References { get; set; } = [];
