@@ -51,7 +51,7 @@ internal sealed class StubPlatformApi : IAsyncDisposable
         ExtendsEntityId = Guid.Parse("33333333-3333-3333-3333-333333333333"),
         Fields = [Text("name", "Name"), Text("level", "Level")],
         Bases = [CustomerAsBase()],
-        Derived = [new() { EntityId = Guid.Parse("66666666-6666-6666-6666-666666666666"), EntityDisplayName = "Gold", References = [new() { SchemaName = "payer", Name = "Payer" }] }]
+        Derived = [new() { EntityId = Guid.Parse("66666666-6666-6666-6666-666666666666"), EntityDisplayName = "Gold", BasedOnEntityId = Guid.Parse("11111111-1111-1111-1111-111111111111"), References = [new() { SchemaName = "payer", Name = "Payer" }] }]
     };
 
     public string Url => _app.Urls.First();

@@ -21,12 +21,10 @@ function useStuck(isSticky: boolean) {
   const [isStuck, setStuck] = useState(false)
 
   useEffect(() => {
-    // Only the newest entry says where the mark is now. A busy browser hands over several at once.
-    function follow(entries: IntersectionObserverEntry[]) {
-      setStuck(entries.at(-1)?.isIntersecting === false)
-    }
-
-    const observer = new IntersectionObserver(follow)
+    // One call can hold several reports, the oldest first.
+    const observer = new IntersectionObserver((entries) =>
+      setStuck(!entries.at(-1)!.isIntersecting),
+    )
     if (isSticky) {
       observer.observe(mark.current!)
     }

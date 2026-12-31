@@ -228,7 +228,7 @@ Items are ordered by display name, ignoring case. Each one's `derived` names the
   ],
   "basesIncomplete": false,
   "derivedIncomplete": false,
-  "derived": [ { "entityId": "<employee id>", "entityDisplayName": "Employee", "references": [ { "schemaName": "company", "name": "Company" } ] } ]
+  "derived": [ { "entityId": "<employee id>", "entityDisplayName": "Employee", "basedOnEntityId": "<person id>", "references": [ { "schemaName": "company", "name": "Company" } ] } ]
 }
 ```
 
@@ -236,7 +236,7 @@ Items are ordered by display name, ignoring case. Each one's `derived` names the
 |---|---|
 | `bases` | Every base, nearest first, with its own fields and relationships. A relationship of a base is described as the base's own |
 | `basesIncomplete` | A base does not exist, cannot be read, or the chain loops. A read never fails because of a base |
-| `derived` | Every entity based on this one, at all levels, nearest level first, then by name, each with the names and schema names of its own relationships, which this entity cannot newly take. When they cannot be read after a change has been saved, `derived` is empty and `derivedIncomplete` is `true`. |
+| `derived` | Every entity based on this one, at all levels, nearest level first, then by name, each with the entity it is directly based on (`basedOnEntityId`) and the names and schema names of its own relationships, which this entity cannot newly take. When they cannot be read after a change has been saved, `derived` is empty and `derivedIncomplete` is `true`. |
 
 Get, update, add relationship and change relationship fill these. Create and the list leave them empty.
 

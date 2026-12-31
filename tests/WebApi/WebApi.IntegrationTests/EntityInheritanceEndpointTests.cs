@@ -75,6 +75,7 @@ public class EntityInheritanceEndpointTests
 
         // Assert
         read.Derived.Select(DerivedIdOf).ShouldBe([contact.Id, person.Id]);
+        read.Derived.Select(DerivedBaseIdOf).ShouldBe([read.Id, contact.Id]);
         read.Bases.ShouldBeEmpty();
     }
 
@@ -232,6 +233,8 @@ public class EntityInheritanceEndpointTests
     private static Guid IdOf(BaseEntityDto entity) => entity.EntityId;
 
     private static Guid DerivedIdOf(DerivedEntityDto entity) => entity.EntityId;
+
+    private static Guid? DerivedBaseIdOf(DerivedEntityDto entity) => entity.BasedOnEntityId;
 
     private static bool IsSaved(Result<EntityDefinitionDto> result) => result.IsSuccess;
 

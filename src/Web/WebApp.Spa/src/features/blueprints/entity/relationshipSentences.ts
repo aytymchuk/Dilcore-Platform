@@ -68,6 +68,20 @@ export function sentenceOf(
   }
 }
 
+const phraseVerbs: Record<RelationshipType, string> = {
+  ManyToOne: 'belongs to one',
+  OneToMany: 'has many',
+  OneToOne: 'has one',
+}
+
+// The short form that stands on a line of the diagram: "has many products".
+export function phraseOf(type: RelationshipType, other: string, isSelf: boolean) {
+  const noun = lowerName(other)
+  const verb = isSelf ? `${phraseVerbs[type]} other` : phraseVerbs[type]
+
+  return `${verb} ${type === 'OneToMany' ? pluralName(noun) : noun}`
+}
+
 export function textOf({ lead, noun }: Sentence) {
   return `${lead} ${noun}`
 }

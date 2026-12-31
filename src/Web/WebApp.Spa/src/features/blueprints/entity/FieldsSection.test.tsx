@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { beforeEach, expect, test, vi, onTestFinished } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 
 import '@/shared/styles/global.css'
@@ -285,27 +285,28 @@ test('LongList_Scrolled_ShowsTheEntityAndKeepsTheSearch', async () => {
   await expect.element(button('Add field')).toBeInViewport()
 })
 
-// A busy browser hands over what happened since the last time in one go, oldest first.
-test('LongList_ScrolledBeforeTheObserverReported_ShowsTheEntity', async () => {
+// A busy browser can deliver what it saw before and after a scroll in one call.
+test('LongList_TwoReportsAtOnce_FollowsTheLatest', async () => {
   // Arrange
-  class LateObserver {
-    private readonly report: (entries: { isIntersecting: boolean }[]) => void
-    constructor(report: LateObserver['report']) {
+  class Batched {
+    private report: IntersectionObserverCallback
+    constructor(report: IntersectionObserverCallback) {
       this.report = report
     }
     observe() {
-      this.report([{ isIntersecting: true }, { isIntersecting: false }])
+      const entries = [{ isIntersecting: true }, { isIntersecting: false }]
+      this.report(entries as IntersectionObserverEntry[], this as unknown as IntersectionObserver)
     }
     disconnect() {}
   }
-  vi.stubGlobal('IntersectionObserver', LateObserver)
-  onTestFinished(() => void vi.unstubAllGlobals())
+  vi.stubGlobal('IntersectionObserver', Batched)
 
   // Act
   await open({ fields: many })
 
   // Assert
-  await expect.element(page.getByText('Order /')).toBeInTheDocument()
+  await expect.poll(() => document.querySelector('[data-stuck]')).not.toBeNull()
+  vi.unstubAllGlobals()
 })
 
 test('AddField_Popup_HasNameTypeDescriptionAndSchemaName', async () => {

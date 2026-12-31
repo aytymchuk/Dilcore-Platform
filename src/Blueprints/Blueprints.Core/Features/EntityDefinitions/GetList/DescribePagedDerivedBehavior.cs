@@ -57,7 +57,7 @@ public class DescribePagedDerivedBehavior
         entity with { Inheritance = EntityInheritance.None with { IsDerivedIncomplete = true } };
 
     // A row only names them, so their relationships are left out.
-    private static DerivedDefinition Name(EntityDefinition entity) => new(entity.Id, entity.DisplayName, []);
+    private static DerivedDefinition Name(EntityDefinition entity) => new(entity.Id, entity.DisplayName, entity.ExtendsEntityId, []);
 
     private static Guid IdOf(EntityDefinition entity) => entity.Id;
 }
