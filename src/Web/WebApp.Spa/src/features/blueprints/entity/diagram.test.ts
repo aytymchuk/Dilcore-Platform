@@ -200,6 +200,50 @@ test('diagramOf_BaseToItself_HasOneLineToTheBase', () => {
   expect(neighbors).toEqual([{ id: 'b', name: 'Order', labels: ['belongs to one other order'] }])
 })
 
+// One side of a relationship named "manager" from one end and "reports" from the other.
+const manager = (entityId: string) =>
+  side({ entityId, schemaName: 'manager', name: 'Manager', reverseSchemaName: 'reports' })
+const reports = (entityId: string) =>
+  side({
+    entityId,
+    type: 'OneToMany',
+    schemaName: 'reports',
+    name: 'Reports',
+    reverseSchemaName: 'manager',
+  })
+
+test('diagramOf_RelatedToItsBase_HasOnlyTheLineOfItsOwnSide', () => {
+  // Arrange
+  const based = entity({
+    basedOn: { id: 'b', name: 'Contact' },
+    bases: [base([reports('o')])],
+    relationships: [manager('b')],
+  })
+
+  // Act
+  const { neighbors, self } = diagramOf(based)
+
+  // Assert
+  expect(neighbors.map(({ id, labels }) => [id, labels.length])).toEqual([['b', 1]])
+  expect(self).toEqual([])
+})
+
+test('diagramOf_BaseRelatedToItsOwnBase_HasOneLine', () => {
+  // Arrange
+  const further = { id: 'f', name: 'Party', fields: [], relationships: [reports('b')] }
+  const based = entity({
+    basedOn: { id: 'b', name: 'Contact' },
+    bases: [base([manager('f')]), further],
+  })
+
+  // Act
+  const { neighbors, self } = diagramOf(based)
+
+  // Assert
+  expect(neighbors.map(({ id }) => id)).toEqual(['f'])
+  expect(self).toEqual([])
+})
+
 test('diagramOf_UnknownEntity_IsLeftOut', () => {
   // Act
   const model = diagramOf(entity({ relationships: [side({ entityName: null })] }))

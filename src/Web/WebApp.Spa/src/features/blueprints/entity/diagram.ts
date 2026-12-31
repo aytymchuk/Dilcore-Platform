@@ -52,31 +52,35 @@ function linkOf(side: Side, currentId: string): Link {
   return { target, phrase, name: relationship.name ?? phrase }
 }
 
-// A relationship of an entity to itself has both its sides on that entity.
-function isToItself({ relationship, subject }: Side) {
-  return relationship.leadsTo === null && relationship.entityId === subject.id
-}
-
+// Both sides of a relationship are at hand when it relates an entity to itself or to its own base.
 function isOtherSideOf(one: Side, other: Side) {
   return (
-    isToItself(one) &&
-    one.subject === other.subject &&
+    one.relationship.leadsTo === null &&
+    other.relationship.leadsTo === null &&
+    one.relationship.entityId === other.subject.id &&
+    other.relationship.entityId === one.subject.id &&
     one.relationship.schemaName === other.relationship.reverseSchemaName &&
     one.relationship.reverseSchemaName === other.relationship.schemaName
   )
 }
 
-// Of the two sides, "belongs to one" names the line, and otherwise the first.
+// Of the two sides of an entity's relationship to itself, "belongs to one" names the line.
+// Otherwise the first does, which is the entity's own rather than a base's.
 function isSpokenFor(side: Side, index: number, sides: Side[]) {
   const at = sides.findIndex((other) => isOtherSideOf(other, side))
   if (at < 0) {
     return false
   }
 
-  const isPreferred = side.relationship.type === 'ManyToOne'
-  const isOtherPreferred = sides[at].relationship.type === 'ManyToOne'
+  const isEarlier = at < index
+  if (sides[at].subject === side.subject) {
+    const isPreferred = side.relationship.type === 'ManyToOne'
+    const isOtherPreferred = sides[at].relationship.type === 'ManyToOne'
 
-  return isPreferred === false && (isOtherPreferred || at < index)
+    return isPreferred === false && (isOtherPreferred || isEarlier)
+  }
+
+  return isEarlier
 }
 
 // One phrase for one relationship, the names for more.
