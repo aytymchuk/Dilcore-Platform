@@ -15,6 +15,7 @@ COPY src/WebApi.Client/ src/WebApi.Client/
 COPY src/Identity/Identity.Contracts/ src/Identity/Identity.Contracts/
 COPY src/Tenancy/Tenancy.Contracts/ src/Tenancy/Tenancy.Contracts/
 COPY src/Blueprints/Blueprints.Contracts/ src/Blueprints/Blueprints.Contracts/
+COPY src/Data/Data.Contracts/ src/Data/Data.Contracts/
 COPY src/Web/WebApp.Bff/ src/Web/WebApp.Bff/
 RUN dotnet publish src/Web/WebApp.Bff/WebApp.Bff.csproj -c Release -o /app/publish /p:UseAppHost=false
 
