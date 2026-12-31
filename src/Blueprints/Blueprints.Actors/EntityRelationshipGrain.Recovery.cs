@@ -83,14 +83,15 @@ public partial class EntityRelationshipGrain
         Guid entityId,
         ExceptionDispatchInfo failure)
     {
-        await TryPersistPendingStateAsync();
+        await TryPersistPendingStateAsync(pending);
         _logger.LogRelationshipSagaRollbackFailed(
             failure.SourceException, pending.ChangeId, pending.Kind.ToString(), entityId);
         failure.Throw();
     }
 
-    private async Task TryPersistPendingStateAsync()
+    private async Task TryPersistPendingStateAsync(PendingRelationshipChange pending)
     {
+        _state.State.Pending = pending;
         try
         {
             await _state.WriteStateAsync();

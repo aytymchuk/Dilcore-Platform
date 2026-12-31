@@ -8,6 +8,7 @@ internal static class PendingStoreSpy
     private static readonly object Sync = new();
     private static readonly ConcurrentDictionary<Guid, PendingRelationshipChange> Seeded = new();
     private static readonly ConcurrentDictionary<Guid, PendingRelationshipChange?> Snapshots = new();
+    private static readonly ConcurrentDictionary<Guid, TaskCompletionSource> ClearGates = new();
     private static readonly Dictionary<Guid, int> WriteFailures = new();
     private static readonly Dictionary<Guid, int> ClearFailures = new();
 
@@ -30,17 +31,43 @@ internal static class PendingStoreSpy
 
     public static void RecordClear(Guid tenantId) => Snapshots[tenantId] = null;
 
+    public static void HoldClear(Guid tenantId) =>
+        ClearGates[tenantId] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public static void ReleaseClear(Guid tenantId)
+    {
+        if (ClearGates.TryRemove(tenantId, out var gate))
+        {
+            gate.TrySetResult();
+        }
+    }
+
+    public static Task WaitIfClearHeldAsync(Guid tenantId) =>
+        ClearGates.TryGetValue(tenantId, out var gate) ? gate.Task : Task.CompletedTask;
+
+    public static PendingRelationshipChange? CloneOrNull(PendingRelationshipChange? source) =>
+        source is null ? null : Clone(source);
+
     public static PendingRelationshipChange? GetSnapshot(Guid tenantId) =>
         Snapshots.TryGetValue(tenantId, out var snapshot) ? snapshot : null;
 
     public static void Reset()
     {
+        ReleaseAllClearGates();
         Seeded.Clear();
         Snapshots.Clear();
         lock (Sync)
         {
             WriteFailures.Clear();
             ClearFailures.Clear();
+        }
+    }
+
+    private static void ReleaseAllClearGates()
+    {
+        foreach (var tenantId in ClearGates.Keys.ToArray())
+        {
+            ReleaseClear(tenantId);
         }
     }
 

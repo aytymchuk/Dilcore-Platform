@@ -51,8 +51,7 @@ public class EntityDefinitionGrainSagaIdempotencyTests
         var second = await order.ApplyUpdateReferenceAsync(updated);
 
         // Assert
-        first.IsSuccess.ShouldBeTrue(first.ErrorMessage);
-        second.IsSuccess.ShouldBeTrue(second.ErrorMessage);
+        AssertUnchangedReplay(first, second);
         var side = await SideInAsync(order, "buyer");
         side.Name.ShouldBe("Payer");
         side.Description.ShouldBe("Pays bills");
@@ -127,8 +126,7 @@ public class EntityDefinitionGrainSagaIdempotencyTests
         var second = await order.RestoreReferenceAsync(reference, freeRetiredName: true);
 
         // Assert
-        first.IsSuccess.ShouldBeTrue(first.ErrorMessage);
-        second.IsSuccess.ShouldBeTrue(second.ErrorMessage);
+        AssertUnchangedReplay(first, second);
         (await NamesInAsync(order)).ShouldBe(["buyer"]);
         (await order.GetAsync())!.RetiredReferenceSchemaNames.ShouldNotContain("buyer");
     }
@@ -148,6 +146,14 @@ public class EntityDefinitionGrainSagaIdempotencyTests
         // Assert
         result.IsSuccess.ShouldBeFalse();
         result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.SchemaNameTakenCode);
+    }
+
+    private static void AssertUnchangedReplay(EntityDefinitionGrainResult first, EntityDefinitionGrainResult second)
+    {
+        first.IsSuccess.ShouldBeTrue(first.ErrorMessage);
+        second.IsSuccess.ShouldBeTrue(second.ErrorMessage);
+        second.Entity!.ETag.ShouldBe(first.Entity!.ETag);
+        second.Entity.UpdatedAt.ShouldBe(first.Entity.UpdatedAt);
     }
 
     private async Task<(IEntityDefinitionGrain Order, Guid CustomerId)> CreateOrderWithCustomerIdAsync()

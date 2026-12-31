@@ -42,17 +42,19 @@ public class BlueprintRelationshipStorageTests
     {
         // Arrange
         SetupRoundTripRepository();
-        var state = CreateGrainState(CreateFullPendingChange(_tenantId));
+        var expected = CreateFullPendingChange(_tenantId);
+        var state = CreateGrainState(expected);
 
         // Act
         await _storage.WriteStateAsync("relationshipChange", _grainId, state);
-        var reloaded = new GrainState<EntityRelationshipGrainState>();
-        await _storage.ReadStateAsync("relationshipChange", _grainId, reloaded);
+        var preservedInstance = state.State.Pending;
+        var reloaded = await ReadFreshStateAsync();
         var roundTripped = reloaded.State.Pending!;
         await _storage.ClearStateAsync("relationshipChange", _grainId, reloaded);
 
         // Assert
-        AssertRoundTrippedFields(state.State.Pending!, roundTripped);
+        preservedInstance.ShouldBeSameAs(expected);
+        AssertRoundTrippedFields(expected, roundTripped);
         _savedDocument.ShouldBeNull();
         reloaded.RecordExists.ShouldBeFalse();
     }
@@ -157,6 +159,13 @@ public class BlueprintRelationshipStorageTests
         ex.Message.ShouldContain("No storage handler registered");
 
         Task ReadWrongTypeAsync() => _storage.ReadStateAsync("wrong", _grainId, new GrainState<EntityDefinitionState>());
+    }
+
+    private async Task<GrainState<EntityRelationshipGrainState>> ReadFreshStateAsync()
+    {
+        var reloaded = new GrainState<EntityRelationshipGrainState>();
+        await _storage.ReadStateAsync("relationshipChange", _grainId, reloaded);
+        return reloaded;
     }
 
     private void SetupScope()
@@ -267,19 +276,44 @@ public class BlueprintRelationshipStorageTests
 
     private static void AssertRoundTrippedFields(PendingRelationshipChange expected, PendingRelationshipChange actual)
     {
+        actual.ChangeId.ShouldBe(expected.ChangeId);
         actual.TenantId.ShouldBe(expected.TenantId);
         actual.TenantName.ShouldBe(expected.TenantName);
         actual.TenantStorageIdentifier.ShouldBe(expected.TenantStorageIdentifier);
         actual.Kind.ShouldBe(expected.Kind);
         actual.Phase.ShouldBe(expected.Phase);
+        actual.SourceEntityId.ShouldBe(expected.SourceEntityId);
         actual.ApplyAttempts.ShouldBe(expected.ApplyAttempts);
         actual.RollbackAttempts.ShouldBe(expected.RollbackAttempts);
         actual.CreatedAtUtc.ShouldBe(expected.CreatedAtUtc);
-        actual.Steps.Count.ShouldBe(2);
-        actual.Steps[0].Kind.ShouldBe(PendingStepKind.RemoveReference);
-        actual.Steps[0].KeepNameFree.ShouldBeTrue();
-        actual.Steps[0].Before!.SchemaName.ShouldBe("oldOrders");
-        actual.Steps[1].Kind.ShouldBe(PendingStepKind.CreateEntity);
-        actual.Steps[1].EntityToCreate!.SchemaName.ShouldBe("order");
+        AssertRoundTrippedSteps(expected.Steps, actual.Steps);
+    }
+
+    private static void AssertRoundTrippedSteps(
+        List<PendingRelationshipStep> expected,
+        List<PendingRelationshipStep> actual)
+    {
+        actual.Count.ShouldBe(2);
+        actual[0].EntityId.ShouldBe(expected[0].EntityId);
+        actual[0].Kind.ShouldBe(PendingStepKind.RemoveReference);
+        actual[0].KeepNameFree.ShouldBeTrue();
+        actual[0].Before!.SchemaName.ShouldBe("oldOrders");
+        actual[0].After!.SchemaName.ShouldBe("orders");
+        actual[1].EntityId.ShouldBe(expected[1].EntityId);
+        actual[1].Kind.ShouldBe(PendingStepKind.CreateEntity);
+        AssertRoundTrippedEntity(expected[1].EntityToCreate!, actual[1].EntityToCreate!);
+    }
+
+    private static void AssertRoundTrippedEntity(
+        PlannedEntityDefinitionGrainDto expected,
+        PlannedEntityDefinitionGrainDto actual)
+    {
+        actual.Id.ShouldBe(expected.Id);
+        actual.SchemaName.ShouldBe("order");
+        actual.DisplayName.ShouldBe("Order");
+        actual.Description.ShouldBe("Customer order");
+        actual.Fields.Single().SchemaName.ShouldBe("total");
+        actual.Tags.ShouldBe(["sales"]);
+        actual.CreatedAtUtc.ShouldBe(expected.CreatedAtUtc);
     }
 }

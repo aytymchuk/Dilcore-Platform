@@ -74,7 +74,7 @@ public sealed class BlueprintRelationshipStorage : IGrainStorage
             PayloadJson = JsonSerializer.Serialize(pending, SerializerOptions)
         };
         var result = await WriteToStoreAsync(document);
-        ApplyWriteResult(stateTypeName, tenantId, grainState, result);
+        ApplyWriteResult(stateTypeName, tenantId, pending.ChangeId, grainState, result);
     }
 
     private async Task<TResult> RunWithRepositoryAsync<TArg, TResult>(
@@ -129,11 +129,13 @@ public sealed class BlueprintRelationshipStorage : IGrainStorage
     private void ApplyWriteResult<T>(
         string stateTypeName,
         Guid tenantId,
+        Guid changeId,
         IGrainState<T> grainState,
         Result<PendingRelationshipChangeDocument> result)
     {
         ThrowIfFailed(result, stateTypeName, tenantId, "write", _logger.LogWriteStateError);
-        SetLoadedState(grainState, tenantId, result.Value);
+        grainState.RecordExists = true;
+        grainState.ETag = changeId.ToString();
         _logger.LogStateWritten(stateTypeName, tenantId);
     }
 

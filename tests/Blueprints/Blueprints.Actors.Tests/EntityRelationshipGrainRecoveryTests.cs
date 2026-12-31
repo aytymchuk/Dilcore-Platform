@@ -34,11 +34,12 @@ public class EntityRelationshipGrainRecoveryTests
         // Arrange
         var tenantId = Guid.CreateVersion7();
         var (order, orderId, customer, customerId) = await CreateOrderAndCustomerAsync(Cluster, tenantId);
+        PendingStoreSpy.HoldClear(tenantId);
         FailSourceThenTargetUndo(orderId, customerId);
 
         // Act
         await Should.ThrowAsync<OrleansException>(ActAsync);
-        PendingStoreSpy.GetSnapshot(tenantId)!.Phase.ShouldBe(PendingChangePhase.RollingBack);
+        AssertRollingBackAndRelease(tenantId);
         await WaitUntilPendingClearedAsync(tenantId);
 
         // Assert
@@ -55,11 +56,12 @@ public class EntityRelationshipGrainRecoveryTests
         var tenantId = Guid.CreateVersion7();
         var (order, orderId, customer, customerId) = await CreateLinkedOrderAndCustomerAsync(Cluster, tenantId);
         var command = UpdateBuyer(await ETagAsync(order));
+        PendingStoreSpy.HoldClear(tenantId);
         FailSourceThenTargetUndo(orderId, customerId);
 
         // Act
         await Should.ThrowAsync<OrleansException>(ActAsync);
-        PendingStoreSpy.GetSnapshot(tenantId)!.Phase.ShouldBe(PendingChangePhase.RollingBack);
+        AssertRollingBackAndRelease(tenantId);
         await WaitUntilPendingClearedAsync(tenantId);
 
         // Assert
@@ -74,11 +76,12 @@ public class EntityRelationshipGrainRecoveryTests
         // Arrange
         var tenantId = Guid.CreateVersion7();
         var (order, orderId, customer, customerId) = await CreateLinkedOrderAndCustomerAsync(Cluster, tenantId);
+        PendingStoreSpy.HoldClear(tenantId);
         FailSourceThenTargetUndo(orderId, customerId);
 
         // Act
         await Should.ThrowAsync<OrleansException>(ActAsync);
-        PendingStoreSpy.GetSnapshot(tenantId)!.Phase.ShouldBe(PendingChangePhase.RollingBack);
+        AssertRollingBackAndRelease(tenantId);
         await WaitUntilPendingClearedAsync(tenantId);
 
         // Assert
@@ -95,11 +98,12 @@ public class EntityRelationshipGrainRecoveryTests
         var tenantId = Guid.CreateVersion7();
         var (customer, customerId) = await CreateEntityInTenantAsync(Cluster, tenantId, "Customer");
         var orderId = Guid.CreateVersion7();
+        PendingStoreSpy.HoldClear(tenantId);
         FailSourceThenTargetUndo(orderId, customerId);
 
         // Act
         await Should.ThrowAsync<OrleansException>(ActAsync);
-        PendingStoreSpy.GetSnapshot(tenantId)!.Phase.ShouldBe(PendingChangePhase.RollingBack);
+        AssertRollingBackAndRelease(tenantId);
         await WaitUntilPendingClearedAsync(tenantId);
 
         // Assert
@@ -116,17 +120,16 @@ public class EntityRelationshipGrainRecoveryTests
         var tenantId = Guid.CreateVersion7();
         var (order, orderId, customer, customerId) = await CreateOrderAndCustomerAsync(Cluster, tenantId);
         var gate = Gate(Cluster, tenantId);
+        PendingStoreSpy.HoldClear(tenantId);
         FailSourceThenTargetUndo(orderId, customerId);
 
         // Act
         await Should.ThrowAsync<OrleansException>(ActAsync);
-        PendingStoreSpy.GetSnapshot(tenantId)!.Phase.ShouldBe(PendingChangePhase.RollingBack);
+        AssertRollingBackAndRelease(tenantId);
         await gate.DrainPendingAsync();
 
         // Assert
-        PendingStoreSpy.GetSnapshot(tenantId).ShouldBeNull();
-        (await NamesInAsync(order)).ShouldBeEmpty();
-        (await NamesInAsync(customer)).ShouldBeEmpty();
+        await AssertClearedAndEmptyAsync(tenantId, order, customer);
 
         Task ActAsync() => gate.AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
     }
@@ -345,17 +348,17 @@ public class EntityRelationshipGrainRecoveryTests
         var tenantId = Guid.CreateVersion7();
         var (order, orderId, customer, customerId) = await CreateOrderAndCustomerAsync(Cluster, tenantId);
         var gate = Gate(Cluster, tenantId);
+        PendingStoreSpy.HoldClear(tenantId);
         PendingStoreSpy.FailNextClear(tenantId, 4);
 
         // Act
         await Should.ThrowAsync<OrleansException>(AddBuyerAsync);
         PendingStoreSpy.GetSnapshot(tenantId).ShouldNotBeNull();
+        PendingStoreSpy.ReleaseClear(tenantId);
         await gate.DrainPendingAsync();
 
         // Assert
-        PendingStoreSpy.GetSnapshot(tenantId).ShouldBeNull();
-        (await NamesInAsync(order)).ShouldBe(["buyer"]);
-        (await NamesInAsync(customer)).ShouldBe(["paidOrders"]);
+        await AssertLinkedBuyerClearedAsync(tenantId, order, customer);
 
         Task AddBuyerAsync() => gate.AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
     }
@@ -421,6 +424,28 @@ public class EntityRelationshipGrainRecoveryTests
         (await NamesInAsync(customer)).ShouldBeEmpty();
 
         Task AddBuyerAsync() => gate.AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
+    }
+
+    private static void AssertRollingBackAndRelease(Guid tenantId)
+    {
+        PendingStoreSpy.GetSnapshot(tenantId)!.Phase.ShouldBe(PendingChangePhase.RollingBack);
+        PendingStoreSpy.ReleaseClear(tenantId);
+    }
+
+    private static async Task AssertLinkedBuyerClearedAsync(
+        Guid tenantId, IEntityDefinitionGrain order, IEntityDefinitionGrain customer)
+    {
+        PendingStoreSpy.GetSnapshot(tenantId).ShouldBeNull();
+        (await NamesInAsync(order)).ShouldBe(["buyer"]);
+        (await NamesInAsync(customer)).ShouldBe(["paidOrders"]);
+    }
+
+    private static async Task AssertClearedAndEmptyAsync(
+        Guid tenantId, IEntityDefinitionGrain order, IEntityDefinitionGrain customer)
+    {
+        PendingStoreSpy.GetSnapshot(tenantId).ShouldBeNull();
+        (await NamesInAsync(order)).ShouldBeEmpty();
+        (await NamesInAsync(customer)).ShouldBeEmpty();
     }
 
     private static Task WaitUntilPendingClearedAsync(Guid tenantId)

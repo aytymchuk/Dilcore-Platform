@@ -22,7 +22,7 @@ internal sealed class RecordingRelationshipStorage : IGrainStorage
         await _inner.ReadStateAsync(stateName, grainId, grainState);
     }
 
-    public Task WriteStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState)
+    public async Task WriteStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState)
     {
         var tenantId = TenantGrainKey.ParseTenantId(grainId.Key.ToString());
         if (PendingStoreSpy.ConsumeWriteFailure(tenantId))
@@ -30,15 +30,10 @@ internal sealed class RecordingRelationshipStorage : IGrainStorage
             throw new InvalidOperationException("The relationship write failed.");
         }
 
-        if (grainState.State is EntityRelationshipGrainState relationshipState)
-        {
-            PendingStoreSpy.RecordWrite(tenantId, relationshipState.Pending);
-        }
-
-        return _inner.WriteStateAsync(stateName, grainId, grainState);
+        await RecordAndWriteAsync(stateName, grainId, grainState, tenantId);
     }
 
-    public Task ClearStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState)
+    public async Task ClearStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState)
     {
         var tenantId = TenantGrainKey.ParseTenantId(grainId.Key.ToString());
         if (PendingStoreSpy.ConsumeClearFailure(tenantId))
@@ -46,8 +41,34 @@ internal sealed class RecordingRelationshipStorage : IGrainStorage
             throw new InvalidOperationException("The relationship clear failed.");
         }
 
+        await PendingStoreSpy.WaitIfClearHeldAsync(tenantId);
         PendingStoreSpy.RecordClear(tenantId);
-        return _inner.ClearStateAsync(stateName, grainId, grainState);
+        await _inner.ClearStateAsync(stateName, grainId, grainState);
+    }
+
+    private async Task RecordAndWriteAsync<T>(
+        string stateName,
+        GrainId grainId,
+        IGrainState<T> grainState,
+        Guid tenantId)
+    {
+        if (grainState.State is EntityRelationshipGrainState relationshipState)
+        {
+            PendingStoreSpy.RecordWrite(tenantId, relationshipState.Pending);
+        }
+
+        await _inner.WriteStateAsync(stateName, grainId, grainState);
+        ReplaceStateCopy(grainState);
+    }
+
+    // Reproduces detached-instance replacement so tests catch regressions if execution mutates a stale reference.
+    private static void ReplaceStateCopy<T>(IGrainState<T> grainState)
+    {
+        if (grainState.State is EntityRelationshipGrainState relationshipState)
+        {
+            var copy = PendingStoreSpy.CloneOrNull(relationshipState.Pending);
+            grainState.State = (T)(object)new EntityRelationshipGrainState { Pending = copy };
+        }
     }
 
     private async Task ApplySeedAsync<T>(

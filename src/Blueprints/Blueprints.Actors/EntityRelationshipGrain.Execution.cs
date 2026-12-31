@@ -4,8 +4,9 @@ public partial class EntityRelationshipGrain
 {
     private async Task<EntityDefinitionGrainResult> StartAndExecuteSagaAsync(PendingRelationshipChange pending)
     {
+        await this.RegisterOrUpdateReminder(
+            RecoveryReminderName, _options.ReminderDueTime, _options.ReminderPeriod);
         await PersistInitialPendingAsync(pending);
-        await RegisterRecoveryReminderOrClearAsync();
 
         _logger.LogRelationshipSagaStarted(
             pending.ChangeId, pending.Kind.ToString(), pending.SourceEntityId, pending.Steps.Count);
@@ -23,44 +24,9 @@ public partial class EntityRelationshipGrain
         catch (Exception)
         {
             _state.State.Pending = null;
+            await TryUnregisterRecoveryReminderAsync();
             DeactivateOnIdle();
             throw;
-        }
-    }
-
-    private async Task RegisterRecoveryReminderOrClearAsync()
-    {
-        try
-        {
-            await this.RegisterOrUpdateReminder(
-                RecoveryReminderName, _options.ReminderDueTime, _options.ReminderPeriod);
-        }
-        catch (Exception)
-        {
-            await TryClearUnstartedPendingAsync();
-            throw;
-        }
-    }
-
-    private async Task TryClearUnstartedPendingAsync()
-    {
-        try
-        {
-            await _state.ClearStateAsync();
-            _state.State.Pending = null;
-        }
-        catch (Exception)
-        {
-            MarkUnstartedPendingForRollback();
-        }
-    }
-
-    private void MarkUnstartedPendingForRollback()
-    {
-        if (_state.State.Pending is { } pending)
-        {
-            pending.Phase = PendingChangePhase.RollingBack;
-            pending.Steps.Clear();
         }
     }
 
@@ -231,6 +197,7 @@ public partial class EntityRelationshipGrain
     private async Task TransitionToRollbackAsync(PendingRelationshipChange pending)
     {
         pending.Phase = PendingChangePhase.RollingBack;
+        _state.State.Pending = pending;
         try
         {
             await RunStorageWithRetriesAsync(_state.WriteStateAsync);
