@@ -85,3 +85,18 @@ test('EmptySection_PersonWhoMayNotAdd_ShowsTheLineAlone', async () => {
   await expect.element(screen.getByText('No relationships yet.')).toBeVisible()
   expect(screen.getByRole('button').query()).toBeNull()
 })
+
+test.each([
+  [undefined, 'Nothing matches these filters'],
+  ['invoice', 'Nothing matches “invoice”'],
+])('NoMatch_FiltersWithTerm%s_OffersToClearEverything', async (term, title) => {
+  // Act
+  const screen = await renderWithServices(<NoMatch term={term} hasFilters onClear={vi.fn()} />)
+
+  // Assert
+  await expect.element(screen.getByRole('heading', { name: title })).toBeVisible()
+  await expect
+    .element(screen.getByText('Remove a filter or search for another word.'))
+    .toBeVisible()
+  await expect.element(screen.getByRole('button', { name: 'Clear all' })).toBeVisible()
+})

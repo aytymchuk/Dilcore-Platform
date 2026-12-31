@@ -37,7 +37,9 @@ internal sealed class StubPlatformApi : IAsyncDisposable
     public static UserPermissionsDto Permissions { get; } =
         new() { Tenant = "acme", Permissions = ["workspace.settings.update"] };
 
-    public static PagedResult<EntityDefinitionDto> Entities { get; } = new() { Items = [Customer()], TotalCount = 21 };
+    public static PagedResult<EntityDefinitionDto> Entities { get; } = new() { Items = [Listed()], TotalCount = 21 };
+
+    public static EntityTagsDto Tags { get; } = new() { Tags = ["sales", "stock"] };
 
     /// <summary>One entity on its own, based on another one.</summary>
     public static EntityDefinitionDto Vip { get; } = new()
@@ -107,6 +109,7 @@ internal sealed class StubPlatformApi : IAsyncDisposable
             ("PUT", "/tenants/current") => TypedResults.Ok(Tenant),
             ("GET", "/users/me/permissions") => TypedResults.Ok(Permissions),
             ("GET", "/blueprints/entity-definitions") => TypedResults.Ok(Entities),
+            ("GET", "/blueprints/entity-definitions/tags") => TypedResults.Ok(Tags),
             _ => Definition(request)
         };
 
@@ -147,6 +150,15 @@ internal sealed class StubPlatformApi : IAsyncDisposable
         References = [Orders(), Side("Order"), new() { RelatedEntitySchemaName = "address" }],
         Tags = ["sales"]
     };
+
+    // A row of the list also names the entities based on it.
+    private static EntityDefinitionDto Listed()
+    {
+        var customer = Customer();
+        customer.Derived = [new() { EntityDisplayName = "Person" }, new() { EntityDisplayName = "Company" }];
+
+        return customer;
+    }
 
     private static BaseEntityDto CustomerAsBase() => new()
     {

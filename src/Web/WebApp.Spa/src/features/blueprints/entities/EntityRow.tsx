@@ -1,5 +1,7 @@
 import { Link } from 'react-router'
 
+import { listOf } from '@/shared/blueprints/listOf'
+
 import type { Entity } from './getEntities'
 
 const muted = 'text-[13px] leading-[18px] text-muted-foreground'
@@ -23,7 +25,7 @@ function connections({ connects, connectsTo }: Entity) {
 }
 
 export function EntityRow(entity: Entity) {
-  const { id, name, schemaName, description, baseOnly } = entity
+  const { id, name, schemaName, description, baseOnly, baseFor } = entity
   const connected = connections(entity)
 
   return (
@@ -42,6 +44,7 @@ export function EntityRow(entity: Entity) {
       </div>
       <div className="flex min-w-0 flex-[2_1_240px] flex-col gap-0.5">
         {connected && <p className="break-all">{connected}</p>}
+        {baseFor.length > 0 && <p className="break-all">Base for {listOf(baseFor)}</p>}
         <p className={`${muted} break-all`}>{details(entity)}</p>
       </div>
     </li>

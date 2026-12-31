@@ -1,5 +1,6 @@
 import type { FormEvent } from 'react'
 
+import { listOf } from '@/shared/blueprints/listOf'
 import { useRequestQuery } from '@/shared/data/useRequest'
 import { LoadingButton } from '@/shared/forms/LoadingButton'
 import { LockableForm } from '@/shared/forms/LockableForm'
@@ -9,7 +10,6 @@ import { DialogClose } from '@/shared/ui/dialog'
 
 import { BetweenFields } from './BetweenFields'
 import { EntityPicker } from './EntityPicker'
-import { listOf } from './relationshipNames'
 import { getRelatableEntities } from './relationships'
 import { RuleChoices } from './RuleChoices'
 import type { Adding } from './useAddRelationship'

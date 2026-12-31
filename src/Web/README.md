@@ -22,7 +22,8 @@ The React app calls only `/bff/**`, and every `/api` path returns 404. Under `ma
 | `GET /bff/workspaces/{workspace}` | `GET /tenants/current` |
 | `PUT /bff/workspaces/{workspace}` | `PUT /tenants/current` |
 | `GET /bff/workspaces/{workspace}/permissions` | `GET /users/me/permissions` |
-| `GET /bff/workspaces/{workspace}/entities?page=` | `GET /blueprints/entity-definitions` |
+| `GET /bff/workspaces/{workspace}/entities?page=&search=&tag=&baseOnly=` | `GET /blueprints/entity-definitions`, and once more without them when nothing matches, for `hasEntities` |
+| `GET /bff/workspaces/{workspace}/entity-tags` | `GET /blueprints/entity-definitions/tags` |
 | `POST /bff/workspaces/{workspace}/entities` | `POST /blueprints/entity-definitions` |
 | `GET /bff/workspaces/{workspace}/entities/{id}` | `GET /blueprints/entity-definitions/{id}` |
 | `PUT /bff/workspaces/{workspace}/entities/{id}` | `PUT /blueprints/entity-definitions/{id}`, with the whole field tree, or without fields, so that they are kept |

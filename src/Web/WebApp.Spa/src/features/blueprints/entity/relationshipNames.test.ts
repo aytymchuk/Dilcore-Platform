@@ -5,7 +5,6 @@ import {
   freeName,
   isSameName,
   isTakenName,
-  listOf,
   manyExplanation,
   manyNames,
   manyTitles,
@@ -90,15 +89,6 @@ test('SideTitles_AnotherEntity_SaysWhereEachNameShows', () => {
 
   // Assert
   expect(titles).toEqual(['On Order it is called', 'On Customer it is called'])
-})
-
-test.each([
-  [['A'], 'A'],
-  [['A', 'B'], 'A and B'],
-  [['A', 'B', 'C'], 'A, B and C'],
-])('ListOf_%s_IsJoinedWithAnd', (names, text) => {
-  // Act & Assert
-  expect(listOf(names)).toBe(text)
 })
 
 test('IsTakenName_NothingTypedYet_IsNotTaken', () => {

@@ -220,7 +220,7 @@ A page whose list is empty shows the first step itself, in the middle of the pag
 
 | Other empty case | What it shows |
 |---|---|
-| A search or filter without a result | An illustration, what was searched for and an outlined "Clear search". It never offers to create the first item. |
+| A search or filter without a result | An illustration, what was searched for and an outlined "Clear search". With a filter on, "Clear all" clears the search and the filters, and the title says "Nothing matches these filters" when nothing was typed. The controls stay. It never offers to create the first item. |
 | A person who may not create anything | An illustration, a title and a short explanation of who can. No form and no button. |
 | An empty part of a page that has other content | One line and an outlined button, without a picture. |
 

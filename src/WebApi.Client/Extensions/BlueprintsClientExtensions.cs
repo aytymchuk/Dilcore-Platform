@@ -31,6 +31,17 @@ public static class BlueprintsClientExtensions
     }
 
     /// <summary>
+    /// Safely gets the tags of the workspace's entity definitions.
+    /// </summary>
+    public static Task<Result<EntityTagsDto>> SafeGetEntityTagsAsync(
+        this IBlueprintsClient client, CancellationToken ct = default)
+    {
+        return SafeApiInvoker.InvokeAsync(GetAsync);
+
+        Task<EntityTagsDto> GetAsync() => client.GetEntityTagsAsync(ct);
+    }
+
+    /// <summary>
     /// Safely gets an entity definition by its identifier, returning a Result instead of throwing exceptions.
     /// </summary>
     /// <param name="client">The blueprints client.</param>

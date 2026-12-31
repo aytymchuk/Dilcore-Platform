@@ -22,6 +22,9 @@ internal static partial class LoggerExtensions
         Guid entityDefinitionId,
         string reason);
 
+    [LoggerMessage(LogLevel.Warning, "Entity definitions are listed without the entities based on them: {Reason}")]
+    public static partial void LogListedDerivedEntitiesNotRead(this ILogger logger, string reason);
+
     [LoggerMessage(LogLevel.Error, "The model lock was not renewed while a change was running.")]
     public static partial void LogModelLockNotRenewed(this ILogger logger, Exception? exception);
 }

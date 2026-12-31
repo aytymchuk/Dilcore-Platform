@@ -1,5 +1,6 @@
+import { listOf } from '@/shared/blueprints/listOf'
+
 import type { Entity } from './entity'
-import { listOf } from './relationshipNames'
 import type { Relationship } from './relationships'
 import { phraseOf, sentenceOf, textOf } from './relationshipSentences'
 

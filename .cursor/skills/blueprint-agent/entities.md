@@ -370,7 +370,7 @@ This means: to rename a field's display name without breaking integrations, incl
 
 ## List Entity Definitions
 
-Retrieves a paginated list of entity definitions within the tenant. Supports filtering by name, abstract status, and tags for discovery.
+Retrieves a paginated list of entity definitions within the tenant. Supports searching, and filtering by abstract status and tags. `GET /blueprints/entity-definitions/tags` answers `{ "tags": [] }` with the tags in use.
 
 **Method:** `GET /blueprints/entity-definitions`
 
@@ -380,9 +380,11 @@ Retrieves a paginated list of entity definitions within the tenant. Supports fil
 |---|---|---|---|
 | `skip` | int | 0 | Number of items to skip (for pagination) |
 | `take` | int | 20 | Page size, max 100 |
-| `search` | string | — | Full-text search on display name |
+| `search` | string | — | A part of the display name, description or schema name, ignoring case |
 | `isAbstract` | boolean | — | Filter to abstract-only or concrete-only entity types |
-| `tags` | string | — | Comma-separated tag filter (e.g., `crm,billing`). Returns entities matching any of the listed tags. |
+| `tags` | string | — | Comma-separated tag filter (e.g., `crm,billing`). Returns entities matching any of the listed tags, ignoring case. |
+
+Items are ordered by display name. Each one's `derived` names the entities based on it, at every level.
 
 ### Response
 
