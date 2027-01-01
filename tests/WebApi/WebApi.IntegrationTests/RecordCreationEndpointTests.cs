@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -30,7 +31,7 @@ public class RecordCreationEndpointTests : RecordEndpointTestBase
         status.ShouldBe(HttpStatusCode.Created);
         var id = record["id"]!.GetValue<string>();
         location.ShouldBe($"/data/{entity.SchemaName}/{id}");
-        record["eTag"]!.GetValue<string>().ShouldBe("1");
+        ShouldBeTheTimeOfCreation(record);
         record["createdAt"]!.GetValue<string>().ShouldBe(record["updatedAt"]!.GetValue<string>());
         record["total"]!.ToJsonString().ShouldBe("5");
         record["since"]!.GetValue<string>().ShouldBe("2026-05-01T10:00:00Z");
@@ -250,5 +251,11 @@ public class RecordCreationEndpointTests : RecordEndpointTestBase
     {
         var records = await RecordsAsync(workspace, entity);
         await records.InsertOneAsync(new BsonDocument());
+    }
+
+    private static void ShouldBeTheTimeOfCreation(JsonObject record)
+    {
+        var createdAt = DateTimeOffset.Parse(record["createdAt"]!.GetValue<string>(), CultureInfo.InvariantCulture);
+        record["eTag"]!.GetValue<string>().ShouldBe(createdAt.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
     }
 }

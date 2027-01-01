@@ -1,6 +1,7 @@
 using AutoMapper;
 using Dilcore.Data.Core.Features.Records.Create;
 using Dilcore.Data.Core.Features.Records.Create.Behaviors;
+using Dilcore.Data.Core.Features.Records.Delete;
 using Dilcore.Data.Core.Features.Records.Get;
 using Dilcore.Data.Core.Features.Records.Shared;
 using Dilcore.Data.Core.Features.Records.Update;
@@ -50,5 +51,9 @@ public static class ServiceCollectionExtensions
         cfg.AddBehavior<IPipelineBehavior<UpdateRecordCommand, Result<JObject>>,
             RefuseAbstractEntityBehavior<UpdateRecordCommand, JObject>>();
         cfg.AddBehavior<ValidateRecordChangesBehavior>();
+        cfg.AddBehavior<IPipelineBehavior<DeleteRecordCommand, Result<Guid>>,
+            LoadEntitySchemaBehavior<DeleteRecordCommand, Guid>>();
+        cfg.AddBehavior<IPipelineBehavior<DeleteRecordCommand, Result<Guid>>,
+            RefuseAbstractEntityBehavior<DeleteRecordCommand, Guid>>();
     }
 }

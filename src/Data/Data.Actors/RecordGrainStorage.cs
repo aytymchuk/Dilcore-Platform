@@ -9,6 +9,8 @@ namespace Dilcore.Data.Actors;
 /// <summary>Passes a record grain's state to the repository.</summary>
 public class RecordGrainStorage : IGrainStorage
 {
+    private const string OutdatedMessage = "The record was changed since it was read.";
+
     private readonly IServiceScopeFactory _scopeFactory;
 
     public RecordGrainStorage(IServiceScopeFactory scopeFactory)
@@ -39,22 +41,33 @@ public class RecordGrainStorage : IGrainStorage
         grainState.RecordExists = true;
     }
 
-    public Task ClearStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState) =>
-        throw new NotSupportedException("A record cannot be deleted yet.");
+    public async Task ClearStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState)
+    {
+        var id = grainId.GetGuidKey(out _);
+        var state = (RecordState)(object)grainState.State!;
 
-    // A new record has the first eTag. A later one replaces the record of the eTag before it.
+        using var scope = _scopeFactory.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IRecordRepository>();
+        var deleted = await repository.DeleteAsync(state.EntitySchemaName, id, state.ETag);
+        ThrowIfRefused(deleted, "delete", OutdatedMessage);
+        grainState.RecordExists = false;
+    }
+
+    // A record that is not stored is inserted. A stored one is replaced, if its eTag is still the same.
     private static async Task WriteAsync(IRecordRepository repository, WriteRecordRequest request, RecordState state)
     {
-        if (request.ETag == RecordState.FirstETag)
+        if (state.StoredETag == RecordState.NoETag)
         {
             var inserted = await repository.InsertAsync(request);
-            ThrowIfRefused(inserted, "A record with this id is already stored.");
+            ThrowIfRefused(inserted, "write", "A record with this id is already stored.");
             state.Record = inserted.Value;
+            state.StoredETag = state.ETag;
             return;
         }
 
-        var updated = await repository.UpdateAsync(request);
-        ThrowIfRefused(updated, "The record was changed since it was read.");
+        var updated = await repository.UpdateAsync(request, state.StoredETag);
+        ThrowIfRefused(updated, "write", OutdatedMessage);
+        state.StoredETag = state.ETag;
     }
 
     private async Task FillAsync(Guid id, RecordState state)
@@ -71,20 +84,21 @@ public class RecordGrainStorage : IGrainStorage
         if (stored is { })
         {
             state.ETag = stored.ETag;
+            state.StoredETag = stored.ETag;
             state.CreatedAt = stored.CreatedAt;
             state.UpdatedAt = stored.UpdatedAt;
             state.Record = stored.Record;
         }
     }
 
-    private static void ThrowIfRefused(ResultBase result, string refusal)
+    private static void ThrowIfRefused(ResultBase result, string operation, string refusal)
     {
         if (result.HasError<ConflictError>())
         {
             throw new InconsistentStateException(refusal);
         }
 
-        ThrowIfFailed(result, "write");
+        ThrowIfFailed(result, operation);
     }
 
     private static void ThrowIfFailed(ResultBase result, string operation)

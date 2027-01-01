@@ -124,12 +124,48 @@ public class RecordRepositoryTests
         var sut = CreateRepository(factory);
 
         // Act
-        var result = await sut.UpdateAsync(CreateSampleInsertRequest() with { ETag = 2 });
+        var result = await sut.UpdateAsync(CreateSampleInsertRequest() with { ETag = 2 }, 1);
 
         // Assert
         var error = result.Errors.ShouldHaveSingleItem().ShouldBeOfType<UnexpectedError>();
         error.Message.ShouldNotContain("acme-1234");
         error.Message.ShouldNotContain("_data");
+    }
+
+    [Test]
+    public async Task DeleteAsync_CollectionResolutionFailsWithSensitiveNames_ReturnsSanitizedUnexpectedError()
+    {
+        // Arrange
+        var factory = SetupFailingCollectionFactory("Failed resolving acme-1234_data.customer");
+        var sut = CreateRepository(factory);
+
+        // Act
+        var result = await sut.DeleteAsync("customer", Guid.CreateVersion7(), 1);
+
+        // Assert
+        var error = result.Errors.ShouldHaveSingleItem().ShouldBeOfType<UnexpectedError>();
+        error.Message.ShouldNotContain("acme-1234");
+        error.Message.ShouldNotContain("_data");
+    }
+
+    [Test]
+    public async Task DeleteAsync_ClaimReleaseFailsAfterTheRecordIsDeleted_ReturnsSanitizedUnexpectedError()
+    {
+        // Arrange
+        var records = SetupCollectionThatDeletes();
+        var factory = SetupCollectionFactory(records.Object);
+        FailToResolve(factory, DataStorageNames.RecordIdsCollectionName, "Failed resolving acme-1234_data._recordIds");
+        var sut = CreateRepository(factory);
+
+        // Act
+        var result = await sut.DeleteAsync("customer", Guid.CreateVersion7(), 1);
+
+        // Assert
+        var error = result.Errors.ShouldHaveSingleItem().ShouldBeOfType<UnexpectedError>();
+        error.Message.ShouldNotContain("acme-1234");
+        records.Verify(
+            x => x.DeleteOneAsync(It.IsAny<FilterDefinition<BsonDocument>>(), It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     [TestCase(true)]
@@ -237,6 +273,24 @@ public class RecordRepositoryTests
             .ReturnsAsync(Result.Fail<IMongoCollection<BsonDocument>>(failureMessage));
         return factory;
     }
+
+    private static Mock<IMongoCollection<BsonDocument>> SetupCollectionThatDeletes()
+    {
+        var collection = new Mock<IMongoCollection<BsonDocument>>();
+        collection
+            .Setup(x => x.DeleteOneAsync(It.IsAny<FilterDefinition<BsonDocument>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DeleteResult.Acknowledged(1));
+        return collection;
+    }
+
+    private static void FailToResolve(Mock<IMongoDbCollectionFactory> factory, string collection, string message) =>
+        factory
+            .Setup(x => x.GetCollectionAsync(
+                new MongoDatabaseKey(MongoDbExtensions.DatabaseName),
+                collection,
+                null,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Fail<IMongoCollection<BsonDocument>>(message));
 
     private static Mock<IMongoCollection<BsonDocument>> SetupCollectionWithDocs(
         BsonDocument[] docs,

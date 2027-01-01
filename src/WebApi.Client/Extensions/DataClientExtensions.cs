@@ -70,4 +70,26 @@ public static class DataClientExtensions
         Task<JObject> UpdateAsync() =>
             client.UpdateRecordAsync(entitySchemaName, id, changes, cancellationToken);
     }
+
+    /// <summary>
+    /// Safely deletes a record for good, returning a Result instead of throwing exceptions.
+    /// </summary>
+    /// <param name="client">The data client.</param>
+    /// <param name="entitySchemaName">Schema name of the target entity.</param>
+    /// <param name="id">Id of the record.</param>
+    /// <param name="eTag">The record's <c>eTag</c>, as a response has it.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Result indicating success or error information with ProblemDetails.</returns>
+    public static Task<Result> SafeDeleteRecordAsync(
+        this IDataClient client,
+        string entitySchemaName,
+        Guid id,
+        string eTag,
+        CancellationToken cancellationToken = default)
+    {
+        return SafeApiInvoker.InvokeAsync(DeleteAsync);
+
+        Task DeleteAsync() =>
+            client.DeleteRecordAsync(entitySchemaName, id, eTag, cancellationToken);
+    }
 }

@@ -47,4 +47,18 @@ public interface IDataClient
         Guid id,
         [Body] JObject changes,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes a record for good.
+    /// </summary>
+    /// <param name="entitySchemaName">Schema name of the target entity.</param>
+    /// <param name="id">Id of the record.</param>
+    /// <param name="eTag">The record's <c>eTag</c>, as a response has it.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    [Delete("/data/{entitySchemaName}/{id}")]
+    Task DeleteRecordAsync(
+        string entitySchemaName,
+        Guid id,
+        [Query] string eTag,
+        CancellationToken cancellationToken = default);
 }

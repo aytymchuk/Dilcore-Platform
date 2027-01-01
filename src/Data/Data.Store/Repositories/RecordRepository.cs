@@ -54,8 +54,7 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
     }
 
     public async Task<Result> UpdateAsync(
-        WriteRecordRequest request,
-        CancellationToken cancellationToken = default)
+        WriteRecordRequest request, long replacedETag, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -71,7 +70,38 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         return MapWriteResult(result, request.Id, "update", OutdatedRecordMessage);
 
         Task<Result> ExecuteReplaceAsync(IMongoCollection<BsonDocument> collection) =>
-            ReplaceDocumentAsync(collection, document.Value, request, cancellationToken);
+            ReplaceDocumentAsync(collection, document.Value, VersionFilter(request.Id, replacedETag), cancellationToken);
+    }
+
+    public async Task<Result> DeleteAsync(
+        string entitySchemaName,
+        Guid id,
+        long eTag,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await DeleteWithClaimAsync(entitySchemaName, id, eTag, cancellationToken);
+
+        return MapWriteResult(result, id, "delete", OutdatedRecordMessage);
+    }
+
+    // The record goes first: a record without a claim would let another entity take its id.
+    private async Task<Result> DeleteWithClaimAsync(
+        string entitySchemaName, Guid id, long eTag, CancellationToken cancellationToken)
+    {
+        var collectionName = DataStorageNames.CollectionName(entitySchemaName);
+        var deleted = await ExecuteAsync(collectionName, ExecuteDeleteAsync, cancellationToken);
+        if (deleted.IsFailed)
+        {
+            return deleted;
+        }
+
+        return await ExecuteAsync(DataStorageNames.RecordIdsCollectionName, ExecuteReleaseAsync, cancellationToken);
+
+        Task<Result> ExecuteDeleteAsync(IMongoCollection<BsonDocument> collection) =>
+            DeleteDocumentAsync(collection, id, eTag, cancellationToken);
+
+        Task<Result> ExecuteReleaseAsync(IMongoCollection<BsonDocument> collection) =>
+            ReleaseIdAsync(collection, entitySchemaName, id, cancellationToken);
     }
 
     // The id is claimed first: a collection refuses only the ids of its own entity.
@@ -185,8 +215,7 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         CancellationToken cancellationToken)
     {
         var id = new BsonBinaryData(request.Id, GuidRepresentation.Standard);
-        var filter = Builders<BsonDocument>.Filter.Eq(RecordDocumentFields.Id, id)
-            & Builders<BsonDocument>.Filter.Eq(RecordDocumentFields.Entity, request.EntitySchemaName);
+        var filter = ClaimFilter(request.EntitySchemaName, request.Id);
         var update = Builders<BsonDocument>.Update.SetOnInsert(RecordDocumentFields.Id, id);
         try
         {
@@ -197,6 +226,37 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         {
             return Duplicate(request.Id);
         }
+    }
+
+    private static async Task<Result> ReleaseIdAsync(
+        IMongoCollection<BsonDocument> collection,
+        string entitySchemaName,
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        await collection.DeleteOneAsync(ClaimFilter(entitySchemaName, id), cancellationToken);
+        return Result.Ok();
+    }
+
+    private static FilterDefinition<BsonDocument> ClaimFilter(string entitySchemaName, Guid id) =>
+        IdFilter(id) & Builders<BsonDocument>.Filter.Eq(RecordDocumentFields.Entity, entitySchemaName);
+
+    private static FilterDefinition<BsonDocument> IdFilter(Guid id) =>
+        Builders<BsonDocument>.Filter.Eq(
+            RecordDocumentFields.Id, new BsonBinaryData(id, GuidRepresentation.Standard));
+
+    private static FilterDefinition<BsonDocument> VersionFilter(Guid id, long eTag) =>
+        IdFilter(id) & Builders<BsonDocument>.Filter.Eq(SystemFieldNames.ETag, new BsonInt64(eTag));
+
+    private static async Task<Result> DeleteDocumentAsync(
+        IMongoCollection<BsonDocument> collection,
+        Guid id,
+        long eTag,
+        CancellationToken cancellationToken)
+    {
+        var deleted = await collection.DeleteOneAsync(VersionFilter(id, eTag), cancellationToken);
+
+        return deleted.DeletedCount > 0 ? Result.Ok() : Result.Fail(new ConflictError(OutdatedRecordMessage));
     }
 
     private Result Duplicate(Guid recordId)
@@ -213,10 +273,8 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         Guid id,
         CancellationToken cancellationToken)
     {
-        var filter = Builders<BsonDocument>.Filter.Eq(
-            RecordDocumentFields.Id, new BsonBinaryData(id, GuidRepresentation.Standard));
         var options = new FindOptions<BsonDocument, BsonDocument> { Limit = 1 };
-        using var cursor = await collection.FindAsync(filter, options, cancellationToken);
+        using var cursor = await collection.FindAsync(IdFilter(id), options, cancellationToken);
         var document = await cursor.FirstOrDefaultAsync(cancellationToken);
 
         return Result.Ok(document is null ? null : BsonRecordReader.Read(document));
@@ -243,12 +301,9 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
     private static async Task<Result> ReplaceDocumentAsync(
         IMongoCollection<BsonDocument> collection,
         BsonDocument document,
-        WriteRecordRequest request,
+        FilterDefinition<BsonDocument> filter,
         CancellationToken cancellationToken)
     {
-        var filter = Builders<BsonDocument>.Filter.Eq(
-                RecordDocumentFields.Id, new BsonBinaryData(request.Id, GuidRepresentation.Standard))
-            & Builders<BsonDocument>.Filter.Eq(SystemFieldNames.ETag, new BsonInt64(request.ETag - 1));
         var replaced = await collection.ReplaceOneAsync(filter, document, cancellationToken: cancellationToken);
 
         return replaced.MatchedCount > 0 ? Result.Ok() : Result.Fail(new ConflictError(OutdatedRecordMessage));
