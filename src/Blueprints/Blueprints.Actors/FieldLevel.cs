@@ -7,14 +7,16 @@ namespace Dilcore.Blueprints.Actors;
 internal record FieldLevel(
     IReadOnlyList<FieldDefinitionGrainDto> Existing,
     IReadOnlyCollection<string> RetiredPaths,
-    string Prefix)
+    string Prefix,
+    IReadOnlyList<TakenFieldName> Taken)
 {
     private const int FirstSuffix = 2;
 
     public static FieldLevel Root(
         IReadOnlyList<FieldDefinitionGrainDto> existing,
-        IReadOnlyCollection<string> retiredPaths) =>
-        new(existing, retiredPaths, string.Empty);
+        IReadOnlyCollection<string> retiredPaths,
+        IReadOnlyList<TakenFieldName> taken) =>
+        new(existing, retiredPaths, string.Empty, taken);
 
     public FieldDefinitionGrainDto? Find(string schemaName)
     {
@@ -25,14 +27,19 @@ internal record FieldLevel(
     }
 
     public FieldLevel Below(string schemaName) =>
-        this with { Existing = Find(schemaName)?.Fields ?? [], Prefix = FieldPaths.Join(Prefix, schemaName) };
+        this with
+        {
+            Existing = Find(schemaName)?.Fields ?? [],
+            Prefix = FieldPaths.Join(Prefix, schemaName),
+            Taken = []
+        };
 
     public bool IsRetired(string schemaName) =>
         RetiredPaths.Contains(FieldPaths.Join(Prefix, schemaName), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// The schema name for a field sent without one: the saved field it stands for, or else the name itself,
-    /// with the next free number when a removed field had it.
+    /// with the next free number when a removed field had it, or a relationship has or had it.
     /// </summary>
     public string Suggest(string schemaName, string displayName)
     {
@@ -41,8 +48,12 @@ internal record FieldLevel(
             return saved.SchemaName;
         }
 
-        return IsRetired(schemaName) ? Number(schemaName, displayName, FirstSuffix) : schemaName;
+        var isUnavailable = IsRetired(schemaName) || IsRelationshipName(schemaName);
+        return isUnavailable ? Number(schemaName, displayName, FirstSuffix) : schemaName;
     }
+
+    private bool IsRelationshipName(string schemaName) =>
+        Taken.FindBySchemaName(schemaName) is { IsRelationship: true };
 
     // A numbered field with the same display name is this field, saved under its number earlier.
     private string Number(string schemaName, string displayName, int suffix)
@@ -56,7 +67,8 @@ internal record FieldLevel(
             return saved!.SchemaName;
         }
 
-        var isFree = saved is null && IsRetired(candidate) == false;
+        var isUnused = saved is null && IsRetired(candidate) == false;
+        var isFree = isUnused && Taken.FindBySchemaName(candidate) is null;
         return isFree ? candidate : Number(schemaName, displayName, suffix + 1);
     }
 }

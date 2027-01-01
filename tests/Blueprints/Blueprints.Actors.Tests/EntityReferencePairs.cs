@@ -22,14 +22,13 @@ internal static class EntityReferencePairs
         Guid relatedId,
         string schemaName,
         string? reverseSchemaName = null) =>
-        grain.AddReferenceAsync(new AddEntityReferenceGrainCommand
+        grain.ApplyAddReferenceAsync(new EntityReferenceGrainDto
         {
             SchemaName = schemaName,
             ReferenceType = "OneToOne",
             RelatedEntityDefinitionId = relatedId,
             RelatedEntitySchemaName = "related",
-            ReverseSchemaName = reverseSchemaName,
-            SkipReverseReference = true
+            ReverseSchemaName = reverseSchemaName
         });
 
     public static async Task<string[]> ReadNamesAsync(IEntityDefinitionGrain grain)

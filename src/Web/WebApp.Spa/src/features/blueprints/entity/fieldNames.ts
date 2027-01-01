@@ -14,7 +14,9 @@ export type LevelNames = {
   removed: Set<string>
   // Removed by an earlier save on this level.
   retired: Set<string>
-  // Saved, retired or in the draft on this level.
+  // Held by a relationship of the entity or along its chain. Only the top level shares names with them.
+  held: Set<string>
+  // Saved, retired, held or in the draft on this level.
   used: Set<string>
 }
 
@@ -36,7 +38,12 @@ function retiredAt(paths: string[], parentKey: string | null) {
     .filter((name) => name.includes('.') === false)
 }
 
-function namesOfLevel(base: DraftField[], draft: DraftField[], retired: string[]): LevelNames {
+// What a level cannot use beside its own fields.
+type Reserved = { retired: string[]; held: string[] }
+
+function namesOfLevel(base: DraftField[], draft: DraftField[], reserved: Reserved): LevelNames {
+  const retired = reserved.retired.map(lower)
+  const held = reserved.held.map(lower)
   const kept = new Set(draft.flatMap((field) => (field.saved ? [lower(field.saved)] : [])))
   const saved = base.map((field) => lower(field.saved ?? ''))
   const typed = draft.flatMap((field) => (field.schemaName ? [lower(field.schemaName)] : []))
@@ -44,7 +51,8 @@ function namesOfLevel(base: DraftField[], draft: DraftField[], retired: string[]
   return {
     removed: new Set(saved.filter((name) => kept.has(name) === false)),
     retired: new Set(retired),
-    used: new Set([...saved, ...retired, ...typed]),
+    held: new Set(held),
+    used: new Set([...saved, ...retired, ...held, ...typed]),
   }
 }
 
@@ -81,8 +89,9 @@ function leadsToRemoved(generated: string, removed: Set<string>) {
 // data of a removed field is numbered here, so that the new field starts empty.
 export function generatedName(name: string, level: LevelNames) {
   const generated = generateSchemaName(name)
-  const isRetired = level.retired.has(lower(generated ?? ''))
-  if (generated && (isRetired || leadsToRemoved(generated, level.removed))) {
+  const sought = lower(generated ?? '')
+  const isReserved = level.retired.has(sought) || level.held.has(sought)
+  if (generated && (isReserved || leadsToRemoved(generated, level.removed))) {
     return { shown: numbered(generated, level.used), isNumbered: true }
   }
 
@@ -122,7 +131,11 @@ function reserveGenerated(draft: DraftField[], level: LevelNames) {
   }
 }
 
-type Assignment = { paths: string[]; names: Map<string, FieldName> }
+type Assignment = { paths: string[]; held: string[]; names: Map<string, FieldName> }
+
+function reservedAt({ paths, held }: Assignment, parentKey: string | null): Reserved {
+  return { retired: retiredAt(paths, parentKey), held: parentKey === null ? held : [] }
+}
 
 function assignLevel(
   base: DraftField[],
@@ -130,8 +143,8 @@ function assignLevel(
   parentKey: string | null,
   assignment: Assignment,
 ) {
-  const { paths, names } = assignment
-  const level = namesOfLevel(base, draft, retiredAt(paths, parentKey))
+  const { names } = assignment
+  const level = namesOfLevel(base, draft, reservedAt(assignment, parentKey))
   reserveGenerated(draft, level)
   for (const field of draft) {
     names.set(field.key, nameOf(field, level))
@@ -141,9 +154,14 @@ function assignLevel(
 }
 
 // The schema names of all fields of the draft, by key.
-export function assignNames(base: DraftField[], draft: DraftField[], retired: string[] = []) {
+export function assignNames(
+  base: DraftField[],
+  draft: DraftField[],
+  retired: string[] = [],
+  held: string[] = [],
+) {
   const names = new Map<string, FieldName>()
-  assignLevel(base, draft, null, { paths: retired, names })
+  assignLevel(base, draft, null, { paths: retired, held, names })
 
   return names
 }
@@ -167,13 +185,15 @@ export function levelNames(
   parentKey: string | null,
   editedKey?: string,
   retired: string[] = [],
+  held: string[] = [],
 ): LevelNames {
   const before = parentKey === null ? base : (levelBelow(base, parentKey) ?? [])
   const now = parentKey === null ? draft : (levelBelow(draft, parentKey) ?? [])
-  const level = namesOfLevel(before, now, retiredAt(retired, parentKey))
-  const names = new Map<string, FieldName>()
+  const assignment = { paths: retired, held, names: new Map<string, FieldName>() }
+  const level = namesOfLevel(before, now, reservedAt(assignment, parentKey))
+  const { names } = assignment
   const others = now.filter((field) => field.key !== editedKey)
-  assignLevel(before, others, parentKey, { paths: retired, names })
+  assignLevel(before, others, parentKey, assignment)
   others.forEach((field) => {
     const shown = names.get(field.key)?.shown
     if (shown) {

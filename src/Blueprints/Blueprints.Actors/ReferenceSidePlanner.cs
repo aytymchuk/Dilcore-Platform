@@ -1,4 +1,3 @@
-using System.Globalization;
 using Dilcore.Blueprints.Domain;
 
 namespace Dilcore.Blueprints.Actors;
@@ -15,7 +14,7 @@ internal static class ReferenceSidePlanner
             return (CapacityExceededResult(), null);
         }
 
-        var (schemaNameError, schemaName) = ResolveReferenceSchemaName(context, command);
+        var (schemaNameError, schemaName) = ReferenceSchemaNameRules.Resolve(context, command);
         if (schemaNameError is { })
         {
             return (schemaNameError, null);
@@ -87,7 +86,8 @@ internal static class ReferenceSidePlanner
         AddEntityReferenceGrainCommand command)
     {
         var (nameError, name) = ResolveReferenceName(context, command);
-        var refusal = nameError ?? FindSchemaNameHolder(context, command);
+        var refusal = nameError
+            ?? ReferenceSchemaNameRules.FindHolder(context, command, schemaName, DescribeSubject(context, command));
         if (refusal is { })
         {
             return (refusal, null);
@@ -95,96 +95,6 @@ internal static class ReferenceSidePlanner
 
         var reference = EntityReferenceCommandExtensions.ToEntityReferenceGrainDto(schemaName, command);
         return (null, reference with { Name = name });
-    }
-
-    private static (EntityDefinitionGrainResult? Error, string? SchemaName) ResolveReferenceSchemaName(
-        ReferencePlanContext context,
-        AddEntityReferenceGrainCommand command)
-    {
-        if (string.IsNullOrWhiteSpace(command.SchemaName))
-        {
-            var generated = EntityReferenceSchemaNameExtensions.GenerateReferenceSchemaName(
-                context.SchemaName,
-                command.RelatedEntitySchemaName);
-            return FindUniqueReferenceSchemaName(context, generated, command.Chain);
-        }
-
-        return ResolveExplicitReferenceSchemaName(context, command);
-    }
-
-    private static (EntityDefinitionGrainResult? Error, string? SchemaName) ResolveExplicitReferenceSchemaName(
-        ReferencePlanContext context,
-        AddEntityReferenceGrainCommand command)
-    {
-        var resolved = SchemaNameGenerator.SafeResolve(command.SchemaName, command.RelatedEntitySchemaName);
-        if (resolved.IsFailed)
-        {
-            return (EntityDefinitionGrainResult.Validation(resolved.Errors[0].Message), null);
-        }
-
-        return ResolveRequestedReferenceSchemaName(context, command, resolved.Value);
-    }
-
-    private static (EntityDefinitionGrainResult? Error, string? SchemaName) ResolveRequestedReferenceSchemaName(
-        ReferencePlanContext context,
-        AddEntityReferenceGrainCommand command,
-        string schemaName)
-    {
-        var asksForRetiredName = command.IsSchemaNameSuggested == false && context.IsRetired(schemaName);
-        if (asksForRetiredName)
-        {
-            return (EntityDefinitionGrainResult.RetiredSchemaName(
-                $"Reference schema name '{schemaName}' was used by a removed relationship and cannot be used again."), null);
-        }
-
-        return FindUniqueReferenceSchemaName(context, schemaName, command.Chain);
-    }
-
-    private static (EntityDefinitionGrainResult? Error, string? SchemaName) FindUniqueReferenceSchemaName(
-        ReferencePlanContext context,
-        string baseSchemaName,
-        ReferenceChain chain)
-    {
-        var isInvalid = SchemaNameGenerator.IsValid(baseSchemaName) == false;
-        if (isInvalid)
-        {
-            return (EntityDefinitionGrainResult.Validation(
-                $"Reference schema name '{baseSchemaName}' is not valid. Schema names must be camelCase starting with a lowercase letter and cannot use reserved names."), null);
-        }
-
-        if (IsSchemaNameUsed(context, baseSchemaName, chain))
-        {
-            return (null, FindFreeNumberedName(context, baseSchemaName, chain));
-        }
-
-        return (null, baseSchemaName);
-    }
-
-    private static string FindFreeNumberedName(
-        ReferencePlanContext context,
-        string baseSchemaName,
-        ReferenceChain chain)
-    {
-        var suffix = 2;
-        while (IsUnusable(context, NumberedName(baseSchemaName, suffix), chain))
-        {
-            suffix++;
-        }
-
-        return NumberedName(baseSchemaName, suffix);
-    }
-
-    private static bool IsUnusable(ReferencePlanContext context, string schemaName, ReferenceChain chain) =>
-        SchemaNameGenerator.IsValid(schemaName) == false || IsSchemaNameUsed(context, schemaName, chain);
-
-    private static bool IsSchemaNameUsed(ReferencePlanContext context, string schemaName, ReferenceChain chain) =>
-        context.IsTaken(schemaName) || chain.FindBySchemaName(schemaName) is { };
-
-    private static string NumberedName(string baseSchemaName, int suffix)
-    {
-        var number = suffix.ToString(CultureInfo.InvariantCulture);
-        var room = EntityDefinitionLimits.SchemaNameMaxLength - number.Length;
-        return $"{baseSchemaName[..Math.Min(baseSchemaName.Length, room)]}{number}";
     }
 
     private static (EntityDefinitionGrainResult? Error, string? Name) ResolveReferenceName(
@@ -216,21 +126,6 @@ internal static class ReferenceSidePlanner
         }
 
         return (null, requested);
-    }
-
-    private static EntityDefinitionGrainResult? FindSchemaNameHolder(
-        ReferencePlanContext context,
-        AddEntityReferenceGrainCommand command)
-    {
-        var isChosen = command.IsSchemaNameSuggested || string.IsNullOrWhiteSpace(command.SchemaName);
-        if (isChosen)
-        {
-            return null;
-        }
-
-        var schemaName = SchemaNameGenerator.SafeResolve(command.SchemaName, command.RelatedEntitySchemaName).Value;
-        var holder = command.Chain.FindBySchemaName(schemaName);
-        return holder is null ? null : ReferenceChainRefusals.SchemaName(holder, DescribeSubject(context, command));
     }
 
     private static string DescribeSubject(ReferencePlanContext context, AddEntityReferenceGrainCommand command)

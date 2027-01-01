@@ -68,7 +68,7 @@ public class RelationshipErrorCodeEndpointTests
         var customer = await CreateAsync("Customer");
         var order = await CreateAsync("Order");
         await AddAsync(order.Id, Named(customer.Id, "buyer", "Buyer", "Orders", "purchases"));
-        (await _client.SafeRemoveEntityReferenceAsync(order.Id, "buyer")).IsSuccess.ShouldBeTrue();
+        (await _client.SafeRemoveEntityReferenceAsync(order.Id, "buyerId")).IsSuccess.ShouldBeTrue();
 
         // Act
         var result = await _client.SafeAddEntityReferenceAsync(
@@ -88,7 +88,7 @@ public class RelationshipErrorCodeEndpointTests
         var texts = new UpdateEntityReferenceDto { ETag = added.ETag - 1, Name = "Payer", ReverseName = "Bills" };
 
         // Act
-        var result = await _client.SafeUpdateEntityReferenceAsync(order.Id, "buyer", texts);
+        var result = await _client.SafeUpdateEntityReferenceAsync(order.Id, "buyerId", texts);
 
         // Assert
         AssertRefused(result, 409, ProblemDetailsConstants.Conflict);

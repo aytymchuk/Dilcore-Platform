@@ -46,7 +46,7 @@ public class EntityRelationshipGrainRecoveryTests
         (await NamesInAsync(order)).ShouldBeEmpty();
         (await NamesInAsync(customer)).ShouldBeEmpty();
 
-        Task ActAsync() => Gate(Cluster, tenantId).AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
+        Task ActAsync() => Gate(Cluster, tenantId).AddAsync(orderId, Add(customerId, "Customer", "buyerId").Named());
     }
 
     [Test]
@@ -85,10 +85,10 @@ public class EntityRelationshipGrainRecoveryTests
         await WaitUntilPendingClearedAsync(tenantId);
 
         // Assert
-        (await NamesInAsync(order)).ShouldBe(["buyer"]);
-        (await NamesInAsync(customer)).ShouldBe(["paidOrders"]);
+        (await NamesInAsync(order)).ShouldBe(["buyerId"]);
+        (await NamesInAsync(customer)).ShouldBe(["paidOrderIds"]);
 
-        Task ActAsync() => Gate(Cluster, tenantId).RemoveAsync(orderId, new RemoveEntityReferenceGrainCommand { SchemaName = "buyer" });
+        Task ActAsync() => Gate(Cluster, tenantId).RemoveAsync(orderId, new RemoveEntityReferenceGrainCommand { SchemaName = "buyerId" });
     }
 
     [Test]
@@ -131,7 +131,7 @@ public class EntityRelationshipGrainRecoveryTests
         // Assert
         await AssertClearedAndEmptyAsync(tenantId, order, customer);
 
-        Task ActAsync() => gate.AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
+        Task ActAsync() => gate.AddAsync(orderId, Add(customerId, "Customer", "buyerId").Named());
     }
 
     [Test]
@@ -145,8 +145,8 @@ public class EntityRelationshipGrainRecoveryTests
         await Gate(Cluster, tenantId).DrainPendingAsync();
 
         // Assert
-        (await NamesInAsync(order)).ShouldBe(["buyer"]);
-        (await NamesInAsync(customer)).ShouldBe(["paidOrders"]);
+        (await NamesInAsync(order)).ShouldBe(["buyerId"]);
+        (await NamesInAsync(customer)).ShouldBe(["paidOrderIds"]);
         PendingStoreSpy.GetSnapshot(tenantId).ShouldBeNull();
     }
 
@@ -175,12 +175,12 @@ public class EntityRelationshipGrainRecoveryTests
         var (order, orderId, customer, customerId) = await SeedHalfAppliedAddAsync(Cluster, tenantId);
 
         // Act
-        var result = await Gate(Cluster, tenantId).AddAsync(orderId, Add(customerId, "Customer", "second"));
+        var result = await Gate(Cluster, tenantId).AddAsync(orderId, Add(customerId, "Customer", "secondId"));
 
         // Assert
         result.IsSuccess.ShouldBeTrue(result.ErrorMessage);
-        (await NamesInAsync(order)).ShouldBe(["buyer", "second"]);
-        (await NamesInAsync(customer)).ShouldBe(["paidOrders", "order"]);
+        (await NamesInAsync(order)).ShouldBe(["buyerId", "secondId"]);
+        (await NamesInAsync(customer)).ShouldBe(["paidOrderIds", "orderIds"]);
         PendingStoreSpy.GetSnapshot(tenantId).ShouldBeNull();
     }
 
@@ -192,8 +192,8 @@ public class EntityRelationshipGrainRecoveryTests
         var missingOrderId = Guid.CreateVersion7();
         var (customer, customerId) = await CreateEntityInTenantAsync(Cluster, tenantId, "Customer");
         var relationshipId = Guid.CreateVersion7();
-        var forward = BuildReference(customerId, "customer", "buyer", "paidOrders", true, "Buyer", null, relationshipId);
-        var reverse = BuildReference(missingOrderId, "order", "paidOrders", "buyer", false, "Paid orders", null, relationshipId);
+        var forward = BuildReference(customerId, "customer", "buyerId", "paidOrderIds", true, "Buyer", null, relationshipId);
+        var reverse = BuildReference(missingOrderId, "order", "paidOrderIds", "buyerId", false, "Paid orders", null, relationshipId);
         await customer.ApplyAddReferenceAsync(reverse);
         PendingStoreSpy.Seed(tenantId, BuildApplyingAdd(tenantId, missingOrderId, customerId, forward, reverse));
 
@@ -274,9 +274,9 @@ public class EntityRelationshipGrainRecoveryTests
         var gate = Gate(Cluster, tenantId);
 
         // Act
-        var added = await gate.AddAsync(nodeId, Add(nodeId, "Node", "parent") with { Name = "Parent" });
-        var updated = await gate.UpdateAsync(nodeId, Update(await ETagAsync(node), "parent") with { Name = "Root" });
-        var removed = await gate.RemoveAsync(nodeId, new RemoveEntityReferenceGrainCommand { SchemaName = "parent" });
+        var added = await gate.AddAsync(nodeId, Add(nodeId, "Node", "parentId") with { Name = "Parent" });
+        var updated = await gate.UpdateAsync(nodeId, Update(await ETagAsync(node), "parentId") with { Name = "Root" });
+        var removed = await gate.RemoveAsync(nodeId, new RemoveEntityReferenceGrainCommand { SchemaName = "parentId" });
 
         // Assert
         added.IsSuccess.ShouldBeTrue(added.ErrorMessage);
@@ -332,13 +332,13 @@ public class EntityRelationshipGrainRecoveryTests
         PendingStoreSpy.FailNextClear(tenantId);
 
         // Act
-        var result = await gate.AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
+        var result = await gate.AddAsync(orderId, Add(customerId, "Customer", "buyerId").Named());
 
         // Assert
         result.IsSuccess.ShouldBeTrue(result.ErrorMessage);
         PendingStoreSpy.GetSnapshot(tenantId).ShouldBeNull();
-        (await NamesInAsync(order)).ShouldBe(["buyer"]);
-        (await NamesInAsync(customer)).ShouldBe(["paidOrders"]);
+        (await NamesInAsync(order)).ShouldBe(["buyerId"]);
+        (await NamesInAsync(customer)).ShouldBe(["paidOrderIds"]);
     }
 
     [Test]
@@ -360,7 +360,7 @@ public class EntityRelationshipGrainRecoveryTests
         // Assert
         await AssertLinkedBuyerClearedAsync(tenantId, order, customer);
 
-        Task AddBuyerAsync() => gate.AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
+        Task AddBuyerAsync() => gate.AddAsync(orderId, Add(customerId, "Customer", "buyerId").Named());
     }
 
     [Test]
@@ -381,7 +381,7 @@ public class EntityRelationshipGrainRecoveryTests
         (await NamesInAsync(customer)).ShouldBeEmpty();
 
         void FailTransitionWrite() => PendingStoreSpy.FailNextWrite(tenantId);
-        Task AddBuyerAsync() => Gate(Cluster, tenantId).AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
+        Task AddBuyerAsync() => Gate(Cluster, tenantId).AddAsync(orderId, Add(customerId, "Customer", "buyerId").Named());
     }
 
     [Test]
@@ -402,7 +402,7 @@ public class EntityRelationshipGrainRecoveryTests
         Task CreateCrossEntityAsync() => newOrder.CreateAsync(OrderWithBuyerCommand(customerId));
         Task AddCrossEntityAsync() => order.AddReferenceAsync(Add(customerId, "Customer", "other"));
         Task UpdateCrossEntityAsync() => order.UpdateReferenceAsync(UpdateBuyer(eTag));
-        Task RemoveCrossEntityAsync() => order.RemoveReferenceAsync(new RemoveEntityReferenceGrainCommand { SchemaName = "buyer" });
+        Task RemoveCrossEntityAsync() => order.RemoveReferenceAsync(new RemoveEntityReferenceGrainCommand { SchemaName = "buyerId" });
     }
 
     [Test]
@@ -423,7 +423,7 @@ public class EntityRelationshipGrainRecoveryTests
         (await NamesInAsync(order)).ShouldBeEmpty();
         (await NamesInAsync(customer)).ShouldBeEmpty();
 
-        Task AddBuyerAsync() => gate.AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
+        Task AddBuyerAsync() => gate.AddAsync(orderId, Add(customerId, "Customer", "buyerId").Named());
     }
 
     private static void AssertRollingBackAndRelease(Guid tenantId)
@@ -436,8 +436,8 @@ public class EntityRelationshipGrainRecoveryTests
         Guid tenantId, IEntityDefinitionGrain order, IEntityDefinitionGrain customer)
     {
         PendingStoreSpy.GetSnapshot(tenantId).ShouldBeNull();
-        (await NamesInAsync(order)).ShouldBe(["buyer"]);
-        (await NamesInAsync(customer)).ShouldBe(["paidOrders"]);
+        (await NamesInAsync(order)).ShouldBe(["buyerId"]);
+        (await NamesInAsync(customer)).ShouldBe(["paidOrderIds"]);
     }
 
     private static async Task AssertClearedAndEmptyAsync(

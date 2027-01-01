@@ -28,7 +28,7 @@ internal static class RelationshipCreatePlanner
         IReadOnlyDictionary<Guid, EntityDefinitionGrainDto> targets,
         DateTime createdAtUtc)
     {
-        var fields = FieldSchemaProcessor.GenerateSchemaNames(command.Fields);
+        var fields = FieldSchemaProcessor.GenerateSchemaNames(command.Fields, command.HeldFieldNames(entityId));
         var (schemaError, entitySchemaName) = ResolveCreateSchemaName(command);
         if (schemaError is { })
         {
@@ -89,7 +89,9 @@ internal static class RelationshipCreatePlanner
         IReadOnlyDictionary<Guid, EntityDefinitionGrainDto> targets,
         DateTime createdAtUtc)
     {
-        var sourceContext = new ReferencePlanContext(entityId, entitySchemaName, command.DisplayName, [], []);
+        var ownFields = OwnSchemaNames.OfFields(command.DisplayName, fields, []);
+        var sourceContext = new ReferencePlanContext(
+            entityId, entitySchemaName, command.DisplayName, [], [], ownFields);
         var externalForwards = new List<PendingForwardReference>();
         var forwardError = PlanForwardReferences(sourceContext, command.References, targets, externalForwards);
         if (forwardError is { })
@@ -342,7 +344,7 @@ internal static class RelationshipCreatePlanner
         var chain = parameter.RelatedChain;
         if (parameter.Chain.BaseIds.Contains(parameter.RelatedEntityDefinitionId))
         {
-            chain = chain with { DerivedIds = [.. chain.DerivedIds, sourceContext.Id] };
+            chain = WithDerived(chain, sourceContext);
         }
 
         var ownSides = sourceContext.References.Select(ToOwnSide);
@@ -353,6 +355,15 @@ internal static class RelationshipCreatePlanner
 
         static ReferenceChain IncludeSide(ReferenceChain current, CreatedReverseSide side) =>
             current.Including(side.OwnerId, side.OwnerDisplayName, side.Side);
+    }
+
+    // The new entity is based on the related one, so a side there cannot take the name of one of its fields.
+    private static ReferenceChain WithDerived(ReferenceChain chain, ReferencePlanContext derived)
+    {
+        var fields = derived.Fields.Select(AsDerived);
+        return chain with { DerivedIds = [.. chain.DerivedIds, derived.Id], Fields = [.. chain.Fields, .. fields] };
+
+        static TakenFieldName AsDerived(TakenFieldName field) => field with { IsOwnerDerived = true };
     }
 
     private static PlannedEntityDefinitionGrainDto BuildPlannedEntity(

@@ -39,13 +39,13 @@ public class EntityRelationshipGrainRetryAndRollbackTests
         FailingWrites.FailNext(orderId, failures);
 
         // Act
-        var result = await Gate(Cluster, tenantId).AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
+        var result = await Gate(Cluster, tenantId).AddAsync(orderId, Add(customerId, "Customer", "buyerId").Named());
 
         // Assert
         result.IsSuccess.ShouldBeTrue(result.ErrorMessage);
         FailingWrites.WriteAttempts(orderId).ShouldBe(failures + 1);
-        (await NamesInAsync(order)).ShouldBe(["buyer"]);
-        (await NamesInAsync(customer)).ShouldBe(["paidOrders"]);
+        (await NamesInAsync(order)).ShouldBe(["buyerId"]);
+        (await NamesInAsync(customer)).ShouldBe(["paidOrderIds"]);
         PendingStoreSpy.GetSnapshot(tenantId).ShouldBeNull();
     }
 
@@ -65,10 +65,10 @@ public class EntityRelationshipGrainRetryAndRollbackTests
         // Assert
         FailingWrites.WriteAttempts(orderId).ShouldBe(5);
         retry.IsSuccess.ShouldBeTrue(retry.ErrorMessage);
-        await AssertPairAsync(tenantId, order, customer, ["buyer"], ["paidOrders"]);
+        await AssertPairAsync(tenantId, order, customer, ["buyerId"], ["paidOrderIds"]);
 
         Task<EntityDefinitionGrainResult> AddBuyerAsync() =>
-            Gate(Cluster, tenantId).AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
+            Gate(Cluster, tenantId).AddAsync(orderId, Add(customerId, "Customer", "buyerId").Named());
     }
 
     [Test]
@@ -141,11 +141,11 @@ public class EntityRelationshipGrainRetryAndRollbackTests
         // Act
         await Should.ThrowAsync<OrleansException>(RemoveBuyerAsync);
         var reuse = await gate.AddAsync(
-            orderId, Add(customerId, "Customer", "second") with { RequestedReverseSchemaName = "paidOrders" });
+            orderId, Add(customerId, "Customer", "secondId") with { RequestedReverseSchemaName = "paidOrderIds" });
 
-        // Assert
-        reuse.IsSuccess.ShouldBeTrue(reuse.ErrorMessage);
-        (await NamesInAsync(customer)).ShouldBe(["paidOrders", "paidOrders2"]);
+        // Assert: the name is taken by the side that was restored, and is not retired.
+        reuse.ErrorCode.ShouldBe(EntityDefinitionGrainResult.RelatedSchemaNameTakenCode);
+        (await NamesInAsync(customer)).ShouldBe(["paidOrderIds"]);
         PendingStoreSpy.GetSnapshot(tenantId).ShouldBeNull();
 
         Task RemoveBuyerAsync() => gate.RemoveAsync(orderId, RemoveBuyerCommand());
@@ -168,7 +168,7 @@ public class EntityRelationshipGrainRetryAndRollbackTests
         result.IsSuccess.ShouldBeTrue(result.ErrorMessage);
         FailingWrites.WriteAttempts(orderId).ShouldBe(3);
         (await order.GetAsync()).ShouldNotBeNull();
-        (await NamesInAsync(customer)).ShouldBe(["order"]);
+        (await NamesInAsync(customer)).ShouldBe(["orderIds"]);
         PendingStoreSpy.GetSnapshot(tenantId).ShouldBeNull();
     }
 
@@ -188,7 +188,7 @@ public class EntityRelationshipGrainRetryAndRollbackTests
         // Assert
         retry.IsSuccess.ShouldBeTrue(retry.ErrorMessage);
         retry.Entity.ShouldNotBeNull();
-        (await NamesInAsync(customer)).ShouldBe(["order"]);
+        (await NamesInAsync(customer)).ShouldBe(["orderIds"]);
         PendingStoreSpy.GetSnapshot(tenantId).ShouldBeNull();
 
         Task<EntityDefinitionGrainResult> CreateAsync() => Gate(Cluster, tenantId).CreateEntityAsync(orderId, OrderWithBuyerCommand(customerId));
@@ -232,7 +232,7 @@ public class EntityRelationshipGrainRetryAndRollbackTests
         Task CreateLinkAsync() => Gate(Cluster, tenantId).CreateEntityAsync(linkId, LinkCommand(orderId, productId));
     }
 
-    private static RemoveEntityReferenceGrainCommand RemoveBuyerCommand() => new() { SchemaName = "buyer" };
+    private static RemoveEntityReferenceGrainCommand RemoveBuyerCommand() => new() { SchemaName = "buyerId" };
 
     private static async Task AssertPairAsync(
         Guid tenantId, IEntityDefinitionGrain first, IEntityDefinitionGrain second,

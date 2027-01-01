@@ -22,7 +22,7 @@ internal static class RelationshipTextRequests
         Description = "Who pays",
         ReverseName = "Paid orders",
         ReverseDescription = "Orders to pay",
-        RequestedReverseSchemaName = "paidOrders"
+        RequestedReverseSchemaName = "paidOrderIds"
     };
 
     public static UpdateEntityReferenceGrainCommand Update(long eTag, string schemaName) => new()

@@ -32,10 +32,19 @@ function fromApi(errors: RowErrors, values: FieldValues, start: FieldValues): Fi
   return Object.fromEntries(shown.map((input) => [input, errors[input]]))
 }
 
+const heldNameError = 'A relationship already has this schema name.'
+
+function usedNameError(schemaName: string, { removed, held }: LevelNames) {
+  const name = schemaName.toLowerCase()
+  if (held.has(name)) {
+    return heldNameError
+  }
+
+  return removed.has(name) ? removedNameError : undefined
+}
+
 function schemaNameErrors(values: FieldValues, level: LevelNames): FieldErrors {
-  const message = level.removed.has(values.schemaName.toLowerCase())
-    ? removedNameError
-    : schemaNameError(values.schemaName)
+  const message = usedNameError(values.schemaName, level) ?? schemaNameError(values.schemaName)
 
   return message ? { schemaName: [message] } : {}
 }

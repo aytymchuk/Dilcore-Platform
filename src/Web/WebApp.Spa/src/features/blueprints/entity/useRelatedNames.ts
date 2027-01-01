@@ -1,7 +1,7 @@
 import { isRefused } from '@/shared/data/RequestError'
 import { useRequestQuery } from '@/shared/data/useRequest'
 
-import { alongChain } from './inherited'
+import { alongChain, takenSchemaNames } from './inherited'
 import { type Entity, getEntity } from './entity'
 
 type Options = {
@@ -21,12 +21,22 @@ export function useRelatedNames({ workspace, entity, otherId, except }: Options)
   if (data) {
     const others = data.relationships.filter(({ schemaName }) => schemaName !== except)
 
-    return { names: others.flatMap(({ name }) => name ?? []), bases: alongChain(data) }
+    return {
+      names: others.flatMap(({ name }) => name ?? []),
+      bases: alongChain(data),
+      schemaName: data.schemaName,
+      taken: takenSchemaNames(data),
+    }
   }
 
   const fromHere = entity.relationships.filter(
     (side) => side.entityId === otherId && side.reverseSchemaName !== except,
   )
 
-  return { names: fromHere.flatMap(({ reverseName }) => reverseName ?? []), bases: [] }
+  return {
+    names: fromHere.flatMap(({ reverseName }) => reverseName ?? []),
+    bases: [],
+    schemaName: undefined,
+    taken: [],
+  }
 }

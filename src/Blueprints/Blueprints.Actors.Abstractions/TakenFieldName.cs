@@ -1,6 +1,9 @@
 namespace Dilcore.Blueprints.Actors.Abstractions;
 
-/// <summary>A top-level field name that a base of the entity, or an entity based on it, already has.</summary>
+/// <summary>
+/// A top-level schema name that a field, or a relationship side, already has. It is read from a base of the
+/// entity, from an entity based on it, or from the entity itself.
+/// </summary>
 [GenerateSerializer]
 [Immutable]
 public sealed record TakenFieldName
@@ -16,4 +19,7 @@ public sealed record TakenFieldName
 
     [Id(3)]
     public bool IsRetired { get; init; }
+
+    [Id(4)]
+    public bool IsRelationship { get; init; }
 }

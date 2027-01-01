@@ -166,19 +166,21 @@ test('AddRelationship_SchemaNameOfARenamedBaseRelationship_IsNumbered', async ()
   const renamed = (schemaName: string) =>
     relationship({ schemaName, entityId: 'd', entityName: 'Delivery', name: `Was ${schemaName}` })
   const entities = {
-    o: { ...sampleEntity('o', 'Order'), bases: [baseOf('k', 'Contact', [], [renamed('payer')])] },
-    c: { ...sampleEntity('c', 'Customer'), bases: [baseOf('k', 'Party', [], [renamed('bills')])] },
+    o: {
+      ...sampleEntity('o', 'Order'),
+      bases: [baseOf('k', 'Contact', [], [renamed('customerId')])],
+    },
+    c: {
+      ...sampleEntity('c', 'Customer'),
+      bases: [baseOf('k', 'Party', [], [renamed('orderIds')])],
+    },
   }
-  const view = await openNames(entities)
-
   // Act
-  await input(onOrder, 'Name').fill('Payer')
-  await input(onCustomer, 'Name').fill('Bills')
-  await add().click()
+  await openNames(entities)
 
   // Assert
-  await expect.poll(() => view.requests('POST')).toHaveLength(1)
-  expect(view.sent('POST')).toMatchObject({ schemaName: 'payer2', reverseSchemaName: 'bills2' })
+  await expect.element(dialog().getByText('Schema name: customer2Id')).toBeVisible()
+  await expect.element(dialog().getByText('Schema name: order2Ids')).toBeVisible()
 })
 
 test('EditRelationship_SwappedNamesAlongOneChain_AreNotTakenForTheBaseOnes', async () => {
@@ -212,7 +214,7 @@ test('EditRelationship_SwappedNamesAlongOneChain_AreNotTakenForTheBaseOnes', asy
 
 test('AddRelationship_NamesOfADerivedEntity_AreNumberedAround', async () => {
   // Arrange
-  const theirs = { schemaName: 'customer', name: 'Customer' }
+  const theirs = { schemaName: 'customerId', name: 'Customer' }
   const derived = [{ id: 'r', name: 'Rush order', relationships: [theirs] }]
   const entities = {
     o: { ...sampleEntity('o', 'Order'), derived },
@@ -221,10 +223,12 @@ test('AddRelationship_NamesOfADerivedEntity_AreNumberedAround', async () => {
   const view = await openNames(entities)
   await expect.element(input(onOrder, 'Name')).toHaveValue('Customer 2')
 
+  await expect.element(dialog().getByText('Schema name: customer2Id')).toBeVisible()
+
   // Act
   await add().click()
 
   // Assert
   await expect.poll(() => view.requests('POST')).toHaveLength(1)
-  expect(view.sent('POST')).toMatchObject({ name: 'Customer 2', schemaName: 'customer2' })
+  expect(view.sent('POST')).toMatchObject({ name: 'Customer 2', schemaName: '' })
 })

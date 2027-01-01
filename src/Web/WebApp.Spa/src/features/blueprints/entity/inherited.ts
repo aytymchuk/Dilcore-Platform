@@ -48,6 +48,11 @@ export function alongChain({ bases, derived }: Pick<Entity, 'bases' | 'derived'>
   return [...bases, ...derived]
 }
 
+// Whether a relationship name of the entity counts for the other one: itself, a base or a derived entity.
+export function sharesChain(entity: Pick<Entity, 'id' | 'bases' | 'derived'>, otherId: string) {
+  return [entity, ...alongChain(entity)].some(({ id }) => id === otherId)
+}
+
 // The names that the relationships of these entities use.
 export function inheritedRelationshipNames(bases: Holder[]) {
   return bases.flatMap(({ relationships }) => relationships.flatMap(({ name }) => name ?? []))
@@ -65,13 +70,28 @@ export function withoutSide(holders: Holder[], baseId: string, schemaName?: stri
   )
 }
 
-// The schema names that the relationships of the bases use, in small letters.
-export function inheritedSchemaNames(bases: Holder[]) {
-  return new Set(
-    bases.flatMap(({ relationships }) =>
-      relationships.map(({ schemaName }) => schemaName.toLowerCase()),
-    ),
-  )
+// The schema names of the relationships of an entity and of those along its chain.
+export function relationshipSchemaNames({
+  relationships,
+  bases,
+  derived,
+}: Pick<Entity, 'relationships' | 'bases' | 'derived'>) {
+  const holders = [{ relationships }, ...bases, ...derived]
+
+  return holders.flatMap((holder) => holder.relationships.map(({ schemaName }) => schemaName))
+}
+
+// The schema names that a new side cannot have, in small letters: relationships and fields share them.
+export function takenSchemaNames(entity: Entity) {
+  const fields = [entity, ...entity.bases].flatMap((holder) => holder.fields)
+  const names = [
+    ...relationshipSchemaNames(entity),
+    ...fields.map(({ schemaName }) => schemaName),
+    // A path below the top has a dot, and no schema name has one.
+    ...(entity.retiredFieldPaths ?? []),
+  ]
+
+  return names.map((name) => name.toLowerCase())
 }
 
 // The API refuses a relationship name that a base or a derived entity uses, ignoring case and surrounding spaces.

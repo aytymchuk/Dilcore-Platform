@@ -47,7 +47,7 @@ internal static class EntityDefinitionGrainAssertions
     public static void AssertForwardCustomerReference(EntityDefinitionGrainDto entity, Guid targetId)
     {
         entity.References.Length.ShouldBe(1);
-        entity.References[0].SchemaName.ShouldBe("customer");
+        entity.References[0].SchemaName.ShouldBe("customerIds");
         entity.References[0].ReferenceType.ShouldBe("OneToMany");
         entity.References[0].RelatedEntityDefinitionId.ShouldBe(targetId);
     }

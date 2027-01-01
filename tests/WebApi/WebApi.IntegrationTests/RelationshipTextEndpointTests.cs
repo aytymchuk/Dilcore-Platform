@@ -72,11 +72,11 @@ public class RelationshipTextEndpointTests
 
         // Assert
         var sides = (await GetAsync(customer.Id)).References;
-        var billed = sides.Single(side => side.SchemaName == "billedOrders");
+        var billed = sides.Single(side => side.SchemaName == "billedOrdersIds");
         billed.ReverseName.ShouldBe("Billing");
-        billed.ReverseSchemaName.ShouldBe("billing");
+        billed.ReverseSchemaName.ShouldBe("billingId");
         billed.RelatedEntityDisplayName.ShouldBe(order.DisplayName);
-        sides.Single(side => side.SchemaName == "shippedOrders").ReverseName.ShouldBe("Shipping");
+        sides.Single(side => side.SchemaName == "shippedOrdersIds").ReverseName.ShouldBe("Shipping");
     }
 
     [Test]
@@ -87,13 +87,13 @@ public class RelationshipTextEndpointTests
         var added = await AddAsync(person.Id, Named(person.Id, "manager", "Manager", "reports"));
 
         // Act
-        var result = await _client.SafeUpdateEntityReferenceAsync(person.Id, "manager", Texts(added.ETag));
+        var result = await _client.SafeUpdateEntityReferenceAsync(person.Id, "managerId", Texts(added.ETag));
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
         var sides = (await GetAsync(person.Id)).References;
-        sides.Single(side => side.SchemaName == "manager").ReverseName.ShouldBe("Bills");
-        sides.Single(side => side.SchemaName == "reports").ReverseName.ShouldBe("Payer");
+        sides.Single(side => side.SchemaName == "managerId").ReverseName.ShouldBe("Bills");
+        sides.Single(side => side.SchemaName == "reportsIds").ReverseName.ShouldBe("Payer");
     }
 
     [Test]
@@ -106,7 +106,7 @@ public class RelationshipTextEndpointTests
         var other = await GetAsync(customer.Id);
 
         // Act
-        var result = await _client.SafeUpdateEntityReferenceAsync(customer.Id, "purchases", Texts(other.ETag));
+        var result = await _client.SafeUpdateEntityReferenceAsync(customer.Id, "purchasesIds", Texts(other.ETag));
 
         // Assert
         var edited = result.Value.References.Single();
@@ -115,7 +115,7 @@ public class RelationshipTextEndpointTests
         var forward = (await GetAsync(order.Id)).References.Single();
         forward.Name.ShouldBe("Bills");
         forward.Description.ShouldBe("Bills to pay");
-        forward.SchemaName.ShouldBe("buyer");
+        forward.SchemaName.ShouldBe("buyerId");
     }
 
     [Test]
@@ -125,11 +125,11 @@ public class RelationshipTextEndpointTests
         var customer = await CreateNamedAsync("Customer");
         var order = await CreateNamedAsync("Order");
         var added = await AddAsync(order.Id, Named(customer.Id, "buyer", "Buyer", "purchases"));
-        var first = await _client.SafeUpdateEntityReferenceAsync(order.Id, "buyer", Texts(added.ETag));
+        var first = await _client.SafeUpdateEntityReferenceAsync(order.Id, "buyerId", Texts(added.ETag));
         first.IsSuccess.ShouldBeTrue();
 
         // Act
-        var result = await _client.SafeUpdateEntityReferenceAsync(order.Id, "buyer", Texts(added.ETag));
+        var result = await _client.SafeUpdateEntityReferenceAsync(order.Id, "buyerId", Texts(added.ETag));
 
         // Assert
         AssertFailed(result, 409);

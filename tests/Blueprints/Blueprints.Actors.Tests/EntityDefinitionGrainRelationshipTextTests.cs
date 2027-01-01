@@ -26,11 +26,11 @@ public class EntityDefinitionGrainRelationshipTextTests
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
 
         // Act
-        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer"));
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyerId"));
 
         // Assert
-        (await SideAsync(order, "buyer")).Name.ShouldBe("Customer");
-        (await SideAsync(customer, "order")).Name.ShouldBe("Order");
+        (await SideAsync(order, "buyerId")).Name.ShouldBe("Customer");
+        (await SideAsync(customer, "orderIds")).Name.ShouldBe("Order");
     }
 
     [Test]
@@ -41,14 +41,14 @@ public class EntityDefinitionGrainRelationshipTextTests
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
 
         // Act
-        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyerId").Named());
 
         // Assert
-        var forward = await SideAsync(order, "buyer");
+        var forward = await SideAsync(order, "buyerId");
         forward.Name.ShouldBe("Buyer");
         forward.Description.ShouldBe("Who pays");
-        forward.ReverseSchemaName.ShouldBe("paidOrders");
-        var reverse = await SideAsync(customer, "paidOrders");
+        forward.ReverseSchemaName.ShouldBe("paidOrderIds");
+        var reverse = await SideAsync(customer, "paidOrderIds");
         reverse.Name.ShouldBe("Paid orders");
         reverse.Description.ShouldBe("Orders to pay");
     }
@@ -65,10 +65,10 @@ public class EntityDefinitionGrainRelationshipTextTests
 
         // Assert
         created.IsSuccess.ShouldBeTrue(created.ErrorMessage);
-        (await SideAsync(order, "billing")).ReverseSchemaName.ShouldBe("billed");
-        (await SideAsync(customer, "billed")).Name.ShouldBe("Billed");
-        (await SideAsync(order, "shipping")).Name.ShouldBe("Customer");
-        (await SideAsync(customer, "order")).ReverseSchemaName.ShouldBe("shipping");
+        (await SideAsync(order, "billingId")).ReverseSchemaName.ShouldBe("billedIds");
+        (await SideAsync(customer, "billedIds")).Name.ShouldBe("Billed");
+        (await SideAsync(order, "shippingId")).Name.ShouldBe("Customer");
+        (await SideAsync(customer, "orderIds")).ReverseSchemaName.ShouldBe("shippingId");
     }
 
     [Test]
@@ -78,11 +78,11 @@ public class EntityDefinitionGrainRelationshipTextTests
         var (person, personId) = await CreateEntityAsync(Cluster, "Person");
 
         // Act
-        await person.AddReferenceAsync(Add(personId, "Person", "manager").Named());
+        await person.AddReferenceAsync(Add(personId, "Person", "managerId").Named());
 
         // Assert
-        (await SideAsync(person, "manager")).ReverseSchemaName.ShouldBe("paidOrders");
-        (await SideAsync(person, "paidOrders")).Name.ShouldBe("Paid orders");
+        (await SideAsync(person, "managerId")).ReverseSchemaName.ShouldBe("paidOrderIds");
+        (await SideAsync(person, "paidOrderIds")).Name.ShouldBe("Paid orders");
     }
 
     [Test]
@@ -91,18 +91,18 @@ public class EntityDefinitionGrainRelationshipTextTests
         // Arrange
         var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyerId").Named());
 
         // Act
-        var result = await Gate(Cluster).UpdateAsync(customerId, Update(await ETagAsync(customer), "paidOrders"));
+        var result = await Gate(Cluster).UpdateAsync(customerId, Update(await ETagAsync(customer), "paidOrderIds"));
 
         // Assert
         result.IsSuccess.ShouldBeTrue(result.ErrorMessage);
-        (await SideAsync(customer, "paidOrders")).Name.ShouldBe("Payer");
-        var other = await SideAsync(order, "buyer");
+        (await SideAsync(customer, "paidOrderIds")).Name.ShouldBe("Payer");
+        var other = await SideAsync(order, "buyerId");
         other.Name.ShouldBe("Bills");
         other.Description.ShouldBe("Bills to pay");
-        other.ReverseSchemaName.ShouldBe("paidOrders");
+        other.ReverseSchemaName.ShouldBe("paidOrderIds");
     }
 
     [Test]
@@ -111,15 +111,15 @@ public class EntityDefinitionGrainRelationshipTextTests
         // Arrange
         var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer"));
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyerId"));
 
         // Act
-        var result = await Gate(Cluster).UpdateAsync(orderId, Update(await ETagAsync(order) + 1, "buyer"));
+        var result = await Gate(Cluster).UpdateAsync(orderId, Update(await ETagAsync(order) + 1, "buyerId"));
 
         // Assert
         result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.ETagMismatchCode);
-        (await SideAsync(order, "buyer")).Name.ShouldBe("Customer");
-        (await SideAsync(customer, "order")).Name.ShouldBe("Order");
+        (await SideAsync(order, "buyerId")).Name.ShouldBe("Customer");
+        (await SideAsync(customer, "orderIds")).Name.ShouldBe("Order");
     }
 
     [Test]
@@ -127,15 +127,15 @@ public class EntityDefinitionGrainRelationshipTextTests
     {
         // Arrange
         var (person, personId) = await CreateEntityAsync(Cluster, "Person");
-        await person.AddReferenceAsync(Add(personId, "Person", "manager").Named());
+        await person.AddReferenceAsync(Add(personId, "Person", "managerId").Named());
 
         // Act
-        var result = await person.UpdateReferenceAsync(Update(await ETagAsync(person), "manager"));
+        var result = await person.UpdateReferenceAsync(Update(await ETagAsync(person), "managerId"));
 
         // Assert
         result.IsSuccess.ShouldBeTrue(result.ErrorMessage);
-        (await SideAsync(person, "manager")).Name.ShouldBe("Payer");
-        (await SideAsync(person, "paidOrders")).Name.ShouldBe("Bills");
+        (await SideAsync(person, "managerId")).Name.ShouldBe("Payer");
+        (await SideAsync(person, "paidOrderIds")).Name.ShouldBe("Bills");
     }
 
     [Test]
@@ -173,13 +173,13 @@ public class EntityDefinitionGrainRelationshipTextTests
         // Arrange
         var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer"));
-        await Gate(Cluster).AddAsync(customerId, Add(orderId, "Order", "lastOrder"));
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyerId"));
+        await Gate(Cluster).AddAsync(customerId, Add(orderId, "Order", "lastOrderId"));
 
         // Act
         var results = await Task.WhenAll(
-            Gate(Cluster).RemoveAsync(orderId, new() { SchemaName = "buyer" }),
-            Gate(Cluster).RemoveAsync(customerId, new() { SchemaName = "lastOrder" }));
+            Gate(Cluster).RemoveAsync(orderId, new() { SchemaName = "buyerId" }),
+            Gate(Cluster).RemoveAsync(customerId, new() { SchemaName = "lastOrderId" }));
 
         // Assert
         results.ShouldAllBe(result => result.IsSuccess);
@@ -189,13 +189,13 @@ public class EntityDefinitionGrainRelationshipTextTests
 
     private static CreateEntityDefinitionGrainCommand OrderWithTwoCustomers(Guid customerId)
     {
-        var billing = Parameter(customerId, "ManyToOne", "billing") with
+        var billing = Parameter(customerId, "ManyToOne", "billingId") with
         {
             Name = "Billing",
             ReverseName = "Billed",
-            RequestedReverseSchemaName = "billed"
+            RequestedReverseSchemaName = "billedIds"
         };
-        var shipping = Parameter(customerId, "ManyToOne", "shipping");
+        var shipping = Parameter(customerId, "ManyToOne", "shippingId");
         return EntityDefinitionGrainCommands.Create(displayName: "Order", references: [billing, shipping]);
     }
 }
