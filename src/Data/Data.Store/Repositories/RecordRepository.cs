@@ -47,13 +47,31 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
             return Sanitize(request.Id);
         }
 
-        var collectionName = DataStorageNames.CollectionName(request.EntitySchemaName);
-        var result = await ExecuteAsync(collectionName, ExecuteInsertAsync, cancellationToken);
+        var result = await InsertWithClaimAsync(request, document.Value, cancellationToken);
 
         return ToStoredRecord(MapInsertResult(result, request.Id), request);
+    }
+
+    // The id is claimed first: a collection refuses only the ids of its own entity.
+    private async Task<Result> InsertWithClaimAsync(
+        InsertRecordRequest request,
+        BsonDocument document,
+        CancellationToken cancellationToken)
+    {
+        var claimed = await ExecuteAsync(DataStorageNames.RecordIdsCollectionName, ExecuteClaimAsync, cancellationToken);
+        if (claimed.IsFailed)
+        {
+            return claimed;
+        }
+
+        var collectionName = DataStorageNames.CollectionName(request.EntitySchemaName);
+        return await ExecuteAsync(collectionName, ExecuteInsertAsync, cancellationToken);
+
+        Task<Result> ExecuteClaimAsync(IMongoCollection<BsonDocument> collection) =>
+            ClaimIdAsync(collection, request, cancellationToken);
 
         Task<Result> ExecuteInsertAsync(IMongoCollection<BsonDocument> collection) =>
-            InsertDocumentAsync(collection, document.Value, request.Id, cancellationToken);
+            InsertDocumentAsync(collection, document, request.Id, cancellationToken);
     }
 
     public async Task<Result<bool>> HasAnyAsync(
@@ -121,6 +139,37 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         return Result.Ok(first is not null);
     }
 
+    // One atomic upsert. A claim of the same entity matches, so a record that was not stored can be sent
+    // again. A claim of another entity does not match, and its id refuses the new one.
+    private async Task<Result> ClaimIdAsync(
+        IMongoCollection<BsonDocument> collection,
+        InsertRecordRequest request,
+        CancellationToken cancellationToken)
+    {
+        var id = new BsonBinaryData(request.Id, GuidRepresentation.Standard);
+        var filter = Builders<BsonDocument>.Filter.Eq(RecordDocumentFields.Id, id)
+            & Builders<BsonDocument>.Filter.Eq(RecordDocumentFields.Entity, request.EntitySchemaName);
+        var update = Builders<BsonDocument>.Update.SetOnInsert(RecordDocumentFields.Id, id);
+        try
+        {
+            await collection.UpdateOneAsync(filter, update, new UpdateOptions { IsUpsert = true }, cancellationToken);
+            return Result.Ok();
+        }
+        catch (MongoWriteException ex) when (IsDuplicateKey(ex))
+        {
+            return Duplicate(request.Id);
+        }
+    }
+
+    private Result Duplicate(Guid recordId)
+    {
+        _logger.LogDuplicateRecordId(recordId);
+        return Result.Fail(new ConflictError(DuplicateRecordMessage));
+    }
+
+    private static bool IsDuplicateKey(MongoWriteException exception) =>
+        exception.WriteError?.Category == ServerErrorCategory.DuplicateKey;
+
     private async Task<Result> InsertDocumentAsync(
         IMongoCollection<BsonDocument> collection,
         BsonDocument document,
@@ -132,10 +181,9 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
             await collection.InsertOneAsync(document, options: null, cancellationToken);
             return Result.Ok();
         }
-        catch (MongoWriteException ex) when (ex.WriteError?.Category == ServerErrorCategory.DuplicateKey)
+        catch (MongoWriteException ex) when (IsDuplicateKey(ex))
         {
-            _logger.LogDuplicateRecordId(recordId);
-            return Result.Fail(new ConflictError(DuplicateRecordMessage));
+            return Duplicate(recordId);
         }
     }
 

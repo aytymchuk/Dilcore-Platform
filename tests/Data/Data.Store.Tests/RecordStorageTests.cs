@@ -3,6 +3,8 @@ using Dilcore.MongoDB.DependencyInjection;
 using Dilcore.MongoDB.Extensions;
 using Dilcore.MongoDB.NewtonsoftJson;
 using Dilcore.MultiTenant.Abstractions;
+using Dilcore.Results.Abstractions;
+using FluentResults;
 using DotNet.Testcontainers.Builders;
 using Microsoft.Extensions.DependencyInjection;
 using MongoDB.Bson;
@@ -172,6 +174,66 @@ public class RecordStorageTests
     }
 
     [Test]
+    public async Task InsertAsync_AnIdOfAnotherEntity_ShouldBeAConflictAndStoreNothing()
+    {
+        // Arrange
+        var request = NewRequest();
+        await InsertAsync(request);
+
+        // Act
+        var result = await TryInsertAsync(request with { EntitySchemaName = "order" });
+
+        // Assert
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ConflictError>();
+        (await CountAsync(_first, "order")).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task InsertAsync_OneIdForTwoEntitiesAtOnce_ShouldStoreOneRecord()
+    {
+        // Arrange
+        var request = NewRequest();
+
+        // Act
+        var results = await Task.WhenAll(
+            TryInsertAsync(request), TryInsertAsync(request with { EntitySchemaName = "order" }));
+
+        // Assert
+        results.Count(IsStored).ShouldBe(1);
+        (await CountAsync(_first, "customer") + await CountAsync(_first, "order")).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task InsertAsync_AnIdOfAnotherTenant_ShouldBeStored()
+    {
+        // Arrange
+        var request = NewRequest();
+        await InsertAsync(request);
+        _tenant.SwitchTo(_second);
+
+        // Act
+        var result = await TryInsertAsync(request with { EntitySchemaName = "order" });
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task InsertAsync_AfterARecordThatWasNotStored_ShouldAcceptTheIdForTheSameEntity()
+    {
+        // Arrange: a claim without a record, as a failed insert leaves it.
+        var request = NewRequest();
+        await InsertAsync(request);
+        await Records(_first, "customer").DeleteManyAsync(FilterDefinition<BsonDocument>.Empty);
+
+        // Act
+        var result = await TryInsertAsync(request);
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+    }
+
+    [Test]
     public async Task InsertAsync_WithoutATenant_ShouldStoreNothing()
     {
         // Arrange
@@ -208,6 +270,21 @@ public class RecordStorageTests
         var result = await repository.InsertAsync(request);
         result.IsSuccess.ShouldBeTrue();
     }
+
+    private static bool IsStored(Result<JObject> result) => result.IsSuccess;
+
+    private async Task<Result<JObject>> TryInsertAsync(InsertRecordRequest request)
+    {
+        using var scope = _services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IRecordRepository>();
+        return await repository.InsertAsync(request);
+    }
+
+    private IMongoCollection<BsonDocument> Records(string storagePrefix, string entity) =>
+        _driver.GetDatabase(DataStorageNames.DatabaseName(storagePrefix)).GetCollection<BsonDocument>(entity);
+
+    private Task<long> CountAsync(string storagePrefix, string entity) =>
+        Records(storagePrefix, entity).CountDocumentsAsync(FilterDefinition<BsonDocument>.Empty);
 
     private async Task<BsonDocument> SingleAsync(string storagePrefix)
     {

@@ -186,7 +186,7 @@ public class RecordRepositoryTests
         factory
             .Setup(x => x.GetCollectionAsync(
                 new MongoDatabaseKey(MongoDbExtensions.DatabaseName),
-                "customer",
+                It.IsAny<string>(),
                 null,
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Ok(collection));
@@ -199,7 +199,7 @@ public class RecordRepositoryTests
         factory
             .Setup(x => x.GetCollectionAsync(
                 new MongoDatabaseKey(MongoDbExtensions.DatabaseName),
-                "customer",
+                It.IsAny<string>(),
                 null,
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Fail<IMongoCollection<BsonDocument>>(failureMessage));
