@@ -1,6 +1,6 @@
 # Data.Actors
 
-`EntityDataGrain` persists one record through `RecordGrainStorage`, a custom grain storage over `IRecordRepository`. It sets the first `eTag` and the timestamps. The storage reads nothing, so a taken id is refused by the unique `_id`, and the activation is dropped after each write. The grains do not resolve tenants: the database prefix resolver picks the tenant's database. `EntityRecordsGrain` is a stateless reader that has the repository injected. Registered by `AddDataActors`. Has no project reference to `Data.Core`: `IRecordRepository` from `Core.Abstractions` reaches it through `Data.Store`.
+`EntityDataGrain` persists and holds one record through `RecordGrainStorage`, a custom grain storage over `IRecordRepository`. It sets the first `eTag` and the timestamps. The key does not name the entity, so the read made on activation finds nothing: the first get names it, reads the record into state, and later gets are answered from state for that entity only. A taken id is refused by the unique `_id` of the entity's collection (ids of two entities can still be equal, see DLC-95). The activation is dropped after a refused or failed write and after a missing record. The grains do not resolve tenants: the database prefix resolver picks the tenant's database. `EntityRecordsGrain` is a stateless reader that has the repository injected. Registered by `AddDataActors`. Has no project reference to `Data.Core`: `IRecordRepository` from `Core.Abstractions` reaches it through `Data.Store`.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

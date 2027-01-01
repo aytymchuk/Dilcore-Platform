@@ -28,4 +28,24 @@ public static class DataClientExtensions
         Task<JObject> CreateAsync() =>
             client.CreateRecordAsync(entitySchemaName, record, cancellationToken);
     }
+
+    /// <summary>
+    /// Safely gets a record of the specified entity, returning a Result instead of throwing exceptions.
+    /// </summary>
+    /// <param name="client">The data client.</param>
+    /// <param name="entitySchemaName">Schema name of the target entity.</param>
+    /// <param name="id">Id of the record.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Result containing the record JSON object or error information with ProblemDetails.</returns>
+    public static Task<Result<JObject>> SafeGetRecordAsync(
+        this IDataClient client,
+        string entitySchemaName,
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        return SafeApiInvoker.InvokeAsync(GetAsync);
+
+        Task<JObject> GetAsync() =>
+            client.GetRecordAsync(entitySchemaName, id, cancellationToken);
+    }
 }

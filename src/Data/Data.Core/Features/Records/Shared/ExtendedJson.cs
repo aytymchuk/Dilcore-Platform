@@ -1,7 +1,7 @@
 using System.Globalization;
 using Newtonsoft.Json.Linq;
 
-namespace Dilcore.Data.Core.Features.Records.Create.Validation;
+namespace Dilcore.Data.Core.Features.Records.Shared;
 
 /// <summary>The Extended JSON markers that tell the database the type of a value.</summary>
 internal static class ExtendedJson
@@ -28,5 +28,40 @@ internal static class ExtendedJson
         }
 
         return value.DeepClone();
+    }
+
+    /// <summary>The plain value of anything stored, markers at every depth included.</summary>
+    public static JToken PlainTree(JToken value) =>
+        value switch
+        {
+            JObject marked when IsMarker(marked) => Plain(marked),
+            JObject nested => PlainObject(nested),
+            JArray items => PlainArray(items),
+            _ => value.DeepClone()
+        };
+
+    // No schema name starts with a dollar sign, so no field is mistaken for a marker.
+    private static bool IsMarker(JObject value) => value.First is JProperty first && first.Name.StartsWith('$');
+
+    private static JObject PlainObject(JObject source)
+    {
+        var result = new JObject();
+        foreach (var property in source.Properties())
+        {
+            result[property.Name] = PlainTree(property.Value);
+        }
+
+        return result;
+    }
+
+    private static JArray PlainArray(JArray source)
+    {
+        var result = new JArray();
+        foreach (var item in source)
+        {
+            result.Add(PlainTree(item));
+        }
+
+        return result;
     }
 }

@@ -1,6 +1,6 @@
 # WebApi.Client.Tests
 
-Covers typed Identity and Tenancy clients and their safe extensions with mocked HTTP. These tests protect client result wrapping without hosting WebApi.
+Covers typed Identity, Tenancy and Data clients and their safe extensions with mocked HTTP. These tests protect client result wrapping without hosting WebApi.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

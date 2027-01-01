@@ -2,6 +2,7 @@ using System.Globalization;
 using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Data.Actors.Abstractions;
 using Dilcore.Data.Core.Features.Records.Create.Validation;
+using Dilcore.Data.Core.Features.Records.Shared;
 using Dilcore.MediatR.Abstractions;
 using Dilcore.Results.Abstractions;
 using FluentResults;
@@ -14,10 +15,13 @@ public class CreateRecordHandler : ICommandHandler<CreateRecordCommand, CreatedR
 {
     private readonly IGrainFactory _grainFactory;
     private readonly ITenantContext _tenant;
+    private readonly EntitySchemaContext _entity;
     private readonly CreateRecordContext _context;
 
-    public CreateRecordHandler(IGrainFactory grainFactory, ITenantContext tenant, CreateRecordContext context)
+    public CreateRecordHandler(
+        IGrainFactory grainFactory, ITenantContext tenant, EntitySchemaContext entity, CreateRecordContext context)
     {
+        _entity = entity;
         _grainFactory = grainFactory;
         _tenant = tenant;
         _context = context;
@@ -25,12 +29,12 @@ public class CreateRecordHandler : ICommandHandler<CreateRecordCommand, CreatedR
 
     public async Task<Result<CreatedRecord>> Handle(CreateRecordCommand request, CancellationToken cancellationToken)
     {
-        if (_context.Schema is null || _context.ValidatedRecord is null)
+        if (_entity.Schema is null || _context.ValidatedRecord is null)
         {
             return Result.Fail<CreatedRecord>(new UnexpectedError("Record creation context was not initialized."));
         }
 
-        var schema = _context.Schema;
+        var schema = _entity.Schema;
         var validated = _context.ValidatedRecord;
         var stored = await CreateAsync(schema.SchemaName, validated);
         if (stored.Succeeded)

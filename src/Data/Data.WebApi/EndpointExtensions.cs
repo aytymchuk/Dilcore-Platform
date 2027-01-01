@@ -1,11 +1,15 @@
+using System.Text;
 using Dilcore.Authentication.Abstractions;
 using Dilcore.Authentication.Http.Extensions;
 using Dilcore.Data.Core.Features.Records.Create;
+using Dilcore.Data.Core.Features.Records.Get;
 using Dilcore.Results.Extensions.Api;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace Dilcore.Data.WebApi;
 
@@ -24,6 +28,7 @@ public static class EndpointExtensions
             .RequireAuthorization();
 
         MapCreateEndpoint(records);
+        MapGetEndpoint(records);
     }
 
     private static void MapCreateEndpoint(RouteGroupBuilder records)
@@ -38,6 +43,27 @@ public static class EndpointExtensions
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+    }
+
+    private static void MapGetEndpoint(RouteGroupBuilder records)
+    {
+        records.MapGet("/{entitySchemaName}/{id:guid}", GetAsync)
+            .WithName("GetRecord")
+            .RequirePermission(Permissions.WorkspaceDataRead)
+            .Produces<object>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
+    private static async Task<IResult> GetAsync(
+        string entitySchemaName,
+        Guid id,
+        IMediator mediator,
+        CancellationToken ct)
+    {
+        var result = await mediator.Send(new GetRecordQuery(entitySchemaName, id), ct);
+        return result.ToMinimalApiResult(Found);
     }
 
     private static async Task<IResult> CreateAsync(
@@ -57,4 +83,8 @@ public static class EndpointExtensions
     }
 
     private static IResult Created(CreatedRecord record) => new CreatedRecordResult(record);
+
+    // The record is written by Newtonsoft.Json, which made it.
+    private static IResult Found(JObject record) =>
+        Microsoft.AspNetCore.Http.Results.Text(record.ToString(Formatting.None), "application/json", Encoding.UTF8);
 }

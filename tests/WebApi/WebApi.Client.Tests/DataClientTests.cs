@@ -44,6 +44,22 @@ public class DataClientTests
     }
 
     [Test]
+    public async Task GetRecordAsync_FoundRecord_ReturnsTheJObjectAsSent()
+    {
+        // Arrange
+        var id = Guid.ParseExact("01950000-0000-7000-8000-000000000001", "D");
+        const string responseJson = """{"id":"01950000-0000-7000-8000-000000000001","since":"2026-05-01T10:00:00Z"}""";
+        _mockHttp.When(HttpMethod.Get, $"{OrdersPath}/{id:D}")
+            .Respond(HttpStatusCode.OK, "application/json", responseJson);
+
+        // Act
+        var record = await _client.GetRecordAsync("order", id);
+
+        // Assert
+        record.ToString(Newtonsoft.Json.Formatting.None).ShouldBe(responseJson);
+    }
+
+    [Test]
     public async Task CreateRecordAsync_DuplicateId_ThrowsApiException()
     {
         // Arrange

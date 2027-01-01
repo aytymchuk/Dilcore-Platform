@@ -238,6 +238,60 @@ public class RecordStorageTests
     }
 
     [Test]
+    public async Task FindAsync_ShouldAnswerTheValuesAsInsertDid()
+    {
+        // Arrange
+        var request = NewRequest();
+        await InsertAsync(request);
+
+        // Act
+        var found = await FindAsync("customer", request.Id);
+
+        // Assert
+        var stored = found.ShouldNotBeNull();
+        stored.ETag.ShouldBe(1L);
+        stored.CreatedAt.ShouldBe(Now);
+        stored.UpdatedAt.ShouldBe(Now);
+        stored.Record.Properties().First().Name.ShouldBe("id");
+        stored.Record["id"]!.Value<string>().ShouldBe(request.Id.ToString("D"));
+        stored.Record.Remove("id");
+        stored.Record.ToString(Formatting.None).ShouldBe(request.Record.ToString(Formatting.None));
+    }
+
+    [Test]
+    public async Task FindAsync_ShouldReadADateBefore1970()
+    {
+        // Arrange
+        var request = NewRequest() with { Record = Read("""{"since":{"$date":"1900-02-03T04:05:06.007Z"}}""") };
+        await InsertAsync(request);
+
+        // Act
+        var found = await FindAsync("customer", request.Id);
+
+        // Assert
+        found.ShouldNotBeNull().Record["since"]!["$date"]!.Value<string>().ShouldBe("1900-02-03T04:05:06.007Z");
+    }
+
+    [Test]
+    public async Task FindAsync_ShouldNotFindAnotherId_AnotherEntity_OrAnotherTenantsRecord()
+    {
+        // Arrange
+        var request = NewRequest();
+        await InsertAsync(request);
+
+        // Act
+        var otherId = await FindAsync("customer", Guid.CreateVersion7());
+        var otherEntity = await FindAsync("order", request.Id);
+        _tenant.SwitchTo(_second);
+        var otherTenant = await FindAsync("customer", request.Id);
+
+        // Assert
+        otherId.ShouldBeNull();
+        otherEntity.ShouldBeNull();
+        otherTenant.ShouldBeNull();
+    }
+
+    [Test]
     public async Task InsertAsync_WithoutATenant_ShouldStoreNothing()
     {
         // Arrange
@@ -299,6 +353,15 @@ public class RecordStorageTests
 
     private Task<long> CountAsync(string storagePrefix, string entity) =>
         Records(storagePrefix, entity).CountDocumentsAsync(FilterDefinition<BsonDocument>.Empty);
+
+    private async Task<StoredRecord?> FindAsync(string entity, Guid id)
+    {
+        using var scope = _services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IRecordRepository>();
+        var result = await repository.FindAsync(entity, id);
+        result.IsSuccess.ShouldBeTrue();
+        return result.Value;
+    }
 
     private async Task<BsonDocument> SingleAsync(string storagePrefix)
     {
