@@ -4,12 +4,10 @@ Story: https://dilcore.atlassian.net/browse/DLC-87 (epic DLC-83). Blocker DLC-20
 
 Backend only, no UI, no mockups. Branch: `claude/gracious-ritchie-acvgxa`. Baseline: not run yet; run `dotnet test Dilcore.Platform.Api.slnf` before the first edit.
 
-## Open question
+## Decisions
 
-**What does the 200 body look like?** The epic says responses follow the current definition (POST does). DLC-86 was changed in review so that GET answers the record as stored.
-
-- **Proposed: as stored, like GET.** PATCH then answers exactly what the next GET answers, and `StoredRecordBody` is reused unchanged.
-- Alternative: current definition, like POST. `RecordResponseBuilder.Build` then needs an `updatedAt` argument.
+1. **The 200 body is the record as stored**, like GET: `StoredRecordBody` is reused unchanged. A field added after the record was saved, with no value, is left out; a removed field is still returned.
+2. **POST changes separately.** It still shapes its answer by the entity definition. DLC-96 removes that, in its own pull request. Do not change POST here.
 
 ## Design
 
