@@ -2,6 +2,7 @@ using Dilcore.Data.Actors.Abstractions;
 using Dilcore.Data.Core.Features.Records.Shared;
 using Dilcore.MultiTenant.Abstractions;
 using Moq;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace Dilcore.Data.Core.Tests.Features.Records.Create;
@@ -46,12 +47,10 @@ public class CreateRecordHandlerTests
     }
 
     [Test]
-    public async Task Handle_Success_UsesCanonicalSchemaNameAndBuildsFlatResponse()
+    public async Task Handle_Success_UsesCanonicalSchemaNameAndAnswersTheRecordAsStored()
     {
         // Arrange
-        var now = new DateTimeOffset(2026, 3, 15, 10, 0, 0, TimeSpan.Zero);
-        _dataGrain.Setup(g => g.CreateAsync(It.IsAny<CreateRecordGrainRequest>()))
-            .ReturnsAsync(CreateRecordGrainResult.Success(1, now, JObject.Parse("""{"title":"Desk"}""")));
+        SetupStored("""{"title":"Desk","total":{"$numberDecimal":"1.50"},"extra":null}""");
 
         // Act
         var result = await _handler.Handle(new CreateRecordCommand("CustomerOrder", new JObject()), CancellationToken.None);
@@ -59,9 +58,15 @@ public class CreateRecordHandlerTests
         // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.EntitySchemaName.ShouldBe("customerOrder");
-        var body = result.Value.Body;
-        body["eTag"]!.Value<string>().ShouldBe("1");
-        body["notes"]!.Type.ShouldBe(JTokenType.Null);
+        result.Value.Body.ToString(Formatting.None).ShouldBe(
+            $$"""{"id":"{{_recordId}}","eTag":"1","createdAt":"2026-03-15T10:00:00.000Z","updatedAt":"2026-03-15T10:00:00.000Z","title":"Desk","total":1.50,"extra":null}""");
+    }
+
+    private void SetupStored(string record)
+    {
+        var now = new DateTimeOffset(2026, 3, 15, 10, 0, 0, TimeSpan.Zero);
+        _dataGrain.Setup(g => g.CreateAsync(It.IsAny<CreateRecordGrainRequest>()))
+            .ReturnsAsync(CreateRecordGrainResult.Success(1, now, JObject.Parse(record)));
     }
 
     private static EntitySchemaContext CreateSchemaContext() =>
