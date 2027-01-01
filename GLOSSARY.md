@@ -136,6 +136,10 @@ Open one record of an entity in the current tenant by its id, with the values st
 
 Change some values of a record of an entity in the current tenant and keep the rest. It needs the record's current eTag, so that a change made in between is not overwritten.
 
+**Delete record**
+
+Remove a record of an entity in the current tenant for good. It needs the record's current eTag, so that a record changed in between is not removed. Records that point to it are not changed.
+
 **Relate entities**
 
 Add or remove a relationship between entity definitions, or change the names and descriptions of its sides.

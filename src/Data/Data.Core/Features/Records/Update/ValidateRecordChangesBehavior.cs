@@ -1,5 +1,6 @@
 using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Data.Core.Features.Records.Shared;
+using Dilcore.Domain.Abstractions;
 using Dilcore.Results.Abstractions;
 using FluentResults;
 using MediatR;
@@ -42,11 +43,19 @@ public class ValidateRecordChangesBehavior : IPipelineBehavior<UpdateRecordComma
     private static Result<ValidatedChanges> Validate(JObject body, EntityDefinitionGrainDto schema)
     {
         var errors = new List<ValidationError>();
-        var eTag = RecordETagReader.Read(body, errors);
+        var eTag = RecordETagReader.Read(ETagOf(body), errors);
         var data = new RecordFieldsValidator(errors).ValidateObject(body, schema.Fields, string.Empty);
 
         return errors.Count > 0
             ? Result.Fail<ValidatedChanges>(errors)
             : Result.Ok(new ValidatedChanges(eTag, data));
+    }
+
+    // Only a string counts: a number is not how a response has it.
+    private static string? ETagOf(JObject body)
+    {
+        var token = body.GetValue(SystemFieldNames.ETag, StringComparison.Ordinal);
+
+        return token is { Type: JTokenType.String } ? token.Value<string>() : null;
     }
 }

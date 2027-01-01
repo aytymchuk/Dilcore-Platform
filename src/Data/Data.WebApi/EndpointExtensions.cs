@@ -2,6 +2,7 @@ using System.Text;
 using Dilcore.Authentication.Abstractions;
 using Dilcore.Authentication.Http.Extensions;
 using Dilcore.Data.Core.Features.Records.Create;
+using Dilcore.Data.Core.Features.Records.Delete;
 using Dilcore.Data.Core.Features.Records.Get;
 using Dilcore.Data.Core.Features.Records.Update;
 using Dilcore.Results.Extensions.Api;
@@ -31,6 +32,7 @@ public static class EndpointExtensions
         MapCreateEndpoint(records);
         MapGetEndpoint(records);
         MapUpdateEndpoint(records);
+        MapDeleteEndpoint(records);
     }
 
     private static void MapCreateEndpoint(RouteGroupBuilder records)
@@ -70,6 +72,31 @@ public static class EndpointExtensions
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+    }
+
+    private static void MapDeleteEndpoint(RouteGroupBuilder records)
+    {
+        records.MapDelete("/{entitySchemaName}/{id:guid}", DeleteAsync)
+            .WithName("DeleteRecord")
+            .RequirePermission(Permissions.WorkspaceDataWrite)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+    }
+
+    // The eTag is optional here, so that a missing one is refused as any other is.
+    private static async Task<IResult> DeleteAsync(
+        string entitySchemaName,
+        Guid id,
+        string? eTag,
+        IMediator mediator,
+        CancellationToken ct)
+    {
+        var result = await mediator.Send(new DeleteRecordCommand(entitySchemaName, id, eTag), ct);
+        return result.ToMinimalApiResult(Deleted);
     }
 
     private static async Task<IResult> UpdateAsync(
@@ -114,6 +141,8 @@ public static class EndpointExtensions
         var result = await mediator.Send(new CreateRecordCommand(entitySchemaName, record.Value), ct);
         return result.ToMinimalApiResult(Created);
     }
+
+    private static IResult Deleted(Guid id) => Microsoft.AspNetCore.Http.Results.NoContent();
 
     private static IResult Created(CreatedRecord record) => new CreatedRecordResult(record);
 

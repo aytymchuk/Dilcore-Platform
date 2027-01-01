@@ -23,7 +23,7 @@ public class EntityDataGrain : Grain, IEntityDataGrain
         _state.State = new RecordState
         {
             EntitySchemaName = request.EntitySchemaName,
-            ETag = RecordState.FirstETag,
+            ETag = ETagAt(now),
             CreatedAt = now,
             UpdatedAt = now,
             Record = request.Record
@@ -52,6 +52,21 @@ public class EntityDataGrain : Grain, IEntityDataGrain
         return UpdateRecordGrainResult.Outdated();
     }
 
+    public async Task<DeleteRecordGrainResult> DeleteAsync(string entitySchemaName, long eTag)
+    {
+        if (await GetAsync(entitySchemaName) is null)
+        {
+            return DeleteRecordGrainResult.NotFound();
+        }
+
+        if (_state.State.ETag == eTag)
+        {
+            return await RemoveAsync();
+        }
+
+        return DeleteRecordGrainResult.Outdated();
+    }
+
     public async Task<RecordGrainResult?> GetAsync(string entitySchemaName)
     {
         if (IsHeld(entitySchemaName))
@@ -64,7 +79,7 @@ public class EntityDataGrain : Grain, IEntityDataGrain
 
     // The key does not name the entity, so the held record is answered only for its own.
     private bool IsHeld(string entitySchemaName) =>
-        _state.State.ETag >= RecordState.FirstETag && _state.State.EntitySchemaName == entitySchemaName;
+        _state.State.ETag > RecordState.NoETag && _state.State.EntitySchemaName == entitySchemaName;
 
     // A missing record is not held: the next call asks the database again.
     private async Task<RecordGrainResult?> LoadAsync(string entitySchemaName)
@@ -92,8 +107,9 @@ public class EntityDataGrain : Grain, IEntityDataGrain
     private async Task<UpdateRecordGrainResult> ApplyAsync(JObject changes)
     {
         _state.State.Record = Merge(_state.State.Record, changes);
-        _state.State.ETag++;
-        _state.State.UpdatedAt = NowInMilliseconds();
+        var now = NowInMilliseconds();
+        _state.State.ETag = Math.Max(ETagAt(now), _state.State.ETag + 1);
+        _state.State.UpdatedAt = now;
 
         if (await SaveAsync())
         {
@@ -101,6 +117,25 @@ public class EntityDataGrain : Grain, IEntityDataGrain
         }
 
         return UpdateRecordGrainResult.Outdated();
+    }
+
+    // The activation is dropped whatever happens: after a delete there is nothing to hold.
+    private async Task<DeleteRecordGrainResult> RemoveAsync()
+    {
+        try
+        {
+            await _state.ClearStateAsync();
+        }
+        catch (InconsistentStateException)
+        {
+            return DeleteRecordGrainResult.Outdated();
+        }
+        finally
+        {
+            DeactivateOnIdle();
+        }
+
+        return DeleteRecordGrainResult.Success();
     }
 
     // Objects are merged at any depth, arrays and nulls replace. The held record is not changed in place,
@@ -147,6 +182,9 @@ public class EntityDataGrain : Grain, IEntityDataGrain
 
         DeactivateOnIdle();
     }
+
+    // The time of the write, so that a record made again under a deleted record's id does not get its eTag.
+    private static long ETagAt(DateTimeOffset now) => now.ToUnixTimeMilliseconds();
 
     // The database keeps milliseconds.
     private DateTimeOffset NowInMilliseconds()

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -18,12 +19,12 @@ public class RecordUpdateEndpointTests : RecordEndpointTestBase
     public async Task Update_ShouldChangeOnlyTheValuesSent_AndAnswerWhatIsStored()
     {
         // Arrange
-        var (entity, id) = await CreateRecordAsync(EveryFieldType(), EveryValue(Guid.CreateVersion7()));
+        var (entity, id, eTag) = await CreateRecordAsync(EveryFieldType(), EveryValue(Guid.CreateVersion7()));
         var before = (await _data.Client.SafeGetRecordAsync(entity.SchemaName, id)).Value;
         await DropActivationsAsync();
 
         // Act
-        var changes = new JObject { ["eTag"] = "1", ["flag"] = false, ["createdAt"] = "x", ["id"] = "x" };
+        var changes = new JObject { ["eTag"] = eTag, ["flag"] = false, ["createdAt"] = "x", ["id"] = "x" };
         var updated = await _data.Client.SafeUpdateRecordAsync(entity.SchemaName, id, changes);
 
         // Assert
@@ -40,12 +41,12 @@ public class RecordUpdateEndpointTests : RecordEndpointTestBase
         // Arrange
         var body = JObject.Parse(
             """{"address":{"city":"Kyiv","geo":{"lat":1,"lon":2}},"home":{"city":"Lviv"},"lines":[{"amount":1},{"amount":2}]}""");
-        var (entity, id) = await CreateRecordAsync(NestedFields(), body);
+        var (entity, id, eTag) = await CreateRecordAsync(NestedFields(), body);
 
         // Act
         var (status, record) = await PatchAsync(
             _http, entity.SchemaName, id,
-            """{"eTag":"1","address":{"geo":{"lat":3}},"home":null,"lines":[{"amount":5}]}""");
+            $$$"""{"eTag":"{{{eTag}}}","address":{"geo":{"lat":3}},"home":null,"lines":[{"amount":5}]}""");
 
         // Assert
         status.ShouldBe(HttpStatusCode.OK);
@@ -59,13 +60,13 @@ public class RecordUpdateEndpointTests : RecordEndpointTestBase
     public async Task Update_ShouldKeepTheValuesOfARemovedField()
     {
         // Arrange
-        var (entity, id) = await CreateRecordAsync(
+        var (entity, id, eTag) = await CreateRecordAsync(
             [Field("Old", "String", "old"), Field("Kept", "String", "kept")],
             new JObject { ["old"] = "a", ["kept"] = "b" });
         await ReplaceFieldsAsync(entity, [Field("Kept", "String", "kept")]);
 
         // Act
-        var (_, record) = await PatchAsync(_http, entity.SchemaName, id, """{"eTag":"1","old":"z","kept":"c"}""");
+        var (_, record) = await PatchAsync(_http, entity.SchemaName, id, $$"""{"eTag":"{{eTag}}","old":"z","kept":"c"}""");
 
         // Assert
         record["old"]!.GetValue<string>().ShouldBe("a");
@@ -76,7 +77,7 @@ public class RecordUpdateEndpointTests : RecordEndpointTestBase
     public async Task Update_ShouldReturnEveryErrorByItsPath()
     {
         // Arrange
-        var (entity, id) = await CreateRecordAsync(NestedFields(), []);
+        var (entity, id, _) = await CreateRecordAsync(NestedFields(), []);
 
         // Act
         var (status, problem) = await PatchAsync(
@@ -92,14 +93,15 @@ public class RecordUpdateEndpointTests : RecordEndpointTestBase
     public async Task Update_WithOneETagTwiceAtOnce_ShouldChangeTheRecordOnce()
     {
         // Arrange
-        var (entity, id) = await CreateRecordAsync(NestedFields(), []);
+        var (entity, id, eTag) = await CreateRecordAsync(NestedFields(), []);
 
         // Act
+        var body = $$"""{"eTag":"{{eTag}}"}""";
         var results = await Task.WhenAll(
-            PatchAsync(_http, entity.SchemaName, id, """{"eTag":"1"}"""),
-            PatchAsync(_http, entity.SchemaName, id, """{"eTag":"1"}"""));
+            PatchAsync(_http, entity.SchemaName, id, body),
+            PatchAsync(_http, entity.SchemaName, id, body));
         await DropActivationsAsync();
-        var outdated = await PatchAsync(_http, entity.SchemaName, id, """{"eTag":"1"}""");
+        var outdated = await PatchAsync(_http, entity.SchemaName, id, body);
 
         // Assert
         results.Select(StatusOf).ShouldBe([HttpStatusCode.OK, HttpStatusCode.Conflict], ignoreOrder: true);
@@ -110,7 +112,7 @@ public class RecordUpdateEndpointTests : RecordEndpointTestBase
     public async Task Update_ShouldReturn404_ForAnUnknownRecordAndAnUnknownEntity()
     {
         // Arrange
-        var (entity, id) = await CreateRecordAsync(NestedFields(), []);
+        var (entity, id, _) = await CreateRecordAsync(NestedFields(), []);
 
         // Act
         var unknownRecord = await PatchAsync(_http, entity.SchemaName, Guid.CreateVersion7(), """{"eTag":"1"}""");
@@ -125,7 +127,7 @@ public class RecordUpdateEndpointTests : RecordEndpointTestBase
     public async Task Update_OfAnEntityMadeAbstract_ShouldReturn400()
     {
         // Arrange
-        var (entity, id) = await CreateRecordAsync(NestedFields(), []);
+        var (entity, id, _) = await CreateRecordAsync(NestedFields(), []);
         var request = new UpdateEntityDefinitionDto { ETag = entity.ETag, IsAbstract = true };
         (await _blueprints.Client.SafeUpdateEntityDefinitionAsync(entity.Id, request)).IsSuccess.ShouldBeTrue();
 
@@ -144,7 +146,8 @@ public class RecordUpdateEndpointTests : RecordEndpointTestBase
         var entity = await CreateNamedAsync(_workspace, name);
         await CreateNamedAsync(_otherWorkspace, name);
         var id = Guid.CreateVersion7();
-        (await PostAsync(_http, entity.SchemaName, $$"""{"id":"{{id}}"}""")).Status.ShouldBe(HttpStatusCode.Created);
+        var created = await PostAsync(_http, entity.SchemaName, $$"""{"id":"{{id}}"}""");
+        var eTag = created.Record["eTag"]!.GetValue<string>();
         using var other = _factory.CreateTenantHttpClient(_otherWorkspace);
 
         // Act
@@ -153,7 +156,7 @@ public class RecordUpdateEndpointTests : RecordEndpointTestBase
         // Assert
         status.ShouldBe(HttpStatusCode.NotFound);
         var own = await _data.Client.SafeGetRecordAsync(entity.SchemaName, id);
-        own.Value["eTag"]!.Value<string>().ShouldBe("1");
+        own.Value["eTag"]!.Value<string>().ShouldBe(eTag);
     }
 
     [Test]
@@ -182,18 +185,19 @@ public class RecordUpdateEndpointTests : RecordEndpointTestBase
         Field("Lines", "Array", "lines", [Field("Amount", "Number", "amount")])
     ];
 
-    private async Task<(EntityDefinitionDto Entity, Guid Id)> CreateRecordAsync(
+    private async Task<(EntityDefinitionDto Entity, Guid Id, string ETag)> CreateRecordAsync(
         List<FieldDefinitionDto> fields, JObject body)
     {
         var entity = await CreateEntityAsync(fields: fields);
         var created = await _data.Client.SafeCreateRecordAsync(entity.SchemaName, body);
         created.IsSuccess.ShouldBeTrue();
-        return (entity, Guid.Parse(created.Value["id"]!.Value<string>()!));
+        var record = created.Value;
+        return (entity, Guid.Parse(record["id"]!.Value<string>()!), record["eTag"]!.Value<string>()!);
     }
 
     private static void ShouldHaveChangedOnlyTheFlag(JObject before, JObject after)
     {
-        after["eTag"]!.Value<string>().ShouldBe("2");
+        ETagOf(after).ShouldBeGreaterThan(ETagOf(before));
         string.CompareOrdinal(after["updatedAt"]!.ToString(), before["updatedAt"]!.ToString()).ShouldBeGreaterThan(0);
         var expected = (JObject)before.DeepClone();
         expected["flag"] = false;
@@ -201,6 +205,9 @@ public class RecordUpdateEndpointTests : RecordEndpointTestBase
         expected["updatedAt"] = after["updatedAt"];
         Text(after).ShouldBe(Text(expected));
     }
+
+    private static long ETagOf(JObject record) =>
+        long.Parse(record["eTag"]!.Value<string>()!, CultureInfo.InvariantCulture);
 
     private static HttpStatusCode StatusOf((HttpStatusCode Status, JsonObject Body) result) => result.Status;
 

@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text;
 using Dilcore.Authentication.Abstractions;
 using Dilcore.Data.Core.Features.Records.Create;
+using Dilcore.Data.Core.Features.Records.Delete;
 using Dilcore.Data.Core.Features.Records.Get;
 using Dilcore.Data.Core.Features.Records.Update;
 using Dilcore.Results.Abstractions;
@@ -234,6 +235,62 @@ public class DataEndpointsTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+    }
+
+    [Test]
+    public async Task Delete_DeletedRecord_Returns204()
+    {
+        // Arrange
+        var recordId = Guid.CreateVersion7();
+        var mediator = new Mock<IMediator>();
+        mediator.Setup(m => m.Send(new DeleteRecordCommand("order", recordId, "3"), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Ok(recordId));
+        await using var app = await StartAppAsync(mediator.Object, Permissions.WorkspaceDataWrite);
+
+        // Act
+        using var response = await DeleteAsync(app, $"/data/order/{recordId:D}?eTag=3");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await response.Content.ReadAsStringAsync()).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Delete_WithoutAnETag_ReachesTheUseCase()
+    {
+        // Arrange
+        var recordId = Guid.CreateVersion7();
+        var mediator = new Mock<IMediator>();
+        mediator.Setup(m => m.Send(new DeleteRecordCommand("order", recordId, null), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Fail<Guid>(new ValidationError("The eTag is required.")));
+        await using var app = await StartAppAsync(mediator.Object, Permissions.WorkspaceDataWrite);
+
+        // Act
+        using var response = await DeleteAsync(app, $"/data/order/{recordId:D}");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+    }
+
+    [Test]
+    public async Task Delete_WithoutWorkspaceDataWritePermission_Returns403Forbidden()
+    {
+        // Arrange
+        var mediator = new Mock<IMediator>();
+        await using var app = await StartAppAsync(mediator.Object, Permissions.WorkspaceDataRead);
+
+        // Act
+        using var response = await DeleteAsync(app, $"/data/order/{Guid.CreateVersion7()}?eTag=1");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    private static async Task<HttpResponseMessage> DeleteAsync(WebApplication app, string path)
+    {
+        using var client = app.GetTestClient();
+        return await client.DeleteAsync(new Uri(path, UriKind.Relative));
     }
 
     private static async Task<HttpResponseMessage> PatchAsync(WebApplication app, string path, string json)

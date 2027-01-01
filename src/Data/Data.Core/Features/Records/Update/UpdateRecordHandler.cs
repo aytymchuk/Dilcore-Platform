@@ -59,9 +59,9 @@ public class UpdateRecordHandler : ICommandHandler<UpdateRecordCommand, JObject>
 
         if (updated.IsOutdated)
         {
-            return Result.Fail<JObject>(new ConflictError($"Record '{id:D}' was changed since it was read."));
+            return Result.Fail<JObject>(RecordErrors.Outdated(id));
         }
 
-        return Result.Fail<JObject>(new NotFoundError($"Record '{id:D}' was not found."));
+        return Result.Fail<JObject>(RecordErrors.NotFound(id));
     }
 }
