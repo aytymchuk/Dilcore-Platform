@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="SSH.NET" VersionOverride="2026.0.0" />
     <PackageReference Include="Testcontainers.MongoDb" />
   </ItemGroup>
 
