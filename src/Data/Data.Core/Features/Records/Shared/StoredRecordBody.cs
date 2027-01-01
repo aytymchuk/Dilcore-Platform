@@ -1,10 +1,9 @@
 using System.Globalization;
 using Dilcore.Data.Actors.Abstractions;
-using Dilcore.Data.Core.Features.Records.Shared;
 using Dilcore.Domain.Abstractions;
 using Newtonsoft.Json.Linq;
 
-namespace Dilcore.Data.Core.Features.Records.Get;
+namespace Dilcore.Data.Core.Features.Records.Shared;
 
 /// <summary>A record as it is stored, as plain JSON. The entity's current fields do not change it.</summary>
 internal static class StoredRecordBody

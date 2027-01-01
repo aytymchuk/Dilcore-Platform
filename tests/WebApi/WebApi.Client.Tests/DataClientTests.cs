@@ -60,6 +60,24 @@ public class DataClientTests
     }
 
     [Test]
+    public async Task UpdateRecordAsync_ValidChanges_PatchesTheRecordAndReturnsIt()
+    {
+        // Arrange
+        var id = Guid.ParseExact("01950000-0000-7000-8000-000000000001", "D");
+        _mockHttp.Expect(HttpMethod.Patch, $"{OrdersPath}/{id:D}")
+            .WithContent("""{"eTag":"1","title":"Desk"}""")
+            .Respond(HttpStatusCode.OK, "application/json", """{"eTag":"2","title":"Desk"}""");
+        var changes = new JObject { ["eTag"] = "1", ["title"] = "Desk" };
+
+        // Act
+        var updated = await _client.UpdateRecordAsync("order", id, changes);
+
+        // Assert
+        updated["eTag"]?.Value<string>().ShouldBe("2");
+        _mockHttp.VerifyNoOutstandingExpectation();
+    }
+
+    [Test]
     public async Task CreateRecordAsync_DuplicateId_ThrowsApiException()
     {
         // Arrange

@@ -10,6 +10,10 @@ public interface IEntityDataGrain : IGrainWithGuidCompoundKey
     [Alias("CreateAsync")]
     Task<CreateRecordGrainResult> CreateAsync(CreateRecordGrainRequest request);
 
+    /// <summary>Changes the values sent and keeps the rest, if the record still has the request's <c>eTag</c>.</summary>
+    [Alias("UpdateAsync")]
+    Task<UpdateRecordGrainResult> UpdateAsync(UpdateRecordGrainRequest request);
+
     /// <summary>Null when the entity has no record with the grain's id.</summary>
     [Alias("GetAsync")]
     Task<RecordGrainResult?> GetAsync(string entitySchemaName);

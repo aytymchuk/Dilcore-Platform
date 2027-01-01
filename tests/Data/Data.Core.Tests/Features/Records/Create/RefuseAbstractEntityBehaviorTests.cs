@@ -1,4 +1,3 @@
-using Dilcore.Data.Core.Features.Records.Create.Behaviors;
 using Dilcore.Data.Core.Features.Records.Shared;
 using Newtonsoft.Json.Linq;
 
@@ -34,7 +33,7 @@ public class RefuseAbstractEntityBehaviorTests
         result.IsSuccess.ShouldBeTrue();
     }
 
-    private static RefuseAbstractEntityBehavior CreateBehavior(bool isAbstract) =>
+    private static RefuseAbstractEntityBehavior<CreateRecordCommand, CreatedRecord> CreateBehavior(bool isAbstract) =>
         new(new EntitySchemaContext { Schema = RecordTestSchemas.Entity("baseRecord", isAbstract) });
 
     private static CreateRecordCommand Command() => new("baseRecord", new JObject());

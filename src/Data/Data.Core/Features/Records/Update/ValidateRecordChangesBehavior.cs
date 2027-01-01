@@ -1,0 +1,52 @@
+using Dilcore.Blueprints.Actors.Abstractions;
+using Dilcore.Data.Core.Features.Records.Shared;
+using Dilcore.Results.Abstractions;
+using FluentResults;
+using MediatR;
+using Newtonsoft.Json.Linq;
+
+namespace Dilcore.Data.Core.Features.Records.Update;
+
+/// <summary>Checks the <c>eTag</c> and the values sent. System fields and unknown names are dropped.</summary>
+public class ValidateRecordChangesBehavior : IPipelineBehavior<UpdateRecordCommand, Result<JObject>>
+{
+    private readonly EntitySchemaContext _entity;
+    private readonly UpdateRecordContext _context;
+
+    public ValidateRecordChangesBehavior(EntitySchemaContext entity, UpdateRecordContext context)
+    {
+        _entity = entity;
+        _context = context;
+    }
+
+    public Task<Result<JObject>> Handle(
+        UpdateRecordCommand request,
+        RequestHandlerDelegate<Result<JObject>> next,
+        CancellationToken cancellationToken)
+    {
+        if (_entity.Schema is null)
+        {
+            return Task.FromResult(Result.Fail<JObject>(new UnexpectedError("Entity schema was not loaded.")));
+        }
+
+        var validated = Validate(request.Body, _entity.Schema);
+        if (validated.IsFailed)
+        {
+            return Task.FromResult(validated.ToResult<JObject>());
+        }
+
+        _context.Changes = validated.Value;
+        return next(cancellationToken);
+    }
+
+    private static Result<ValidatedChanges> Validate(JObject body, EntityDefinitionGrainDto schema)
+    {
+        var errors = new List<ValidationError>();
+        var eTag = RecordETagReader.Read(body, errors);
+        var data = new RecordFieldsValidator(errors).ValidateObject(body, schema.Fields, string.Empty);
+
+        return errors.Count > 0
+            ? Result.Fail<ValidatedChanges>(errors)
+            : Result.Ok(new ValidatedChanges(eTag, data));
+    }
+}

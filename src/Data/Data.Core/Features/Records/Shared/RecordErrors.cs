@@ -1,6 +1,6 @@
 using Dilcore.Results.Abstractions;
 
-namespace Dilcore.Data.Core.Features.Records.Create.Validation;
+namespace Dilcore.Data.Core.Features.Records.Shared;
 
 internal static class RecordErrors
 {

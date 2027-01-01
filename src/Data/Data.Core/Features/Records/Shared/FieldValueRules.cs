@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json.Linq;
 
-namespace Dilcore.Data.Core.Features.Records.Create.Validation;
+namespace Dilcore.Data.Core.Features.Records.Shared;
 
 /// <summary>Reads the values that the database keeps with a type of their own.</summary>
 internal static partial class FieldValueRules

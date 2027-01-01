@@ -4,6 +4,8 @@ namespace Dilcore.Data.Actors;
 
 public class RecordState
 {
+    public const long FirstETag = 1;
+
     public string EntitySchemaName { get; set; } = string.Empty;
 
     public long ETag { get; set; }

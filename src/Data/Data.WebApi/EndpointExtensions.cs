@@ -3,6 +3,7 @@ using Dilcore.Authentication.Abstractions;
 using Dilcore.Authentication.Http.Extensions;
 using Dilcore.Data.Core.Features.Records.Create;
 using Dilcore.Data.Core.Features.Records.Get;
+using Dilcore.Data.Core.Features.Records.Update;
 using Dilcore.Results.Extensions.Api;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
@@ -29,6 +30,7 @@ public static class EndpointExtensions
 
         MapCreateEndpoint(records);
         MapGetEndpoint(records);
+        MapUpdateEndpoint(records);
     }
 
     private static void MapCreateEndpoint(RouteGroupBuilder records)
@@ -54,6 +56,37 @@ public static class EndpointExtensions
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
+    private static void MapUpdateEndpoint(RouteGroupBuilder records)
+    {
+        records.MapPatch("/{entitySchemaName}/{id:guid}", UpdateAsync)
+            .WithName("UpdateRecord")
+            .Accepts<object>("application/json")
+            .RequirePermission(Permissions.WorkspaceDataWrite)
+            .Produces<object>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+    }
+
+    private static async Task<IResult> UpdateAsync(
+        string entitySchemaName,
+        Guid id,
+        HttpRequest request,
+        IMediator mediator,
+        CancellationToken ct)
+    {
+        var body = await RecordBody.ReadAsync(request, ct);
+        if (body.IsFailed)
+        {
+            return body.ToMinimalApiResult();
+        }
+
+        var result = await mediator.Send(new UpdateRecordCommand(entitySchemaName, id, body.Value), ct);
+        return result.ToMinimalApiResult(Found);
     }
 
     private static async Task<IResult> GetAsync(

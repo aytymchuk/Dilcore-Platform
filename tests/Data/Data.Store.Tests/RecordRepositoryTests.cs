@@ -116,6 +116,22 @@ public class RecordRepositoryTests
         error.Message.ShouldNotContain("_data");
     }
 
+    [Test]
+    public async Task UpdateAsync_CollectionResolutionFailsWithSensitiveNames_ReturnsSanitizedUnexpectedError()
+    {
+        // Arrange
+        var factory = SetupFailingCollectionFactory("Failed resolving acme-1234_data.customer");
+        var sut = CreateRepository(factory);
+
+        // Act
+        var result = await sut.UpdateAsync(CreateSampleInsertRequest() with { ETag = 2 });
+
+        // Assert
+        var error = result.Errors.ShouldHaveSingleItem().ShouldBeOfType<UnexpectedError>();
+        error.Message.ShouldNotContain("acme-1234");
+        error.Message.ShouldNotContain("_data");
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public async Task HasAnyAsync_EvaluatesWhetherCollectionHasAtLeastOneDocument(bool hasDocument)
@@ -184,10 +200,10 @@ public class RecordRepositoryTests
         return CreateRepository(SetupCollectionFactory(collection.Object));
     }
 
-    private static InsertRecordRequest CreateSampleInsertRequest()
+    private static WriteRecordRequest CreateSampleInsertRequest()
     {
         var now = new DateTimeOffset(2026, 5, 1, 10, 0, 0, TimeSpan.Zero);
-        return new InsertRecordRequest(
+        return new WriteRecordRequest(
             "customer",
             Guid.CreateVersion7(),
             1L,

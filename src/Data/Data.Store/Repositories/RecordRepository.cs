@@ -18,6 +18,7 @@ namespace Dilcore.Data.Store.Repositories;
 public class RecordRepository : BsonDocumentRepository, IRecordRepository
 {
     private const string DuplicateRecordMessage = "A record with the specified identifier already exists.";
+    private const string OutdatedRecordMessage = "The record was changed since it was read.";
     private const string SanitizedStorageFailureMessage = "Record storage operation failed.";
 
     private static readonly JsonBsonConversionOptions ConversionOptions = new() { InterpretExtendedJson = true };
@@ -36,7 +37,7 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
     }
 
     public async Task<Result<JObject>> InsertAsync(
-        InsertRecordRequest request,
+        WriteRecordRequest request,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -44,17 +45,38 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         var document = BuildDocument(request);
         if (document.IsFailed)
         {
-            return Sanitize(request.Id);
+            return Sanitize(request.Id, "insert");
         }
 
         var result = await InsertWithClaimAsync(request, document.Value, cancellationToken);
 
-        return ToStoredRecord(MapInsertResult(result, request.Id), request);
+        return ToStoredRecord(MapWriteResult(result, request.Id, "insert", DuplicateRecordMessage), request);
+    }
+
+    public async Task<Result> UpdateAsync(
+        WriteRecordRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var document = BuildDocument(request);
+        if (document.IsFailed)
+        {
+            return Sanitize(request.Id, "update");
+        }
+
+        var collectionName = DataStorageNames.CollectionName(request.EntitySchemaName);
+        var result = await ExecuteAsync(collectionName, ExecuteReplaceAsync, cancellationToken);
+
+        return MapWriteResult(result, request.Id, "update", OutdatedRecordMessage);
+
+        Task<Result> ExecuteReplaceAsync(IMongoCollection<BsonDocument> collection) =>
+            ReplaceDocumentAsync(collection, document.Value, request, cancellationToken);
     }
 
     // The id is claimed first: a collection refuses only the ids of its own entity.
     private async Task<Result> InsertWithClaimAsync(
-        InsertRecordRequest request,
+        WriteRecordRequest request,
         BsonDocument document,
         CancellationToken cancellationToken)
     {
@@ -95,9 +117,11 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
 
     // The document is flat: the system fields, then the record's own. "id" is stored as "_id".
     // The library reads the $date, $uuid and $numberDecimal markers as types.
-    private Result<BsonDocument> BuildDocument(InsertRecordRequest request)
+    private Result<BsonDocument> BuildDocument(WriteRecordRequest request)
     {
-        var values = request.Record.ToBson(_converter, ConversionOptions);
+        var fields = (JObject)request.Record.DeepClone();
+        fields.Remove(SystemFieldNames.Id);
+        var values = fields.ToBson(_converter, ConversionOptions);
         if (values.IsFailed)
         {
             return values.ToResult<BsonDocument>();
@@ -114,7 +138,7 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
     }
 
     // Answers the record under "id" again.
-    private static Result<JObject> ToStoredRecord(Result inserted, InsertRecordRequest request)
+    private static Result<JObject> ToStoredRecord(Result inserted, WriteRecordRequest request)
     {
         if (inserted.IsFailed)
         {
@@ -157,7 +181,7 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
     // again. A claim of another entity does not match, and its id refuses the new one.
     private async Task<Result> ClaimIdAsync(
         IMongoCollection<BsonDocument> collection,
-        InsertRecordRequest request,
+        WriteRecordRequest request,
         CancellationToken cancellationToken)
     {
         var id = new BsonBinaryData(request.Id, GuidRepresentation.Standard);
@@ -215,7 +239,22 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         }
     }
 
-    private Result MapInsertResult(Result result, Guid recordId)
+    // The eTag in the filter keeps a write made in between from being overwritten.
+    private static async Task<Result> ReplaceDocumentAsync(
+        IMongoCollection<BsonDocument> collection,
+        BsonDocument document,
+        WriteRecordRequest request,
+        CancellationToken cancellationToken)
+    {
+        var filter = Builders<BsonDocument>.Filter.Eq(
+                RecordDocumentFields.Id, new BsonBinaryData(request.Id, GuidRepresentation.Standard))
+            & Builders<BsonDocument>.Filter.Eq(SystemFieldNames.ETag, new BsonInt64(request.ETag - 1));
+        var replaced = await collection.ReplaceOneAsync(filter, document, cancellationToken: cancellationToken);
+
+        return replaced.MatchedCount > 0 ? Result.Ok() : Result.Fail(new ConflictError(OutdatedRecordMessage));
+    }
+
+    private Result MapWriteResult(Result result, Guid recordId, string operation, string conflictMessage)
     {
         if (result.IsSuccess)
         {
@@ -224,15 +263,15 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
 
         if (IsDuplicateConflict(result))
         {
-            return Result.Fail(new ConflictError(DuplicateRecordMessage));
+            return Result.Fail(new ConflictError(conflictMessage));
         }
 
-        return Sanitize(recordId);
+        return Sanitize(recordId, operation);
     }
 
-    private Result Sanitize(Guid recordId)
+    private Result Sanitize(Guid recordId, string operation)
     {
-        _logger.LogRecordStorageFailure(null, "insert", recordId);
+        _logger.LogRecordStorageFailure(null, operation, recordId);
         return Result.Fail(new UnexpectedError(SanitizedStorageFailureMessage));
     }
 

@@ -1,6 +1,6 @@
 # Data.Actors.Tests
 
-Unit tests for `EntityDataGrain` and `EntityRecordsGrain` in an Orleans test cluster with a mocked repository.
+Unit tests for `EntityDataGrain` and `EntityRecordsGrain` in an Orleans test cluster with a mocked repository, including how an update merges and checks the `eTag`.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

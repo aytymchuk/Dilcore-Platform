@@ -132,6 +132,10 @@ Add a record to an entity in the current tenant.
 
 Open one record of an entity in the current tenant by its id, with the values stored for it.
 
+**Update record**
+
+Change some values of a record of an entity in the current tenant and keep the rest. It needs the record's current eTag, so that a change made in between is not overwritten.
+
 **Relate entities**
 
 Add or remove a relationship between entity definitions, or change the names and descriptions of its sides.

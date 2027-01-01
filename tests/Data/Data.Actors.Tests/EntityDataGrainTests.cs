@@ -56,7 +56,7 @@ public class EntityDataGrainTests
         // Arrange
         var recordId = Guid.CreateVersion7();
         DataActorsTestStore.Repository
-            .Setup(x => x.InsertAsync(It.IsAny<InsertRecordRequest>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.InsertAsync(It.IsAny<WriteRecordRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Fail<JObject>(new ConflictError("Duplicate record.")));
 
         // Act
@@ -80,14 +80,14 @@ public class EntityDataGrainTests
 
         // Assert
         DataActorsTestStore.Repository.Verify(
-            x => x.InsertAsync(It.IsAny<InsertRecordRequest>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+            x => x.InsertAsync(It.IsAny<WriteRecordRequest>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
     [Test]
     public async Task CreateAsync_TextThatLooksLikeADate_ReachesTheRepositoryAsSent()
     {
         // Arrange
-        var sent = new List<InsertRecordRequest>();
+        var sent = new List<WriteRecordRequest>();
         SetupInsertSuccess(sent.Add);
         var request = CreateSampleRequest();
         request.Record["note"] = "2026-05-01T10:00:00+02:00";
@@ -181,7 +181,7 @@ public class EntityDataGrainTests
         var recordId = Guid.CreateVersion7();
         SetupFind("customer", recordId, "Acme");
         DataActorsTestStore.Repository
-            .Setup(x => x.InsertAsync(It.IsAny<InsertRecordRequest>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.InsertAsync(It.IsAny<WriteRecordRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Fail<JObject>(new ConflictError("Duplicate record.")));
         var grain = GetGrain(recordId);
         await grain.CreateAsync(CreateSampleRequest());
@@ -229,13 +229,13 @@ public class EntityDataGrainTests
     private static CreateRecordGrainRequest CreateSampleRequest() =>
         new() { EntitySchemaName = "customer", Record = new JObject { ["name"] = "Acme" } };
 
-    private static void SetupInsertSuccess(Action<InsertRecordRequest>? capture = null)
+    private static void SetupInsertSuccess(Action<WriteRecordRequest>? capture = null)
     {
-        void Capture(InsertRecordRequest request, CancellationToken _) => capture?.Invoke(request);
+        void Capture(WriteRecordRequest request, CancellationToken _) => capture?.Invoke(request);
 
         DataActorsTestStore.Repository
-            .Setup(x => x.InsertAsync(It.IsAny<InsertRecordRequest>(), It.IsAny<CancellationToken>()))
-            .Callback<InsertRecordRequest, CancellationToken>(Capture)
+            .Setup(x => x.InsertAsync(It.IsAny<WriteRecordRequest>(), It.IsAny<CancellationToken>()))
+            .Callback<WriteRecordRequest, CancellationToken>(Capture)
             .ReturnsAsync(Result.Ok(new JObject { ["name"] = "Acme" }));
     }
 

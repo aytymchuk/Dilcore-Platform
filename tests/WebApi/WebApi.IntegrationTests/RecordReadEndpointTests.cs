@@ -1,11 +1,8 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Dilcore.Blueprints.Contracts.EntityDefinitions;
-using Dilcore.Blueprints.Contracts.EntityDefinitions.Update;
 using Dilcore.WebApi.Client.Extensions;
 using Dilcore.WebApi.IntegrationTests.Infrastructure;
-using Microsoft.Extensions.DependencyInjection;
-using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Shouldly;
 using static Dilcore.WebApi.IntegrationTests.EntityDefinitionEndpointDtos;
@@ -111,34 +108,5 @@ public class RecordReadEndpointTests : RecordEndpointTestBase
         // Assert
         _factory.FakeUser.UserId = owner;
         status.ShouldBe(HttpStatusCode.Forbidden);
-    }
-
-    private static string Text(JObject record) => record.ToString(Formatting.None);
-
-    private static async Task<(HttpStatusCode Status, string Body)> GetAsync(HttpClient client, string entity, Guid id)
-    {
-        using var response = await client.GetAsync(new Uri($"/data/{entity}/{id}", UriKind.Relative));
-        return (response.StatusCode, await response.Content.ReadAsStringAsync());
-    }
-
-    // So that the next read comes from the database.
-    private Task DropActivationsAsync() =>
-        _factory.Services.GetRequiredService<IGrainFactory>()
-            .GetGrain<IManagementGrain>(0)
-            .ForceActivationCollection(TimeSpan.Zero);
-
-    private async Task<EntityDefinitionDto> CreateNamedAsync(string workspace, string name)
-    {
-        using var blueprints = _factory.CreateTypedClient<WebApi.Client.Clients.IBlueprintsClient>(workspace);
-        var created = await blueprints.Client.SafeCreateEntityDefinitionAsync(NewCreateDto(displayName: name));
-        created.IsSuccess.ShouldBeTrue();
-        return created.Value;
-    }
-
-    private async Task ReplaceFieldsAsync(EntityDefinitionDto entity, List<FieldDefinitionDto> fields)
-    {
-        var request = new UpdateEntityDefinitionDto { ETag = entity.ETag, Fields = fields };
-        var updated = await _blueprints.Client.SafeUpdateEntityDefinitionAsync(entity.Id, request);
-        updated.IsSuccess.ShouldBeTrue();
     }
 }

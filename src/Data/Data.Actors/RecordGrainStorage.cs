@@ -33,17 +33,29 @@ public class RecordGrainStorage : IGrainStorage
 
         using var scope = _scopeFactory.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IRecordRepository>();
-        var inserted = await repository.InsertAsync(new InsertRecordRequest(
-            state.EntitySchemaName, id, state.ETag, state.CreatedAt, state.UpdatedAt, state.Record));
-        ThrowIfTaken(inserted);
-        ThrowIfFailed(inserted, "write");
-
-        state.Record = inserted.Value;
+        var request = new WriteRecordRequest(
+            state.EntitySchemaName, id, state.ETag, state.CreatedAt, state.UpdatedAt, state.Record);
+        await WriteAsync(repository, request, state);
         grainState.RecordExists = true;
     }
 
     public Task ClearStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState) =>
         throw new NotSupportedException("A record cannot be deleted yet.");
+
+    // A new record has the first eTag. A later one replaces the record of the eTag before it.
+    private static async Task WriteAsync(IRecordRepository repository, WriteRecordRequest request, RecordState state)
+    {
+        if (request.ETag == RecordState.FirstETag)
+        {
+            var inserted = await repository.InsertAsync(request);
+            ThrowIfRefused(inserted, "A record with this id is already stored.");
+            state.Record = inserted.Value;
+            return;
+        }
+
+        var updated = await repository.UpdateAsync(request);
+        ThrowIfRefused(updated, "The record was changed since it was read.");
+    }
 
     private async Task FillAsync(Guid id, RecordState state)
     {
@@ -65,12 +77,14 @@ public class RecordGrainStorage : IGrainStorage
         }
     }
 
-    private static void ThrowIfTaken(ResultBase result)
+    private static void ThrowIfRefused(ResultBase result, string refusal)
     {
         if (result.HasError<ConflictError>())
         {
-            throw new InconsistentStateException("A record with this id is already stored.");
+            throw new InconsistentStateException(refusal);
         }
+
+        ThrowIfFailed(result, "write");
     }
 
     private static void ThrowIfFailed(ResultBase result, string operation)

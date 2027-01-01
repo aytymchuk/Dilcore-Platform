@@ -4,6 +4,7 @@ using System.Text;
 using Dilcore.Authentication.Abstractions;
 using Dilcore.Data.Core.Features.Records.Create;
 using Dilcore.Data.Core.Features.Records.Get;
+using Dilcore.Data.Core.Features.Records.Update;
 using Dilcore.Results.Abstractions;
 using FluentResults;
 using MediatR;
@@ -172,6 +173,81 @@ public class DataEndpointsTests
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         mediator.Invocations.ShouldBeEmpty();
     }
+
+    [Test]
+    public async Task Patch_ValidCommand_Returns200WithTheRecord()
+    {
+        // Arrange
+        var recordId = Guid.ParseExact("01950000-0000-7000-8000-000000000001", "D");
+        var mediator = new Mock<IMediator>();
+        SetupUpdateSuccess(mediator, recordId);
+        await using var app = await StartAppAsync(mediator.Object, Permissions.WorkspaceDataWrite);
+
+        // Act
+        using var response = await PatchAsync(app, $"/data/customerOrder/{recordId:D}", """{"title":"Desk"}""");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await response.Content.ReadAsStringAsync()).ShouldBe(RecordJson);
+    }
+
+    [Test]
+    public async Task Patch_WithoutWorkspaceDataWritePermission_Returns403Forbidden()
+    {
+        // Arrange
+        var mediator = new Mock<IMediator>();
+        await using var app = await StartAppAsync(mediator.Object, Permissions.WorkspaceDataRead);
+
+        // Act
+        using var response = await PatchAsync(app, $"/data/order/{Guid.CreateVersion7()}", "{}");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Test]
+    public async Task Patch_ABodyThatIsNotOneObject_Returns400()
+    {
+        // Arrange
+        var mediator = new Mock<IMediator>();
+        await using var app = await StartAppAsync(mediator.Object, Permissions.WorkspaceDataWrite);
+
+        // Act
+        using var response = await PatchAsync(app, $"/data/order/{Guid.CreateVersion7()}", "[]");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        mediator.Invocations.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Patch_OutdatedResult_Returns409()
+    {
+        // Arrange
+        var mediator = new Mock<IMediator>();
+        mediator.Setup(m => m.Send(It.IsAny<UpdateRecordCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Fail<JObject>(new ConflictError("Record was changed.")));
+        await using var app = await StartAppAsync(mediator.Object, Permissions.WorkspaceDataWrite);
+
+        // Act
+        using var response = await PatchAsync(app, $"/data/order/{Guid.CreateVersion7()}", "{}");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+    }
+
+    private static async Task<HttpResponseMessage> PatchAsync(WebApplication app, string path, string json)
+    {
+        using var client = app.GetTestClient();
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+        return await client.PatchAsync(new Uri(path, UriKind.Relative), content);
+    }
+
+    private static void SetupUpdateSuccess(Mock<IMediator> mediator, Guid recordId) =>
+        mediator.Setup(m => m.Send(
+                It.Is<UpdateRecordCommand>(c => c.Id == recordId && c.Body.Value<string>("title") == "Desk"),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Ok(JObject.Parse(RecordJson)));
 
     private static void SetupMediatorSuccess(Mock<IMediator> mediator, Guid recordId)
     {
