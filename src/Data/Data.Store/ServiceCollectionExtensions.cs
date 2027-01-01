@@ -1,6 +1,5 @@
 using AutoMapper;
 using Dilcore.Data.Core.Abstractions;
-using Dilcore.Data.Domain;
 using Dilcore.Data.Store.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 

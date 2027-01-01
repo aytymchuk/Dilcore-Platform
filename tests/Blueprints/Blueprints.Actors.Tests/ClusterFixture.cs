@@ -1,7 +1,5 @@
-using Dilcore.Tests.Common.Fixtures;
-
 namespace Dilcore.Blueprints.Actors.Tests;
 
-public class ClusterFixture : CommonClusterFixture<BlueprintStoreConfigurator>
+public class ClusterFixture : BlueprintsClusterFixture<BlueprintStoreConfigurator>
 {
 }

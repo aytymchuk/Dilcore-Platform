@@ -1,7 +1,7 @@
 using System.Net;
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using Dilcore.Data.Domain;
+using Dilcore.Data.Core.Abstractions;
 using Dilcore.Data.Store.Repositories;
 using Dilcore.MongoDB.Abstractions;
 using Dilcore.MongoDB.Abstractions.Json;
@@ -19,6 +19,8 @@ using MongoDB.Driver.Core.Clusters;
 using MongoDB.Driver.Core.Connections;
 using MongoDB.Driver.Core.Servers;
 using Moq;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Shouldly;
 
 namespace Dilcore.Data.Store.Tests;
@@ -51,13 +53,16 @@ public class RecordRepositoryTests
         // Arrange
         var capture = new InsertCapture();
         var sut = CreateRepositoryWithInsertCapture(capture);
-        var request = CreateSampleInsertRequest() with { DataJson = TypedJson };
+        var request = CreateSampleInsertRequest() with { Record = Read(TypedJson) };
 
         // Act
-        await sut.InsertAsync(request);
+        var result = await sut.InsertAsync(request);
 
         // Assert
-        AssertTypes(capture.Document!["data"].AsBsonDocument);
+        result.Value["id"]!.Value<string>().ShouldBe(request.Id.ToString("D"));
+        capture.Document!.Contains("id").ShouldBeFalse();
+        capture.Document.Contains("data").ShouldBeFalse();
+        AssertTypes(capture.Document!);
     }
 
     [Test]
@@ -97,21 +102,6 @@ public class RecordRepositoryTests
 
     [TestCase(true)]
     [TestCase(false)]
-    public async Task ExistsAsync_EvaluatesWhetherTheRecordIsStored(bool hasDocument)
-    {
-        // Arrange
-        var docs = hasDocument ? new[] { new BsonDocument("_id", 1) } : [];
-        var sut = CreateRepository(SetupCollectionFactory(SetupCollectionWithDocs(docs, new FindCapture()).Object));
-
-        // Act
-        var result = await sut.ExistsAsync("customer", Guid.CreateVersion7());
-
-        // Assert
-        result.Value.ShouldBe(hasDocument);
-    }
-
-    [TestCase(true)]
-    [TestCase(false)]
     public async Task HasAnyAsync_EvaluatesWhetherCollectionHasAtLeastOneDocument(bool hasDocument)
     {
         // Arrange
@@ -134,6 +124,12 @@ public class RecordRepositoryTests
          "owner":{"$uuid":"01950000-0000-7000-8000-000000000001"},"note":"2026-05-01T10:00:00Z",
          "items":[{"price":{"$numberDecimal":"1.50"}}]}
         """;
+
+    private static JObject Read(string json)
+    {
+        using var reader = new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None };
+        return JObject.Load(reader);
+    }
 
     private static void AssertTypes(BsonDocument data)
     {
@@ -181,7 +177,7 @@ public class RecordRepositoryTests
             1L,
             now,
             now,
-            "{\"name\":\"Acme\"}");
+            Read("""{"name":"Acme"}"""));
     }
 
     private static Mock<IMongoDbCollectionFactory> SetupCollectionFactory(IMongoCollection<BsonDocument> collection)

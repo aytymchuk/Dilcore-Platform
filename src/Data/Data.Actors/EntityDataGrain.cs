@@ -20,21 +20,17 @@ public class EntityDataGrain : Grain, IEntityDataGrain
 
     public async Task<CreateRecordGrainResult> CreateAsync(CreateRecordGrainRequest request)
     {
-        if (_state.RecordExists)
-        {
-            return CreateRecordGrainResult.AlreadyExists();
-        }
-
         _state.State = new RecordState
         {
+            EntitySchemaName = request.EntitySchemaName,
             ETag = FirstETag,
             CreatedAt = NowInMilliseconds(),
-            DataJson = request.DataJson
+            Record = request.Record
         };
         return await SaveAsync();
     }
 
-    // A failed write leaves state that was never stored, so the next call reads it again.
+    // The activation is not kept: the next call asks the database again.
     private async Task<CreateRecordGrainResult> SaveAsync()
     {
         try
@@ -43,16 +39,14 @@ public class EntityDataGrain : Grain, IEntityDataGrain
         }
         catch (InconsistentStateException)
         {
-            DeactivateOnIdle();
             return CreateRecordGrainResult.AlreadyExists();
         }
-        catch
+        finally
         {
             DeactivateOnIdle();
-            throw;
         }
 
-        return CreateRecordGrainResult.Success(_state.State.ETag, _state.State.CreatedAt);
+        return CreateRecordGrainResult.Success(_state.State.ETag, _state.State.CreatedAt, _state.State.Record);
     }
 
     // The database keeps milliseconds.

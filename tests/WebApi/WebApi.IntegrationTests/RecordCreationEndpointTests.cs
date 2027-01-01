@@ -67,12 +67,12 @@ public class RecordCreationEndpointTests
     }
 
     [Test]
-    public async Task Create_ShouldStoreTypedValuesInTheWorkspaceDatabase()
+    public async Task Create_ShouldStoreEveryFieldTypeFlat_InTheWorkspaceDatabaseOnly()
     {
         // Arrange
-        var entity = await CreateEntityAsync();
+        var entity = await CreateEntityAsync(fields: EveryFieldType());
         var id = Guid.CreateVersion7();
-        var record = new JObject { ["id"] = id.ToString(), ["total"] = 1.5m, ["since"] = "2026-05-01T10:00:00Z" };
+        var record = EveryValue(id);
 
         // Act
         var created = await _data.Client.SafeCreateRecordAsync(entity.SchemaName, record);
@@ -80,9 +80,10 @@ public class RecordCreationEndpointTests
         // Assert
         created.IsSuccess.ShouldBeTrue();
         var stored = await StoredAsync(_workspace, entity.SchemaName);
-        stored["_id"].AsBsonBinaryData.ToGuid(GuidRepresentation.Standard).ShouldBe(id);
-        stored["data"]["total"].BsonType.ShouldBe(BsonType.Decimal128);
-        stored["data"]["since"].BsonType.ShouldBe(BsonType.DateTime);
+        AssertSystemFields(stored, id);
+        AssertFieldTypes(stored);
+        var elsewhere = await RecordsAsync(_otherWorkspace, entity.SchemaName);
+        (await elsewhere.CountDocumentsAsync(FilterDefinition<BsonDocument>.Empty)).ShouldBe(0);
     }
 
     [Test]
@@ -221,6 +222,51 @@ public class RecordCreationEndpointTests
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
+    }
+
+    private static List<FieldDefinitionDto> EveryFieldType() =>
+    [
+        Field("Text", "String", "text"),
+        Field("Flag", "Boolean", "flag"),
+        Field("Total", "Number", "total"),
+        Field("Since", "DateTime", "since"),
+        Field("Owner", "Identifier", "owner"),
+        Field("Address", "Object", "address", [Field("Moved", "DateTime", "moved")]),
+        Field("Lines", "Array", "lines", [Field("Amount", "Number", "amount")])
+    ];
+
+    private static JObject EveryValue(Guid id) =>
+        new()
+        {
+            ["id"] = id.ToString(),
+            ["text"] = "2026-05-01",
+            ["flag"] = true,
+            ["total"] = 1.5m,
+            ["since"] = "2026-05-01T12:00:00+02:00",
+            ["owner"] = "0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b",
+            ["address"] = new JObject { ["moved"] = "2026-01-02T00:00:00Z" },
+            ["lines"] = new JArray(new JObject { ["amount"] = 0.1m })
+        };
+
+    private static void AssertSystemFields(BsonDocument stored, Guid id)
+    {
+        stored["_id"].AsBsonBinaryData.ToGuid(GuidRepresentation.Standard).ShouldBe(id);
+        stored.Contains("id").ShouldBeFalse();
+        stored.Contains("data").ShouldBeFalse();
+        stored["eTag"].BsonType.ShouldBe(BsonType.Int64);
+        stored["createdAt"].BsonType.ShouldBe(BsonType.DateTime);
+        stored["updatedAt"].BsonType.ShouldBe(BsonType.DateTime);
+    }
+
+    private static void AssertFieldTypes(BsonDocument stored)
+    {
+        stored["text"].BsonType.ShouldBe(BsonType.String);
+        stored["flag"].BsonType.ShouldBe(BsonType.Boolean);
+        stored["total"].BsonType.ShouldBe(BsonType.Decimal128);
+        stored["since"].ToUniversalTime().ShouldBe(new DateTime(2026, 5, 1, 10, 0, 0, DateTimeKind.Utc));
+        stored["owner"].AsBsonBinaryData.SubType.ShouldBe(BsonBinarySubType.UuidStandard);
+        stored["address"]["moved"].BsonType.ShouldBe(BsonType.DateTime);
+        stored["lines"][0]["amount"].BsonType.ShouldBe(BsonType.Decimal128);
     }
 
     private static string FieldPathOf(KeyValuePair<string, JsonNode?> error) => error.Key;

@@ -1,6 +1,6 @@
 # Data.Domain.Tests
 
-Unit tests for `Data.Domain`: the record grain key and record schema types.
+Unit tests for `Data.Domain`. Currently an empty scaffold awaiting domain types.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

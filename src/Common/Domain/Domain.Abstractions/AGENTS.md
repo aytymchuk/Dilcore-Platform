@@ -1,6 +1,6 @@
 # Domain.Abstractions
 
-Shared domain primitives, especially `BaseDomain` and its extensions. Module Domain projects inherit this shape so identity, tenancy, and schema aggregates share id, eTag, and timestamps.
+Shared domain primitives, especially `BaseDomain` and its extensions. Module Domain projects inherit this shape so identity, tenancy, and schema aggregates share id, eTag, and timestamps. It also holds `FieldType` and `SystemFieldNames`, shared by Blueprints and Data.
 
 Terms: [../../../../GLOSSARY.md](../../../../GLOSSARY.md)
 

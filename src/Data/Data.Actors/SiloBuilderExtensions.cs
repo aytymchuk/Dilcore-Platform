@@ -1,3 +1,4 @@
+using Dilcore.Data.Actors.Abstractions;
 using AutoMapper;
 using Microsoft.Extensions.DependencyInjection;
 using Orleans.Hosting;
@@ -16,6 +17,7 @@ public static class SiloBuilderExtensions
 
     private static void RegisterDataActors(IServiceCollection services)
     {
+        services.AddRecordSerialization();
         services.AddAutoMapper(AddDataActorMaps);
         services.AddKeyedSingleton<IGrainStorage>(DataGrainStores.Records, CreateRecordStorage);
     }

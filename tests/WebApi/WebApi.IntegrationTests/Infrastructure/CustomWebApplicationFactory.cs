@@ -42,9 +42,15 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     public IDisposableClient<TClient> CreateTypedClient<TClient>(string? tenantId = null) where TClient : class
     {
         var httpClient = CreateTenantHttpClient(tenantId);
-        var typedClient = RestService.For<TClient>(httpClient, Dilcore.WebApi.Client.ServiceCollectionExtensions.CreateRefitSettings());
+        var typedClient = RestService.For<TClient>(httpClient, SettingsFor<TClient>());
         return new DisposableClient<TClient>(typedClient, httpClient);
     }
+
+    // Records travel as JObject, so their client has settings of its own.
+    private static RefitSettings? SettingsFor<TClient>() =>
+        typeof(TClient) == typeof(Dilcore.WebApi.Client.Clients.IDataClient)
+            ? Dilcore.WebApi.Client.ServiceCollectionExtensions.CreateDataRefitSettings()
+            : null;
 
     public HttpClient CreateTenantHttpClient(string? tenantId)
     {

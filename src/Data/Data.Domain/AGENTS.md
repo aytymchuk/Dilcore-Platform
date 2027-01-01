@@ -1,6 +1,6 @@
 # Data.Domain
 
-Domain types of tenant-scoped records: `InsertRecordRequest`, `RecordFieldType`, `RecordGrainKey` and `RecordSystemFields`.
+Domain model for tenant-scoped data records. Currently an empty scaffold awaiting record operations.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

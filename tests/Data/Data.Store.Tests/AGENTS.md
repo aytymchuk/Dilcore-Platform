@@ -1,6 +1,6 @@
 # Data.Store.Tests
 
-Unit tests for `Data.Store`: database and collection names, registration and the records repository, including the BSON types it stores.
+Unit tests for `Data.Store`: database and collection names, registration and the records repository, including the BSON types it stores. `RecordStorageTests` needs Docker: it stores records in a real MongoDB and checks the types and the tenant database.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

@@ -22,7 +22,7 @@ public static partial class EntityDefinitionLimits
 
     private static readonly HashSet<string> ReservedSchemaNamesBacking = new(StringComparer.OrdinalIgnoreCase)
     {
-        "id", "eTag", "createdAt", "updatedAt", "isDeleted", "tenantId", "schemaName", "type"
+        SystemFieldNames.Id, SystemFieldNames.ETag, SystemFieldNames.CreatedAt, SystemFieldNames.UpdatedAt, "isDeleted", "tenantId", "schemaName", "type"
     };
 
     /// <summary>

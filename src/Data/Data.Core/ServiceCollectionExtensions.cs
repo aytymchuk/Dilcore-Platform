@@ -1,6 +1,6 @@
 using AutoMapper;
-using Dilcore.Data.Core.Features.Records.Commands.Create;
-using Dilcore.Data.Core.Features.Records.Commands.Create.Behaviors;
+using Dilcore.Data.Core.Features.Records.Create;
+using Dilcore.Data.Core.Features.Records.Create.Behaviors;
 using Dilcore.MediatR.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,7 +18,6 @@ public static class ServiceCollectionExtensions
     {
         services.AddMediatRInfrastructure(typeof(ServiceCollectionExtensions).Assembly, RegisterRecordBehaviors);
         services.AddAutoMapper(AddDataMaps);
-        services.AddSingleton<RecordGrainAccessor>();
         services.AddScoped<CreateRecordContext>();
 
         return services;

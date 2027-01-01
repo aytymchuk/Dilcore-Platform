@@ -9,11 +9,11 @@ namespace Dilcore.Blueprints.Actors.Tests;
 [TestFixture]
 public class EntityDefinitionGrainEntityInBetweenTests
 {
-    private CommonClusterFixture<BlueprintStoreConfigurator> _fixture = null!;
+    private BlueprintsClusterFixture<BlueprintStoreConfigurator> _fixture = null!;
     private TestCluster Cluster => _fixture.Cluster;
 
     [OneTimeSetUp]
-    public void OneTimeSetUp() => _fixture = new CommonClusterFixture<BlueprintStoreConfigurator>();
+    public void OneTimeSetUp() => _fixture = new BlueprintsClusterFixture<BlueprintStoreConfigurator>();
 
     [OneTimeTearDown]
     public void OneTimeTearDown() => _fixture.Dispose();

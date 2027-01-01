@@ -8,9 +8,15 @@ public class CommonClusterFixture<TConfigurator> : IDisposable
     public TestCluster Cluster { get; }
 
     public CommonClusterFixture()
+        : this(null)
+    {
+    }
+
+    protected CommonClusterFixture(Action<TestClusterBuilder>? configure)
     {
         var builder = new TestClusterBuilder();
         builder.AddSiloBuilderConfigurator<TConfigurator>();
+        configure?.Invoke(builder);
         Cluster = builder.Build();
         Cluster.Deploy();
     }

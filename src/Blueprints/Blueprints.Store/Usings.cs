@@ -1,0 +1,1 @@
+global using Dilcore.Domain.Abstractions;

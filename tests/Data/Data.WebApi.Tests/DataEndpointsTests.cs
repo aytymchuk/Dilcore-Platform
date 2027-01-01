@@ -1,9 +1,8 @@
-using Dilcore.Data.Contracts;
 using System.Net;
 using System.Security.Claims;
 using System.Text;
 using Dilcore.Authentication.Abstractions;
-using Dilcore.Data.Core.Features.Records.Commands.Create;
+using Dilcore.Data.Core.Features.Records.Create;
 using Dilcore.Results.Abstractions;
 using FluentResults;
 using MediatR;
@@ -79,6 +78,30 @@ public class DataEndpointsTests
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
+    [TestCase("")]
+    [TestCase("[]")]
+    [TestCase("42")]
+    [TestCase("{broken")]
+    [TestCase("""{"title":"a"}{"title":"b"}""")]
+    [TestCase("""{"title":"a","title":"b"}""")]
+    [TestCase("""{"total":1e400}""")]
+    [TestCase("""{"total":NaN}""")]
+    public async Task Post_AnythingButOneObject_Returns400(string json)
+    {
+        // Arrange
+        var mediator = new Mock<IMediator>();
+        await using var app = await StartAppAsync(mediator.Object, Permissions.WorkspaceDataWrite);
+        using var client = app.GetTestClient();
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+
+        // Act
+        using var response = await client.PostAsync(new Uri("/data/order", UriKind.Relative), content);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        mediator.Invocations.ShouldBeEmpty();
+    }
+
     private static void SetupMediatorSuccess(Mock<IMediator> mediator, Guid recordId)
     {
         var created = new CreatedRecord("customerOrder", recordId, JObject.Parse(RecordJson));
@@ -112,12 +135,8 @@ public class DataEndpointsTests
     private static void ConfigureServices(IServiceCollection services, IMediator mediator)
     {
         services.AddSingleton(mediator);
-        services.ConfigureHttpJsonOptions(AddRecordJson);
         services.AddAuthentication(TestPermissionAuthHandler.SchemeName)
             .AddScheme<AuthenticationSchemeOptions, TestPermissionAuthHandler>(TestPermissionAuthHandler.SchemeName, null);
         services.AddAuthorization();
     }
-
-    private static void AddRecordJson(Microsoft.AspNetCore.Http.Json.JsonOptions options) =>
-        options.SerializerOptions.Converters.Add(new JObjectJsonConverter());
 }

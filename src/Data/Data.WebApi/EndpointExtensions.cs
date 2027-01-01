@@ -1,12 +1,11 @@
 using Dilcore.Authentication.Abstractions;
 using Dilcore.Authentication.Http.Extensions;
-using Dilcore.Data.Core.Features.Records.Commands.Create;
+using Dilcore.Data.Core.Features.Records.Create;
 using Dilcore.Results.Extensions.Api;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using Newtonsoft.Json.Linq;
 
 namespace Dilcore.Data.WebApi;
 
@@ -31,6 +30,7 @@ public static class EndpointExtensions
     {
         records.MapPost("/{entitySchemaName}", CreateAsync)
             .WithName("CreateRecord")
+            .Accepts<object>("application/json")
             .RequirePermission(Permissions.WorkspaceDataWrite)
             .Produces<object>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -42,14 +42,19 @@ public static class EndpointExtensions
 
     private static async Task<IResult> CreateAsync(
         string entitySchemaName,
-        JObject record,
+        HttpRequest request,
         IMediator mediator,
         CancellationToken ct)
     {
-        var result = await mediator.Send(new CreateRecordCommand(entitySchemaName, record), ct);
+        var record = await RecordBody.ReadAsync(request, ct);
+        if (record.IsFailed)
+        {
+            return record.ToMinimalApiResult();
+        }
+
+        var result = await mediator.Send(new CreateRecordCommand(entitySchemaName, record.Value), ct);
         return result.ToMinimalApiResult(Created);
     }
 
-    private static IResult Created(CreatedRecord record) =>
-        Microsoft.AspNetCore.Http.Results.Created($"/data/{record.EntitySchemaName}/{record.Id:D}", record.Body);
+    private static IResult Created(CreatedRecord record) => new CreatedRecordResult(record);
 }

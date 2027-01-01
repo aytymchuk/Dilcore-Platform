@@ -1,12 +1,7 @@
-using Dilcore.Data.Domain;
-
 namespace Dilcore.Data.Store;
 
 internal static class RecordDocumentFields
 {
+    /// <summary>Where the database keeps a record's <c>id</c>.</summary>
     public const string Id = "_id";
-    public const string ETag = RecordSystemFields.ETag;
-    public const string CreatedAt = RecordSystemFields.CreatedAt;
-    public const string UpdatedAt = RecordSystemFields.UpdatedAt;
-    public const string Data = "data";
 }

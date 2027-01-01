@@ -17,7 +17,7 @@ public class DataClientTests
         _mockHttp = new MockHttpMessageHandler();
         var httpClient = _mockHttp.ToHttpClient();
         httpClient.BaseAddress = new Uri(BaseUrl);
-        _client = Refit.RestService.For<IDataClient>(httpClient, ServiceCollectionExtensions.CreateRefitSettings());
+        _client = Refit.RestService.For<IDataClient>(httpClient, ServiceCollectionExtensions.CreateDataRefitSettings());
     }
 
     [TearDown]

@@ -1,10 +1,11 @@
 using Dilcore.Data.Actors.Abstractions;
-using Dilcore.Data.Domain;
+using Dilcore.Data.Core.Abstractions;
 using Dilcore.MultiTenant.Abstractions;
 using Dilcore.MultiTenant.Orleans.Extensions;
 using Dilcore.Results.Abstractions;
 using FluentResults;
 using Moq;
+using Newtonsoft.Json.Linq;
 using Orleans.Runtime;
 using Shouldly;
 
@@ -39,10 +40,10 @@ public class EntityDataGrainTests
         // Arrange
         var recordId = Guid.CreateVersion7();
         DataActorsTestStore.Clock.SetUtcNow(new DateTimeOffset(2026, 5, 1, 10, 20, 30, 456, 789, TimeSpan.Zero));
-        SetupMissingThenInsertSuccess("customer", recordId);
+        SetupInsertSuccess();
 
         // Act
-        var result = await GetGrain(_tenantId, "customer", recordId).CreateAsync(CreateSampleRequest());
+        var result = await GetGrain(recordId).CreateAsync(CreateSampleRequest());
 
         // Assert
         var expectedTime = new DateTimeOffset(2026, 5, 1, 10, 20, 30, 456, TimeSpan.Zero);
@@ -50,73 +51,70 @@ public class EntityDataGrainTests
     }
 
     [Test]
-    public async Task CreateAsync_AlreadyExistingInStorageOnActivation_ReturnsAlreadyExists()
-    {
-        // Arrange
-        var recordId = Guid.CreateVersion7();
-        DataActorsTestStore.Repository
-            .Setup(x => x.ExistsAsync("customer", recordId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Ok(true));
-
-        // Act
-        var result = await GetGrain(_tenantId, "customer", recordId).CreateAsync(CreateSampleRequest());
-
-        // Assert
-        result.Succeeded.ShouldBeFalse();
-    }
-
-    [Test]
     public async Task CreateAsync_RepositoryInsertConflict_DeactivatesAndReturnsAlreadyExists()
     {
         // Arrange
         var recordId = Guid.CreateVersion7();
-        SetupMissingOnRead("customer", recordId);
         DataActorsTestStore.Repository
             .Setup(x => x.InsertAsync(It.IsAny<InsertRecordRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Fail(new ConflictError("Duplicate record.")));
+            .ReturnsAsync(Result.Fail<JObject>(new ConflictError("Duplicate record.")));
 
         // Act
-        var result = await GetGrain(_tenantId, "customer", recordId).CreateAsync(CreateSampleRequest());
+        var result = await GetGrain(recordId).CreateAsync(CreateSampleRequest());
 
         // Assert
         result.Succeeded.ShouldBeFalse();
     }
 
     [Test]
-    public async Task CreateAsync_TenantMismatch_ThrowsInvalidOperationException()
+    public async Task CreateAsync_SameIdAgain_AsksTheDatabaseAgain()
     {
         // Arrange
-        var otherTenant = Guid.CreateVersion7();
         var recordId = Guid.CreateVersion7();
+        SetupInsertSuccess();
+        var grain = GetGrain(recordId);
+        await grain.CreateAsync(CreateSampleRequest());
 
-        // Act & Assert
-        var exception = await Should.ThrowAsync<OrleansException>(InvokeWithWrongTenantAsync);
-        exception.ToString().ShouldContain("Grain tenant does not match");
+        // Act
+        await grain.CreateAsync(CreateSampleRequest());
 
-        Task InvokeWithWrongTenantAsync() =>
-            GetGrain(otherTenant, "customer", recordId).CreateAsync(CreateSampleRequest());
+        // Assert
+        DataActorsTestStore.Repository.Verify(
+            x => x.InsertAsync(It.IsAny<InsertRecordRequest>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
-    private IEntityDataGrain GetGrain(Guid tenantId, string schemaName, Guid recordId) =>
-        _fixture.Cluster.GrainFactory.GetGrain<IEntityDataGrain>(
-            RecordGrainKey.Format(tenantId, schemaName, recordId));
+    [Test]
+    public async Task CreateAsync_TextThatLooksLikeADate_ReachesTheRepositoryAsSent()
+    {
+        // Arrange
+        var sent = new List<InsertRecordRequest>();
+        SetupInsertSuccess(sent.Add);
+        var request = CreateSampleRequest();
+        request.Record["note"] = "2026-05-01T10:00:00+02:00";
+
+        // Act
+        await GetGrain(Guid.CreateVersion7()).CreateAsync(request);
+
+        // Assert
+        var note = sent.ShouldHaveSingleItem().Record["note"].ShouldNotBeNull();
+        note.Type.ShouldBe(JTokenType.String);
+        note.Value<string>().ShouldBe("2026-05-01T10:00:00+02:00");
+    }
+
+    private IEntityDataGrain GetGrain(Guid recordId) =>
+        _fixture.Cluster.GrainFactory.GetGrain<IEntityDataGrain>(recordId, "test-tenant");
 
     private static CreateRecordGrainRequest CreateSampleRequest() =>
-        new() { DataJson = "{\"name\":\"Acme\"}" };
+        new() { EntitySchemaName = "customer", Record = new JObject { ["name"] = "Acme" } };
 
-    private static void SetupMissingOnRead(string schemaName, Guid recordId)
+    private static void SetupInsertSuccess(Action<InsertRecordRequest>? capture = null)
     {
-        DataActorsTestStore.Repository
-            .Setup(x => x.ExistsAsync(schemaName, recordId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Ok(false));
-    }
+        void Capture(InsertRecordRequest request, CancellationToken _) => capture?.Invoke(request);
 
-    private static void SetupMissingThenInsertSuccess(string schemaName, Guid recordId)
-    {
-        SetupMissingOnRead(schemaName, recordId);
         DataActorsTestStore.Repository
             .Setup(x => x.InsertAsync(It.IsAny<InsertRecordRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Ok());
+            .Callback<InsertRecordRequest, CancellationToken>(Capture)
+            .ReturnsAsync(Result.Ok(new JObject { ["name"] = "Acme" }));
     }
 
     private static void AssertCreated(CreateRecordGrainResult result, DateTimeOffset expectedTime)
@@ -124,6 +122,7 @@ public class EntityDataGrainTests
         result.Succeeded.ShouldBeTrue();
         result.ETag.ShouldBe(1L);
         result.CreatedAt.ShouldBe(expectedTime);
+        result.Record.ShouldNotBeNull()["name"]!.Value<string>().ShouldBe("Acme");
     }
 
     private static void SetCurrentTenant(Guid tenantId) =>

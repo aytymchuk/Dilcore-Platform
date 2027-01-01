@@ -1,3 +1,5 @@
+using Newtonsoft.Json.Linq;
+
 namespace Dilcore.Data.Actors.Abstractions;
 
 [GenerateSerializer]
@@ -15,8 +17,12 @@ public sealed record CreateRecordGrainResult
     [Id(2)]
     public DateTimeOffset CreatedAt { get; init; }
 
-    public static CreateRecordGrainResult Success(long eTag, DateTimeOffset createdAt) =>
-        new() { Succeeded = true, ETag = eTag, CreatedAt = createdAt };
+    /// <summary>The stored record with its id. Null when nothing was stored.</summary>
+    [Id(3)]
+    public JObject? Record { get; init; }
+
+    public static CreateRecordGrainResult Success(long eTag, DateTimeOffset createdAt, JObject record) =>
+        new() { Succeeded = true, ETag = eTag, CreatedAt = createdAt, Record = record };
 
     public static CreateRecordGrainResult AlreadyExists() => new();
 }

@@ -3,6 +3,7 @@
     <PackageReference Include="AutoMapper" />
     <PackageReference Include="FluentResults" />
     <PackageReference Include="MediatR" />
+    <PackageReference Include="Newtonsoft.Json" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Blueprints\Blueprints.Actors.Abstractions\Blueprints.Actors.Abstractions.csproj" />

@@ -121,42 +121,17 @@ public static class ResultExtensions
     private static bool HasPath(IError error) =>
         error is AppError { Path: not null };
 
-    private static Dictionary<string, string[]> GroupErrorsByPath(IReadOnlyList<IError> errors)
-    {
-        var grouped = new Dictionary<string, List<string>>();
-        foreach (var error in errors)
-        {
-            AddErrorToGroup(grouped, error);
-        }
+    private static Dictionary<string, string[]> GroupErrorsByPath(IReadOnlyList<IError> errors) =>
+        errors.GroupBy(PathOf).ToDictionary(KeyOf, MessagesOf);
 
-        return ToMessageArrays(grouped);
-    }
-
-    private static void AddErrorToGroup(Dictionary<string, List<string>> grouped, IError error)
-    {
-        var key = ResolveErrorPath(error);
-        if (grouped.TryGetValue(key, out var messages))
-        {
-            messages.Add(error.Message);
-            return;
-        }
-
-        grouped[key] = [error.Message];
-    }
-
-    private static string ResolveErrorPath(IError error) =>
+    private static string PathOf(IError error) =>
         error is AppError { Path: { } path } ? path : string.Empty;
 
-    private static Dictionary<string, string[]> ToMessageArrays(Dictionary<string, List<string>> grouped)
-    {
-        var output = new Dictionary<string, string[]>(grouped.Count);
-        foreach (var pair in grouped)
-        {
-            output[pair.Key] = pair.Value.ToArray();
-        }
+    private static string KeyOf(IGrouping<string, IError> group) => group.Key;
 
-        return output;
-    }
+    private static string[] MessagesOf(IGrouping<string, IError> group) => group.Select(MessageOf).ToArray();
+
+    private static string MessageOf(IError error) => error.Message;
 
     private static object ToErrorMessage(IError error) =>
         new { error.Message };

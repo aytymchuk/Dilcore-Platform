@@ -1,6 +1,5 @@
 using Dilcore.Blueprints.Core.Abstractions;
 using Dilcore.Data.Actors.Abstractions;
-using Dilcore.MultiTenant.Abstractions;
 using Dilcore.Results.Abstractions;
 using Orleans;
 
@@ -10,19 +9,17 @@ namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.Delete.Dependencies
 public class RecordsDependencySource : IEntityDependencySource
 {
     private readonly IGrainFactory _grainFactory;
-    private readonly ITenantContext _tenantContext;
 
-    public RecordsDependencySource(IGrainFactory grainFactory, ITenantContext tenantContext)
+    public RecordsDependencySource(IGrainFactory grainFactory)
     {
         _grainFactory = grainFactory;
-        _tenantContext = tenantContext;
     }
 
     public async Task<Result<IReadOnlyList<Blocker>>> FindAsync(
         EntityDefinition entity, CancellationToken cancellationToken)
     {
         // An entity can be made abstract after its records were stored, so every entity is asked about.
-        var grain = _grainFactory.GetGrain<IEntityRecordsGrain>(TenantGrainKey.Format(_tenantContext.Id));
+        var grain = _grainFactory.GetGrain<IEntityRecordsGrain>(entity.Id);
         var hasRecords = await grain.HasRecordsAsync(entity.SchemaName);
         if (hasRecords)
         {

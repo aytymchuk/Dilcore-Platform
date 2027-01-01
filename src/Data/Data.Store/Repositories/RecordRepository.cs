@@ -1,5 +1,5 @@
 using Dilcore.Data.Core.Abstractions;
-using Dilcore.Data.Domain;
+using Dilcore.Domain.Abstractions;
 using Dilcore.MongoDB.Abstractions;
 using Dilcore.MongoDB.Abstractions.Json;
 using Dilcore.MongoDB.Abstractions.Keys;
@@ -11,7 +11,6 @@ using FluentResults;
 using Microsoft.Extensions.Logging;
 using MongoDB.Bson;
 using MongoDB.Driver;
-using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace Dilcore.Data.Store.Repositories;
@@ -36,17 +35,7 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         _logger = logger;
     }
 
-    public async Task<Result<bool>> ExistsAsync(
-        string entitySchemaName,
-        Guid id,
-        CancellationToken cancellationToken = default)
-    {
-        var filter = Builders<BsonDocument>.Filter.Eq(RecordDocumentFields.Id, ToStandardUuid(id));
-
-        return await AnyAsync(entitySchemaName, filter, "exists", cancellationToken);
-    }
-
-    public async Task<Result> InsertAsync(
+    public async Task<Result<JObject>> InsertAsync(
         InsertRecordRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -61,7 +50,7 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         var collectionName = DataStorageNames.CollectionName(request.EntitySchemaName);
         var result = await ExecuteAsync(collectionName, ExecuteInsertAsync, cancellationToken);
 
-        return MapInsertResult(result, request.Id);
+        return ToStoredRecord(MapInsertResult(result, request.Id), request);
 
         Task<Result> ExecuteInsertAsync(IMongoCollection<BsonDocument> collection) =>
             InsertDocumentAsync(collection, document.Value, request.Id, cancellationToken);
@@ -72,32 +61,38 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         CancellationToken cancellationToken = default) =>
         await AnyAsync(entitySchemaName, FilterDefinition<BsonDocument>.Empty, "has-any", cancellationToken);
 
-    // The library turns the JSON into BSON; its $date, $uuid and $numberDecimal markers give the types.
+    // The document is flat: the system fields, then the record's own. "id" is stored as "_id".
+    // The library reads the $date, $uuid and $numberDecimal markers as types.
     private Result<BsonDocument> BuildDocument(InsertRecordRequest request)
     {
-        var data = ReadJson(request.DataJson).ToBson(_converter, ConversionOptions);
-        if (data.IsFailed)
+        var values = request.Record.ToBson(_converter, ConversionOptions);
+        if (values.IsFailed)
         {
-            return data.ToResult<BsonDocument>();
+            return values.ToResult<BsonDocument>();
         }
 
-        return Result.Ok(new BsonDocument
+        var document = new BsonDocument
         {
-            { RecordDocumentFields.Id, ToStandardUuid(request.Id) },
-            { RecordDocumentFields.ETag, new BsonInt64(request.ETag) },
-            { RecordDocumentFields.CreatedAt, new BsonDateTime(request.CreatedAt.UtcDateTime) },
-            { RecordDocumentFields.UpdatedAt, new BsonDateTime(request.UpdatedAt.UtcDateTime) },
-            { RecordDocumentFields.Data, data.Value }
-        });
+            { RecordDocumentFields.Id, new BsonBinaryData(request.Id, GuidRepresentation.Standard) },
+            { SystemFieldNames.ETag, new BsonInt64(request.ETag) },
+            { SystemFieldNames.CreatedAt, new BsonDateTime(request.CreatedAt.UtcDateTime) },
+            { SystemFieldNames.UpdatedAt, new BsonDateTime(request.UpdatedAt.UtcDateTime) }
+        };
+        return Result.Ok(document.AddRange(values.Value.AsBsonDocument));
     }
 
-    private static JObject ReadJson(string json)
+    // Answers the record under "id" again.
+    private static Result<JObject> ToStoredRecord(Result inserted, InsertRecordRequest request)
     {
-        using var reader = new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None };
-        return JObject.Load(reader);
-    }
+        if (inserted.IsFailed)
+        {
+            return inserted.ToResult<JObject>();
+        }
 
-    private static BsonBinaryData ToStandardUuid(Guid id) => new(id, GuidRepresentation.Standard);
+        var record = new JObject { [SystemFieldNames.Id] = request.Id.ToString("D") };
+        record.Merge(request.Record);
+        return Result.Ok(record);
+    }
 
     private async Task<Result<bool>> AnyAsync(
         string entitySchemaName,

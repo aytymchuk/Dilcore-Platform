@@ -1,3 +1,5 @@
+using Newtonsoft.Json.Linq;
+
 namespace Dilcore.Data.Actors.Abstractions;
 
 [GenerateSerializer]
@@ -5,7 +7,10 @@ namespace Dilcore.Data.Actors.Abstractions;
 [Alias("Dilcore.Data.Actors.Abstractions.CreateRecordGrainRequest")]
 public sealed record CreateRecordGrainRequest
 {
-    /// <summary>The values as Extended JSON, so that their types are known to the database.</summary>
     [Id(0)]
-    public required string DataJson { get; init; }
+    public required string EntitySchemaName { get; init; }
+
+    /// <summary>The values, with Extended JSON markers where the database has a type of its own.</summary>
+    [Id(1)]
+    public required JObject Record { get; init; }
 }

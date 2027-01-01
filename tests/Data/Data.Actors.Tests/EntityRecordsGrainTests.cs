@@ -33,7 +33,7 @@ public class EntityRecordsGrainTests
 
     [TestCase(true)]
     [TestCase(false)]
-    public async Task HasRecordsAsync_MatchingTenant_ReturnsRepositoryOutcomeInNewScope(bool expected)
+    public async Task HasRecordsAsync_MatchingTenant_ReturnsRepositoryOutcome(bool expected)
     {
         // Arrange
         DataActorsTestStore.Repository
@@ -41,11 +41,10 @@ public class EntityRecordsGrainTests
             .ReturnsAsync(Result.Ok(expected));
 
         // Act
-        var hasRecords = await GetGrain(_tenantId).HasRecordsAsync("customer");
+        var hasRecords = await GetGrain().HasRecordsAsync("customer");
 
         // Assert
         hasRecords.ShouldBe(expected);
-        DataActorsTestStore.Resolutions.ShouldBe(1);
     }
 
     [Test]
@@ -59,11 +58,11 @@ public class EntityRecordsGrainTests
         // Act & Assert
         await Should.ThrowAsync<InvalidOperationException>(InvokeFailingReadAsync);
 
-        Task InvokeFailingReadAsync() => GetGrain(_tenantId).HasRecordsAsync("customer");
+        Task InvokeFailingReadAsync() => GetGrain().HasRecordsAsync("customer");
     }
 
-    private IEntityRecordsGrain GetGrain(Guid tenantId) =>
-        _fixture.Cluster.GrainFactory.GetGrain<IEntityRecordsGrain>(TenantGrainKey.Format(tenantId));
+    private IEntityRecordsGrain GetGrain() =>
+        _fixture.Cluster.GrainFactory.GetGrain<IEntityRecordsGrain>(Guid.CreateVersion7());
 
     private static void SetCurrentTenant(Guid tenantId) =>
         OrleansTenantContextAccessor.SetTenantContext(

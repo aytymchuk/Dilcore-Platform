@@ -1,6 +1,5 @@
 using Dilcore.Data.Actors.Abstractions;
 using Dilcore.Data.Core.Abstractions;
-using Microsoft.Extensions.DependencyInjection;
 using Orleans.Concurrency;
 
 namespace Dilcore.Data.Actors;
@@ -8,18 +7,16 @@ namespace Dilcore.Data.Actors;
 [StatelessWorker]
 public class EntityRecordsGrain : Grain, IEntityRecordsGrain
 {
-    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly IRecordRepository _repository;
 
-    public EntityRecordsGrain(IServiceScopeFactory scopeFactory)
+    public EntityRecordsGrain(IRecordRepository repository)
     {
-        _scopeFactory = scopeFactory;
+        _repository = repository;
     }
 
     public async Task<bool> HasRecordsAsync(string entitySchemaName)
     {
-        using var scope = _scopeFactory.CreateScope();
-        var repository = scope.ServiceProvider.GetRequiredService<IRecordRepository>();
-        var found = await repository.HasAnyAsync(entitySchemaName);
+        var found = await _repository.HasAnyAsync(entitySchemaName);
         if (found.IsSuccess)
         {
             return found.Value;

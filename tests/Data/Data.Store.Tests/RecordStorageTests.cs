@@ -1,0 +1,244 @@
+using Dilcore.Data.Core.Abstractions;
+using Dilcore.MongoDB.DependencyInjection;
+using Dilcore.MongoDB.Extensions;
+using Dilcore.MongoDB.NewtonsoftJson;
+using Dilcore.MultiTenant.Abstractions;
+using DotNet.Testcontainers.Builders;
+using Microsoft.Extensions.DependencyInjection;
+using MongoDB.Bson;
+using MongoDB.Driver;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using Shouldly;
+using Testcontainers.MongoDb;
+
+namespace Dilcore.Data.Store.Tests;
+
+/// <summary>Stores records in a real MongoDB and reads the documents back with the driver.</summary>
+[TestFixture]
+public class RecordStorageTests
+{
+    private const string Cluster = "primary";
+
+    private const string Values = """
+        {
+          "name": "Acme",
+          "note": "2026-05-01T10:00:00+02:00",
+          "nothing": null,
+          "active": true,
+          "total": { "$numberDecimal": "12345678901234567.89" },
+          "since": { "$date": "2026-05-01T10:00:00.123Z" },
+          "owner": { "$uuid": "0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b" },
+          "address": { "city": "Kyiv", "moved": { "$date": "2026-01-02T00:00:00Z" } },
+          "lines": [ { "amount": { "$numberDecimal": "0.10" } }, { "amount": { "$numberDecimal": "2" } } ]
+        }
+        """;
+
+    private static readonly DateTimeOffset Now = new(2026, 5, 1, 10, 0, 0, TimeSpan.Zero);
+
+    private readonly SwitchableTenant _tenant = new();
+    private MongoDbContainer _mongo = null!;
+    private ServiceProvider _services = null!;
+    private MongoClient _driver = null!;
+    private string _first = null!;
+    private string _second = null!;
+
+    [OneTimeSetUp]
+    public async Task OneTimeSetUpAsync()
+    {
+        try
+        {
+            _mongo = new MongoDbBuilder("mongo:8.0").Build();
+            await _mongo.StartAsync();
+        }
+        catch (DockerUnavailableException)
+        {
+            Assert.Ignore("Docker is not available. Start Docker to run the storage tests.");
+        }
+
+        _driver = new MongoClient(_mongo.GetConnectionString());
+        _services = BuildServices();
+    }
+
+    [OneTimeTearDown]
+    public async Task OneTimeTearDownAsync()
+    {
+        _driver?.Dispose();
+        if (_services is { })
+        {
+            await _services.DisposeAsync();
+        }
+
+        if (_mongo is { })
+        {
+            await _mongo.DisposeAsync();
+        }
+    }
+
+    [SetUp]
+    public void SetUp()
+    {
+        _first = $"first{Guid.CreateVersion7():N}";
+        _second = $"second{Guid.CreateVersion7():N}";
+        _tenant.SwitchTo(_first);
+    }
+
+    [Test]
+    public async Task InsertAsync_ShouldStoreAFlatDocumentWithSystemFields()
+    {
+        // Arrange
+        var request = NewRequest();
+
+        // Act
+        await InsertAsync(request);
+
+        // Assert
+        var stored = await SingleAsync(_first);
+        stored.Names.ShouldBe(
+            ["_id", "eTag", "createdAt", "updatedAt", "name", "note", "nothing", "active", "total", "since", "owner", "address", "lines"]);
+        stored["_id"].AsBsonBinaryData.ToGuid(GuidRepresentation.Standard).ShouldBe(request.Id);
+        stored["eTag"].BsonType.ShouldBe(BsonType.Int64);
+        stored["createdAt"].ToUniversalTime().ShouldBe(Now.UtcDateTime);
+        stored["updatedAt"].BsonType.ShouldBe(BsonType.DateTime);
+    }
+
+    [Test]
+    public async Task InsertAsync_ShouldStoreEveryValueWithItsOwnType()
+    {
+        // Act
+        await InsertAsync(NewRequest());
+
+        // Assert
+        var stored = await SingleAsync(_first);
+        stored["name"].AsString.ShouldBe("Acme");
+        stored["note"].AsString.ShouldBe("2026-05-01T10:00:00+02:00");
+        stored["nothing"].BsonType.ShouldBe(BsonType.Null);
+        stored["active"].BsonType.ShouldBe(BsonType.Boolean);
+        stored["total"].AsDecimal.ShouldBe(12345678901234567.89m);
+        stored["since"].ToUniversalTime().ShouldBe(Now.UtcDateTime.AddMilliseconds(123));
+        stored["owner"].AsBsonBinaryData.SubType.ShouldBe(BsonBinarySubType.UuidStandard);
+    }
+
+    [Test]
+    public async Task InsertAsync_ShouldKeepTheTypesOfNestedObjectsAndArrays()
+    {
+        // Act
+        await InsertAsync(NewRequest());
+
+        // Assert
+        var stored = await SingleAsync(_first);
+        stored["address"]["city"].BsonType.ShouldBe(BsonType.String);
+        stored["address"]["moved"].BsonType.ShouldBe(BsonType.DateTime);
+        stored["lines"].AsBsonArray.Count.ShouldBe(2);
+        stored["lines"][0]["amount"].BsonType.ShouldBe(BsonType.Decimal128);
+        stored["lines"][1]["amount"].AsDecimal.ShouldBe(2m);
+    }
+
+    [Test]
+    public async Task InsertAsync_ShouldWriteToTheDatabaseOfTheCurrentTenant()
+    {
+        // Arrange
+        using var scope = _services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IRecordRepository>();
+        var first = NewRequest();
+        var second = NewRequest();
+
+        // Act
+        await repository.InsertAsync(first);
+        _tenant.SwitchTo(_second);
+        await repository.InsertAsync(second);
+
+        // Assert
+        IdOf(await SingleAsync(_first)).ShouldBe(first.Id);
+        IdOf(await SingleAsync(_second)).ShouldBe(second.Id);
+    }
+
+    [Test]
+    public async Task HasAnyAsync_ShouldSeeOnlyTheRecordsOfTheCurrentTenant()
+    {
+        // Arrange
+        using var scope = _services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IRecordRepository>();
+        await repository.InsertAsync(NewRequest());
+
+        // Act
+        var own = await repository.HasAnyAsync("customer");
+        _tenant.SwitchTo(_second);
+        var other = await repository.HasAnyAsync("customer");
+
+        // Assert
+        own.Value.ShouldBeTrue();
+        other.Value.ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task InsertAsync_WithoutATenant_ShouldStoreNothing()
+    {
+        // Arrange
+        var before = await DatabaseNamesAsync();
+        var tenantless = new SwitchableTenant();
+        await using var services = BuildServices(tenantless);
+        using var scope = services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IRecordRepository>();
+
+        // Act
+        var result = await repository.InsertAsync(NewRequest());
+
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        (await DatabaseNamesAsync()).ShouldBe(before, ignoreOrder: true);
+    }
+
+    private static Guid IdOf(BsonDocument document) =>
+        document["_id"].AsBsonBinaryData.ToGuid(GuidRepresentation.Standard);
+
+    private static InsertRecordRequest NewRequest() =>
+        new("customer", Guid.CreateVersion7(), 1L, Now, Now, Read(Values));
+
+    private static JObject Read(string json)
+    {
+        using var reader = new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None };
+        return JObject.Load(reader);
+    }
+
+    private async Task InsertAsync(InsertRecordRequest request)
+    {
+        using var scope = _services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IRecordRepository>();
+        var result = await repository.InsertAsync(request);
+        result.IsSuccess.ShouldBeTrue();
+    }
+
+    private async Task<BsonDocument> SingleAsync(string storagePrefix)
+    {
+        var database = _driver.GetDatabase(DataStorageNames.DatabaseName(storagePrefix));
+        var records = database.GetCollection<BsonDocument>("customer");
+        return await records.Find(FilterDefinition<BsonDocument>.Empty).SingleAsync();
+    }
+
+    private async Task<List<string>> DatabaseNamesAsync()
+    {
+        using var names = await _driver.ListDatabaseNamesAsync();
+        return await names.ToListAsync();
+    }
+
+    private ServiceProvider BuildServices() => BuildServices(_tenant);
+
+    // The same registrations as the API host has for the Data module.
+    private ServiceProvider BuildServices(ITenantContextResolver tenant)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton(tenant);
+        services.AddMongoDb(ConfigureMongo);
+        services.AddNewtonsoftJsonDocuments();
+        services.AddDataStore();
+        return services.BuildServiceProvider();
+
+        void ConfigureMongo(IMongoDbBuilder mongo) =>
+            mongo.AddCluster(Cluster, ConfigureCluster).AddDataDatabase(Cluster);
+
+        void ConfigureCluster(IMongoClusterBuilder cluster) =>
+            cluster.UseConnectionString(_mongo.GetConnectionString());
+    }
+}
