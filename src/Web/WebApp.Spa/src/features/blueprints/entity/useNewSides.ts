@@ -16,6 +16,7 @@ type Options = {
   typed: Typed
   error: Error | null
   schemas: Record<Side, SideSchema>
+  isShared: boolean
 }
 
 // The names that each side cannot be suggested: its entity's own, and those of its bases.
@@ -29,7 +30,7 @@ function takenNames({ connection, own, reverse, bases, reverseBases, isConnected
 
 // The two sides of a relationship between two entities.
 export function useNewSides(options: Options) {
-  const { connection, own, reverse, bases, reverseBases, typed, error, schemas } = options
+  const { connection, own, reverse, bases, reverseBases, typed, error, schemas, isShared } = options
   const { entity, other, isSelf } = connection
   const names: Names = {
     entity,
@@ -43,6 +44,7 @@ export function useNewSides(options: Options) {
     names,
     suggested: suggestedNames(connection, takenNames(options)),
     schemas,
+    isShared,
     typed,
     api: typed.apiErrors(error),
   })

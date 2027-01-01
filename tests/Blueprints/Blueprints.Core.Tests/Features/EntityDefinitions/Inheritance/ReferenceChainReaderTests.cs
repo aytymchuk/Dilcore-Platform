@@ -47,6 +47,25 @@ public class ReferenceChainReaderTests
     }
 
     [Test]
+    public async Task ReadPairAsync_ShouldTakeTheRemovedRelationshipNamesAlongTheChain()
+    {
+        // Arrange
+        var party = _stored.Store("Party");
+        _stored.Replace(party with { RetiredReferenceSchemaNames = ["customerId"] });
+        var contact = _stored.Store("Contact", party.Id);
+        var company = _stored.Store("Company");
+
+        // Act
+        var chains = await _stored.ReferenceChains.ReadPairAsync(contact.Id, company.Id, CancellationToken.None);
+
+        // Assert
+        var removed = chains.Value.Own.Fields.Single();
+        removed.SchemaName.ShouldBe("customerId");
+        removed.IsRelationship.ShouldBeTrue();
+        removed.IsRetired.ShouldBeTrue();
+    }
+
+    [Test]
     public async Task ReadPairAsync_WhenAnEntityCannotBeRead_ShouldFail()
     {
         // Arrange

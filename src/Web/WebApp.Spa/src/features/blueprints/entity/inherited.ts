@@ -48,6 +48,11 @@ export function alongChain({ bases, derived }: Pick<Entity, 'bases' | 'derived'>
   return [...bases, ...derived]
 }
 
+// Whether a relationship name of the entity counts for the other one: itself, a base or a derived entity.
+export function sharesChain(entity: Pick<Entity, 'id' | 'bases' | 'derived'>, otherId: string) {
+  return [entity, ...alongChain(entity)].some(({ id }) => id === otherId)
+}
+
 // The names that the relationships of these entities use.
 export function inheritedRelationshipNames(bases: Holder[]) {
   return bases.flatMap(({ relationships }) => relationships.flatMap(({ name }) => name ?? []))
@@ -79,7 +84,12 @@ export function relationshipSchemaNames({
 // The schema names that a new side cannot have, in small letters: relationships and fields share them.
 export function takenSchemaNames(entity: Entity) {
   const fields = [entity, ...entity.bases].flatMap((holder) => holder.fields)
-  const names = [...relationshipSchemaNames(entity), ...fields.map(({ schemaName }) => schemaName)]
+  const names = [
+    ...relationshipSchemaNames(entity),
+    ...fields.map(({ schemaName }) => schemaName),
+    // A path below the top has a dot, and no schema name has one.
+    ...(entity.retiredFieldPaths ?? []),
+  ]
 
   return names.map((name) => name.toLowerCase())
 }

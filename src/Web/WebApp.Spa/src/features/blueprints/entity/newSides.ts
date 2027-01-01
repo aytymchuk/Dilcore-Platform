@@ -3,7 +3,7 @@ import type { FieldErrors } from '@/shared/forms/fieldErrors'
 import { checkTexts, type Names, schemaErrors, type Side, type SideKey } from './relationshipDraft'
 import { sideKeys, type SideValues, takenErrors } from './relationshipDraft'
 import type { SchemaName } from './SchemaNameLine'
-import { type SideSchema, suggestedSchemaName } from './sideSchemaName'
+import { finalSchemaName, type SideSchema, suggestedSchemaName } from './sideSchemaName'
 import type { Typed, TypedValues } from './useTyped'
 
 type Options = {
@@ -12,6 +12,8 @@ type Options = {
   suggested: { name: string; reverseName: string }
   // What the API makes the two schema names from.
   schemas: Record<Side, SideSchema>
+  // To itself, or to a base or a derived entity: the first side counts for the second one.
+  isShared: boolean
   typed: Typed
   // The server's messages for these values.
   api: FieldErrors
@@ -31,11 +33,12 @@ function schemaNameOf(schema: SideSchema, typed: string | undefined, isRefused: 
   }
 }
 
-// To itself, both sides are names of one entity, so the second cannot have the first one's.
-function schemaNamesOf({ names, schemas, api }: Options, values: SideValues & TypedValues) {
+// When the first side counts on the entity of the second one too, the second cannot have its name.
+function schemaNamesOf({ schemas, isShared, api }: Options, values: SideValues & TypedValues) {
   const isRefused = (side: Side) => api[sideKeys[side].schemaName] !== undefined
   const own = schemaNameOf(schemas.own, values.schemaName, isRefused('own'))
-  const taken = [...schemas.reverse.taken, ...(names.reverse ? [] : [own.value.toLowerCase()])]
+  const first = finalSchemaName(own.value, schemas.own.isMany).toLowerCase()
+  const taken = [...schemas.reverse.taken, ...(isShared ? [first] : [])]
   const schema = { ...schemas.reverse, taken }
   const reverse = schemaNameOf(schema, values.reverseSchemaName, isRefused('reverse'))
 
@@ -109,7 +112,13 @@ export function newSides(options: Options) {
     return value
   }
 
-  const shown = { own: schemaNames.own.value, reverse: schemaNames.reverse.value }
+  const shown = {
+    own: finalSchemaName(schemaNames.own.value, options.schemas.own.isMany).toLowerCase(),
+    reverse: finalSchemaName(
+      schemaNames.reverse.value,
+      options.schemas.reverse.isMany,
+    ).toLowerCase(),
+  }
 
   return { values, errors, change, isSuggested, accept, schemaName, shown, check, submit }
 }

@@ -33,6 +33,18 @@ public class TakenFieldNamesReader
         return bases.SelectMany(BaseFields).Concat(derived.SelectMany(DerivedFields));
     }
 
+    /// <summary>The field names along the chain, and those of removed relationship sides.</summary>
+    internal static IEnumerable<TakenFieldName> FieldAndRemovedSideNames(EntityFamily family) =>
+        FieldNames(family).Concat(SideNames(family).Where(IsRemoved));
+
+    private static IEnumerable<TakenFieldName> SideNames(EntityFamily family)
+    {
+        var (bases, derived) = family;
+        return bases.SelectMany(BaseSides).Concat(derived.SelectMany(DerivedSides));
+    }
+
+    private static bool IsRemoved(TakenFieldName name) => name.IsRetired;
+
     private static Result<TakenFieldName[]> ToNames(Result<EntityFamily> family)
     {
         if (family.IsFailed)
@@ -40,9 +52,7 @@ public class TakenFieldNamesReader
             return family.ToResult<TakenFieldName[]>();
         }
 
-        var (bases, derived) = family.Value;
-        var sides = bases.SelectMany(BaseSides).Concat(derived.SelectMany(DerivedSides));
-        return Result.Ok(FieldNames(family.Value).Concat(sides).ToArray());
+        return Result.Ok(FieldNames(family.Value).Concat(SideNames(family.Value)).ToArray());
     }
 
     private static IEnumerable<TakenFieldName> BaseFields(EntityDefinition owner) => FieldsOf(owner, isDerived: false);

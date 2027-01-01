@@ -46,10 +46,14 @@ export function relationshipSchemaName(name: string, isMany: boolean, number?: n
   return `${stem.slice(0, maxLength - suffix.length)}${suffix}`
 }
 
+export function isReservedSchemaName(value: string) {
+  return reserved.includes(value.toLowerCase())
+}
+
 export function isSchemaName(value: string) {
   const isFormed = /^[a-z][a-zA-Z0-9]*$/.test(value) && value.length <= maxLength
 
-  return isFormed && reserved.includes(value.toLowerCase()) === false
+  return isFormed && isReservedSchemaName(value) === false
 }
 
 // What to say about a typed schema name that cannot be used.

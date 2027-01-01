@@ -19,7 +19,7 @@ import {
   side,
   text,
 } from './relationshipSamples'
-import { savedField } from './fieldSamples'
+import { baseOf, savedField } from './fieldSamples'
 
 const onOrder = 'On Order it is called'
 const onCustomer = 'On Customer it is called'
@@ -748,4 +748,49 @@ test('AddRelationship_DerivedEntitiesGoneSinceTheRead_AreCleared', async () => {
   await expect
     .poll(() => view.queryClient.getQueryData(orderKey))
     .toMatchObject({ eTag: '8', derived: [] })
+})
+
+test('AddRelationship_RemovedFieldWithTheSchemaName_NumbersTheSide', async () => {
+  // Arrange
+  const retiredFieldPaths = ['customerId', 'lines.customer2Id']
+  const entities = {
+    o: { ...sampleEntity('o', 'Order'), retiredFieldPaths },
+    c: sampleEntity('c', 'Customer'),
+  }
+
+  // Act
+  await openNames({ server: { entities } })
+
+  // Assert
+  await expect.element(side(onOrder).getByText('Schema name: customer2Id')).toBeVisible()
+})
+
+test('AddRelationship_ToItselfWithATypedName_NumbersTheOtherSideAfterItsFinalName', async () => {
+  // Arrange
+  await openAdd({ id: 'p', server: { change: saves } })
+  await toNames('Person', 'Each person has one other person')
+  await dialog().getByRole('button', { name: 'Edit schema name' }).first().click()
+
+  // Act
+  await dialog().getByRole('textbox', { name: 'Schema name' }).fill('person')
+
+  // Assert
+  await expect.element(dialog().getByText('Schema name: person2Id')).toBeVisible()
+})
+
+test('AddRelationship_WithABase_NumbersTheOtherSideAfterItsFinalName', async () => {
+  // Arrange
+  const entities = {
+    o: { ...sampleEntity('o', 'Order'), bases: [baseOf('c', 'Customer')] },
+    c: sampleEntity('c', 'Customer'),
+  }
+  await openAdd({ server: { entities, change: saves } })
+  await toNames('Customer', 'Each order has one customer')
+  await side(onOrder).getByRole('button', { name: 'Edit schema name' }).click()
+
+  // Act
+  await input(onOrder, 'Schema name').fill('order')
+
+  // Assert
+  await expect.element(side(onCustomer).getByText('Schema name: order2Id')).toBeVisible()
 })

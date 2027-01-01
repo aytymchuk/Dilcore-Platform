@@ -54,7 +54,8 @@ internal static class ReferenceSchemaNameRules
         string schemaName,
         EntityReferenceType type)
     {
-        if (SchemaNameGenerator.IsValid(schemaName))
+        var isNumberedAway = IsGenerated(command) && SchemaNameGenerator.IsReserved(schemaName);
+        if (SchemaNameGenerator.IsValid(schemaName) || isNumberedAway)
         {
             return Choose(context, command, schemaName, type);
         }
@@ -99,7 +100,7 @@ internal static class ReferenceSchemaNameRules
     {
         var isSide = context.IsTaken(schemaName) || chain.FindBySchemaName(schemaName) is { };
         var isField = context.Fields.Concat(chain.Fields).FindBySchemaName(schemaName) is { };
-        return isSide || isField;
+        return isSide || isField || SchemaNameGenerator.IsReserved(schemaName);
     }
 
     private static EntityDefinitionGrainResult? FindSideHolder(

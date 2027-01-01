@@ -14,10 +14,12 @@ import {
   problem,
   relationship,
   rule,
+  sampleEntity,
   type Server,
   side,
   text,
 } from './relationshipSamples'
+import { baseOf } from './fieldSamples'
 
 const many = 'Each order can have many customers, and the other way round'
 const onOrder = 'On Order it is called'
@@ -600,4 +602,18 @@ test('ConnectThroughEntity_GivenUpAfterNext_KeepsTheSuggestedEntityName', async 
   // Assert
   await expect.poll(() => view.requests('POST')).toHaveLength(2)
   expect(view.sent('POST').name).toBe('Order customer')
+})
+
+test('ConnectThroughEntity_WithABase_NumbersTheSecondListAfterTheFirst', async () => {
+  // Arrange
+  const entities = {
+    o: { ...sampleEntity('o', 'Order'), bases: [baseOf('c', 'Customer')] },
+    c: sampleEntity('c', 'Customer'),
+  }
+
+  // Act
+  await openNames({ server: { entities } })
+
+  // Assert
+  await expect.element(dialog().getByText('Schema name: orderCustomer2Ids')).toBeVisible()
 })

@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { LockableForm } from '@/shared/forms/LockableForm'
 import { UnplacedErrors } from '@/shared/forms/UnplacedErrors'
 
-import { alongChain, takenSchemaNames } from './inherited'
+import { alongChain, sharesChain, takenSchemaNames } from './inherited'
 import { NamesActions } from './NamesActions'
 import { sideKeys } from './relationshipDraft'
 import { type Connection, sideTitles } from './relationshipNames'
@@ -65,6 +65,7 @@ function useSides({ adding, other, type }: Props) {
     typed: names,
     error: command.error,
     schemas: schemasOf(entity, theirs, connection),
+    isShared: sharesChain(entity, other.id),
   })
 
   return { connection, sides }

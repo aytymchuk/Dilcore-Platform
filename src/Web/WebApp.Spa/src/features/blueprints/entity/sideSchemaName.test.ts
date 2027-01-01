@@ -12,6 +12,11 @@ test.each([
   expect(suggestedSchemaName({ related: 'customer', isMany, taken })).toBe(expected)
 })
 
+test('SuggestedSchemaName_ReservedName_IsNumbered', () => {
+  // Act & Assert
+  expect(suggestedSchemaName({ related: 'tenant', isMany: false, taken: [] })).toBe('tenant2Id')
+})
+
 test('SuggestedSchemaName_RelatedNotKnownYet_IsEmpty', () => {
   // Act & Assert
   expect(suggestedSchemaName({ isMany: false, taken: [] })).toBe('')

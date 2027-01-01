@@ -179,6 +179,43 @@ public class EntityDefinitionGrainSharedNamespaceTests
     }
 
     [Test]
+    public async Task CreateEntityAsync_TypedReverseNameOnTheBase_ShouldNumberTheNewField()
+    {
+        // Arrange
+        var (_, contactId) = await CreateEntityAsync(Cluster, "Contact");
+        var reference = Parameter(contactId, "ManyToOne") with
+        {
+            RequestedReverseSchemaName = "member",
+            Chain = new ReferenceChain { BaseIds = [contactId] }
+        };
+        var id = Guid.CreateVersion7();
+        var command = EntityDefinitionGrainCommands.Create(
+            displayName: "Person", extendsEntityId: contactId,
+            fields: [Field("Member ids")], references: [reference]);
+
+        // Act
+        var result = await Gate(Cluster).CreateEntityAsync(id, command);
+
+        // Assert
+        result.Entity!.Fields.Single().SchemaName.ShouldBe("memberIds2");
+    }
+
+    [Test]
+    public async Task AddReferenceAsync_SuggestedReservedName_ShouldBeNumbered()
+    {
+        // Arrange
+        var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
+        var (_, tenantId) = await CreateEntityAsync(Cluster, "Tenant");
+
+        // Act
+        var result = await Gate(Cluster).AddAsync(orderId, Add(tenantId, "Tenant"));
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue(result.ErrorMessage);
+        (await ReadNamesAsync(order)).ShouldBe(["tenant2Id"]);
+    }
+
+    [Test]
     public async Task UpdateAsync_DefinitionThatAlreadyClashes_ShouldBeSaved()
     {
         // Arrange

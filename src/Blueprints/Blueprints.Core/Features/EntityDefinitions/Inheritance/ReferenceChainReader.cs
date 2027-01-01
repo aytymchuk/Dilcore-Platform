@@ -121,7 +121,7 @@ public class ReferenceChainReader
         BaseIds = family.Bases.Select(IdOf).ToArray(),
         DerivedIds = family.Derived.Select(IdOf).ToArray(),
         Taken = family.Bases.SelectMany(BaseSides).Concat(family.Derived.SelectMany(DerivedSides)).ToArray(),
-        Fields = TakenFieldNamesReader.FieldNames(family).ToArray()
+        Fields = TakenFieldNamesReader.FieldAndRemovedSideNames(family).ToArray()
     };
 
     private static Guid IdOf(EntityDefinition entity) => entity.Id;

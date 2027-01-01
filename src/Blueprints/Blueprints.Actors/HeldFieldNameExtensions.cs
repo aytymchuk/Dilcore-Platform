@@ -21,13 +21,14 @@ internal static class HeldFieldNameExtensions
         };
     }
 
-    // To itself, the other side is a side of the new entity too. An unknown type is refused later.
+    // To itself or to a base, the other side is a side of the new entity too. An unknown type is refused later.
     private static IEnumerable<string> NamesOf(EntityReferenceGrainParameter reference, Guid entityId)
     {
         if (Enum.TryParse<EntityReferenceType>(reference.ReferenceType, ignoreCase: true, out var type))
         {
             var isSelf = reference.RelatedEntityDefinitionId == entityId;
-            var reverse = isSelf ? reference.RequestedReverseSchemaName : null;
+            var isToBase = reference.Chain.BaseIds.Contains(reference.RelatedEntityDefinitionId);
+            var reverse = isSelf || isToBase ? reference.RequestedReverseSchemaName : null;
             return Suffixed(reference.SchemaName, type).Concat(Suffixed(reverse, type.GetInverse()));
         }
 

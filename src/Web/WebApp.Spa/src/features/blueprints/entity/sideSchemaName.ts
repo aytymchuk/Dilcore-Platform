@@ -1,4 +1,4 @@
-import { relationshipSchemaName } from '@/shared/blueprints/schemaName'
+import { isReservedSchemaName, relationshipSchemaName } from '@/shared/blueprints/schemaName'
 
 // What the API makes the schema name of a relationship side from.
 export type SideSchema = {
@@ -17,9 +17,15 @@ export function suggestedSchemaName({ related, isMany, taken }: SideSchema) {
 
   const used = new Set(taken)
   let candidate = relationshipSchemaName(related, isMany)
-  for (let number = 2; used.has(candidate.toLowerCase()); number += 1) {
+  const isUsed = () => used.has(candidate.toLowerCase()) || isReservedSchemaName(candidate)
+  for (let number = 2; isUsed(); number += 1) {
     candidate = relationshipSchemaName(related, isMany, number)
   }
 
   return candidate
+}
+
+// The name that the side will have: a typed one gets the suffix too.
+export function finalSchemaName(value: string, isMany: boolean) {
+  return value === '' ? '' : relationshipSchemaName(value, isMany)
 }
