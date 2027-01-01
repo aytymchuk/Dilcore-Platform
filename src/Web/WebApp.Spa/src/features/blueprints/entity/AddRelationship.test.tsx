@@ -794,3 +794,31 @@ test('AddRelationship_WithABase_NumbersTheOtherSideAfterItsFinalName', async () 
   // Assert
   await expect.element(side(onCustomer).getByText('Schema name: order2Id')).toBeVisible()
 })
+
+test('AddRelationship_SchemaNameOpenedAndLeft_IsLeftForTheApiToMake', async () => {
+  // Arrange
+  const view = await openNames()
+  await side(onOrder).getByRole('button', { name: 'Edit schema name' }).click()
+  await expect.element(input(onOrder, 'Schema name')).toHaveValue('customerId')
+
+  // Act
+  await add().click()
+
+  // Assert
+  await expect.poll(() => view.requests('POST')).toHaveLength(1)
+  expect(view.sent('POST').schemaName).toBe('')
+})
+
+test('AddRelationship_SchemaNameOpenedAndLeft_FollowsTheRule', async () => {
+  // Arrange
+  await openNames()
+  await side(onOrder).getByRole('button', { name: 'Edit schema name' }).click()
+  await button('Back').click()
+
+  // Act
+  await rule('Each order can have many customers').click()
+  await button('Next').click()
+
+  // Assert
+  await expect.element(input(onOrder, 'Schema name')).toHaveValue('customerIds')
+})

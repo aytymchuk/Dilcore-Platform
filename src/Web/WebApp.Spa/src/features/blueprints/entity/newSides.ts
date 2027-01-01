@@ -24,23 +24,29 @@ function valuesOf({ typed }: Typed, suggested: Options['suggested']) {
     TypedValues
 }
 
-// Shows what the API will make, until the person wants another one or the typed one was refused.
-function schemaNameOf(schema: SideSchema, typed: string | undefined, isRefused: boolean) {
+// Shows what the API will make, until the person types another one.
+function schemaNameOf(schema: SideSchema, typed: string | undefined, hasInput: boolean) {
   return {
     value: typed ?? suggestedSchemaName(schema),
-    isTyped: typed !== undefined || isRefused,
+    isTyped: typed !== undefined || hasInput,
     ending: schema.isMany ? ('Ids' as const) : ('Id' as const),
   }
 }
 
 // When the first side counts on the entity of the second one too, the second cannot have its name.
-function schemaNamesOf({ schemas, isShared, api }: Options, values: SideValues & TypedValues) {
-  const isRefused = (side: Side) => api[sideKeys[side].schemaName] !== undefined
-  const own = schemaNameOf(schemas.own, values.schemaName, isRefused('own'))
+function schemaNamesOf(options: Options, values: SideValues & TypedValues) {
+  const { schemas, isShared, typed, api } = options
+  // The input shows when it was asked for, or when the API refused the name.
+  const hasInput = (side: Side) => {
+    const key = sideKeys[side].schemaName
+
+    return typed.opened.includes(key) || api[key] !== undefined
+  }
+  const own = schemaNameOf(schemas.own, values.schemaName, hasInput('own'))
   const first = finalSchemaName(own.value, schemas.own.isMany).toLowerCase()
   const taken = [...schemas.reverse.taken, ...(isShared ? [first] : [])]
   const schema = { ...schemas.reverse, taken }
-  const reverse = schemaNameOf(schema, values.reverseSchemaName, isRefused('reverse'))
+  const reverse = schemaNameOf(schema, values.reverseSchemaName, hasInput('reverse'))
 
   return { own, reverse }
 }
@@ -55,8 +61,10 @@ export function newSides(options: Options) {
   const local = {
     ...checked.errors,
     ...schemaErrors({
-      ...(schemaNames.own.isTyped && { schemaName: schemaNames.own.value }),
-      ...(schemaNames.reverse.isTyped && { reverseSchemaName: schemaNames.reverse.value }),
+      ...(values.schemaName !== undefined && { schemaName: values.schemaName }),
+      ...(values.reverseSchemaName !== undefined && {
+        reverseSchemaName: values.reverseSchemaName,
+      }),
     }),
   }
   const clashes = takenErrors(values, names)
@@ -82,7 +90,7 @@ export function newSides(options: Options) {
 
   function schemaName(side: Side): SchemaName {
     const current = schemaNames[side]
-    const onEdit = () => typed.change({ [sideKeys[side].schemaName]: current.value }, [])
+    const onEdit = () => typed.open(sideKeys[side].schemaName)
 
     return { ...current, onEdit }
   }

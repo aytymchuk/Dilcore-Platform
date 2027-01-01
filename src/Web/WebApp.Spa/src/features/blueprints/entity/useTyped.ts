@@ -27,6 +27,8 @@ export function useTyped() {
   const [typed, setTyped] = useState<TypedValues>({})
   const [isSubmitted, setSubmitted] = useState(false)
   const [edited, setEdited] = useState<string[]>([])
+  // The schema names whose input was asked for. Until changed, they stay the API's to make.
+  const [opened, setOpened] = useState<SideKey[]>([])
 
   function change(values: TypedValues, keys: string[] = Object.keys(values)) {
     setTyped((current) => ({ ...current, ...values }))
@@ -36,6 +38,10 @@ export function useTyped() {
   // Leaves out the server's messages for these inputs, whose values are no longer the refused ones.
   function outdate(keys: string[]) {
     setEdited((current) => [...current, ...keys])
+  }
+
+  function open(key: SideKey) {
+    setOpened((current) => [...current, key])
   }
 
   function submit() {
@@ -51,6 +57,7 @@ export function useTyped() {
     setTyped({})
     setSubmitted(false)
     setEdited([])
+    setOpened([])
   }
 
   // Leaves out the messages for what has been edited since.
@@ -67,7 +74,19 @@ export function useTyped() {
     return current({ ...byField, ...refusalErrors(errors) })
   }
 
-  return { typed, isSubmitted, change, outdate, submit, markSent, reset, current, apiErrors }
+  return {
+    typed,
+    opened,
+    isSubmitted,
+    change,
+    outdate,
+    open,
+    submit,
+    markSent,
+    reset,
+    current,
+    apiErrors,
+  }
 }
 
 export type Typed = ReturnType<typeof useTyped>
