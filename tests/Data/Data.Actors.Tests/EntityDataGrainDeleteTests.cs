@@ -130,6 +130,32 @@ public class EntityDataGrainDeleteTests
         Task<DeleteRecordGrainResult> DeleteAsync() => grain.DeleteAsync("customer", 3);
     }
 
+    [Test]
+    public async Task DeleteAsync_ETagOfARecordReplacedUnderTheSameId_IsOutdated()
+    {
+        // Arrange
+        var grain = GetGrain(Guid.CreateVersion7());
+        SetupInsert();
+        var first = await grain.CreateAsync(NewRecord());
+        DataActorsTestStore.Clock.SetUtcNow(DataActorsTestStore.Clock.GetUtcNow().AddMilliseconds(1));
+        var second = await grain.CreateAsync(NewRecord());
+
+        // Act
+        var result = await grain.DeleteAsync("customer", first.ETag);
+
+        // Assert
+        second.ETag.ShouldNotBe(first.ETag);
+        result.IsOutdated.ShouldBeTrue();
+        VerifyNothingDeleted();
+    }
+
+    private static CreateRecordGrainRequest NewRecord() => new() { EntitySchemaName = "customer", Record = [] };
+
+    private static void SetupInsert() =>
+        DataActorsTestStore.Repository
+            .Setup(x => x.InsertAsync(It.IsAny<WriteRecordRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Ok(new JObject()));
+
     private static UpdateRecordGrainRequest Change(long eTag) =>
         new() { EntitySchemaName = "customer", ETag = eTag, Changes = [] };
 

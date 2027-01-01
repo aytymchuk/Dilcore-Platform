@@ -9,10 +9,11 @@ public interface IRecordRepository
     Task<Result<JObject>> InsertAsync(WriteRecordRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Replaces the record whose <c>eTag</c> is the one before the request's.
+    /// Replaces the record that has the <c>eTag</c> <paramref name="replacedETag"/>.
     /// Fails with a conflict when there is none.
     /// </summary>
-    Task<Result> UpdateAsync(WriteRecordRequest request, CancellationToken cancellationToken = default);
+    Task<Result> UpdateAsync(
+        WriteRecordRequest request, long replacedETag, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Deletes the record that has this <c>eTag</c> and frees its id.

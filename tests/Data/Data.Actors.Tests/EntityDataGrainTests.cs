@@ -35,7 +35,7 @@ public class EntityDataGrainTests
     public void TearDown() => RequestContext.Clear();
 
     [Test]
-    public async Task CreateAsync_NewRecord_PersistsWithETagOneAndMillisecondTimestamps()
+    public async Task CreateAsync_NewRecord_PersistsWithTheTimeAsETagAndMillisecondTimestamps()
     {
         // Arrange
         var recordId = Guid.CreateVersion7();
@@ -134,7 +134,7 @@ public class EntityDataGrainTests
 
         // Assert
         var record = result.ShouldNotBeNull();
-        record.ETag.ShouldBe(1L);
+        record.ETag.ShouldBe(record.CreatedAt.ToUnixTimeMilliseconds());
         record.UpdatedAt.ShouldBe(record.CreatedAt);
         VerifyFinds(Times.Never());
     }
@@ -242,7 +242,7 @@ public class EntityDataGrainTests
     private static void AssertCreated(CreateRecordGrainResult result, DateTimeOffset expectedTime)
     {
         result.Succeeded.ShouldBeTrue();
-        result.ETag.ShouldBe(1L);
+        result.ETag.ShouldBe(expectedTime.ToUnixTimeMilliseconds());
         result.CreatedAt.ShouldBe(expectedTime);
         result.Record.ShouldNotBeNull()["name"]!.Value<string>().ShouldBe("Acme");
     }

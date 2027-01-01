@@ -165,7 +165,7 @@ public class RecordStorageTests
         found.Record["name"] = "Changed";
 
         // Act
-        var result = await UpdateAsync(request with { ETag = 2, UpdatedAt = Now.AddHours(1), Record = found.Record });
+        var result = await UpdateAsync(request with { ETag = 2, UpdatedAt = Now.AddHours(1), Record = found.Record }, 1);
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
@@ -190,10 +190,10 @@ public class RecordStorageTests
         // Arrange
         var request = NewRequest();
         await InsertAsync(request);
-        await UpdateAsync(request with { ETag = 2 });
+        await UpdateAsync(request with { ETag = 2 }, 1);
 
         // Act
-        var result = await UpdateAsync(request with { ETag = 2, Record = Read("""{"name":"Late"}""") });
+        var result = await UpdateAsync(request with { ETag = 3, Record = Read("""{"name":"Late"}""") }, 1);
 
         // Assert
         result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ConflictError>();
@@ -209,7 +209,7 @@ public class RecordStorageTests
         _tenant.SwitchTo(_second);
 
         // Act
-        var result = await UpdateAsync(request with { ETag = 2 });
+        var result = await UpdateAsync(request with { ETag = 2 }, 1);
 
         // Assert
         result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ConflictError>();
@@ -407,7 +407,7 @@ public class RecordStorageTests
         // Arrange
         var request = NewRequest();
         await InsertAsync(request);
-        await UpdateAsync(request with { ETag = 2 });
+        await UpdateAsync(request with { ETag = 2 }, 1);
 
         // Act
         var result = await DeleteAsync("customer", request.Id, 1);
@@ -464,11 +464,11 @@ public class RecordStorageTests
 
     private static bool IsStored(Result<JObject> result) => result.IsSuccess;
 
-    private async Task<Result> UpdateAsync(WriteRecordRequest request)
+    private async Task<Result> UpdateAsync(WriteRecordRequest request, long replacedETag)
     {
         using var scope = _services.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IRecordRepository>();
-        return await repository.UpdateAsync(request);
+        return await repository.UpdateAsync(request, replacedETag);
     }
 
     private async Task<Result<JObject>> TryInsertAsync(WriteRecordRequest request)

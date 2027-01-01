@@ -26,6 +26,7 @@ public class EntityDataGrainUpdateTests
     private static readonly DateTimeOffset Later = CreatedAt.AddDays(1);
 
     private readonly List<WriteRecordRequest> _written = [];
+    private readonly List<long> _replaced = [];
     private DataActorsClusterFixture _fixture = null!;
 
     [OneTimeSetUp]
@@ -42,6 +43,7 @@ public class EntityDataGrainUpdateTests
         OrleansTenantContextAccessor.SetTenantContext(
             new TenantContext(Guid.CreateVersion7(), "test-tenant", "test-1234"));
         _written.Clear();
+        _replaced.Clear();
         SetupFind();
         SetupUpdate(Result.Ok());
     }
@@ -64,17 +66,33 @@ public class EntityDataGrainUpdateTests
     }
 
     [Test]
-    public async Task UpdateAsync_CurrentETag_RaisesTheETagAndSetsUpdatedAt()
+    public async Task UpdateAsync_CurrentETag_TakesTheTimeAsETagAndSetsUpdatedAt()
     {
         // Act
         var result = await UpdateAsync(3, "{}");
 
         // Assert
         var record = result.Record.ShouldNotBeNull();
-        record.ETag.ShouldBe(4L);
+        record.ETag.ShouldBe(Later.ToUnixTimeMilliseconds());
         record.CreatedAt.ShouldBe(CreatedAt);
         record.UpdatedAt.ShouldBe(Later);
-        _written.ShouldHaveSingleItem().ETag.ShouldBe(4L);
+        _written.ShouldHaveSingleItem().ETag.ShouldBe(record.ETag);
+        _replaced.ShouldHaveSingleItem().ShouldBe(3L);
+    }
+
+    [Test]
+    public async Task UpdateAsync_TwiceInOneMillisecond_RaisesTheETagBothTimes()
+    {
+        // Arrange
+        var grain = GetGrain(Guid.CreateVersion7());
+        var first = await grain.UpdateAsync(Request(3, "{}"));
+
+        // Act
+        var second = await grain.UpdateAsync(Request(first.Record!.ETag, "{}"));
+
+        // Assert
+        second.Record.ShouldNotBeNull().ETag.ShouldBe(Later.ToUnixTimeMilliseconds() + 1);
+        _replaced.ShouldBe([3L, Later.ToUnixTimeMilliseconds()]);
     }
 
     [Test]
@@ -181,11 +199,15 @@ public class EntityDataGrainUpdateTests
 
     private void SetupUpdate(Result answer)
     {
-        void Capture(WriteRecordRequest request, CancellationToken _) => _written.Add(request);
+        void Capture(WriteRecordRequest request, long replaced, CancellationToken _)
+        {
+            _written.Add(request);
+            _replaced.Add(replaced);
+        }
 
         DataActorsTestStore.Repository
-            .Setup(x => x.UpdateAsync(It.IsAny<WriteRecordRequest>(), It.IsAny<CancellationToken>()))
-            .Callback<WriteRecordRequest, CancellationToken>(Capture)
+            .Setup(x => x.UpdateAsync(It.IsAny<WriteRecordRequest>(), It.IsAny<long>(), It.IsAny<CancellationToken>()))
+            .Callback<WriteRecordRequest, long, CancellationToken>(Capture)
             .ReturnsAsync(answer);
     }
 }

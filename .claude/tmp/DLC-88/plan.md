@@ -79,3 +79,7 @@ Task 7 also removes the outdated DLC-95 remark in `Data.Actors/AGENTS.md`.
 ## Result
 
 Implemented. With Docker: `Dilcore.Platform.Api.slnf` 1514 passed, `Dilcore.Platform.Client.slnf` passed (292 integration tests in it), 0 failed, 0 skipped. Whitespace check passed.
+
+## Changed in review (PR #173)
+
+A record made again under a deleted record's id started at `eTag` 1, so an old `eTag` could delete or overwrite it. The owner decided: the `eTag` is the time of the write in Unix milliseconds, always greater than the record's last one. This replaces "a new record has `eTag` 1" of DLC-20. Records stored with a small `eTag` keep working, and no migration is needed.

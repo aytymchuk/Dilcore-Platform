@@ -124,7 +124,7 @@ public class RecordRepositoryTests
         var sut = CreateRepository(factory);
 
         // Act
-        var result = await sut.UpdateAsync(CreateSampleInsertRequest() with { ETag = 2 });
+        var result = await sut.UpdateAsync(CreateSampleInsertRequest() with { ETag = 2 }, 1);
 
         // Assert
         var error = result.Errors.ShouldHaveSingleItem().ShouldBeOfType<UnexpectedError>();

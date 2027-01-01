@@ -54,8 +54,7 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
     }
 
     public async Task<Result> UpdateAsync(
-        WriteRecordRequest request,
-        CancellationToken cancellationToken = default)
+        WriteRecordRequest request, long replacedETag, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -71,7 +70,7 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         return MapWriteResult(result, request.Id, "update", OutdatedRecordMessage);
 
         Task<Result> ExecuteReplaceAsync(IMongoCollection<BsonDocument> collection) =>
-            ReplaceDocumentAsync(collection, document.Value, request, cancellationToken);
+            ReplaceDocumentAsync(collection, document.Value, VersionFilter(request.Id, replacedETag), cancellationToken);
     }
 
     public async Task<Result> DeleteAsync(
@@ -302,10 +301,9 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
     private static async Task<Result> ReplaceDocumentAsync(
         IMongoCollection<BsonDocument> collection,
         BsonDocument document,
-        WriteRecordRequest request,
+        FilterDefinition<BsonDocument> filter,
         CancellationToken cancellationToken)
     {
-        var filter = VersionFilter(request.Id, request.ETag - 1);
         var replaced = await collection.ReplaceOneAsync(filter, document, cancellationToken: cancellationToken);
 
         return replaced.MatchedCount > 0 ? Result.Ok() : Result.Fail(new ConflictError(OutdatedRecordMessage));

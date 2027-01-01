@@ -53,19 +53,21 @@ public class RecordGrainStorage : IGrainStorage
         grainState.RecordExists = false;
     }
 
-    // A new record has the first eTag. A later one replaces the record of the eTag before it.
+    // A record that is not stored is inserted. A stored one is replaced, if its eTag is still the same.
     private static async Task WriteAsync(IRecordRepository repository, WriteRecordRequest request, RecordState state)
     {
-        if (request.ETag == RecordState.FirstETag)
+        if (state.StoredETag == RecordState.NoETag)
         {
             var inserted = await repository.InsertAsync(request);
             ThrowIfRefused(inserted, "write", "A record with this id is already stored.");
             state.Record = inserted.Value;
+            state.StoredETag = state.ETag;
             return;
         }
 
-        var updated = await repository.UpdateAsync(request);
+        var updated = await repository.UpdateAsync(request, state.StoredETag);
         ThrowIfRefused(updated, "write", OutdatedMessage);
+        state.StoredETag = state.ETag;
     }
 
     private async Task FillAsync(Guid id, RecordState state)
@@ -82,6 +84,7 @@ public class RecordGrainStorage : IGrainStorage
         if (stored is { })
         {
             state.ETag = stored.ETag;
+            state.StoredETag = stored.ETag;
             state.CreatedAt = stored.CreatedAt;
             state.UpdatedAt = stored.UpdatedAt;
             state.Record = stored.Record;
