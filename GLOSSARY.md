@@ -96,7 +96,7 @@ An entity definition that connects two others, or one with itself, so that each 
 
 **Record**
 
-One stored item of an entity definition that is not abstract, in one tenant. Its id is used by no other record of the tenant, except possibly among records created before ids were kept unique across entities. It holds values for the entity's own and inherited fields.
+One stored item of an entity definition that is not abstract, in one tenant. Its id is used by no other record of the tenant, except possibly among records created before ids were kept unique across entities. It holds values for the entity's own and inherited fields, and links to related records through the entity's own relationships.
 
 **Data setup**
 
@@ -135,6 +135,10 @@ Open one record of an entity in the current tenant by its id, with the values st
 **Update record**
 
 Change some values of a record of an entity in the current tenant and keep the rest. It needs the record's current eTag, so that a change made in between is not overwritten.
+
+**Link records**
+
+Point a record to a record of a related entity, through a relationship, while creating or updating it. Either side can be used. A record of an entity based on the related one does not count. A record can be linked to only as many records as the relationship allows. Deleting a record leaves what points to it unchanged.
 
 **Delete record**
 

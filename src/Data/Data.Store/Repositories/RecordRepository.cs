@@ -5,7 +5,6 @@ using Dilcore.MongoDB.Abstractions.Json;
 using Dilcore.MongoDB.Abstractions.Keys;
 using Dilcore.MongoDB.Abstractions.Repositories;
 using Dilcore.MongoDB.Abstractions.Results;
-using Dilcore.MongoDB.NewtonsoftJson;
 using Dilcore.Results.Abstractions;
 using FluentResults;
 using Microsoft.Extensions.Logging;
@@ -20,8 +19,6 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
     private const string DuplicateRecordMessage = "A record with the specified identifier already exists.";
     private const string OutdatedRecordMessage = "The record was changed since it was read.";
     private const string SanitizedStorageFailureMessage = "Record storage operation failed.";
-
-    private static readonly JsonBsonConversionOptions ConversionOptions = new() { InterpretExtendedJson = true };
 
     private readonly IBsonJsonConverter _converter;
     private readonly ILogger<RecordRepository> _logger;
@@ -42,7 +39,7 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var document = BuildDocument(request);
+        var document = RecordDocumentBuilder.Build(request, _converter);
         if (document.IsFailed)
         {
             return Sanitize(request.Id, "insert");
@@ -58,7 +55,7 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var document = BuildDocument(request);
+        var document = RecordDocumentBuilder.Build(request, _converter);
         if (document.IsFailed)
         {
             return Sanitize(request.Id, "update");
@@ -70,7 +67,7 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         return MapWriteResult(result, request.Id, "update", OutdatedRecordMessage);
 
         Task<Result> ExecuteReplaceAsync(IMongoCollection<BsonDocument> collection) =>
-            ReplaceDocumentAsync(collection, document.Value, VersionFilter(request.Id, replacedETag), cancellationToken);
+            ReplaceDocumentAsync(collection, document.Value, RecordFilters.ByVersion(request.Id, replacedETag), cancellationToken);
     }
 
     public async Task<Result> DeleteAsync(
@@ -145,28 +142,6 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         CancellationToken cancellationToken = default) =>
         await AnyAsync(entitySchemaName, FilterDefinition<BsonDocument>.Empty, "has-any", cancellationToken);
 
-    // The document is flat: the system fields, then the record's own. "id" is stored as "_id".
-    // The library reads the $date, $uuid and $numberDecimal markers as types.
-    private Result<BsonDocument> BuildDocument(WriteRecordRequest request)
-    {
-        var fields = (JObject)request.Record.DeepClone();
-        fields.Remove(SystemFieldNames.Id);
-        var values = fields.ToBson(_converter, ConversionOptions);
-        if (values.IsFailed)
-        {
-            return values.ToResult<BsonDocument>();
-        }
-
-        var document = new BsonDocument
-        {
-            { RecordDocumentFields.Id, new BsonBinaryData(request.Id, GuidRepresentation.Standard) },
-            { SystemFieldNames.ETag, new BsonInt64(request.ETag) },
-            { SystemFieldNames.CreatedAt, new BsonDateTime(request.CreatedAt.UtcDateTime) },
-            { SystemFieldNames.UpdatedAt, new BsonDateTime(request.UpdatedAt.UtcDateTime) }
-        };
-        return Result.Ok(document.AddRange(values.Value.AsBsonDocument));
-    }
-
     // Answers the record under "id" again.
     private static Result<JObject> ToStoredRecord(Result inserted, WriteRecordRequest request)
     {
@@ -207,16 +182,13 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         return Result.Ok(first is not null);
     }
 
-    // One atomic upsert. A claim of the same entity matches, so a record that was not stored can be sent
-    // again. A claim of another entity does not match, and its id refuses the new one.
     private async Task<Result> ClaimIdAsync(
         IMongoCollection<BsonDocument> collection,
         WriteRecordRequest request,
         CancellationToken cancellationToken)
     {
-        var id = new BsonBinaryData(request.Id, GuidRepresentation.Standard);
-        var filter = ClaimFilter(request.EntitySchemaName, request.Id);
-        var update = Builders<BsonDocument>.Update.SetOnInsert(RecordDocumentFields.Id, id);
+        var filter = RecordIdClaims.Filter(request.EntitySchemaName, request.Id);
+        var update = RecordIdClaims.Claim(request.Id);
         try
         {
             await collection.UpdateOneAsync(filter, update, new UpdateOptions { IsUpsert = true }, cancellationToken);
@@ -234,19 +206,9 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         Guid id,
         CancellationToken cancellationToken)
     {
-        await collection.DeleteOneAsync(ClaimFilter(entitySchemaName, id), cancellationToken);
+        await collection.DeleteOneAsync(RecordIdClaims.Filter(entitySchemaName, id), cancellationToken);
         return Result.Ok();
     }
-
-    private static FilterDefinition<BsonDocument> ClaimFilter(string entitySchemaName, Guid id) =>
-        IdFilter(id) & Builders<BsonDocument>.Filter.Eq(RecordDocumentFields.Entity, entitySchemaName);
-
-    private static FilterDefinition<BsonDocument> IdFilter(Guid id) =>
-        Builders<BsonDocument>.Filter.Eq(
-            RecordDocumentFields.Id, new BsonBinaryData(id, GuidRepresentation.Standard));
-
-    private static FilterDefinition<BsonDocument> VersionFilter(Guid id, long eTag) =>
-        IdFilter(id) & Builders<BsonDocument>.Filter.Eq(SystemFieldNames.ETag, new BsonInt64(eTag));
 
     private static async Task<Result> DeleteDocumentAsync(
         IMongoCollection<BsonDocument> collection,
@@ -254,7 +216,7 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         long eTag,
         CancellationToken cancellationToken)
     {
-        var deleted = await collection.DeleteOneAsync(VersionFilter(id, eTag), cancellationToken);
+        var deleted = await collection.DeleteOneAsync(RecordFilters.ByVersion(id, eTag), cancellationToken);
 
         return deleted.DeletedCount > 0 ? Result.Ok() : Result.Fail(new ConflictError(OutdatedRecordMessage));
     }
@@ -274,7 +236,7 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         CancellationToken cancellationToken)
     {
         var options = new FindOptions<BsonDocument, BsonDocument> { Limit = 1 };
-        using var cursor = await collection.FindAsync(IdFilter(id), options, cancellationToken);
+        using var cursor = await collection.FindAsync(RecordFilters.ById(id), options, cancellationToken);
         var document = await cursor.FirstOrDefaultAsync(cancellationToken);
 
         return Result.Ok(document is null ? null : BsonRecordReader.Read(document));
@@ -291,6 +253,10 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
             await collection.InsertOneAsync(document, options: null, cancellationToken);
             return Result.Ok();
         }
+        catch (MongoWriteException ex) when (IsDuplicateKey(ex) && LinkIndexes.Refused(ex))
+        {
+            return Result.Fail(new LinkTakenError());
+        }
         catch (MongoWriteException ex) when (IsDuplicateKey(ex))
         {
             return Duplicate(recordId);
@@ -304,14 +270,20 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         FilterDefinition<BsonDocument> filter,
         CancellationToken cancellationToken)
     {
-        var replaced = await collection.ReplaceOneAsync(filter, document, cancellationToken: cancellationToken);
-
-        return replaced.MatchedCount > 0 ? Result.Ok() : Result.Fail(new ConflictError(OutdatedRecordMessage));
+        try
+        {
+            var replaced = await collection.ReplaceOneAsync(filter, document, cancellationToken: cancellationToken);
+            return replaced.MatchedCount > 0 ? Result.Ok() : Result.Fail(new ConflictError(OutdatedRecordMessage));
+        }
+        catch (MongoWriteException ex) when (IsDuplicateKey(ex) && LinkIndexes.Refused(ex))
+        {
+            return Result.Fail(new LinkTakenError());
+        }
     }
 
     private Result MapWriteResult(Result result, Guid recordId, string operation, string conflictMessage)
     {
-        if (result.IsSuccess)
+        if (result.IsSuccess || result.HasError<LinkTakenError>())
         {
             return result;
         }

@@ -1,3 +1,5 @@
+using Dilcore.Data.Core.Features.Records.Links;
+using Dilcore.Data.Core.Tests.Features.Records.Links;
 using Dilcore.Data.Actors.Abstractions;
 using Dilcore.Data.Core.Features.Records.Shared;
 using Dilcore.MultiTenant.Abstractions;
@@ -28,7 +30,10 @@ public class CreateRecordHandlerTests
         {
             ValidatedRecord = new ValidatedRecord(_recordId, JObject.Parse("""{"title":"Desk"}"""))
         };
-        _handler = new CreateRecordHandler(_grainFactory.Object, tenant, CreateSchemaContext(), context);
+        var schema = CreateSchemaContext();
+        var fakes = new RecordLinksFakes(_grainFactory, schema);
+        _handler = new CreateRecordHandler(
+            _grainFactory.Object, tenant, schema, context, fakes.Context, fakes.Links);
     }
 
     [Test]
@@ -61,6 +66,36 @@ public class CreateRecordHandlerTests
         result.Value.Body.ToString(Formatting.None).ShouldBe(
             $$"""{"id":"{{_recordId}}","eTag":"1","createdAt":"2026-03-15T10:00:00.000Z","updatedAt":"2026-03-15T10:00:00.000Z","title":"Desk","total":1.50,"extra":null}""");
     }
+
+    [Test]
+    public async Task Handle_TakenLink_ReturnsConflictError()
+    {
+        // Arrange
+        SetupRefusal(new LinkRefusal { Field = "lineIds", IsTaken = true });
+
+        // Act
+        var result = await _handler.Handle(new CreateRecordCommand("CustomerOrder", new JObject()), CancellationToken.None);
+
+        // Assert
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ConflictError>();
+    }
+
+    [Test]
+    public async Task Handle_MissingLink_ReturnsValidationErrorAtTheField()
+    {
+        // Arrange
+        SetupRefusal(new LinkRefusal { Field = "lineIds", Id = _recordId });
+
+        // Act
+        var result = await _handler.Handle(new CreateRecordCommand("CustomerOrder", new JObject()), CancellationToken.None);
+
+        // Assert
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>().Path.ShouldBe("lineIds");
+    }
+
+    private void SetupRefusal(LinkRefusal refusal) =>
+        _dataGrain.Setup(g => g.CreateAsync(It.IsAny<CreateRecordGrainRequest>()))
+            .ReturnsAsync(CreateRecordGrainResult.Refused(refusal));
 
     private void SetupStored(string record)
     {

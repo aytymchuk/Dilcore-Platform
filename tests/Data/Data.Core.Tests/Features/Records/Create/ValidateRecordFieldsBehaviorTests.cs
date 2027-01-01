@@ -1,3 +1,4 @@
+using Dilcore.Data.Core.Features.Records.Links;
 using Dilcore.Data.Core.Features.Records.Create.Behaviors;
 using Dilcore.Data.Core.Features.Records.Shared;
 using Newtonsoft.Json.Linq;
@@ -13,7 +14,7 @@ public class ValidateRecordFieldsBehaviorTests
         // Arrange
         var context = new CreateRecordContext();
         var schema = RecordTestSchemas.Entity("order", false, RecordTestSchemas.Scalar("total", FieldType.Number));
-        var behavior = new ValidateRecordFieldsBehavior(new EntitySchemaContext { Schema = schema }, context);
+        var behavior = new ValidateRecordFieldsBehavior(new EntitySchemaContext { Schema = schema }, context, new RecordLinksContext());
 
         // Act
         var result = await behavior.Handle(new CreateRecordCommand("order", JObject.Parse("""{"total":"bad"}""")), NeverNextAsync, CancellationToken.None);
@@ -30,7 +31,7 @@ public class ValidateRecordFieldsBehaviorTests
         // Arrange
         var context = new CreateRecordContext();
         var schema = RecordTestSchemas.Entity("order", false, RecordTestSchemas.Scalar("title", FieldType.String));
-        var behavior = new ValidateRecordFieldsBehavior(new EntitySchemaContext { Schema = schema }, context);
+        var behavior = new ValidateRecordFieldsBehavior(new EntitySchemaContext { Schema = schema }, context, new RecordLinksContext());
 
         // Act
         var result = await behavior.Handle(new CreateRecordCommand("order", JObject.Parse("""{"title":"Desk"}""")), OkNextAsync, CancellationToken.None);

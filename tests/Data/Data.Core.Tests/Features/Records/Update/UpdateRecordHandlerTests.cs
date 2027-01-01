@@ -1,3 +1,4 @@
+using Dilcore.Data.Core.Tests.Features.Records.Links;
 using Dilcore.Data.Actors.Abstractions;
 using Dilcore.Data.Core.Features.Records.Shared;
 using Dilcore.Data.Core.Features.Records.Update;
@@ -22,11 +23,15 @@ public class UpdateRecordHandlerTests
         var grainFactory = new Mock<IGrainFactory>();
         grainFactory.Setup(f => f.GetGrain<IEntityDataGrain>(_recordId, "acme", null)).Returns(_dataGrain.Object);
 
+        var schema = new EntitySchemaContext { Schema = RecordTestSchemas.Entity("customerOrder") };
+        var fakes = new RecordLinksFakes(grainFactory, schema);
         _handler = new UpdateRecordHandler(
             grainFactory.Object,
             new TenantContext(Guid.CreateVersion7(), "acme", "acme_store"),
-            new EntitySchemaContext { Schema = RecordTestSchemas.Entity("customerOrder") },
-            new UpdateRecordContext { Changes = new ValidatedChanges(2, new JObject { ["title"] = "Desk" }) });
+            schema,
+            new UpdateRecordContext { Changes = new ValidatedChanges(2, new JObject { ["title"] = "Desk" }) },
+            fakes.Context,
+            fakes.Links);
     }
 
     [Test]
@@ -69,6 +74,19 @@ public class UpdateRecordHandlerTests
 
         // Assert
         result.Errors.ShouldHaveSingleItem().ShouldBeOfType<NotFoundError>();
+    }
+
+    [Test]
+    public async Task Handle_TakenLink_ReturnsConflict()
+    {
+        // Arrange
+        SetupUpdate(UpdateRecordGrainResult.Refused(new LinkRefusal { IsTaken = true }));
+
+        // Act
+        var result = await HandleAsync();
+
+        // Assert
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ConflictError>();
     }
 
     private static RecordGrainResult Stored() =>

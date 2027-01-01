@@ -25,6 +25,28 @@ public class EntitySchemaGrain : Grain, IEntitySchemaGrain
         return null;
     }
 
+    public async Task<RelationshipFieldGrainDto[]> GetRelationshipFieldsAsync(string schemaName)
+    {
+        if (await FindIdAsync(schemaName) is { } id && await GetDefinitionAsync(id) is { } entity)
+        {
+            return await DescribeSidesAsync(entity);
+        }
+
+        return [];
+    }
+
+    private async Task<RelationshipFieldGrainDto[]> DescribeSidesAsync(EntityDefinitionGrainDto entity)
+    {
+        var fields = new List<RelationshipFieldGrainDto>();
+        foreach (var side in entity.References)
+        {
+            var related = await GetDefinitionAsync(side.RelatedEntityDefinitionId);
+            fields.Add(RelationshipFields.Describe(entity, side, related));
+        }
+
+        return fields.Where(RelationshipFields.IsUsable).ToArray();
+    }
+
     private async Task<Guid?> FindIdAsync(string schemaName)
     {
         using var scope = _scopeFactory.CreateScope();

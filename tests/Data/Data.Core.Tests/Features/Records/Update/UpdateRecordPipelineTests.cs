@@ -53,6 +53,7 @@ public class UpdateRecordPipelineTests
         services.AddSingleton(new Mock<IHostEnvironment>().Object);
         services.AddSingleton(grainFactory);
         services.AddSingleton<ITenantContext>(new TenantContext(_tenantId, "acme", "acme_store"));
+        services.AddSingleton(new Mock<Dilcore.Data.Core.Abstractions.IRecordLinkRepository>().Object);
         services.AddDataApplication();
         return services.BuildServiceProvider();
     }

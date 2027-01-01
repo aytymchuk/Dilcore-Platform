@@ -7,12 +7,9 @@ Backend only, no UI. Branch: `claude/jolly-ptolemy-19ln6i`. Baseline: `dotnet te
 ## Decisions
 
 1. **List** is left to DLC-89. This story does GET; the reverse query takes many ids so that the list can use it.
-2. **Inheritance** is left out: no handling or tests of its own (to be confirmed).
+2. **Inheritance** is left out: no handling of its own. Only an entity's own relationships are link fields.
 3. **`null` on a "many" field** is accepted and clears all, like `[]`. A "many" field with no links is returned as `null`.
-
-## Open question
-
-**`links` is not a reserved name.** The story stores links under `links.<name>`, and a tenant's own field called `links` would sit in the same place. Proposed: `_links.<name>`, as no schema name starts with an underscore.
+4. **Storage.** A link is stored at the root of the record under the relationship name (`customerId`), not under `links`.
 
 ## Assumptions
 
@@ -33,7 +30,7 @@ POST / PATCH
   RefuseAbstractEntityBehavior
   Validate fields (existing)
   ValidateRecordLinksBehavior    new: shape and target exists, errors by path; splits into
-                                   own links  -> record._links.<name>
+                                   own links  -> record.<name>
                                    other side -> "the records holding me must be exactly these"
   handler -> EntityDataGrain -> RecordGrainStorage -> RecordRepository
                                  no other-side sets: write as today
@@ -44,9 +41,9 @@ GET
 ```
 
 - **Which side stores what** is decided in Blueprints. `IEntitySchemaGrain` gains a call that answers, per relationship field: name, one or many, stores or not, target entity, and the other side's name. It uses `IsLinkOwner` (old sides have no stored flag) and `FindCounterpart`.
-- **Grain state** keeps `_links` inside the record `JObject`, so the existing PATCH merge handles omitted and `null`. `StoredRecordBody` turns it into flat fields and hides links of removed relationships.
+- **Grain state** keeps a link as any other value of the record `JObject`, so the existing PATCH merge handles omitted and `null`. A link of a removed relationship is returned as a removed field is.
 - **Transaction.** For each wanted set, read the current holders, unlink the ones left out, link the added ones. An added record that points to another *existing* record is a 409. Updates filter on the value read, and take a new `eTag` and `updatedAt`. Parallel claims cause a write conflict; the retry then sees the link and answers 409.
-- **One-to-one** from the storing side: a unique partial index on `_links.<name>`, duplicate key answered as 409. Every other link field gets a plain index.
+- **One-to-one** from the storing side: a unique partial index on `<name>`, duplicate key answered as 409. Every other link field gets a plain index.
 - **Indexes** are ensured per tenant, entity and set of link fields, before any transaction, so that a relationship added later gets its index.
 - **Reload.** The handler calls a new `IEntityDataGrain.ReloadAsync` for each changed record. Grains do not call each other, so two records cannot wait on each other.
 - **Deleting** a record needs no change.
@@ -58,7 +55,7 @@ One sequential chain, done in the main thread, each test first.
 | # | Change | Tests | After |
 |---|---|---|---|
 | 1 | Blueprints: relationship field descriptor on `IEntitySchemaGrain` | `Blueprints.Actors.Tests`: both sides, one-to-one, self, old sides | - |
-| 2 | Store: `_links` read and write, reverse query, exists check, indexes | `Data.Store.Tests` | 1 |
+| 2 | Store: link indexes,, reverse query, exists check, indexes | `Data.Store.Tests` | 1 |
 | 3 | Store: transaction for other-side writes, 409 | `Data.Store.Tests` with a replica set | 2 |
 | 4 | Actors: pass link sets, report changed records, `ReloadAsync` | `Data.Actors.Tests` | 3 |
 | 5 | Core: link validation behavior, handlers, response shape | `Data.Core.Tests` | 1, 4 |

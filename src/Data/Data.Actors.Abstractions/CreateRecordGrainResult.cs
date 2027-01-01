@@ -21,6 +21,15 @@ public sealed record CreateRecordGrainResult
     [Id(3)]
     public JObject? Record { get; init; }
 
+    /// <summary>The other records that the write changed.</summary>
+    [Id(4)]
+    public Guid[] ChangedRecords { get; init; } = [];
+
+    [Id(5)]
+    public LinkRefusal? Refusal { get; init; }
+
+    public static CreateRecordGrainResult Refused(LinkRefusal refusal) => new() { Refusal = refusal };
+
     public static CreateRecordGrainResult Success(long eTag, DateTimeOffset createdAt, JObject record) =>
         new() { Succeeded = true, ETag = eTag, CreatedAt = createdAt, Record = record };
 

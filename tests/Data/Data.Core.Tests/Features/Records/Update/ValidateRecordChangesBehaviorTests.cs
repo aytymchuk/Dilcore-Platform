@@ -1,3 +1,4 @@
+using Dilcore.Data.Core.Features.Records.Links;
 using Dilcore.Data.Core.Features.Records.Shared;
 using Dilcore.Data.Core.Features.Records.Update;
 using Dilcore.Data.Core.Tests.Features.Records.Create;
@@ -62,7 +63,7 @@ public class ValidateRecordChangesBehaviorTests
     private Task<Result<JObject>> HandleAsync(string body)
     {
         var schema = RecordTestSchemas.Entity("order", false, RecordTestSchemas.OrderFields());
-        var behavior = new ValidateRecordChangesBehavior(new EntitySchemaContext { Schema = schema }, _context);
+        var behavior = new ValidateRecordChangesBehavior(new EntitySchemaContext { Schema = schema }, _context, new RecordLinksContext());
         var command = new UpdateRecordCommand("order", Guid.CreateVersion7(), RecordTestSchemas.Read(body));
 
         return behavior.Handle(command, OkNextAsync, CancellationToken.None);

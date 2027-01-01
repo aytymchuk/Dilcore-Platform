@@ -10,4 +10,10 @@ public interface IEntitySchemaGrain : IGrainWithStringKey
     /// </summary>
     [Alias("GetBySchemaNameAsync")]
     Task<EntityDefinitionGrainDto?> GetBySchemaNameAsync(string schemaName);
+
+    /// <summary>
+    /// The entity's own relationships, those of its bases left out. Empty when the workspace has no such entity.
+    /// </summary>
+    [Alias("GetRelationshipFieldsAsync")]
+    Task<RelationshipFieldGrainDto[]> GetRelationshipFieldsAsync(string schemaName);
 }

@@ -11,6 +11,8 @@ public static class ServiceCollectionExtensions
     {
         services.AddAutoMapper(AddDataStoreMaps);
         services.AddScoped<IRecordRepository, RecordRepository>();
+        services.AddScoped<IRecordLinkRepository, RecordLinkRepository>();
+        services.AddSingleton<LinkIndexRegistry>();
 
         return services;
     }

@@ -1,4 +1,5 @@
 using Dilcore.Data.Actors.Abstractions;
+using Dilcore.Data.Core.Features.Records.Links;
 using Dilcore.Data.Core.Features.Records.Shared;
 using Dilcore.MediatR.Abstractions;
 using Dilcore.MultiTenant.Abstractions;
@@ -16,9 +17,19 @@ public class UpdateRecordHandler : ICommandHandler<UpdateRecordCommand, JObject>
     private readonly EntitySchemaContext _entity;
     private readonly UpdateRecordContext _context;
 
+    private readonly RecordLinksContext _linksContext;
+    private readonly RecordLinks _links;
+
     public UpdateRecordHandler(
-        IGrainFactory grainFactory, ITenantContext tenant, EntitySchemaContext entity, UpdateRecordContext context)
+        IGrainFactory grainFactory,
+        ITenantContext tenant,
+        EntitySchemaContext entity,
+        UpdateRecordContext context,
+        RecordLinksContext linksContext,
+        RecordLinks links)
     {
+        _linksContext = linksContext;
+        _links = links;
         _grainFactory = grainFactory;
         _tenant = tenant;
         _entity = entity;
@@ -34,7 +45,14 @@ public class UpdateRecordHandler : ICommandHandler<UpdateRecordCommand, JObject>
 
         var updated = await UpdateAsync(_entity.Schema.SchemaName, request.Id, _context.Changes);
 
-        return ToResult(request.Id, updated);
+        var result = ToResult(request.Id, updated);
+        if (result.IsFailed)
+        {
+            return result;
+        }
+
+        await _links.ReloadAsync(updated.ChangedRecords);
+        return await _links.AddToAsync(request.Id, result.Value, cancellationToken);
     }
 
     private Task<UpdateRecordGrainResult> UpdateAsync(string schemaName, Guid id, ValidatedChanges changes)
@@ -46,7 +64,8 @@ public class UpdateRecordHandler : ICommandHandler<UpdateRecordCommand, JObject>
         {
             EntitySchemaName = schemaName,
             ETag = changes.ETag,
-            Changes = changes.Data
+            Changes = changes.Data,
+            Links = _linksContext.Inbound
         });
     }
 
@@ -60,6 +79,11 @@ public class UpdateRecordHandler : ICommandHandler<UpdateRecordCommand, JObject>
         if (updated.IsOutdated)
         {
             return Result.Fail<JObject>(RecordErrors.Outdated(id));
+        }
+
+        if (updated.Refusal is { } refusal)
+        {
+            return Result.Fail<JObject>(RecordErrors.Refused(refusal));
         }
 
         return Result.Fail<JObject>(RecordErrors.NotFound(id));
