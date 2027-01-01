@@ -34,6 +34,27 @@ public class RecordReadEndpointTests : RecordEndpointTestBase
         Text(read.Value).ShouldBe(Text(created.Value));
     }
 
+    [TestCase("""{"total":1.50,"address":{"moved":null},"lines":[{"amount":null},{}]}""")]
+    [TestCase("""{"text":null,"flag":null,"total":null,"since":null,"owner":null,"address":null,"lines":null}""")]
+    [TestCase("""{"address":{},"lines":[]}""")]
+    public async Task Get_ShouldReturnTheBodyOfCreate_ForAPartialRecord(string body)
+    {
+        // Arrange
+        var entity = await CreateEntityAsync(fields: [.. EveryFieldType(), Field("Scan", "File", "scan")]);
+        var (status, _, created) = await PostAsync(_http, entity.SchemaName, body);
+        status.ShouldBe(HttpStatusCode.Created);
+        var id = Guid.Parse(created["id"]!.GetValue<string>());
+
+        // Act
+        var held = await GetAsync(_http, entity.SchemaName, id);
+        await DropActivationsAsync();
+        var read = await GetAsync(_http, entity.SchemaName, id);
+
+        // Assert
+        JsonNode.DeepEquals(JsonNode.Parse(held.Body), created).ShouldBeTrue(held.Body);
+        read.Body.ShouldBe(held.Body);
+    }
+
     [Test]
     public async Task Get_ShouldReturn404_ForAnUnknownRecordAndAnUnknownEntity()
     {

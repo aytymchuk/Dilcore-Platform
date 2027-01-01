@@ -39,6 +39,24 @@ public class RecordCreationEndpointTests : RecordEndpointTestBase
     }
 
     [Test]
+    public async Task Create_ShouldLeaveOutAFieldNotSent_AndReturnNullForOneSentAsNull()
+    {
+        // Arrange
+        var entity = await CreateEntityAsync(fields: EveryFieldType());
+        const string body = """{"text":null,"address":{},"lines":[{"amount":null},{}]}""";
+
+        // Act
+        var (status, _, record) = await PostAsync(_http, entity.SchemaName, body);
+
+        // Assert
+        status.ShouldBe(HttpStatusCode.Created);
+        record.Select(NameOf).ShouldBe(["id", "eTag", "createdAt", "updatedAt", "text", "address", "lines"]);
+        record["text"].ShouldBeNull();
+        record["address"]!.ToJsonString().ShouldBe("{}");
+        record["lines"]!.ToJsonString().ShouldBe("""[{"amount":null},{}]""");
+    }
+
+    [Test]
     public async Task Create_ShouldStoreEveryFieldTypeFlat_InTheWorkspaceDatabaseOnly()
     {
         // Arrange
@@ -232,6 +250,8 @@ public class RecordCreationEndpointTests : RecordEndpointTestBase
         stored["address"]["moved"].BsonType.ShouldBe(BsonType.DateTime);
         stored["lines"][0]["amount"].BsonType.ShouldBe(BsonType.Decimal128);
     }
+
+    private static string NameOf(KeyValuePair<string, JsonNode?> property) => property.Key;
 
     private static string FieldPathOf(KeyValuePair<string, JsonNode?> error) => error.Key;
 

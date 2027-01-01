@@ -1,5 +1,3 @@
-using System.Globalization;
-using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Data.Actors.Abstractions;
 using Dilcore.Data.Core.Features.Records.Create.Validation;
 using Dilcore.Data.Core.Features.Records.Shared;
@@ -39,7 +37,7 @@ public class CreateRecordHandler : ICommandHandler<CreateRecordCommand, CreatedR
         var stored = await CreateAsync(schema.SchemaName, validated);
         if (stored.Succeeded)
         {
-            return Result.Ok(ToCreatedRecord(schema, validated, stored));
+            return Result.Ok(ToCreatedRecord(schema.SchemaName, validated.Id, stored));
         }
 
         return Result.Fail<CreatedRecord>(new ConflictError($"A record with id '{validated.Id:D}' already exists."));
@@ -53,12 +51,17 @@ public class CreateRecordHandler : ICommandHandler<CreateRecordCommand, CreatedR
         return grain.CreateAsync(new CreateRecordGrainRequest { EntitySchemaName = schemaName, Record = validated.Data });
     }
 
-    private static CreatedRecord ToCreatedRecord(
-        EntityDefinitionGrainDto schema, ValidatedRecord validated, CreateRecordGrainResult stored)
+    // A new record has not been updated, so both times are the time of creation.
+    private static CreatedRecord ToCreatedRecord(string schemaName, Guid id, CreateRecordGrainResult stored)
     {
-        var eTag = stored.ETag.ToString(CultureInfo.InvariantCulture);
-        var body = RecordResponseBuilder.Build(validated.Id, eTag, stored.CreatedAt, stored.Record!, schema.Fields);
+        var record = new RecordGrainResult
+        {
+            ETag = stored.ETag,
+            CreatedAt = stored.CreatedAt,
+            UpdatedAt = stored.CreatedAt,
+            Record = stored.Record!
+        };
 
-        return new CreatedRecord(schema.SchemaName, validated.Id, body);
+        return new CreatedRecord(schemaName, id, StoredRecordBody.Build(id, record));
     }
 }
