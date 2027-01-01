@@ -96,7 +96,7 @@ An entity definition that connects two others, or one with itself, so that each 
 
 **Record**
 
-One stored item of an entity definition that is not abstract, in one tenant. It holds values for the entity's own and inherited fields.
+One stored item of an entity definition that is not abstract, in one tenant. Its id is used by no other record of the tenant, except possibly among records created before ids were kept unique across entities. It holds values for the entity's own and inherited fields.
 
 **Data setup**
 

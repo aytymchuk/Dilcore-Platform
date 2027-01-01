@@ -73,6 +73,22 @@ public class RecordCreationEndpointTests : RecordEndpointTestBase
     }
 
     [Test]
+    public async Task Create_ShouldReturn409_WhenARecordOfAnotherEntityHasTheId()
+    {
+        // Arrange
+        var first = await CreateEntityAsync();
+        var second = await CreateEntityAsync();
+        var body = $$"""{"id":"{{Guid.CreateVersion7()}}"}""";
+        (await PostAsync(_http, first.SchemaName, body)).Status.ShouldBe(HttpStatusCode.Created);
+
+        // Act
+        var (status, _, _) = await PostAsync(_http, second.SchemaName, body);
+
+        // Assert
+        status.ShouldBe(HttpStatusCode.Conflict);
+    }
+
+    [Test]
     public async Task Create_ShouldReturnEveryInheritedAndOwnError_ByPath()
     {
         // Arrange
