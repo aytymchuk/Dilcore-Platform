@@ -2,6 +2,7 @@ using Dilcore.Data.Core.Abstractions;
 using Dilcore.Data.Core.Features.Records.Links;
 using Dilcore.Data.Core.Features.Records.Shared;
 using Dilcore.MultiTenant.Abstractions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 
 namespace Dilcore.Data.Core.Tests.Features.Records.Links;
@@ -25,10 +26,17 @@ internal sealed class RecordLinksFakes
 
         var schema = entity ?? new EntitySchemaContext { Schema = Create.RecordTestSchemas.Entity("order") };
         Reader = new RelationshipFieldsReader(GrainFactory.Object, tenant, schema);
-        Links = new RecordLinks(Reader, Repository.Object, GrainFactory.Object, tenant);
+        Links = new RecordLinks(
+            Reader, Repository.Object, GrainFactory.Object, tenant, NullLogger<RecordLinks>.Instance);
     }
 
     public Mock<IGrainFactory> GrainFactory { get; }
+
+    public void SetupFields(params RelationshipFieldGrainDto[] fields) =>
+        _schemaGrain.Setup(g => g.GetRelationshipFieldsAsync(It.IsAny<string>())).ReturnsAsync(fields);
+
+    public void SetupEntity(EntityDefinitionGrainDto entity) =>
+        _schemaGrain.Setup(g => g.GetBySchemaNameAsync(entity.SchemaName)).ReturnsAsync(entity);
 
     public Mock<IRecordLinkRepository> Repository { get; } = new();
 

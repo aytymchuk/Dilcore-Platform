@@ -95,6 +95,76 @@ public class EntityDataGrainLinkTests
     }
 
     [Test]
+    public async Task CreateAsync_ReadingItselfAgainFails_DropsTheHeldRecord()
+    {
+        // Arrange
+        var id = Guid.CreateVersion7();
+        var grain = GetGrain(id);
+        SetupWrite(Result.Ok<IReadOnlyList<Guid>>([id]));
+        SetupFailingFind(id);
+        await Should.ThrowAsync<Exception>(CreateOnceAsync);
+        SetupFind(id, 9);
+
+        // Act
+        var read = await grain.GetAsync("customer");
+
+        // Assert
+        read.ShouldNotBeNull().ETag.ShouldBe(9);
+
+        Task CreateOnceAsync() => grain.CreateAsync(CreateRequest());
+    }
+
+    [Test]
+    public async Task UpdateAsync_WithLinks_ReplacesTheStoredVersionWithThem()
+    {
+        // Arrange
+        var id = Guid.CreateVersion7();
+        SetupFind(id, 1);
+        SetupReplace(Result.Ok<IReadOnlyList<Guid>>([Order]));
+
+        // Act
+        var result = await GetGrain(id).UpdateAsync(UpdateRequest(CreateRequest().Links));
+
+        // Assert
+        result.Record.ShouldNotBeNull();
+        result.ChangedRecords.ShouldBe([Order]);
+        VerifyReplacedWithLinks();
+    }
+
+    [Test]
+    public async Task UpdateAsync_TakenLink_AnswersTheRefusal()
+    {
+        // Arrange
+        var id = Guid.CreateVersion7();
+        SetupFind(id, 1);
+        SetupReplace(Result.Fail<IReadOnlyList<Guid>>(new LinkTakenError("orderIds")));
+
+        // Act
+        var result = await GetGrain(id).UpdateAsync(UpdateRequest(CreateRequest().Links));
+
+        // Assert
+        result.Refusal.ShouldBe(new LinkRefusal { Field = "orderIds", IsTaken = true });
+    }
+
+    [Test]
+    public async Task UpdateAsync_WithoutLinks_UsesThePlainWrite()
+    {
+        // Arrange
+        var id = Guid.CreateVersion7();
+        SetupFind(id, 1);
+        DataActorsTestStore.Repository
+            .Setup(x => x.UpdateAsync(It.IsAny<WriteRecordRequest>(), 1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Ok());
+
+        // Act
+        var result = await GetGrain(id).UpdateAsync(UpdateRequest([]));
+
+        // Assert
+        result.Record.ShouldNotBeNull();
+        DataActorsTestStore.Links.VerifyNoOtherCalls();
+    }
+
+    [Test]
     public async Task ReloadAsync_DropsTheHeldRecord()
     {
         // Arrange
@@ -119,6 +189,30 @@ public class EntityDataGrainLinkTests
             Record = [],
             Links = [new InboundLinkSet("orderIds", "order", "customerId", [Order])]
         };
+
+    private static UpdateRecordGrainRequest UpdateRequest(InboundLinkSet[] links) =>
+        new() { EntitySchemaName = "customer", ETag = 1, Changes = [], Links = links };
+
+    private static void SetupReplace(Result<IReadOnlyList<Guid>> answer) =>
+        DataActorsTestStore.Links
+            .Setup(x => x.WriteAsync(
+                It.IsAny<WriteRecordRequest>(),
+                1,
+                It.IsAny<IReadOnlyList<InboundLinks>>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(answer);
+
+    private static void VerifyReplacedWithLinks() =>
+        DataActorsTestStore.Links.Verify(x => x.WriteAsync(
+            It.IsAny<WriteRecordRequest>(),
+            1,
+            It.Is<IReadOnlyList<InboundLinks>>(links => links.Single().Field == "orderIds"),
+            It.IsAny<CancellationToken>()));
+
+    private static void SetupFailingFind(Guid id) =>
+        DataActorsTestStore.Repository
+            .Setup(x => x.FindAsync("customer", id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Fail<StoredRecord?>("failed"));
 
     private IEntityDataGrain GetGrain(Guid recordId) =>
         _fixture.Cluster.GrainFactory.GetGrain<IEntityDataGrain>(recordId, "test-tenant");

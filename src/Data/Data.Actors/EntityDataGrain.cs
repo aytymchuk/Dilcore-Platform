@@ -130,7 +130,21 @@ public class EntityDataGrain : Grain, IEntityDataGrain
     {
         if (changed.Contains(this.GetPrimaryKey(out _)))
         {
+            await RereadAsync();
+        }
+    }
+
+    // What is held is out of date after the second write, so it is dropped if it cannot be read again.
+    private async Task RereadAsync()
+    {
+        try
+        {
             await _state.ReadStateAsync();
+        }
+        catch
+        {
+            DeactivateOnIdle();
+            throw;
         }
     }
 

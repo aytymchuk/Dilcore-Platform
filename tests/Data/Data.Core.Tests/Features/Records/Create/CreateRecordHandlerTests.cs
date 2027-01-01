@@ -1,3 +1,4 @@
+using Dilcore.Data.Core.Abstractions;
 using Dilcore.Data.Core.Features.Records.Links;
 using Dilcore.Data.Core.Tests.Features.Records.Links;
 using Dilcore.Data.Actors.Abstractions;
@@ -18,6 +19,8 @@ public class CreateRecordHandlerTests
     private Mock<IEntityDataGrain> _dataGrain = null!;
     private CreateRecordHandler _handler = null!;
 
+    private RecordLinksFakes _fakes = null!;
+
     [SetUp]
     public void SetUp()
     {
@@ -31,9 +34,9 @@ public class CreateRecordHandlerTests
             ValidatedRecord = new ValidatedRecord(_recordId, JObject.Parse("""{"title":"Desk"}"""))
         };
         var schema = CreateSchemaContext();
-        var fakes = new RecordLinksFakes(_grainFactory, schema);
+        _fakes = new RecordLinksFakes(_grainFactory, schema);
         _handler = new CreateRecordHandler(
-            _grainFactory.Object, tenant, schema, context, fakes.Context, fakes.Links);
+            _grainFactory.Object, tenant, schema, context, _fakes.Context, _fakes.Links);
     }
 
     [Test]
@@ -91,6 +94,26 @@ public class CreateRecordHandlerTests
 
         // Assert
         result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>().Path.ShouldBe("lineIds");
+    }
+
+    [Test]
+    public async Task Handle_LinksThatCannotBeRead_StillAnswersTheCreatedRecord()
+    {
+        // Arrange
+        _fakes.SetupFields(RecordLinksFakes.Computed(), RecordLinksFakes.Stored());
+        _fakes.Repository
+            .Setup(x => x.FindLinkingAsync(
+                "line", "orderId", It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Fail<IReadOnlyList<LinkHolder>>(new UnexpectedError("failed")));
+        SetupStored("""{"title":"Desk"}""");
+
+        // Act
+        var result = await _handler.Handle(new CreateRecordCommand("CustomerOrder", new JObject()), CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Body.ContainsKey("lineIds").ShouldBeFalse();
+        result.Value.Body.ContainsKey("customerId").ShouldBeTrue();
     }
 
     private void SetupRefusal(LinkRefusal refusal) =>

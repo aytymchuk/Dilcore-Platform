@@ -1,3 +1,4 @@
+using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Data.Actors.Abstractions;
 using Dilcore.Data.Core.Abstractions;
 using Dilcore.Data.Core.Features.Records.Shared;
@@ -57,8 +58,33 @@ public class ValidateRecordLinksBehavior<TRequest, TResponse> : IPipelineBehavio
             return checkedLinks;
         }
 
+        await CheckSidesAsync(request, sent, errors);
         Keep(sent, errors);
-        return await _indexes.EnsureAsync(request.EntitySchemaName, fields, sent);
+        return await _indexes.EnsureAsync(request.EntitySchemaName, fields, sent, cancellationToken);
+    }
+
+    private async Task CheckSidesAsync(TRequest request, List<SentLink> sent, List<ValidationError> errors)
+    {
+        if (request.ChangedId is { } id)
+        {
+            errors.AddRange(SelfLinkRules.Check(id, sent));
+        }
+
+        foreach (var link in sent.Where(IsComputed))
+        {
+            await RefuseFieldAsync(link.Field, errors);
+        }
+    }
+
+    // Names saved before fields and relationships shared them can be both. Writing the link would replace the values.
+    private async Task RefuseFieldAsync(RelationshipFieldGrainDto field, List<ValidationError> errors)
+    {
+        if (await _fields.IsFieldAsync(field.RelatedEntitySchemaName, field.CounterpartName!))
+        {
+            errors.Add(RecordErrors.At(
+                field.Name,
+                $"'{field.CounterpartName}' of entity '{field.RelatedEntitySchemaName}' is a field."));
+        }
     }
 
     private async Task<Result> CheckExistingAsync(
@@ -85,10 +111,11 @@ public class ValidateRecordLinksBehavior<TRequest, TResponse> : IPipelineBehavio
             return found.ToResult();
         }
 
+        var existing = found.Value.ToHashSet();
         errors.AddRange(link.Ids.Where(IsMissing).Select(Missing));
         return Result.Ok();
 
-        bool IsMissing(SentId sentId) => found.Value.Contains(sentId.Id) is false;
+        bool IsMissing(SentId sentId) => existing.Contains(sentId.Id) is false;
     }
 
     private void Keep(List<SentLink> sent, List<ValidationError> errors)

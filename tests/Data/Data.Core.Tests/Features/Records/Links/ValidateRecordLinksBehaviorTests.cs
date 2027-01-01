@@ -92,6 +92,35 @@ public class ValidateRecordLinksBehaviorTests
         VerifyIndex(fakes, "line", "orderId", isUnique: true);
     }
 
+    [Test]
+    public async Task Handle_RelatedEntityWithAFieldOfTheCounterpartName_RefusesToWriteIt()
+    {
+        // Arrange
+        var fakes = Fakes(RecordLinksFakes.Computed());
+        var field = RecordTestSchemas.Scalar("orderId", FieldType.String);
+        fakes.SetupEntity(RecordTestSchemas.Entity("line", false, field));
+
+        // Act
+        await HandleAsync(fakes, """{"lineIds":[]}""");
+
+        // Assert
+        fakes.Context.Errors.ShouldHaveSingleItem().Path.ShouldBe("lineIds");
+    }
+
+    [Test]
+    public async Task Handle_Write_IndexesWithTheRequestsToken()
+    {
+        // Arrange
+        var fakes = Fakes(RecordLinksFakes.Stored());
+        using var source = new CancellationTokenSource();
+
+        // Act
+        await HandleAsync(fakes, "{}", source.Token);
+
+        // Assert
+        fakes.Repository.Verify(x => x.EnsureIndexAsync("order", "customerId", false, source.Token), Times.Once);
+    }
+
     private static RecordLinksFakes Fakes(params RelationshipFieldGrainDto[] fields) => new(fields: fields);
 
     private static void SetupExisting(RecordLinksFakes fakes, params Guid[] ids) =>
@@ -104,14 +133,15 @@ public class ValidateRecordLinksBehaviorTests
         fakes.Repository.Verify(
             x => x.EnsureIndexAsync(entity, link, isUnique, It.IsAny<CancellationToken>()), Times.Once);
 
-    private static Task<Result<JObject>> HandleAsync(RecordLinksFakes fakes, string body)
+    private static Task<Result<JObject>> HandleAsync(
+        RecordLinksFakes fakes, string body, CancellationToken cancellationToken = default)
     {
         var behavior = new ValidateRecordLinksBehavior<Data.Core.Features.Records.Update.UpdateRecordCommand, JObject>(
             fakes.Reader, fakes.Repository.Object, new RecordLinkIndexes(fakes.Repository.Object), fakes.Context);
         var command = new Data.Core.Features.Records.Update.UpdateRecordCommand(
             "order", Guid.CreateVersion7(), RecordTestSchemas.Read(body));
 
-        return behavior.Handle(command, NextAsync, CancellationToken.None);
+        return behavior.Handle(command, NextAsync, cancellationToken);
     }
 
     private static Task<Result<JObject>> NextAsync(CancellationToken cancellationToken) =>

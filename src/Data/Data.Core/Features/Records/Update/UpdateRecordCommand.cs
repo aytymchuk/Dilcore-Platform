@@ -8,4 +8,6 @@ namespace Dilcore.Data.Core.Features.Records.Update;
 public record UpdateRecordCommand(string EntitySchemaName, Guid Id, JObject Body) : ICommand<JObject>, IRecordWriteRequest
 {
     public JObject Sent => Body;
+
+    public Guid? ChangedId => Id;
 }

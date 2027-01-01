@@ -24,11 +24,20 @@ public class RelationshipFieldsReader
         return _fields ??= await LoadAsync();
     }
 
+    /// <summary>Whether the entity has a field of the name, inherited ones included.</summary>
+    public async Task<bool> IsFieldAsync(string entitySchemaName, string name)
+    {
+        var entity = await Grain().GetBySchemaNameAsync(entitySchemaName);
+        return entity is { } && entity.Fields.Any(field => field.SchemaName == name);
+    }
+
+    private IEntitySchemaGrain Grain() =>
+        _grainFactory.GetGrain<IEntitySchemaGrain>(TenantGrainKey.Format(_tenant.Id));
+
     private async Task<RelationshipFieldGrainDto[]> LoadAsync()
     {
         var schema = _entity.Schema ?? throw new InvalidOperationException("Entity schema was not loaded.");
-        var grain = _grainFactory.GetGrain<IEntitySchemaGrain>(TenantGrainKey.Format(_tenant.Id));
-        var fields = await grain.GetRelationshipFieldsAsync(schema.SchemaName);
+        var fields = await Grain().GetRelationshipFieldsAsync(schema.SchemaName);
         var taken = schema.Fields.Select(NameOf).ToHashSet(StringComparer.Ordinal);
 
         return fields.Where(IsFree).ToArray();

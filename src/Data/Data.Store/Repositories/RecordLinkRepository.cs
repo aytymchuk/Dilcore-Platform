@@ -75,7 +75,8 @@ public class RecordLinkRepository : BsonDocumentRepository, IRecordLinkRepositor
         async Task<Result<IReadOnlyList<Guid>>> FindAsync(IMongoCollection<BsonDocument> records)
         {
             var filter = Builders<BsonDocument>.Filter.In(RecordDocumentFields.Id, ids.Select(RecordFilters.Uuid));
-            var found = await records.Find(filter).ToListAsync(cancellationToken);
+            var onlyIds = Builders<BsonDocument>.Projection.Include(RecordDocumentFields.Id);
+            var found = await records.Find(filter).Project(onlyIds).ToListAsync(cancellationToken);
             return Result.Ok<IReadOnlyList<Guid>>(found.Select(IdOf).ToList());
         }
     }
@@ -93,7 +94,7 @@ public class RecordLinkRepository : BsonDocumentRepository, IRecordLinkRepositor
         {
             var sort = Builders<BsonDocument>.Sort.Ascending(RecordDocumentFields.Id);
             var linking = records.Find(RecordFilters.LinkingTo(linkName, targetIds));
-            var found = await linking.Sort(sort).ToListAsync(cancellationToken);
+            var found = await linking.Sort(sort).Project(Only(linkName)).ToListAsync(cancellationToken);
             return Result.Ok<IReadOnlyList<LinkHolder>>(found.Select(ToHolder).ToList());
         }
 
@@ -127,6 +128,9 @@ public class RecordLinkRepository : BsonDocumentRepository, IRecordLinkRepositor
         _indexes.Add(name);
         return Result.Ok();
     }
+
+    private static ProjectionDefinition<BsonDocument> Only(string linkName) =>
+        Builders<BsonDocument>.Projection.Include(RecordDocumentFields.Id).Include(linkName);
 
     private Result<T> Sanitize<T>(ResultBase result, string operation)
     {

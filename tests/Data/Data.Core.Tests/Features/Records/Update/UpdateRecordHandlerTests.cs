@@ -1,3 +1,4 @@
+using Dilcore.Data.Core.Abstractions;
 using Dilcore.Data.Core.Tests.Features.Records.Links;
 using Dilcore.Data.Actors.Abstractions;
 using Dilcore.Data.Core.Features.Records.Shared;
@@ -16,6 +17,8 @@ public class UpdateRecordHandlerTests
     private Mock<IEntityDataGrain> _dataGrain = null!;
     private UpdateRecordHandler _handler = null!;
 
+    private RecordLinksFakes _fakes = null!;
+
     [SetUp]
     public void SetUp()
     {
@@ -24,14 +27,14 @@ public class UpdateRecordHandlerTests
         grainFactory.Setup(f => f.GetGrain<IEntityDataGrain>(_recordId, "acme", null)).Returns(_dataGrain.Object);
 
         var schema = new EntitySchemaContext { Schema = RecordTestSchemas.Entity("customerOrder") };
-        var fakes = new RecordLinksFakes(grainFactory, schema);
+        _fakes = new RecordLinksFakes(grainFactory, schema);
         _handler = new UpdateRecordHandler(
             grainFactory.Object,
             new TenantContext(Guid.CreateVersion7(), "acme", "acme_store"),
             schema,
             new UpdateRecordContext { Changes = new ValidatedChanges(2, new JObject { ["title"] = "Desk" }) },
-            fakes.Context,
-            fakes.Links);
+            _fakes.Context,
+            _fakes.Links);
     }
 
     [Test]
@@ -87,6 +90,36 @@ public class UpdateRecordHandlerTests
 
         // Assert
         result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ConflictError>();
+    }
+
+    [Test]
+    public async Task Handle_SuccessWithLinks_SendsThemReloadsTheChangedRecordsAndAnswersBothSides()
+    {
+        // Arrange
+        var line = Guid.CreateVersion7();
+        var lineGrain = SetupLine(line);
+        _fakes.Context.Inbound = [new InboundLinkSet("lineIds", "line", "orderId", [line])];
+        SetupUpdate(UpdateRecordGrainResult.Success(Stored()) with { ChangedRecords = [line] });
+
+        // Act
+        var result = await HandleAsync();
+
+        // Assert
+        result.Value["lineIds"]!.Single().ToString().ShouldBe(line.ToString("D"));
+        lineGrain.Verify(g => g.ReloadAsync(), Times.Once);
+        _dataGrain.Verify(g => g.UpdateAsync(It.Is<UpdateRecordGrainRequest>(r => r.Links == _fakes.Context.Inbound)));
+    }
+
+    private Mock<IEntityDataGrain> SetupLine(Guid line)
+    {
+        var grain = new Mock<IEntityDataGrain>();
+        _fakes.GrainFactory.Setup(f => f.GetGrain<IEntityDataGrain>(line, "acme", null)).Returns(grain.Object);
+        _fakes.SetupFields(RecordLinksFakes.Computed());
+        _fakes.Repository
+            .Setup(x => x.FindLinkingAsync(
+                "line", "orderId", It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Ok<IReadOnlyList<LinkHolder>>([new LinkHolder(line, Guid.Empty)]));
+        return grain;
     }
 
     private static RecordGrainResult Stored() =>

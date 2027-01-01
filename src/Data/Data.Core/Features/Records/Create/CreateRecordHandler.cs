@@ -59,9 +59,9 @@ public class CreateRecordHandler : ICommandHandler<CreateRecordCommand, CreatedR
     {
         await _links.ReloadAsync(stored.ChangedRecords);
         var created = ToCreatedRecord(schemaName, id, stored);
-        var completed = await _links.AddToAsync(id, created.Body, cancellationToken);
+        await _links.AddReadableAsync(id, created.Body, cancellationToken);
 
-        return completed.IsSuccess ? Result.Ok(created) : completed.ToResult<CreatedRecord>();
+        return Result.Ok(created);
     }
 
     private static AppError Refusal(Guid id, CreateRecordGrainResult stored) =>

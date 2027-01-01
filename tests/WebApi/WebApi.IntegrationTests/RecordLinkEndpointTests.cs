@@ -72,11 +72,11 @@ public class RecordLinkEndpointTests : RecordLinkEndpointTestBase
 
         // Act
         var (_, kept) = await ChangeAsync(related.Source, order, new JsonObject { ["name"] = "kept" });
-        var (_, cleared) = await ChangeAsync(related.Source, order, Link(related.Forward, null));
+        var (status, cleared) = await ChangeAsync(related.Source, order, Link(related.Forward, null));
 
         // Assert
         kept[related.Forward]!.GetValue<string>().ShouldBe(customer.ToString());
-        cleared[related.Forward].ShouldBeNull();
+        ShouldBeCleared(status, cleared, related.Forward);
         (await ValueAsync(related.Target, customer, related.Reverse)).ShouldBe("null");
     }
 
@@ -93,13 +93,13 @@ public class RecordLinkEndpointTests : RecordLinkEndpointTestBase
         // Act
         var (_, replaced) = await ChangeAsync(related.Target, customer, Links(related.Reverse, second));
         var firstLink = await ValueAsync(related.Source, first, related.Forward);
-        var (_, cleared) = await ChangeAsync(
+        var (status, cleared) = await ChangeAsync(
             related.Target, customer, new JsonObject { [related.Reverse] = JsonNode.Parse(clearing) });
 
         // Assert
         replaced[related.Reverse]!.ToJsonString().ShouldBe(Listed(second));
         firstLink.ShouldBe("null");
-        cleared[related.Reverse].ShouldBeNull();
+        ShouldBeCleared(status, cleared, related.Reverse);
         (await ValueAsync(related.Source, second, related.Forward)).ShouldBe("null");
     }
 
@@ -118,7 +118,8 @@ public class RecordLinkEndpointTests : RecordLinkEndpointTestBase
         // Assert
         statuses.ShouldBe([HttpStatusCode.BadRequest, HttpStatusCode.BadRequest, HttpStatusCode.BadRequest]);
         status.ShouldBe(HttpStatusCode.BadRequest);
-        problem["errors"]!.AsObject().Count.ShouldBe(3, problem.ToJsonString());
+        problem["errors"]!.AsObject().Select(KeyOf).ShouldBe(
+            ["name", $"{related.Reverse}[0]", $"{related.Reverse}[1]"], ignoreOrder: true);
     }
 
     [Test]
@@ -127,7 +128,9 @@ public class RecordLinkEndpointTests : RecordLinkEndpointTestBase
         // Arrange
         var related = await RelateAsync("ManyToOne");
         var customer = await NewRecordAsync(related.Target);
-        var otherEntity = await CreateNamedAsync(_otherWorkspace, "Elsewhere");
+        var target = await _blueprints.Client.SafeGetEntityDefinitionAsync(related.TargetId);
+        var otherEntity = await CreateNamedAsync(_otherWorkspace, target.Value.DisplayName);
+        otherEntity.SchemaName.ShouldBe(related.Target);
         using var other = _factory.CreateTenantHttpClient(_otherWorkspace);
         var (_, _, foreign) = await PostAsync(other, otherEntity.SchemaName, "{}");
 
@@ -235,6 +238,27 @@ public class RecordLinkEndpointTests : RecordLinkEndpointTestBase
     }
 
     [Test]
+    public async Task SelfRelationship_SidesThatContradictEachOther_ShouldBeRefused()
+    {
+        // Arrange
+        var related = await RelateToItselfAsync();
+        var record = await NewRecordAsync(related.Source);
+        var without = Links(related.Reverse);
+        without[related.Forward] = record.ToString();
+        var with = Links(related.Reverse, record);
+        with[related.Forward] = null;
+
+        // Act
+        var (emptied, _) = await ChangeAsync(related.Source, record, without);
+        var (nulled, _) = await ChangeAsync(related.Source, record, with);
+
+        // Assert
+        emptied.ShouldBe(HttpStatusCode.BadRequest);
+        nulled.ShouldBe(HttpStatusCode.BadRequest);
+        (await ValueAsync(related.Source, record, related.Forward)).ShouldBe("null");
+    }
+
+    [Test]
     public async Task Delete_ALinkedRecord_ShouldKeepStoredIds_AndDropItFromComputedFields()
     {
         // Arrange
@@ -262,6 +286,15 @@ public class RecordLinkEndpointTests : RecordLinkEndpointTestBase
         var deleted = await _data.Client.SafeDeleteRecordAsync(entity, id, eTag);
         deleted.IsSuccess.ShouldBeTrue();
     }
+
+    private static void ShouldBeCleared(HttpStatusCode status, JsonObject record, string name)
+    {
+        status.ShouldBe(HttpStatusCode.OK, record.ToJsonString());
+        record.ContainsKey(name).ShouldBeTrue();
+        record[name].ShouldBeNull();
+    }
+
+    private static string KeyOf(KeyValuePair<string, JsonNode?> error) => error.Key;
 
     private static HttpStatusCode StatusOf((HttpStatusCode Status, JsonObject Body) result) => result.Status;
 

@@ -4,6 +4,7 @@ using Dilcore.Data.Core.Abstractions;
 using Dilcore.MultiTenant.Abstractions;
 using Dilcore.MultiTenant.Abstractions.Exceptions;
 using FluentResults;
+using Microsoft.Extensions.Logging;
 using Newtonsoft.Json.Linq;
 
 namespace Dilcore.Data.Core.Features.Records.Links;
@@ -15,13 +16,16 @@ public class RecordLinks
     private readonly IRecordLinkRepository _repository;
     private readonly IGrainFactory _grainFactory;
     private readonly ITenantContext _tenant;
+    private readonly ILogger<RecordLinks> _logger;
 
     public RecordLinks(
         RelationshipFieldsReader fields,
         IRecordLinkRepository repository,
         IGrainFactory grainFactory,
-        ITenantContext tenant)
+        ITenantContext tenant,
+        ILogger<RecordLinks> logger)
     {
+        _logger = logger;
         _fields = fields;
         _repository = repository;
         _grainFactory = grainFactory;
@@ -41,6 +45,19 @@ public class RecordLinks
         return result;
     }
 
+    /// <summary>
+    /// For a record that was just created: a relationship field that cannot be read is left out, so that the answer
+    /// still names the record and the client does not create it again.
+    /// </summary>
+    public async Task AddReadableAsync(Guid id, JObject body, CancellationToken cancellationToken)
+    {
+        foreach (var field in await _fields.ReadAsync())
+        {
+            var added = await AddAsync(id, body, field, cancellationToken);
+            LogIfLeftOut(added, id, field.Name);
+        }
+    }
+
     /// <summary>The grains of the records that a write changed forget what they hold.</summary>
     public async Task ReloadAsync(IReadOnlyList<Guid> changed)
     {
@@ -48,6 +65,14 @@ public class RecordLinks
         foreach (var id in changed)
         {
             await _grainFactory.GetGrain<IEntityDataGrain>(id, tenantName).ReloadAsync();
+        }
+    }
+
+    private void LogIfLeftOut(Result<JObject> added, Guid id, string name)
+    {
+        if (added.IsFailed)
+        {
+            _logger.LogRecordLinkLeftOut(id, name);
         }
     }
 

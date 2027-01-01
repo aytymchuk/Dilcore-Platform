@@ -16,14 +16,15 @@ public class RecordLinkIndexes
 
     /// <summary>The links the entity stores, and those of related entities that the request writes.</summary>
     public async Task<Result> EnsureAsync(
-        string entitySchemaName, IReadOnlyList<RelationshipFieldGrainDto> fields, IReadOnlyList<SentLink> sent)
+        string entitySchemaName, IReadOnlyList<RelationshipFieldGrainDto> fields, IReadOnlyList<SentLink> sent,
+        CancellationToken cancellationToken)
     {
         var stored = fields.Where(IsStored).Select(ToOwnIndex);
         var related = sent.Select(FieldOf).Where(IsComputed).Select(ToRelatedIndex);
         var results = new List<Result>();
         foreach (var (entity, link, isUnique) in stored.Concat(related))
         {
-            results.Add(await _repository.EnsureIndexAsync(entity, link, isUnique));
+            results.Add(await _repository.EnsureIndexAsync(entity, link, isUnique, cancellationToken));
         }
 
         return Result.Merge(results.ToArray());

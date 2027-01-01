@@ -42,6 +42,41 @@ public class ValidateRecordFieldsBehaviorTests
         context.ValidatedRecord.Data["title"]!.Value<string>().ShouldBe("Desk");
     }
 
+    [Test]
+    public async Task Handle_LinkAndFieldErrors_ReturnsBothWithoutCallingNext()
+    {
+        // Arrange
+        var links = new RecordLinksContext { Errors = [new ValidationError("missing") { Path = "customerId" }] };
+        var schema = RecordTestSchemas.Entity("order", false, RecordTestSchemas.Scalar("total", FieldType.Number));
+        var behavior = new ValidateRecordFieldsBehavior(
+            new EntitySchemaContext { Schema = schema }, new CreateRecordContext(), links);
+        var command = new CreateRecordCommand("order", JObject.Parse("""{"total":"bad"}"""));
+
+        // Act
+        var result = await behavior.Handle(command, NeverNextAsync, CancellationToken.None);
+
+        // Assert
+        result.Errors.Select(PathOf).ShouldBe(["total", "customerId"]);
+    }
+
+    [Test]
+    public async Task Handle_StoredLinks_AddsThemToTheValidatedData()
+    {
+        // Arrange
+        var context = new CreateRecordContext();
+        var links = new RecordLinksContext { Own = new JObject { ["customerId"] = null } };
+        var schema = RecordTestSchemas.Entity("order");
+        var behavior = new ValidateRecordFieldsBehavior(new EntitySchemaContext { Schema = schema }, context, links);
+
+        // Act
+        await behavior.Handle(new CreateRecordCommand("order", []), OkNextAsync, CancellationToken.None);
+
+        // Assert
+        context.ValidatedRecord!.Data.ContainsKey("customerId").ShouldBeTrue();
+    }
+
+    private static string? PathOf(IError error) => ((ValidationError)error).Path;
+
     private static Task<Result<CreatedRecord>> NeverNextAsync(CancellationToken _) =>
         throw new InvalidOperationException("Next delegate must not run.");
 
