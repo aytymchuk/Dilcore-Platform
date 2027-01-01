@@ -57,8 +57,7 @@ public class CreateRecordHandler : ICommandHandler<CreateRecordCommand, CreatedR
         EntityDefinitionGrainDto schema, ValidatedRecord validated, CreateRecordGrainResult stored)
     {
         var eTag = stored.ETag.ToString(CultureInfo.InvariantCulture);
-        var body = RecordResponseBuilder.Build(
-            validated.Id, eTag, stored.CreatedAt, stored.CreatedAt, stored.Record!, schema.Fields);
+        var body = RecordResponseBuilder.Build(validated.Id, eTag, stored.CreatedAt, stored.Record!, schema.Fields);
 
         return new CreatedRecord(schema.SchemaName, validated.Id, body);
     }

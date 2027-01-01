@@ -1,37 +1,25 @@
-using System.Globalization;
 using Dilcore.Blueprints.Actors.Abstractions;
+using Dilcore.Data.Core.Features.Records.Shared;
 using Dilcore.Domain.Abstractions;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-namespace Dilcore.Data.Core.Features.Records.Shared;
+namespace Dilcore.Data.Core.Features.Records.Create.Validation;
 
 public static class RecordResponseBuilder
 {
-    private const string TimestampFormat = "yyyy-MM-dd'T'HH:mm:ss.fff'Z'";
-
     public static JObject Build(
         Guid id,
         string eTag,
         DateTimeOffset createdAt,
-        DateTimeOffset updatedAt,
         JObject stored,
         IReadOnlyList<FieldDefinitionGrainDto> fields)
     {
-        var body = new JObject
-        {
-            [SystemFieldNames.Id] = id.ToString("D"),
-            [SystemFieldNames.ETag] = eTag,
-            [SystemFieldNames.CreatedAt] = FormatTimestamp(createdAt),
-            [SystemFieldNames.UpdatedAt] = FormatTimestamp(updatedAt)
-        };
+        var body = RecordSystemFields.Create(id, eTag, createdAt, createdAt);
         body.Merge(Project(stored, fields), new JsonMergeSettings { MergeNullValueHandling = MergeNullValueHandling.Merge });
 
         return body;
     }
-
-    private static string FormatTimestamp(DateTimeOffset value) =>
-        value.UtcDateTime.ToString(TimestampFormat, CultureInfo.InvariantCulture);
 
     private static JObject Project(JObject stored, IReadOnlyList<FieldDefinitionGrainDto> fields)
     {

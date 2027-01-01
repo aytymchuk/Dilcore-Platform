@@ -130,7 +130,7 @@ Add a record to an entity in the current tenant.
 
 **Get record**
 
-Open one record of an entity in the current tenant by its id, with the entity's current fields.
+Open one record of an entity in the current tenant by its id, with the values stored for it.
 
 **Relate entities**
 

@@ -1,5 +1,3 @@
-using System.Globalization;
-using Dilcore.Blueprints.Actors.Abstractions;
 using Dilcore.Data.Actors.Abstractions;
 using Dilcore.Data.Core.Features.Records.Shared;
 using Dilcore.MediatR.Abstractions;
@@ -34,7 +32,7 @@ public class GetRecordHandler : IQueryHandler<GetRecordQuery, JObject>
         var schema = _entity.Schema;
         if (await ReadAsync(schema.SchemaName, request.Id) is { } stored)
         {
-            return Result.Ok(ToBody(schema, request.Id, stored));
+            return Result.Ok(StoredRecordBody.Build(request.Id, stored));
         }
 
         return Result.Fail<JObject>(new NotFoundError($"Record '{request.Id:D}' was not found."));
@@ -46,13 +44,4 @@ public class GetRecordHandler : IQueryHandler<GetRecordQuery, JObject>
 
         return _grainFactory.GetGrain<IEntityDataGrain>(id, tenantName).GetAsync(schemaName);
     }
-
-    private static JObject ToBody(EntityDefinitionGrainDto schema, Guid id, RecordGrainResult stored) =>
-        RecordResponseBuilder.Build(
-            id,
-            stored.ETag.ToString(CultureInfo.InvariantCulture),
-            stored.CreatedAt,
-            stored.UpdatedAt,
-            stored.Record,
-            schema.Fields);
 }

@@ -4,6 +4,7 @@ using Dilcore.Data.Core.Features.Records.Shared;
 using Dilcore.Data.Core.Tests.Features.Records.Create;
 using Dilcore.MultiTenant.Abstractions;
 using Moq;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace Dilcore.Data.Core.Tests.Features.Records.Get;
@@ -44,20 +45,31 @@ public class GetRecordHandlerTests
     }
 
     [Test]
-    public async Task Handle_StoredRecord_IsShapedByTheCurrentDefinition()
+    public async Task Handle_StoredRecord_IsAnsweredAsStoredWithItsSystemFields()
     {
         // Arrange
-        _dataGrain.Setup(g => g.GetAsync("customerOrder")).ReturnsAsync(Stored("""{"removed":"x"}"""));
+        const string record = """
+            {"id":"01950000-0000-7000-8000-000000000555","removed":"x","total":{"$numberDecimal":"5"},
+             "address":{"moved":{"$date":"2026-01-02T00:00:00Z"}},
+             "lines":[{"owner":{"$uuid":"01950000-0000-7000-8000-000000000001"}}],"empty":{},"nothing":null}
+            """;
+        _dataGrain.Setup(g => g.GetAsync("customerOrder")).ReturnsAsync(Stored(record));
 
         // Act
         var result = await _handler.Handle(Query(), CancellationToken.None);
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
-        result.Value["eTag"]!.Value<string>().ShouldBe("4");
-        result.Value["added"]!.Type.ShouldBe(JTokenType.Null);
-        result.Value.ContainsKey("removed").ShouldBeFalse();
+        result.Value.ToString(Formatting.None).ShouldBe(Compact(Expected));
     }
+
+    private const string Expected = """
+        {"id":"01950000-0000-7000-8000-000000000555","eTag":"4","createdAt":"1970-01-01T00:00:00.000Z",
+         "updatedAt":"1970-01-01T01:00:00.000Z","removed":"x","total":5,"address":{"moved":"2026-01-02T00:00:00Z"},
+         "lines":[{"owner":"01950000-0000-7000-8000-000000000001"}],"empty":{},"nothing":null}
+        """;
+
+    private static string Compact(string json) => RecordTestSchemas.Read(json).ToString(Formatting.None);
 
     private GetRecordQuery Query() => new("CustomerOrder", _recordId);
 
@@ -66,7 +78,7 @@ public class GetRecordHandlerTests
         {
             ETag = 4,
             CreatedAt = DateTimeOffset.UnixEpoch,
-            UpdatedAt = DateTimeOffset.UnixEpoch,
-            Record = JObject.Parse(record)
+            UpdatedAt = DateTimeOffset.UnixEpoch.AddHours(1),
+            Record = RecordTestSchemas.Read(record)
         };
 }

@@ -77,7 +77,7 @@ public class RecordReadEndpointTests : RecordEndpointTestBase
     }
 
     [Test]
-    public async Task Get_AfterTheEntityChanged_ShouldShowAnAddedFieldAsNull_AndHideARemovedOne()
+    public async Task Get_AfterTheEntityChanged_ShouldReturnTheRecordAsStored()
     {
         // Arrange
         var entity = await CreateEntityAsync(fields: [Field("Old", "String", "old"), Field("Kept", "String", "kept")]);
@@ -92,8 +92,8 @@ public class RecordReadEndpointTests : RecordEndpointTestBase
         // Assert
         var record = result.Value;
         record["kept"]!.Value<string>().ShouldBe("b");
-        record["added"]!.Type.ShouldBe(JTokenType.Null);
-        record.ContainsKey("old").ShouldBeFalse();
+        record["old"]!.Value<string>().ShouldBe("a");
+        record.ContainsKey("added").ShouldBeFalse();
     }
 
     [Test]

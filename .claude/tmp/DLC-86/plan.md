@@ -11,6 +11,8 @@ Branch: `claude/vibrant-curie-pqdirf`.
 1. **No abstract check on read.** A record of an abstract entity cannot be created, so a read of one is a 404. An entity that had records and was made abstract afterwards still shows them.
 2. **The grain answers from its state.** The first get reads the record into state; later gets are answered from it, for the same entity only. Two entities can hold the same id today, which must not happen: DLC-95, fixed in its own pull request.
 
+3. **The record is returned as stored** (review of PR 171): plain JSON from the collection with all system fields, not shaped by the current definition. This replaces the story's criterion on added and removed fields, and the response builder and criteria below that mention it.
+
 ## Design
 
 ```
