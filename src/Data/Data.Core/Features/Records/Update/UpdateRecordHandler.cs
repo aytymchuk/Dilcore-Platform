@@ -52,7 +52,8 @@ public class UpdateRecordHandler : ICommandHandler<UpdateRecordCommand, JObject>
         }
 
         await _links.ReloadAsync(updated.ChangedRecords);
-        return await _links.AddToAsync(request.Id, result.Value, cancellationToken);
+        await _links.AddReadableAsync(request.Id, result.Value, cancellationToken);
+        return result;
     }
 
     private Task<UpdateRecordGrainResult> UpdateAsync(string schemaName, Guid id, ValidatedChanges changes)

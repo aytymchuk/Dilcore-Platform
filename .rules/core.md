@@ -30,4 +30,4 @@ Add, remove, or edit a relationship through `IEntityRelationshipGrain`, not on t
 
 ## Exceptions
 
-Do not catch infrastructure exceptions around grain calls. Return business failures as `Result`. Keep handlers limited to mapping and returning results.
+Do not catch infrastructure exceptions around grain calls. The one exception: telling grains to reload after a write that is already saved, where a failure is logged, because failing the request would make the client repeat the write. Return business failures as `Result`. Keep handlers limited to mapping and returning results.

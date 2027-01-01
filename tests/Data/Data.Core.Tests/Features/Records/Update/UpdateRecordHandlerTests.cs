@@ -110,6 +110,26 @@ public class UpdateRecordHandlerTests
         _dataGrain.Verify(g => g.UpdateAsync(It.Is<UpdateRecordGrainRequest>(r => r.Links == _fakes.Context.Inbound)));
     }
 
+    [Test]
+    public async Task Handle_LinksThatCannotBeRead_StillAnswersTheUpdatedRecord()
+    {
+        // Arrange
+        _fakes.SetupFields(RecordLinksFakes.Computed());
+        _fakes.Repository
+            .Setup(x => x.FindLinkingAsync(
+                "line", "orderId", It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Fail<IReadOnlyList<LinkHolder>>(new UnexpectedError("failed")));
+        SetupUpdate(UpdateRecordGrainResult.Success(Stored()));
+
+        // Act
+        var result = await HandleAsync();
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.ContainsKey("eTag").ShouldBeTrue();
+        result.Value.ContainsKey("lineIds").ShouldBeFalse();
+    }
+
     private Mock<IEntityDataGrain> SetupLine(Guid line)
     {
         var grain = new Mock<IEntityDataGrain>();

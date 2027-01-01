@@ -9,11 +9,13 @@ namespace Dilcore.Data.Core.Features.Records.Links;
 /// </summary>
 internal static class SelfLinkRules
 {
-    public static IEnumerable<ValidationError> Check(Guid id, IReadOnlyList<SentLink> sent)
+    public static IEnumerable<ValidationError> Check(string entitySchemaName, Guid id, IReadOnlyList<SentLink> sent)
     {
-        return sent.Where(IsComputed).SelectMany(CheckOne);
+        var own = sent.Where(IsOwn).ToArray();
+        return own.Where(IsComputed).SelectMany(CheckOne);
 
-        IEnumerable<ValidationError> CheckOne(SentLink computed) => Check(id, computed, sent);
+        bool IsOwn(SentLink link) => IsToItself(link, entitySchemaName);
+        IEnumerable<ValidationError> CheckOne(SentLink computed) => Check(id, computed, own);
     }
 
     private static IEnumerable<ValidationError> Check(Guid id, SentLink computed, IReadOnlyList<SentLink> sent)
@@ -24,6 +26,10 @@ internal static class SelfLinkRules
             yield return Contradiction(computed, stored);
         }
     }
+
+    // Side names are unique only within one entity, so both have to lead back to the entity of the record.
+    private static bool IsToItself(SentLink link, string entitySchemaName) =>
+        string.Equals(link.Field.RelatedEntitySchemaName, entitySchemaName, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsComputed(SentLink link) => link.Field.IsStored is false;
 

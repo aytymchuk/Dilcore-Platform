@@ -60,14 +60,30 @@ public class ValidateRecordLinksBehavior<TRequest, TResponse> : IPipelineBehavio
 
         await CheckSidesAsync(request, sent, errors);
         Keep(sent, errors);
-        return await _indexes.EnsureAsync(request.EntitySchemaName, fields, sent, cancellationToken);
+        return await EnsureIndexesAsync(request, fields, sent, errors, cancellationToken);
+    }
+
+    // A refused write must not leave an index behind: a unique one would constrain what is stored.
+    private async Task<Result> EnsureIndexesAsync(
+        TRequest request,
+        IReadOnlyList<RelationshipFieldGrainDto> fields,
+        List<SentLink> sent,
+        List<ValidationError> errors,
+        CancellationToken cancellationToken)
+    {
+        if (errors.Count == 0)
+        {
+            return await _indexes.EnsureAsync(request.EntitySchemaName, fields, sent, cancellationToken);
+        }
+
+        return Result.Ok();
     }
 
     private async Task CheckSidesAsync(TRequest request, List<SentLink> sent, List<ValidationError> errors)
     {
         if (request.ChangedId is { } id)
         {
-            errors.AddRange(SelfLinkRules.Check(id, sent));
+            errors.AddRange(SelfLinkRules.Check(request.EntitySchemaName, id, sent));
         }
 
         foreach (var link in sent.Where(IsComputed))

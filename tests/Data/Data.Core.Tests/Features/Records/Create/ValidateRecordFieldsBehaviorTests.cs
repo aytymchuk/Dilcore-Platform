@@ -64,7 +64,7 @@ public class ValidateRecordFieldsBehaviorTests
     {
         // Arrange
         var context = new CreateRecordContext();
-        var links = new RecordLinksContext { Own = new JObject { ["customerId"] = null } };
+        var links = new RecordLinksContext { Own = new JObject { ["customerId"] = "stored" } };
         var schema = RecordTestSchemas.Entity("order");
         var behavior = new ValidateRecordFieldsBehavior(new EntitySchemaContext { Schema = schema }, context, links);
 
@@ -72,7 +72,24 @@ public class ValidateRecordFieldsBehaviorTests
         await behavior.Handle(new CreateRecordCommand("order", []), OkNextAsync, CancellationToken.None);
 
         // Assert
-        context.ValidatedRecord!.Data.ContainsKey("customerId").ShouldBeTrue();
+        context.ValidatedRecord!.Data["customerId"]!.Value<string>().ShouldBe("stored");
+    }
+
+    [Test]
+    public async Task Handle_LinkErrorsOnly_ReturnsThemWithoutCallingNext()
+    {
+        // Arrange
+        var links = new RecordLinksContext { Errors = [new ValidationError("missing") { Path = "customerId" }] };
+        var context = new CreateRecordContext();
+        var schema = RecordTestSchemas.Entity("order");
+        var behavior = new ValidateRecordFieldsBehavior(new EntitySchemaContext { Schema = schema }, context, links);
+
+        // Act
+        var result = await behavior.Handle(new CreateRecordCommand("order", []), NeverNextAsync, CancellationToken.None);
+
+        // Assert
+        result.Errors.Select(PathOf).ShouldBe(["customerId"]);
+        context.ValidatedRecord.ShouldBeNull();
     }
 
     private static string? PathOf(IError error) => ((ValidationError)error).Path;

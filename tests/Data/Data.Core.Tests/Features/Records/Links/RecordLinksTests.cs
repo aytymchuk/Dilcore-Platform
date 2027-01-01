@@ -58,6 +58,28 @@ public class RecordLinksTests
         grain.Verify(g => g.ReloadAsync(), Times.Once);
     }
 
+    [Test]
+    public async Task ReloadAsync_OneGrainFails_StillTellsTheOthersAndDoesNotFail()
+    {
+        // Arrange
+        var fakes = new RecordLinksFakes();
+        SetupGrain(fakes, First).Setup(g => g.ReloadAsync()).ThrowsAsync(new TimeoutException());
+        var second = SetupGrain(fakes, Second);
+
+        // Act
+        await fakes.Links.ReloadAsync([First, Second]);
+
+        // Assert
+        second.Verify(g => g.ReloadAsync(), Times.Once);
+    }
+
+    private static Mock<IEntityDataGrain> SetupGrain(RecordLinksFakes fakes, Guid id)
+    {
+        var grain = new Mock<IEntityDataGrain>();
+        fakes.GrainFactory.Setup(f => f.GetGrain<IEntityDataGrain>(id, "acme", null)).Returns(grain.Object);
+        return grain;
+    }
+
     private static void SetupLinking(RecordLinksFakes fakes, params LinkHolder[] holders) =>
         fakes.Repository
             .Setup(x => x.FindLinkingAsync("line", "orderId", new[] { Record }, It.IsAny<CancellationToken>()))

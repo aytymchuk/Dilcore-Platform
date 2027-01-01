@@ -206,8 +206,14 @@ public class EntityDataGrainLinkTests
         DataActorsTestStore.Links.Verify(x => x.WriteAsync(
             It.IsAny<WriteRecordRequest>(),
             1,
-            It.Is<IReadOnlyList<InboundLinks>>(links => links.Single().Field == "orderIds"),
+            It.Is<IReadOnlyList<InboundLinks>>(links => IsOrderLink(links.Single())),
             It.IsAny<CancellationToken>()));
+
+    private static bool IsOrderLink(InboundLinks link) =>
+        link.Field == "orderIds"
+        && link.EntitySchemaName == "order"
+        && link.LinkName == "customerId"
+        && link.Ids.SequenceEqual(new[] { Order });
 
     private static void SetupFailingFind(Guid id) =>
         DataActorsTestStore.Repository

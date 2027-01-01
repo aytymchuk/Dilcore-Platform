@@ -46,8 +46,8 @@ public class RecordLinks
     }
 
     /// <summary>
-    /// For a record that was just created: a relationship field that cannot be read is left out, so that the answer
-    /// still names the record and the client does not create it again.
+    /// For a write that is already saved: a relationship field that cannot be read is left out, so that the answer
+    /// still has the id and the eTag of the record.
     /// </summary>
     public async Task AddReadableAsync(Guid id, JObject body, CancellationToken cancellationToken)
     {
@@ -62,9 +62,21 @@ public class RecordLinks
     public async Task ReloadAsync(IReadOnlyList<Guid> changed)
     {
         var tenantName = _tenant.Name ?? throw new TenantNotResolvedException("Tenant name is required.");
-        foreach (var id in changed)
+        await Task.WhenAll(changed.Select(ReloadOneAsync));
+
+        Task ReloadOneAsync(Guid id) => TryReloadAsync(id, tenantName);
+    }
+
+    // The write is already saved. A failure here would make the client repeat it, which can store a record twice.
+    private async Task TryReloadAsync(Guid id, string tenantName)
+    {
+        try
         {
             await _grainFactory.GetGrain<IEntityDataGrain>(id, tenantName).ReloadAsync();
+        }
+        catch (Exception exception)
+        {
+            _logger.LogRecordReloadFailure(exception, id);
         }
     }
 

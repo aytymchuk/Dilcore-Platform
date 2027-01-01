@@ -1,3 +1,4 @@
+using MediatR;
 using Dilcore.Data.Core.Features.Records.Links;
 using Dilcore.Data.Core.Features.Records.Shared;
 using Dilcore.Data.Core.Features.Records.Update;
@@ -70,7 +71,7 @@ public class ValidateRecordChangesBehaviorTests
         _links.Errors = [new ValidationError("missing") { Path = "customerId" }];
 
         // Act
-        var result = await HandleAsync("""{"eTag":"7"}""");
+        var result = await HandleAsync("""{"eTag":"7"}""", NeverNextAsync);
 
         // Assert
         result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>().Path.ShouldBe("customerId");
@@ -81,25 +82,42 @@ public class ValidateRecordChangesBehaviorTests
     public async Task Handle_StoredLinks_AddsThemToTheChanges()
     {
         // Arrange
-        _links.Own = new JObject { ["customerId"] = null };
+        _links.Own = new JObject { ["customerId"] = "stored" };
 
         // Act
         await HandleAsync("""{"eTag":"7"}""");
 
         // Assert
-        _context.Changes!.Data.ContainsKey("customerId").ShouldBeTrue();
+        _context.Changes!.Data["customerId"]!.Value<string>().ShouldBe("stored");
+    }
+
+    [Test]
+    public async Task Handle_LinkAndFieldErrors_ReturnsBothWithoutCallingNext()
+    {
+        // Arrange
+        _links.Errors = [new ValidationError("missing") { Path = "customerId" }];
+
+        // Act
+        var result = await HandleAsync("""{"eTag":"7","total":"bad"}""", NeverNextAsync);
+
+        // Assert
+        result.Errors.Select(PathOf).ShouldBe(["total", "customerId"]);
     }
 
     private static string? PathOf(IError error) => ((ValidationError)error).Path;
 
-    private Task<Result<JObject>> HandleAsync(string body)
+    private Task<Result<JObject>> HandleAsync(
+        string body, RequestHandlerDelegate<Result<JObject>>? next = null)
     {
         var schema = RecordTestSchemas.Entity("order", false, RecordTestSchemas.OrderFields());
         var behavior = new ValidateRecordChangesBehavior(new EntitySchemaContext { Schema = schema }, _context, _links);
         var command = new UpdateRecordCommand("order", Guid.CreateVersion7(), RecordTestSchemas.Read(body));
 
-        return behavior.Handle(command, OkNextAsync, CancellationToken.None);
+        return behavior.Handle(command, next ?? OkNextAsync, CancellationToken.None);
     }
+
+    private static Task<Result<JObject>> NeverNextAsync(CancellationToken _) =>
+        throw new InvalidOperationException("Next delegate must not run.");
 
     private static Task<Result<JObject>> OkNextAsync(CancellationToken _) => Task.FromResult(Result.Ok(new JObject()));
 }
