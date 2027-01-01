@@ -103,7 +103,8 @@ public class EntityDataGrainDeleteTests
     {
         // Arrange
         SetupDelete(Result.Fail(new ConflictError("Outdated.")));
-        var grain = GetGrain(Guid.CreateVersion7());
+        var id = Guid.CreateVersion7();
+        var grain = GetGrain(id);
 
         // Act
         var result = await grain.DeleteAsync("customer", 3);
@@ -112,6 +113,8 @@ public class EntityDataGrainDeleteTests
         // Assert
         result.IsOutdated.ShouldBeTrue();
         read.ShouldNotBeNull();
+        DataActorsTestStore.Repository.Verify(
+            x => x.FindAsync("customer", id, It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
     [Test]
