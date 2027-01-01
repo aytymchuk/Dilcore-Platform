@@ -1,4 +1,5 @@
 using Dilcore.Data.Actors.Abstractions;
+using Dilcore.Data.Core.Features.Records.Shared;
 using Dilcore.MultiTenant.Abstractions;
 using Moq;
 using Newtonsoft.Json.Linq;
@@ -12,7 +13,6 @@ public class CreateRecordHandlerTests
     private readonly Guid _recordId = Guid.ParseExact("01950000-0000-7000-8000-000000000333", "D");
     private Mock<IGrainFactory> _grainFactory = null!;
     private Mock<IEntityDataGrain> _dataGrain = null!;
-    private CreateRecordContext _context = null!;
     private CreateRecordHandler _handler = null!;
 
     [SetUp]
@@ -23,8 +23,11 @@ public class CreateRecordHandlerTests
         _grainFactory.Setup(f => f.GetGrain<IEntityDataGrain>(_recordId, "acme", null)).Returns(_dataGrain.Object);
 
         var tenant = new TenantContext(_tenantId, "acme", "acme_store");
-        _context = CreateInitializedContext(_recordId);
-        _handler = new CreateRecordHandler(_grainFactory.Object, tenant, _context);
+        var context = new CreateRecordContext
+        {
+            ValidatedRecord = new ValidatedRecord(_recordId, JObject.Parse("""{"title":"Desk"}"""))
+        };
+        _handler = new CreateRecordHandler(_grainFactory.Object, tenant, CreateSchemaContext(), context);
     }
 
     [Test]
@@ -61,14 +64,13 @@ public class CreateRecordHandlerTests
         body["notes"]!.Type.ShouldBe(JTokenType.Null);
     }
 
-    private static CreateRecordContext CreateInitializedContext(Guid recordId) =>
+    private static EntitySchemaContext CreateSchemaContext() =>
         new()
         {
             Schema = RecordTestSchemas.Entity(
                 "customerOrder",
                 false,
                 RecordTestSchemas.Scalar("title", FieldType.String),
-                RecordTestSchemas.Scalar("notes", FieldType.String)),
-            ValidatedRecord = new ValidatedRecord(recordId, JObject.Parse("""{"title":"Desk"}"""))
+                RecordTestSchemas.Scalar("notes", FieldType.String))
         };
 }

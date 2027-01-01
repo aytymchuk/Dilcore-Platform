@@ -4,36 +4,31 @@ using Dilcore.Results.Abstractions;
 using FluentResults;
 using MediatR;
 
-namespace Dilcore.Data.Core.Features.Records.Create.Behaviors;
+namespace Dilcore.Data.Core.Features.Records.Shared;
 
-public class LoadEntitySchemaBehavior : IPipelineBehavior<CreateRecordCommand, Result<CreatedRecord>>
+public class LoadEntitySchemaBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, Result<TResponse>>
+    where TRequest : IEntityRecordRequest
 {
     private readonly IGrainFactory _grainFactory;
     private readonly ITenantContext _tenant;
-    private readonly CreateRecordContext _context;
+    private readonly EntitySchemaContext _context;
 
-    public LoadEntitySchemaBehavior(IGrainFactory grainFactory, ITenantContext tenant, CreateRecordContext context)
+    public LoadEntitySchemaBehavior(IGrainFactory grainFactory, ITenantContext tenant, EntitySchemaContext context)
     {
         _grainFactory = grainFactory;
         _tenant = tenant;
         _context = context;
     }
 
-    public async Task<Result<CreatedRecord>> Handle(
-        CreateRecordCommand request,
-        RequestHandlerDelegate<Result<CreatedRecord>> next,
+    public async Task<Result<TResponse>> Handle(
+        TRequest request,
+        RequestHandlerDelegate<Result<TResponse>> next,
         CancellationToken cancellationToken)
     {
         var entity = await LoadAsync(request.EntitySchemaName);
         if (entity is null)
         {
-            return Result.Fail<CreatedRecord>(new NotFoundError($"Entity '{request.EntitySchemaName}' was not found."));
-        }
-
-        if (entity.IsAbstract)
-        {
-            return Result.Fail<CreatedRecord>(
-                new ValidationError($"Cannot create a record of abstract entity '{entity.SchemaName}'."));
+            return Result.Fail<TResponse>(new NotFoundError($"Entity '{request.EntitySchemaName}' was not found."));
         }
 
         _context.Schema = entity;

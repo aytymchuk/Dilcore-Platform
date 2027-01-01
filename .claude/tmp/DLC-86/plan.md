@@ -6,17 +6,17 @@ Baseline: `dotnet test Dilcore.Platform.Api.slnf` passes on `170d8b7`, integrati
 
 Branch: `claude/vibrant-curie-pqdirf`.
 
-## Open questions
+## Decisions
 
-1. **A record of an entity that was made abstract after the record was saved.** The story says nothing. The epic maps "abstract entity" to 400. Proposed: 400, the same as create. Consequence: those records cannot be read, yet they still block deleting the entity. DLC-88 must settle how they are removed.
-2. **Does `EntityDataGrain` cache the record?** Proposed: no. It reads the database on every call and deactivates, as create does today. The grain is keyed by record id and tenant, without the entity, and one id may exist in two entities, so a cache would first need a new grain key.
+1. **No abstract check on read.** A record of an abstract entity cannot be created, so a read of one is a 404. An entity that had records and was made abstract afterwards still shows them.
+2. **The grain answers from its state.** The first get reads the record into state; later gets are answered from it, for the same entity only. Two entities can hold the same id today, which must not happen: DLC-95, fixed in its own pull request.
 
 ## Design
 
 ```
 GET /data/{entitySchemaName}/{id:guid}   (workspace.data.read)
   -> GetRecordQuery
-     -> LoadEntitySchemaBehavior        unknown entity 404, abstract 400
+     -> LoadEntitySchemaBehavior        unknown entity 404
      -> GetRecordHandler
         -> IEntityDataGrain(id, tenant).GetAsync(schema.SchemaName)
            -> RecordGrainStorage.ReadStateAsync
@@ -24,7 +24,7 @@ GET /data/{entitySchemaName}/{id:guid}   (workspace.data.read)
         -> RecordResponseBuilder        current definition, own and inherited fields
 ```
 
-- **Behavior shared with create.** `.rules/core.md` keeps existence checks out of handlers. Make `LoadEntitySchemaBehavior` generic over a small request interface with an `EntitySchemaName`, with its own scoped `EntitySchemaContext`. Command validation behaviors stay registered for create only.
+- **Behavior shared with create.** `.rules/core.md` keeps existence checks out of handlers. Make `LoadEntitySchemaBehavior` generic over a small request interface with an `EntitySchemaName`, with its own scoped `EntitySchemaContext`. The abstract check moves to `RefuseAbstractEntityBehavior`, which only create runs, like its field validation.
 - **Read through grain storage.** The grain sets the entity name on its state and calls `ReadStateAsync`. The storage does nothing while the name is empty (the read Orleans makes on activation). Returns null when no document exists. To confirm with the grain test: Orleans keeps the name set before the read.
 - **Stored values back to JSON.** The library writes UUIDs as `$binary` and dates before 1970 as `$numberLong`, so its output cannot feed the response builder. Add one reader class in `Data.Store` that turns a `BsonDocument` into the same shape insert returns (`$numberDecimal`, `$date`, `$uuid` markers). GET then matches the POST body, including `5` staying `5`.
 - **Response builder.** Move `RecordResponseBuilder` and `ExtendedJson` from `Records/Create/Validation` to `Records/Shared`. Add an `updatedAt` parameter (today it repeats `createdAt`).

@@ -1,6 +1,6 @@
 # Data.Core.Tests
 
-Unit tests for `Data.Core`: record validation, response building, the create behaviors and the handler.
+Unit tests for `Data.Core`: record validation, response building, the behaviors and the create and get handlers.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

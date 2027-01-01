@@ -4,7 +4,7 @@ using Dilcore.Domain.Abstractions;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-namespace Dilcore.Data.Core.Features.Records.Create.Validation;
+namespace Dilcore.Data.Core.Features.Records.Shared;
 
 public static class RecordResponseBuilder
 {
@@ -14,6 +14,7 @@ public static class RecordResponseBuilder
         Guid id,
         string eTag,
         DateTimeOffset createdAt,
+        DateTimeOffset updatedAt,
         JObject stored,
         IReadOnlyList<FieldDefinitionGrainDto> fields)
     {
@@ -22,7 +23,7 @@ public static class RecordResponseBuilder
             [SystemFieldNames.Id] = id.ToString("D"),
             [SystemFieldNames.ETag] = eTag,
             [SystemFieldNames.CreatedAt] = FormatTimestamp(createdAt),
-            [SystemFieldNames.UpdatedAt] = FormatTimestamp(createdAt)
+            [SystemFieldNames.UpdatedAt] = FormatTimestamp(updatedAt)
         };
         body.Merge(Project(stored, fields), new JsonMergeSettings { MergeNullValueHandling = MergeNullValueHandling.Merge });
 

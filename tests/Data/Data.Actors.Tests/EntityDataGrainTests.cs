@@ -101,6 +101,128 @@ public class EntityDataGrainTests
         note.Value<string>().ShouldBe("2026-05-01T10:00:00+02:00");
     }
 
+    [Test]
+    public async Task GetAsync_StoredRecord_IsReadOnceAndThenAnsweredFromState()
+    {
+        // Arrange
+        var recordId = Guid.CreateVersion7();
+        SetupFind("customer", recordId, "Acme");
+        var grain = GetGrain(recordId);
+
+        // Act
+        await grain.GetAsync("customer");
+        var result = await grain.GetAsync("customer");
+
+        // Assert
+        var record = result.ShouldNotBeNull();
+        record.ETag.ShouldBe(3L);
+        record.UpdatedAt.ShouldBe(record.CreatedAt.AddHours(1));
+        record.Record["name"]!.Value<string>().ShouldBe("Acme");
+        VerifyFinds(Times.Once());
+    }
+
+    [Test]
+    public async Task GetAsync_AfterCreate_IsAnsweredFromState()
+    {
+        // Arrange
+        SetupInsertSuccess();
+        var grain = GetGrain(Guid.CreateVersion7());
+        await grain.CreateAsync(CreateSampleRequest());
+
+        // Act
+        var result = await grain.GetAsync("customer");
+
+        // Assert
+        var record = result.ShouldNotBeNull();
+        record.ETag.ShouldBe(1L);
+        record.UpdatedAt.ShouldBe(record.CreatedAt);
+        VerifyFinds(Times.Never());
+    }
+
+    [Test]
+    public async Task GetAsync_UnknownRecord_ReturnsNullAndAsksAgainTheNextTime()
+    {
+        // Arrange
+        var recordId = Guid.CreateVersion7();
+        SetupFind("customer", recordId, name: null);
+        var grain = GetGrain(recordId);
+
+        // Act
+        var first = await grain.GetAsync("customer");
+        var second = await grain.GetAsync("customer");
+
+        // Assert
+        first.ShouldBeNull();
+        second.ShouldBeNull();
+        VerifyFinds(Times.Exactly(2));
+    }
+
+    [Test]
+    public async Task GetAsync_SameIdInAnotherEntity_DoesNotAnswerTheHeldRecord()
+    {
+        // Arrange
+        var recordId = Guid.CreateVersion7();
+        SetupFind("customer", recordId, "Acme");
+        SetupFind("order", recordId, "Desk");
+        var grain = GetGrain(recordId);
+        await grain.GetAsync("customer");
+
+        // Act
+        var result = await grain.GetAsync("order");
+
+        // Assert
+        result.ShouldNotBeNull().Record["name"]!.Value<string>().ShouldBe("Desk");
+    }
+
+    [Test]
+    public async Task GetAsync_AfterARefusedCreate_AsksTheDatabase()
+    {
+        // Arrange
+        var recordId = Guid.CreateVersion7();
+        SetupFind("customer", recordId, "Acme");
+        DataActorsTestStore.Repository
+            .Setup(x => x.InsertAsync(It.IsAny<InsertRecordRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Fail<JObject>(new ConflictError("Duplicate record.")));
+        var grain = GetGrain(recordId);
+        await grain.CreateAsync(CreateSampleRequest());
+
+        // Act
+        var result = await grain.GetAsync("customer");
+
+        // Assert
+        result.ShouldNotBeNull().ETag.ShouldBe(3L);
+    }
+
+    [Test]
+    public async Task GetAsync_RepositoryFailure_Throws()
+    {
+        // Arrange
+        DataActorsTestStore.Repository
+            .Setup(x => x.FindAsync("customer", It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Fail<StoredRecord?>(new UnexpectedError("Record storage operation failed.")));
+
+        // Act & Assert
+        await Should.ThrowAsync<OrleansException>(GetAsync);
+
+        Task<RecordGrainResult?> GetAsync() => GetGrain(Guid.CreateVersion7()).GetAsync("customer");
+    }
+
+    private static void SetupFind(string entity, Guid recordId, string? name)
+    {
+        var createdAt = new DateTimeOffset(2026, 5, 1, 10, 0, 0, TimeSpan.Zero);
+        var stored = name is null
+            ? null
+            : new StoredRecord(3, createdAt, createdAt.AddHours(1), new JObject { ["name"] = name });
+
+        DataActorsTestStore.Repository
+            .Setup(x => x.FindAsync(entity, recordId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Ok(stored));
+    }
+
+    private static void VerifyFinds(Times times) =>
+        DataActorsTestStore.Repository.Verify(
+            x => x.FindAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), times);
+
     private IEntityDataGrain GetGrain(Guid recordId) =>
         _fixture.Cluster.GrainFactory.GetGrain<IEntityDataGrain>(recordId, "test-tenant");
 

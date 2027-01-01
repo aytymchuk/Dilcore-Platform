@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text;
 using Dilcore.Authentication.Abstractions;
 using Dilcore.Data.Core.Features.Records.Create;
+using Dilcore.Data.Core.Features.Records.Get;
 using Dilcore.Results.Abstractions;
 using FluentResults;
 using MediatR;
@@ -99,6 +100,76 @@ public class DataEndpointsTests
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        mediator.Invocations.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Get_FoundRecord_Returns200WithTheRecord()
+    {
+        // Arrange
+        var recordId = Guid.ParseExact("01950000-0000-7000-8000-000000000001", "D");
+        var mediator = new Mock<IMediator>();
+        mediator.Setup(m => m.Send(new GetRecordQuery("customerOrder", recordId), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Ok(JObject.Parse(RecordJson)));
+        await using var app = await StartAppAsync(mediator.Object, Permissions.WorkspaceDataRead);
+        using var client = app.GetTestClient();
+
+        // Act
+        using var response = await client.GetAsync(new Uri($"/data/customerOrder/{recordId:D}", UriKind.Relative));
+        var body = await response.Content.ReadAsStringAsync();
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/json");
+        body.ShouldBe(RecordJson);
+    }
+
+    [Test]
+    public async Task Get_WithoutWorkspaceDataReadPermission_Returns403Forbidden()
+    {
+        // Arrange
+        var mediator = new Mock<IMediator>();
+        await using var app = await StartAppAsync(mediator.Object, Permissions.WorkspaceDataWrite);
+        using var client = app.GetTestClient();
+
+        // Act
+        using var response = await client.GetAsync(new Uri($"/data/order/{Guid.CreateVersion7()}", UriKind.Relative));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Test]
+    public async Task Get_NotFoundResult_Returns404ProblemDetails()
+    {
+        // Arrange
+        var mediator = new Mock<IMediator>();
+        mediator.Setup(m => m.Send(It.IsAny<GetRecordQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Fail<JObject>(new NotFoundError("Record was not found.")));
+        await using var app = await StartAppAsync(mediator.Object, Permissions.WorkspaceDataRead);
+        using var client = app.GetTestClient();
+
+        // Act
+        using var response = await client.GetAsync(new Uri($"/data/order/{Guid.CreateVersion7()}", UriKind.Relative));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+    }
+
+    [Test]
+    public async Task Get_AnIdThatIsNotAUuid_Returns404()
+    {
+        // Arrange
+        var mediator = new Mock<IMediator>();
+        await using var app = await StartAppAsync(mediator.Object, Permissions.WorkspaceDataRead);
+        using var client = app.GetTestClient();
+
+        // Act
+        using var response = await client.GetAsync(new Uri("/data/order/42", UriKind.Relative));
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         mediator.Invocations.ShouldBeEmpty();
     }
 

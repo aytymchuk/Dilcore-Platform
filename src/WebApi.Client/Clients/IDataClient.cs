@@ -19,4 +19,17 @@ public interface IDataClient
         string entitySchemaName,
         [Body] JObject record,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets a record of the specified entity by its id.
+    /// </summary>
+    /// <param name="entitySchemaName">Schema name of the target entity.</param>
+    /// <param name="id">Id of the record.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The flat record JSON object.</returns>
+    [Get("/data/{entitySchemaName}/{id}")]
+    Task<JObject> GetRecordAsync(
+        string entitySchemaName,
+        Guid id,
+        CancellationToken cancellationToken = default);
 }

@@ -1,7 +1,7 @@
 using System.Globalization;
 using Newtonsoft.Json.Linq;
 
-namespace Dilcore.Data.Core.Features.Records.Create.Validation;
+namespace Dilcore.Data.Core.Features.Records.Shared;
 
 /// <summary>The Extended JSON markers that tell the database the type of a value.</summary>
 internal static class ExtendedJson

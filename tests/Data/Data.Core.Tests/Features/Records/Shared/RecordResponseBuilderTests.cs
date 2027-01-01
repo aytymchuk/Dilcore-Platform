@@ -1,6 +1,8 @@
 using System.Text.Json;
+using Dilcore.Data.Core.Features.Records.Shared;
+using Dilcore.Data.Core.Tests.Features.Records.Create;
 
-namespace Dilcore.Data.Core.Tests.Features.Records.Create;
+namespace Dilcore.Data.Core.Tests.Features.Records.Shared;
 
 [TestFixture]
 public class RecordResponseBuilderTests
@@ -15,7 +17,7 @@ public class RecordResponseBuilderTests
             """{"title":"Desk","total":{"$numberDecimal":"49.5"},"address":{"city":"Kyiv"},"items":[{"sku":"A1"}]}""");
 
         // Act
-        var json = RecordResponseBuilder.Build(id, "1", timestamp, stored, RecordTestSchemas.OrderFields()).ToString();
+        var json = RecordResponseBuilder.Build(id, "1", timestamp, timestamp.AddDays(1), stored, RecordTestSchemas.OrderFields()).ToString();
 
         // Assert
         using var document = JsonDocument.Parse(json);
@@ -31,7 +33,7 @@ public class RecordResponseBuilderTests
         root.GetProperty("eTag").ValueKind.ShouldBe(JsonValueKind.String);
         root.GetProperty("eTag").GetString().ShouldBe("1");
         root.GetProperty("createdAt").GetString().ShouldBe("2026-03-15T12:30:45.123Z");
-        root.GetProperty("updatedAt").GetString().ShouldBe("2026-03-15T12:30:45.123Z");
+        root.GetProperty("updatedAt").GetString().ShouldBe("2026-03-16T12:30:45.123Z");
     }
 
     private static void AssertProjectedFields(JsonElement root)
