@@ -1,7 +1,12 @@
 using AutoMapper;
 using Dilcore.Data.Core.Features.Records.Create;
 using Dilcore.Data.Core.Features.Records.Create.Behaviors;
+using Dilcore.Data.Core.Features.Records.Get;
+using Dilcore.Data.Core.Features.Records.Shared;
 using Dilcore.MediatR.Extensions;
+using FluentResults;
+using MediatR;
+using Newtonsoft.Json.Linq;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dilcore.Data.Core;
@@ -18,6 +23,7 @@ public static class ServiceCollectionExtensions
     {
         services.AddMediatRInfrastructure(typeof(ServiceCollectionExtensions).Assembly, RegisterRecordBehaviors);
         services.AddAutoMapper(AddDataMaps);
+        services.AddScoped<EntitySchemaContext>();
         services.AddScoped<CreateRecordContext>();
 
         return services;
@@ -30,7 +36,11 @@ public static class ServiceCollectionExtensions
 
     private static void RegisterRecordBehaviors(MediatRServiceConfiguration cfg)
     {
-        cfg.AddBehavior<LoadEntitySchemaBehavior>();
+        cfg.AddBehavior<IPipelineBehavior<CreateRecordCommand, Result<CreatedRecord>>,
+            LoadEntitySchemaBehavior<CreateRecordCommand, CreatedRecord>>();
+        cfg.AddBehavior<IPipelineBehavior<GetRecordQuery, Result<JObject>>,
+            LoadEntitySchemaBehavior<GetRecordQuery, JObject>>();
+        cfg.AddBehavior<RefuseAbstractEntityBehavior>();
         cfg.AddBehavior<ValidateRecordFieldsBehavior>();
     }
 }

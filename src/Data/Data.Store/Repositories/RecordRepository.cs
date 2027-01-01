@@ -56,6 +56,20 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
             InsertDocumentAsync(collection, document.Value, request.Id, cancellationToken);
     }
 
+    public async Task<Result<StoredRecord?>> FindAsync(
+        string entitySchemaName,
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        var collectionName = DataStorageNames.CollectionName(entitySchemaName);
+        var result = await ExecuteAsync(collectionName, ExecuteFindAsync, cancellationToken);
+
+        return SanitizeQueryResult(result, "find");
+
+        Task<Result<StoredRecord?>> ExecuteFindAsync(IMongoCollection<BsonDocument> collection) =>
+            FindByIdAsync(collection, id, cancellationToken);
+    }
+
     public async Task<Result<bool>> HasAnyAsync(
         string entitySchemaName,
         CancellationToken cancellationToken = default) =>
@@ -121,6 +135,20 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         return Result.Ok(first is not null);
     }
 
+    private static async Task<Result<StoredRecord?>> FindByIdAsync(
+        IMongoCollection<BsonDocument> collection,
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var filter = Builders<BsonDocument>.Filter.Eq(
+            RecordDocumentFields.Id, new BsonBinaryData(id, GuidRepresentation.Standard));
+        var options = new FindOptions<BsonDocument, BsonDocument> { Limit = 1 };
+        using var cursor = await collection.FindAsync(filter, options, cancellationToken);
+        var document = await cursor.FirstOrDefaultAsync(cancellationToken);
+
+        return Result.Ok(document is null ? null : BsonRecordReader.Read(document));
+    }
+
     private async Task<Result> InsertDocumentAsync(
         IMongoCollection<BsonDocument> collection,
         BsonDocument document,
@@ -163,7 +191,7 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
     private static bool IsDuplicateConflict(ResultBase result) =>
         result.HasError<ConflictError>() || result.HasError<DuplicateKeyError>();
 
-    private Result<bool> SanitizeQueryResult(Result<bool> result, string operation)
+    private Result<T> SanitizeQueryResult<T>(Result<T> result, string operation)
     {
         if (result.IsSuccess)
         {
@@ -171,6 +199,6 @@ public class RecordRepository : BsonDocumentRepository, IRecordRepository
         }
 
         _logger.LogRecordQueryFailure(null, operation);
-        return Result.Fail<bool>(new UnexpectedError(SanitizedStorageFailureMessage));
+        return Result.Fail<T>(new UnexpectedError(SanitizedStorageFailureMessage));
     }
 }

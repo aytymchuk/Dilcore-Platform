@@ -128,6 +128,10 @@ Create, change, or remove an entity definition in the current tenant.
 
 Add a record to an entity in the current tenant.
 
+**Get record**
+
+Open one record of an entity in the current tenant by its id, with the values stored for it.
+
 **Relate entities**
 
 Add or remove a relationship between entity definitions, or change the names and descriptions of its sides.

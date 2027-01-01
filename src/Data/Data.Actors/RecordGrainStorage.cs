@@ -16,8 +16,15 @@ public class RecordGrainStorage : IGrainStorage
         _scopeFactory = scopeFactory;
     }
 
-    // The key does not say which entity the record is of. A second write is refused by the unique id instead.
-    public Task ReadStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState) => Task.CompletedTask;
+    // The key does not say which entity the record is of, so the read made on activation finds nothing.
+    // The grain names the entity and reads again.
+    public Task ReadStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState)
+    {
+        var state = (RecordState)(object)grainState.State!;
+        var isNamed = state.EntitySchemaName.Length > 0;
+
+        return isNamed ? FillAsync(grainId.GetGuidKey(out _), state) : Task.CompletedTask;
+    }
 
     public async Task WriteStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState)
     {
@@ -27,9 +34,9 @@ public class RecordGrainStorage : IGrainStorage
         using var scope = _scopeFactory.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IRecordRepository>();
         var inserted = await repository.InsertAsync(new InsertRecordRequest(
-            state.EntitySchemaName, id, state.ETag, state.CreatedAt, state.CreatedAt, state.Record));
+            state.EntitySchemaName, id, state.ETag, state.CreatedAt, state.UpdatedAt, state.Record));
         ThrowIfTaken(inserted);
-        ThrowIfFailed(inserted);
+        ThrowIfFailed(inserted, "write");
 
         state.Record = inserted.Value;
         grainState.RecordExists = true;
@@ -37,6 +44,26 @@ public class RecordGrainStorage : IGrainStorage
 
     public Task ClearStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState) =>
         throw new NotSupportedException("A record cannot be deleted yet.");
+
+    private async Task FillAsync(Guid id, RecordState state)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IRecordRepository>();
+        var found = await repository.FindAsync(state.EntitySchemaName, id);
+        ThrowIfFailed(found, "read");
+        Copy(found.Value, state);
+    }
+
+    private static void Copy(StoredRecord? stored, RecordState state)
+    {
+        if (stored is { })
+        {
+            state.ETag = stored.ETag;
+            state.CreatedAt = stored.CreatedAt;
+            state.UpdatedAt = stored.UpdatedAt;
+            state.Record = stored.Record;
+        }
+    }
 
     private static void ThrowIfTaken(ResultBase result)
     {
@@ -46,11 +73,11 @@ public class RecordGrainStorage : IGrainStorage
         }
     }
 
-    private static void ThrowIfFailed(ResultBase result)
+    private static void ThrowIfFailed(ResultBase result, string operation)
     {
         if (result.IsFailed)
         {
-            throw new InvalidOperationException("Failed to write a record.");
+            throw new InvalidOperationException($"Failed to {operation} a record.");
         }
     }
 }

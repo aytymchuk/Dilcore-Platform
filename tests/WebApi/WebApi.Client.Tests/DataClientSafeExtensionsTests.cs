@@ -73,6 +73,38 @@ public class DataClientSafeExtensionsTests
         apiError.StatusCode.ShouldBe(404);
     }
 
+    [Test]
+    public async Task SafeGetRecordAsync_FoundRecord_ReturnsOkResult()
+    {
+        // Arrange
+        var id = Guid.CreateVersion7();
+        _mockHttp.When(HttpMethod.Get, $"{OrdersPath}/{id}")
+            .Respond(HttpStatusCode.OK, "application/json", """{"title":"Desk"}""");
+
+        // Act
+        var result = await _client.SafeGetRecordAsync("order", id);
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value["title"]?.Value<string>().ShouldBe("Desk");
+    }
+
+    [Test]
+    public async Task SafeGetRecordAsync_NotFoundProblem_ReturnsNotFoundError()
+    {
+        // Arrange
+        var id = Guid.CreateVersion7();
+        _mockHttp.When(HttpMethod.Get, $"{OrdersPath}/{id}")
+            .Respond(HttpStatusCode.NotFound, ProblemDetailsConstants.ContentType, """{"status":404}""");
+
+        // Act
+        var result = await _client.SafeGetRecordAsync("order", id);
+
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors[0].ShouldBeOfType<ApiError>().StatusCode.ShouldBe(404);
+    }
+
     private void RespondProblem(HttpStatusCode status, string errorCode, string detail)
     {
         var problem = new { status = (int)status, title = "Error", detail, errorCode };
