@@ -19,6 +19,7 @@ import {
   side,
   text,
 } from './relationshipSamples'
+import { savedField } from './fieldSamples'
 
 const onOrder = 'On Order it is called'
 const onCustomer = 'On Customer it is called'
@@ -152,33 +153,45 @@ test('AddRelationship_EntityPicked_OffersTheFourRulesWithNoneChosen', async () =
 })
 
 test.each([
-  [belongs, 'ManyToOne', 'Customer', 'Orders'],
-  ['Each order can have many customers', 'OneToMany', 'Customers', 'Order'],
-  ['Each order has one customer', 'OneToOne', 'Customer', 'Order'],
-])('AddRelationship_%s_SendsTheRuleWithTheSuggestedNames', async (sentence, type, own, other) => {
-  // Arrange
-  const view = await openAdd({ server: { change: saves } })
-  await toNames('Customer', sentence)
-  await expect.element(input(onOrder, 'Name')).toHaveValue(own)
-  await expect.element(input(onCustomer, 'Name')).toHaveValue(other)
+  [belongs, 'ManyToOne', 'Customer', 'Orders', 'customerId', 'orderIds'],
+  [
+    'Each order can have many customers',
+    'OneToMany',
+    'Customers',
+    'Order',
+    'customerIds',
+    'orderId',
+  ],
+  ['Each order has one customer', 'OneToOne', 'Customer', 'Order', 'customerId', 'orderId'],
+])(
+  'AddRelationship_%s_SendsTheRuleWithTheSuggestedNames',
+  async (sentence, type, own, other, ownSchema, otherSchema) => {
+    // Arrange
+    const view = await openAdd({ server: { change: saves } })
+    await toNames('Customer', sentence)
+    await expect.element(input(onOrder, 'Name')).toHaveValue(own)
+    await expect.element(input(onCustomer, 'Name')).toHaveValue(other)
+    await expect.element(side(onOrder).getByText(`Schema name: ${ownSchema}`)).toBeVisible()
+    await expect.element(side(onCustomer).getByText(`Schema name: ${otherSchema}`)).toBeVisible()
 
-  // Act
-  await add().click()
+    // Act
+    await add().click()
 
-  // Assert
-  await expect.element(dialog()).not.toBeInTheDocument()
-  expect(view.path('POST')).toBe('/bff/workspaces/acme/entities/o/relationships')
-  expect(view.sent('POST')).toEqual({
-    type,
-    entityId: 'c',
-    schemaName: own.toLowerCase(),
-    name: own,
-    description: '',
-    reverseSchemaName: other.toLowerCase(),
-    reverseName: other,
-    reverseDescription: '',
-  })
-})
+    // Assert
+    await expect.element(dialog()).not.toBeInTheDocument()
+    expect(view.path('POST')).toBe('/bff/workspaces/acme/entities/o/relationships')
+    expect(view.sent('POST')).toEqual({
+      type,
+      entityId: 'c',
+      schemaName: '',
+      name: own,
+      description: '',
+      reverseSchemaName: '',
+      reverseName: other,
+      reverseDescription: '',
+    })
+  },
+)
 
 test('AddRelationship_Saved_ConfirmsAndShowsTheRow', async () => {
   // Arrange
@@ -194,7 +207,7 @@ test('AddRelationship_Saved_ConfirmsAndShowsTheRow', async () => {
   expect(view.notifier.success).toHaveBeenCalledWith('Relationship added', 'Delivery customer')
   expect(view.onChanged).toHaveBeenCalled()
   expect(view.sent('POST')).toMatchObject({
-    schemaName: 'deliveryCustomer',
+    schemaName: '',
     description: 'Who it goes to',
   })
 })
@@ -398,8 +411,8 @@ test.each([
 })
 
 test.each([
-  ['RELATIONSHIP_SCHEMA_NAME_RETIRED', onOrder, 'customer'],
-  ['RELATED_RELATIONSHIP_SCHEMA_NAME_RETIRED', onCustomer, 'orders'],
+  ['RELATIONSHIP_SCHEMA_NAME_RETIRED', onOrder, 'customerId'],
+  ['RELATED_RELATIONSHIP_SCHEMA_NAME_RETIRED', onCustomer, 'orderIds'],
 ])('AddRelationship_%s_AsksForAnotherSchemaName', async (code, group, generated) => {
   // Arrange
   const view = await openNames({ server: { change: () => problem(400, code) } })
@@ -421,7 +434,7 @@ test.each([
 test('AddRelationship_SchemaName_CanBeChangedBeforeSaving', async () => {
   // Arrange
   const view = await openNames()
-  await expect.element(side(onOrder).getByText('Schema name: customer')).toBeVisible()
+  await expect.element(side(onOrder).getByText('Schema name: customerId')).toBeVisible()
   await side(onOrder).getByRole('button', { name: 'Edit schema name' }).click()
 
   // Act
@@ -438,7 +451,7 @@ test('AddRelationship_SchemaName_CanBeChangedBeforeSaving', async () => {
   expect(view.sent('POST').schemaName).toBe('payer')
 })
 
-test('AddRelationship_NameWithoutASchemaName_AsksForOne', async () => {
+test('AddRelationship_NameInAnotherAlphabet_KeepsTheSchemaName', async () => {
   // Arrange
   await openNames()
 
@@ -446,10 +459,35 @@ test('AddRelationship_NameWithoutASchemaName_AsksForOne', async () => {
   await input(onOrder, 'Name').fill('Käufer')
 
   // Assert
-  await expect.element(input(onOrder, 'Schema name')).toHaveValue('')
-  await expect
-    .element(input(onOrder, 'Schema name'))
-    .toHaveAccessibleDescription(/We cannot make one from this name\./)
+  await expect.element(side(onOrder).getByText('Schema name: customerId')).toBeVisible()
+  expect(input(onOrder, 'Schema name').query()).toBeNull()
+})
+
+test('AddRelationship_FieldWithTheSchemaName_NumbersTheSide', async () => {
+  // Arrange
+  const entities = {
+    o: { ...sampleEntity('o', 'Order'), fields: [savedField('Customer id')] },
+    c: sampleEntity('c', 'Customer'),
+  }
+
+  // Act
+  await openNames({ server: { entities } })
+
+  // Assert
+  await expect.element(side(onOrder).getByText('Schema name: customer2Id')).toBeVisible()
+})
+
+test('AddRelationship_ToItself_NumbersTheSecondSide', async () => {
+  // Arrange
+  await openAdd({ id: 'p', server: { change: saves } })
+  const one = 'Each person has one other person'
+
+  // Act
+  await toNames('Person', one)
+
+  // Assert
+  await expect.element(dialog().getByText('Schema name: personId')).toBeVisible()
+  await expect.element(dialog().getByText('Schema name: person2Id')).toBeVisible()
 })
 
 test('AddRelationship_ToItself_OffersThreeRulesAndAsksWhoIsWho', async () => {
@@ -612,7 +650,7 @@ test('AddRelationship_RuleChangedAfterRetiredSchemaName_DoesNotRefuseTheNewOne',
   await button('Next').click()
 
   // Assert
-  await expect.element(side(onCustomer).getByText('Schema name: order')).toBeVisible()
+  await expect.element(side(onCustomer).getByText('Schema name: orderId')).toBeVisible()
   expect(input(onCustomer, 'Schema name').query()).toBeNull()
 })
 

@@ -12,6 +12,8 @@ public class SharedSchemaNameExamplesTests
 
     private static IEnumerable<SchemaNameValidity> Validity => Examples.Validity;
 
+    private static IEnumerable<RelationshipSchemaNameExample> Relationship => Examples.Relationship;
+
     [TestCaseSource(nameof(Generated))]
     public void Generate_SharedExample_AgreesWithTheApp(SchemaNameExample example)
     {
@@ -27,6 +29,21 @@ public class SharedSchemaNameExamplesTests
     {
         // Act & Assert
         SchemaNameGenerator.IsValid(example.SchemaName).ShouldBe(example.IsValid);
+    }
+
+    [TestCaseSource(nameof(Relationship))]
+    public void RelationshipName_SharedExample_AgreesWithTheApp(RelationshipSchemaNameExample example)
+    {
+        // Arrange
+        var type = example.IsMany ? EntityReferenceType.OneToMany : EntityReferenceType.ManyToOne;
+
+        // Act
+        var schemaName = example.Number is { } number
+            ? RelationshipSchemaNames.Numbered(example.Name, number, type)
+            : RelationshipSchemaNames.WithSuffix(example.Name, type);
+
+        // Assert
+        schemaName.ShouldBe(example.SchemaName);
     }
 
     private static string? GenerateOrNull(string name)

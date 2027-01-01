@@ -96,6 +96,9 @@ test('ConnectThroughEntity_Names_SuggestsFourThatCanBeChanged', async () => {
   await expect.element(input(theOrder, 'Name')).toHaveValue('Order')
   await expect.element(input(theCustomer, 'Name')).toHaveValue('Customer')
   await expect.element(input(onCustomer, 'Name')).toHaveValue('Orders')
+  for (const schemaName of ['orderId', 'customerId', 'orderCustomerIds']) {
+    await expect.element(dialog().getByText(`Schema name: ${schemaName}`).first()).toBeVisible()
+  }
 })
 
 test('ConnectThroughEntity_Saved_CreatesTheEntityWithBothRelationships', async () => {
@@ -121,18 +124,18 @@ test('ConnectThroughEntity_Saved_CreatesTheEntityWithBothRelationships', async (
       {
         ...side,
         entityId: 'o',
-        schemaName: 'sale',
+        schemaName: '',
         name: 'Sale',
-        reverseSchemaName: 'customers',
+        reverseSchemaName: '',
         reverseName: 'Customers',
         reverseDescription: 'Who buys',
       },
       {
         ...side,
         entityId: 'c',
-        schemaName: 'customer',
+        schemaName: '',
         name: 'Customer',
-        reverseSchemaName: 'orders',
+        reverseSchemaName: '',
         reverseName: 'Orders',
       },
     ],

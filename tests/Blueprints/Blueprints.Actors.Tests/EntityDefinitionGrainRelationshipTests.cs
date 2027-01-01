@@ -72,10 +72,11 @@ public class EntityDefinitionGrainRelationshipTests
             order.GetPrimaryKey(),
             EntityDefinitionGrainCommands.Create(
                 displayName: "Order",
-                references: [Parameter(customerId, "ManyToOne", "buyer"), Parameter(customerId, "ManyToOne", "buyer")]));
+                references: [Parameter(customerId, "ManyToOne"), Parameter(customerId, "ManyToOne")]));
 
         // Assert
-        AssertSuffixedPairs(created.Entity!, (await customer.GetAsync())!, ["buyer", "buyer2"]);
+        AssertSuffixedPairs(
+            created.Entity!, (await customer.GetAsync())!, ["customerId", "customer2Id"], ["orderIds", "order2Ids"]);
     }
 
     [Test]
@@ -91,13 +92,14 @@ public class EntityDefinitionGrainRelationshipTests
 
         // Assert
         AssertSuffixedPairs(
-            (await order.GetAsync())!, (await customer.GetAsync())!, ["orderCustomer", "orderCustomer2"]);
+            (await order.GetAsync())!, (await customer.GetAsync())!, ["customerId", "customer2Id"], ["orderIds", "orderId"]);
     }
 
-    [TestCase("ManyToOne")]
-    [TestCase("OneToMany")]
-    [TestCase("OneToOne")]
-    public async Task AddReferenceAsync_SelfReferenceNamedAfterItsEntity_ShouldGiveTheSidesTwoNames(string type)
+    [TestCase("ManyToOne", "employeeId", "employeeIds")]
+    [TestCase("OneToMany", "employeeIds", "employeeId")]
+    [TestCase("OneToOne", "employeeId", "employee2Id")]
+    public async Task AddReferenceAsync_SelfReferenceNamedAfterItsEntity_ShouldGiveTheSidesTwoNames(
+        string type, string expected, string expectedReverse)
     {
         // Arrange
         var (employee, employeeId) = await CreateEntityAsync(Cluster, "Employee");
@@ -106,7 +108,7 @@ public class EntityDefinitionGrainRelationshipTests
         await EntityDefinitionGrainSetup.AddReferenceAsync(Cluster, employeeId, employeeId, "employee", type, "employee");
 
         // Assert
-        AssertSelfPair((await employee.GetAsync())!.References);
+        AssertSelfPair((await employee.GetAsync())!.References, expected, expectedReverse);
     }
 
     [Test]
@@ -121,7 +123,7 @@ public class EntityDefinitionGrainRelationshipTests
             displayName: "Employee", references: [Parameter(employeeId, "OneToOne", "employee")]));
 
         // Assert
-        AssertSelfPair(created.Entity!.References);
+        AssertSelfPair(created.Entity!.References, "employeeId", "employee2Id");
     }
 
     [Test]
@@ -136,7 +138,7 @@ public class EntityDefinitionGrainRelationshipTests
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
-        (await ReadNamesAsync(entity)).ShouldBe([name, $"{name[..63]}2"]);
+        (await ReadNamesAsync(entity)).ShouldBe([$"{name[..62]}Id", $"{name[..61]}2Id"]);
     }
 
     [Test]
@@ -157,8 +159,8 @@ public class EntityDefinitionGrainRelationshipTests
         (await order.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "Order"))).IsSuccess.ShouldBeTrue();
     }
 
-    [TestCase("order", "payer", "order2")]
-    [TestCase("order2", "buyer", "order")]
+    [TestCase("orderIds", "payerId", "order2Ids")]
+    [TestCase("order2Ids", "buyerId", "orderIds")]
     public async Task RemoveReferenceAsync_FromTheOtherSide_ShouldKeepTheOtherRelationship(
         string removed, string keptOnOrder, string keptOnCustomer)
     {
@@ -246,18 +248,19 @@ public class EntityDefinitionGrainRelationshipTests
     private static void AssertSuffixedPairs(
         EntityDefinitionGrainDto source,
         EntityDefinitionGrainDto target,
-        string[] expectedSourceNames)
+        string[] expectedSourceNames,
+        string[] expectedTargetNames)
     {
         source.References.Select(SchemaNameOf).ShouldBe(expectedSourceNames);
-        source.References.Select(ReverseSchemaNameOf).ShouldBe(["order", "order2"]);
-        target.References.Select(SchemaNameOf).ShouldBe(["order", "order2"]);
+        source.References.Select(ReverseSchemaNameOf).ShouldBe(expectedTargetNames);
+        target.References.Select(SchemaNameOf).ShouldBe(expectedTargetNames);
         target.References.Select(ReverseSchemaNameOf).ShouldBe(expectedSourceNames);
     }
 
-    private static void AssertSelfPair(EntityReferenceGrainDto[] references)
+    private static void AssertSelfPair(EntityReferenceGrainDto[] references, string expected, string expectedReverse)
     {
-        references.Select(SchemaNameOf).ShouldBe(["employee", "employee2"]);
-        references.Select(ReverseSchemaNameOf).ShouldBe(["employee2", "employee"]);
+        references.Select(SchemaNameOf).ShouldBe([expected, expectedReverse]);
+        references.Select(ReverseSchemaNameOf).ShouldBe([expectedReverse, expected]);
         references.Select(OwnsLinkOf).ShouldBe([true, false], ignoreOrder: true);
     }
 }

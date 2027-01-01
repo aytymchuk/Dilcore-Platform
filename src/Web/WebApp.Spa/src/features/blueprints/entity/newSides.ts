@@ -1,17 +1,17 @@
-import { generateSchemaName, isSchemaName } from '@/shared/blueprints/schemaName'
 import type { FieldErrors } from '@/shared/forms/fieldErrors'
 
-import { numbered } from './fieldNames'
-import { type Holder, inheritedSchemaNames } from './inherited'
 import { checkTexts, type Names, schemaErrors, type Side, type SideKey } from './relationshipDraft'
 import { sideKeys, type SideValues, takenErrors } from './relationshipDraft'
 import type { SchemaName } from './SchemaNameLine'
+import { type SideSchema, suggestedSchemaName } from './sideSchemaName'
 import type { Typed, TypedValues } from './useTyped'
 
 type Options = {
   names: Names
   // What the two names hold until something is typed.
   suggested: { name: string; reverseName: string }
+  // What the API makes the two schema names from.
+  schemas: Record<Side, SideSchema>
   typed: Typed
   // The server's messages for these values.
   api: FieldErrors
@@ -22,48 +22,31 @@ function valuesOf({ typed }: Typed, suggested: Options['suggested']) {
     TypedValues
 }
 
-// The API refuses a schema name that a base or a derived entity uses, also a generated one, so it is numbered here.
-function freeSchemaName(name: string, bases: Holder[]) {
-  const generated = generateSchemaName(name)
-  const taken = inheritedSchemaNames(bases)
-  const isTaken = generated !== null && taken.has(generated.toLowerCase())
-
-  return isTaken ? numbered(generated, taken) : generated
-}
-
-// The bases whose schema names a side cannot use. To itself, both sides are this entity's.
-function basesOf(side: Side, { bases, reverse, reverseBases = [] }: Names) {
-  return side === 'reverse' && reverse ? reverseBases : bases
-}
-
-// Follows the name, until the person wants another one or none can be made from it.
-function schemaNameOf(
-  side: Side,
-  values: SideValues & TypedValues,
-  bases: Holder[],
-  isRefused: boolean,
-) {
-  const keys = sideKeys[side]
-  const typed = values[keys.schemaName]
-  const generated = freeSchemaName(values[keys.name], bases)
-  const hasNone = values[keys.name].trim() !== '' && isSchemaName(generated ?? '') === false
-
+// Shows what the API will make, until the person wants another one or the typed one was refused.
+function schemaNameOf(schema: SideSchema, typed: string | undefined, isRefused: boolean) {
   return {
-    value: typed ?? generated ?? '',
-    isTyped: typed !== undefined || hasNone || isRefused,
-    hasNone,
+    value: typed ?? suggestedSchemaName(schema),
+    isTyped: typed !== undefined || isRefused,
+    ending: schema.isMany ? ('Ids' as const) : ('Id' as const),
   }
+}
+
+// To itself, both sides are names of one entity, so the second cannot have the first one's.
+function schemaNamesOf({ names, schemas, api }: Options, values: SideValues & TypedValues) {
+  const isRefused = (side: Side) => api[sideKeys[side].schemaName] !== undefined
+  const own = schemaNameOf(schemas.own, values.schemaName, isRefused('own'))
+  const taken = [...schemas.reverse.taken, ...(names.reverse ? [] : [own.value.toLowerCase()])]
+  const schema = { ...schemas.reverse, taken }
+  const reverse = schemaNameOf(schema, values.reverseSchemaName, isRefused('reverse'))
+
+  return { own, reverse }
 }
 
 // The two sides of one relationship that is being added.
-export function newSides({ names, suggested, typed, api }: Options) {
+export function newSides(options: Options) {
+  const { names, suggested, typed, api } = options
   const values = valuesOf(typed, suggested)
-  const schema = (side: Side) => {
-    const isRefused = api[sideKeys[side].schemaName] !== undefined
-
-    return schemaNameOf(side, values, basesOf(side, names), isRefused)
-  }
-  const schemaNames = { own: schema('own'), reverse: schema('reverse') }
+  const schemaNames = schemaNamesOf(options, values)
 
   const checked = checkTexts(values)
   const local = {
@@ -76,11 +59,8 @@ export function newSides({ names, suggested, typed, api }: Options) {
   const clashes = takenErrors(values, names)
   const errors = { ...(typed.isSubmitted && local), ...clashes, ...api }
 
-  // A name takes its schema name along, until that one is typed.
   function change(key: SideKey, value: string) {
-    const follows = Object.values(sideKeys).find((keys) => keys.name === key)?.schemaName
-    const isFollowing = follows !== undefined && typed.typed[follows] === undefined
-    typed.change({ [key]: value }, isFollowing ? [key, follows] : [key])
+    typed.change({ [key]: value })
   }
 
   function isSuggested(side: Side) {
@@ -113,8 +93,9 @@ export function newSides({ names, suggested, typed, api }: Options) {
       ? undefined
       : {
           ...checked.value,
-          schemaName: schemaNames.own.value,
-          reverseSchemaName: schemaNames.reverse.value,
+          // Left empty, the API makes them.
+          schemaName: values.schemaName ?? '',
+          reverseSchemaName: values.reverseSchemaName ?? '',
         }
   }
 
@@ -128,7 +109,9 @@ export function newSides({ names, suggested, typed, api }: Options) {
     return value
   }
 
-  return { values, errors, change, isSuggested, accept, schemaName, check, submit }
+  const shown = { own: schemaNames.own.value, reverse: schemaNames.reverse.value }
+
+  return { values, errors, change, isSuggested, accept, schemaName, shown, check, submit }
 }
 
 export type NewSides = ReturnType<typeof newSides>

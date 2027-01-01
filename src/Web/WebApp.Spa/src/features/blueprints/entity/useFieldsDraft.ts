@@ -12,6 +12,7 @@ import { fieldsPayload } from './fieldPayload'
 import { localProblems } from './fieldProblems'
 import { rebaseFields } from './fieldRebase'
 import { holdsFields } from './fieldTypes'
+import { relationshipSchemaNames } from './inherited'
 import { useStoreSaved } from './useStoreSaved'
 
 type Options = { workspace: string; latest: Entity; onChanged: () => void }
@@ -33,7 +34,8 @@ function currentDraft(held: Draft | null, latest: Entity): Draft {
 
 function changeOf({ base, fields }: Draft, workspace: string) {
   const { id, eTag, name, description, tags, baseOnly } = base
-  const names = assignNames(fromSaved(base.fields), fields, base.retiredFieldPaths ?? [])
+  const held = relationshipSchemaNames(base)
+  const names = assignNames(fromSaved(base.fields), fields, base.retiredFieldPaths ?? [], held)
 
   return {
     workspace,
@@ -152,7 +154,8 @@ export function useFieldsDraft(options: Options) {
   const base = fromSaved(draft.base.fields)
   const diff = diffFields(base, draft.fields)
   const retired = draft.base.retiredFieldPaths ?? []
-  const names = assignNames(base, draft.fields, retired)
+  const heldNames = relationshipSchemaNames(draft.base)
+  const names = assignNames(base, draft.fields, retired, heldNames)
   const problems = isAttempted ? localProblems(base, draft.fields) : new Map<string, RowErrors>()
   const outdated = isOutdated(command.error)
 
@@ -221,6 +224,7 @@ export function useFieldsDraft(options: Options) {
     ...view,
     base,
     retired,
+    heldNames,
     fields: draft.fields,
     names,
     status: diff.status,

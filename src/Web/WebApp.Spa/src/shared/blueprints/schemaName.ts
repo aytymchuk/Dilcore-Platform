@@ -37,6 +37,15 @@ export function generateSchemaName(name: string) {
   return toCamelCase(words)
 }
 
+// The rules of RelationshipSchemaNames in Blueprints.Domain: Id for one related record, Ids for many,
+// with a number before the suffix.
+export function relationshipSchemaName(name: string, isMany: boolean, number?: number) {
+  const suffix = `${number ?? ''}${isMany ? 'Ids' : 'Id'}`
+  const stem = name.replace(/(?<=.)Ids?$/, '')
+
+  return `${stem.slice(0, maxLength - suffix.length)}${suffix}`
+}
+
 export function isSchemaName(value: string) {
   const isFormed = /^[a-z][a-zA-Z0-9]*$/.test(value) && value.length <= maxLength
 

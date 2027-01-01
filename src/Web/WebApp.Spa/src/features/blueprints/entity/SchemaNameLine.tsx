@@ -12,21 +12,29 @@ export type SchemaName = {
   // Left out once the relationship is saved, when it cannot change.
   onEdit?: () => void
   hasNone?: boolean
+  // What the API adds to a typed schema name of a relationship that does not end with it.
+  ending?: 'Id' | 'Ids'
 }
 
 type Props = SchemaName & { errors?: string[]; onType: (value: string) => void }
 
 // The schema name below a name: shown as it is made, or typed.
-export function SchemaNameLine({ value, isTyped, onEdit, hasNone, errors, onType }: Props) {
+function hintOf({ hasNone, ending }: Pick<SchemaName, 'hasNone' | 'ending'>) {
+  if (hasNone) {
+    return noSchemaNameHint
+  }
+
+  const added = ending ? `Ends with ${ending}, which is added if you leave it out. ` : ''
+
+  return `${added}It cannot be changed after you save.`
+}
+
+export function SchemaNameLine(props: Props) {
+  const { value, isTyped, onEdit, errors, onType } = props
   const id = useId()
   if (isTyped) {
     return (
-      <Field
-        id={id}
-        label="Schema name"
-        hint={hasNone ? noSchemaNameHint : 'It cannot be changed after you save.'}
-        errors={errors}
-      >
+      <Field id={id} label="Schema name" hint={hintOf(props)} errors={errors}>
         {(control) => (
           <Input
             {...control}

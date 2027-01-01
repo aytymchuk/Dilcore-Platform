@@ -30,6 +30,23 @@ public class ReferenceChainReaderTests
     }
 
     [Test]
+    public async Task ReadPairAsync_ShouldTakeTheFieldNamesAlongTheChain()
+    {
+        // Arrange
+        var party = _stored.Store("Party", field: "code");
+        var contact = _stored.Store("Contact", party.Id, "email");
+        _stored.Store("Person", contact.Id, "born");
+        var company = _stored.Store("Company", field: "vat");
+
+        // Act
+        var chains = await _stored.ReferenceChains.ReadPairAsync(contact.Id, company.Id, CancellationToken.None);
+
+        // Assert
+        chains.Value.Own.Fields.Select(SchemaNameOf).ShouldBe(["code", "born"]);
+        chains.Value.Related.Fields.ShouldBeEmpty();
+    }
+
+    [Test]
     public async Task ReadPairAsync_WhenAnEntityCannotBeRead_ShouldFail()
     {
         // Arrange
@@ -120,4 +137,6 @@ public class ReferenceChainReaderTests
 
     private static string Describe(TakenReferenceName side) =>
         $"{side.OwnerDisplayName}:{side.Name}:{side.IsOwnerDerived}";
+
+    private static string SchemaNameOf(Dilcore.Blueprints.Actors.Abstractions.TakenFieldName name) => name.SchemaName;
 }

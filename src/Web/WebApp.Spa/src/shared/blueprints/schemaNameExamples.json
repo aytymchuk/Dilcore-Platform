@@ -35,5 +35,27 @@
     { "schemaName": "eTag", "isValid": false },
     { "schemaName": "tenantid", "isValid": false },
     { "schemaName": "", "isValid": false }
+  ],
+  "relationship": [
+    { "name": "customer", "isMany": false, "schemaName": "customerId" },
+    { "name": "customer", "isMany": true, "schemaName": "customerIds" },
+    { "name": "customerId", "isMany": false, "schemaName": "customerId" },
+    { "name": "orderIds", "isMany": false, "schemaName": "orderId" },
+    { "name": "customerId", "isMany": true, "schemaName": "customerIds" },
+    { "name": "customer", "isMany": false, "number": 2, "schemaName": "customer2Id" },
+    { "name": "orderIds", "isMany": true, "number": 3, "schemaName": "order3Ids" },
+    { "name": "Id", "isMany": false, "schemaName": "IdId" },
+    { "name": "paid", "isMany": false, "schemaName": "paidId" },
+    {
+      "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "isMany": false,
+      "schemaName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaId"
+    },
+    {
+      "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "isMany": true,
+      "number": 2,
+      "schemaName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2Ids"
+    }
   ]
 }

@@ -1,6 +1,6 @@
 namespace Dilcore.Blueprints.Actors;
 
-/// <summary>Refuses a new top-level field with a name that a base, or a derived entity, has.</summary>
+/// <summary>Refuses a new top-level field with a name that a relationship, or a field along the chain, has.</summary>
 internal static class TakenFieldNameRules
 {
     private const string SchemaNameProperty = "schemaName";
@@ -23,23 +23,14 @@ internal static class TakenFieldNameRules
 
     private static FieldError? Find(string schemaName, int index, IReadOnlyList<TakenFieldName> taken)
     {
-        var holder = taken.FirstOrDefault(IsSame);
+        var holder = taken.FindBySchemaName(schemaName);
         if (holder is null)
         {
             return null;
         }
 
         var path = $"{FieldLocation.At(string.Empty, index)}.{SchemaNameProperty}";
-        return new FieldError(path, Describe(holder));
-
-        bool IsSame(TakenFieldName name) => name.SchemaName.Equals(schemaName, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static string Describe(TakenFieldName holder)
-    {
-        var relation = holder.IsOwnerDerived ? ", which is based on this entity," : string.Empty;
-        var verb = holder.IsRetired ? "already used and removed" : "already has";
-        return $"\"{holder.OwnerDisplayName}\"{relation} {verb} a field with the schema name \"{holder.SchemaName}\".";
+        return new FieldError(path, holder.Describe(ReferenceChainRefusals.ThisEntity));
     }
 
     private static string NameOf(FieldDefinitionGrainDto field) => field.SchemaName;

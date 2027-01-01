@@ -258,7 +258,7 @@ public class EntityDefinitionGrainTests
         result.IsSuccess.ShouldBeTrue();
         EntityDefinitionGrainAssertions.AssertForwardCustomerReference(result.Entity!, targetId);
         EntityDefinitionGrainAssertions.AssertReverseReference(
-            await targetGrain.GetAsync(), "order", "ManyToOne", sourceId, "order");
+            await targetGrain.GetAsync(), "orderId", "ManyToOne", sourceId, "order");
     }
 
     #endregion
@@ -770,7 +770,7 @@ public class EntityDefinitionGrainTests
         // Assert
         result.IsSuccess.ShouldBeTrue();
         EntityDefinitionGrainAssertions.AssertReverseReference(
-            await targetGrain.GetAsync(), "order", "ManyToOne", sourceId, "order");
+            await targetGrain.GetAsync(), "orderId", "ManyToOne", sourceId, "order");
     }
 
     [Test]
@@ -786,7 +786,7 @@ public class EntityDefinitionGrainTests
 
         // Assert
         EntityDefinitionGrainAssertions.AssertReverseReference(
-            await targetGrain.GetAsync(), "user", "OneToOne", sourceId, "user");
+            await targetGrain.GetAsync(), "userId", "OneToOne", sourceId, "user");
     }
 
     [Test]
@@ -802,7 +802,7 @@ public class EntityDefinitionGrainTests
 
         // Assert
         EntityDefinitionGrainAssertions.AssertReverseReference(
-            await targetGrain.GetAsync(), "order", "OneToMany", sourceId, "order");
+            await targetGrain.GetAsync(), "orderIds", "OneToMany", sourceId, "order");
     }
 
     [Test]
@@ -820,25 +820,23 @@ public class EntityDefinitionGrainTests
         // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Entity!.References.Length.ShouldBe(2);
-        result.Entity.References.ShouldContain(r => r.SchemaName == "manager");
-        result.Entity.References.ShouldContain(r => r.SchemaName == "employee");
+        result.Entity.References.ShouldContain(r => r.SchemaName == "managerId");
+        result.Entity.References.ShouldContain(r => r.SchemaName == "employeeIds");
     }
 
     [Test]
-    public async Task AddReferenceAsync_ShouldGenerateUniqueSchemaName_WhenDuplicateSchemaNameProvided()
+    public async Task AddReferenceAsync_ShouldRefuse_WhenDuplicateSchemaNameProvided()
     {
         // Arrange
         var (sourceGrain, _, secondTargetId) = await CreateOrderWithTwoCustomersAsync();
 
         // Act
         var result = await EntityDefinitionGrainSetup.AddReferenceAsync(
-            Cluster, sourceGrain.GetPrimaryKey(), secondTargetId, "customer", "OneToOne", "customerGroup");
+            Cluster, sourceGrain.GetPrimaryKey(), secondTargetId, "customer", "OneToMany", "customerGroup");
 
         // Assert
-        result.IsSuccess.ShouldBeTrue();
-        result.Entity!.References.Length.ShouldBe(2);
-        result.Entity.References[0].SchemaName.ShouldBe("customer");
-        result.Entity.References[1].SchemaName.ShouldBe("customer2");
+        result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.SchemaNameTakenCode);
+        (await sourceGrain.GetAsync())!.References.Single().SchemaName.ShouldBe("customerIds");
     }
 
     [Test]
@@ -903,7 +901,7 @@ public class EntityDefinitionGrainTests
         // Act
         var result = await EntityDefinitionGrainSetup.GetGate(Cluster).RemoveAsync(
             sourceGrain.GetPrimaryKey(),
-            new RemoveEntityReferenceGrainCommand { SchemaName = "customer" });
+            new RemoveEntityReferenceGrainCommand { SchemaName = "customerIds" });
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
@@ -920,7 +918,7 @@ public class EntityDefinitionGrainTests
         // Act
         await grain.CreateAsync(EntityDefinitionGrainCommands.Create(displayName: "Employee"));
         await EntityDefinitionGrainSetup.AddReferenceAsync(Cluster, grainId, grainId, "manager", "ManyToOne", "employee");
-        var result = await grain.RemoveReferenceAsync(new RemoveEntityReferenceGrainCommand { SchemaName = "manager" });
+        var result = await grain.RemoveReferenceAsync(new RemoveEntityReferenceGrainCommand { SchemaName = "managerId" });
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
@@ -939,7 +937,7 @@ public class EntityDefinitionGrainTests
         // Act
         var removeResult = await EntityDefinitionGrainSetup.GetGate(Cluster).RemoveAsync(
             sourceGrain.GetPrimaryKey(),
-            new RemoveEntityReferenceGrainCommand { SchemaName = "customer" });
+            new RemoveEntityReferenceGrainCommand { SchemaName = "customerIds" });
 
         // Assert
         removeResult.IsSuccess.ShouldBeTrue();
@@ -985,7 +983,7 @@ public class EntityDefinitionGrainTests
             [
                 new EntityReferenceGrainParameter
                 {
-                    SchemaName = "customer",
+                    SchemaName = "customerIds",
                     ReferenceType = "OneToMany",
                     RelatedEntityDefinitionId = targetId
                 }
@@ -1086,7 +1084,7 @@ public class EntityDefinitionGrainTests
         firstResult.IsSuccess.ShouldBeTrue();
         secondResult.IsSuccess.ShouldBeTrue();
         secondResult.Entity!.References.Length.ShouldBe(2);
-        secondResult.Entity.References[0].SchemaName.ShouldBe("orderCustomer");
-        secondResult.Entity.References[1].SchemaName.ShouldBe("orderCustomer2");
+        secondResult.Entity.References[0].SchemaName.ShouldBe("customerIds");
+        secondResult.Entity.References[1].SchemaName.ShouldBe("customerId");
     }
 }

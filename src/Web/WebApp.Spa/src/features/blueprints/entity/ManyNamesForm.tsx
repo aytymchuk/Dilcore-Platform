@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { LockableForm } from '@/shared/forms/LockableForm'
 import { UnplacedErrors } from '@/shared/forms/UnplacedErrors'
 
-import { alongChain } from './inherited'
+import { alongChain, takenSchemaNames } from './inherited'
 import type { Choice } from './EntityPicker'
 import { NamesActions } from './NamesActions'
 import type { NewSides } from './newSides'
@@ -20,6 +20,16 @@ type Props = { adding: Adding; other: Choice }
 
 const placed = Object.values(sideKeys).flatMap((keys) => Object.values(keys))
 
+function schemasOf(
+  entity: Adding['entity'],
+  theirs: ReturnType<typeof useRelatedNames>,
+  isSelf: boolean,
+) {
+  const own = { schemaName: entity.schemaName, taken: takenSchemaNames(entity) }
+
+  return { entity: own, other: isSelf ? own : theirs }
+}
+
 function useSides({ adding, other }: Props) {
   const { workspace, entity, between, many, connect } = adding
   const theirs = useRelatedNames({ workspace, entity, otherId: other.id })
@@ -27,6 +37,8 @@ function useSides({ adding, other }: Props) {
   const sides = useManySides({
     pair,
     between: between.name.trim(),
+    betweenSchema: between.schemaName.value,
+    schemas: schemasOf(entity, theirs, pair.isSelf),
     own: entity.relationships.flatMap(({ name }) => name ?? []),
     theirs: theirs.names,
     bases: alongChain(entity),

@@ -393,7 +393,7 @@ public class EntityDefinitionEndpointTests
         var created = await CreateEntityAsync(request);
 
         // Assert
-        AssertReference(created, "myTarget", "OneToMany", target.Id);
+        AssertReference(created, "myTargetIds", "OneToMany", target.Id);
     }
 
     [Test]
@@ -890,8 +890,8 @@ public class EntityDefinitionEndpointTests
 
         // Assert
         added.References.Count.ShouldBe(2);
-        added.References.ShouldContain(r => r.SchemaName == "manager");
-        added.References.ShouldContain(r => r.SchemaName == employee.SchemaName);
+        added.References.ShouldContain(r => r.SchemaName == "managerId");
+        added.References.ShouldContain(r => r.SchemaName == $"{employee.SchemaName}Ids");
     }
 
     [Test]
@@ -986,7 +986,7 @@ public class EntityDefinitionEndpointTests
         // Act
         await AddReferenceAsync(employee.Id, Reference(employee.Id, "ManyToOne", "manager"));
 
-        var removeResult = await _client.SafeRemoveEntityReferenceAsync(employee.Id, "manager");
+        var removeResult = await _client.SafeRemoveEntityReferenceAsync(employee.Id, "managerId");
 
         // Assert
         removeResult.IsSuccess.ShouldBeTrue();
@@ -1084,20 +1084,21 @@ public class EntityDefinitionEndpointTests
     }
 
     [Test]
-    public async Task AddReference_ShouldReturn201_WithSuffixedSchemaName_WhenDuplicateSchemaName()
+    public async Task AddReference_ShouldReturn400_WhenTypedSchemaNameIsTaken()
     {
         // Arrange
         var source = await CreateNamedAsync("Order");
         var target1 = await CreateNamedAsync("Customer");
         var target2 = await CreateNamedAsync("Customer Group");
+        await AddReferenceAsync(source.Id, Reference(target1.Id, "OneToMany", "customer"));
 
         // Act
-        await AddReferenceAsync(source.Id, Reference(target1.Id, "OneToMany", "customer"));
-        var secondAdd = await AddReferenceAsync(source.Id, Reference(target2.Id, "OneToOne", "customer"));
+        var result = await _client.SafeAddEntityReferenceAsync(
+            source.Id, Reference(target2.Id, "OneToMany", "customer"));
 
         // Assert
-        secondAdd.References.ShouldContain(r => r.SchemaName == "customer");
-        secondAdd.References.ShouldContain(r => r.SchemaName == "customer2");
+        AssertFailed(result, 400);
+        (await GetEntityAsync(source.Id)).References.Single().SchemaName.ShouldBe("customerIds");
     }
 
     #endregion

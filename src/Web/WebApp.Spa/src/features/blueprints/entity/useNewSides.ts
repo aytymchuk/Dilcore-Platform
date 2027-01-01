@@ -1,7 +1,8 @@
 import { type Holder, inheritedRelationshipNames } from './inherited'
 import { newSides } from './newSides'
-import type { Names } from './relationshipDraft'
+import type { Names, Side } from './relationshipDraft'
 import { type Connection, suggestedNames } from './relationshipNames'
+import type { SideSchema } from './sideSchemaName'
 import type { Typed } from './useTyped'
 
 type Options = {
@@ -14,6 +15,7 @@ type Options = {
   isConnected: boolean
   typed: Typed
   error: Error | null
+  schemas: Record<Side, SideSchema>
 }
 
 // The names that each side cannot be suggested: its entity's own, and those of its bases.
@@ -27,7 +29,7 @@ function takenNames({ connection, own, reverse, bases, reverseBases, isConnected
 
 // The two sides of a relationship between two entities.
 export function useNewSides(options: Options) {
-  const { connection, own, reverse, bases, reverseBases, typed, error } = options
+  const { connection, own, reverse, bases, reverseBases, typed, error, schemas } = options
   const { entity, other, isSelf } = connection
   const names: Names = {
     entity,
@@ -40,6 +42,7 @@ export function useNewSides(options: Options) {
   return newSides({
     names,
     suggested: suggestedNames(connection, takenNames(options)),
+    schemas,
     typed,
     api: typed.apiErrors(error),
   })

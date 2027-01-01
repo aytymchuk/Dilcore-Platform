@@ -224,3 +224,16 @@ test.each([
   const other = names.get(`new:${second}`)?.shown
   expect([one, other].sort()).toEqual(['price2', 'price3'])
 })
+
+test('AssignNames_NameARelationshipHas_NumbersTheTopLevelOnly', () => {
+  // Arrange
+  const group = newDraftField('Group', { type: 'Object', fields: [newDraftField('Buyer id')] })
+  const draft = addField(addField([], null, newDraftField('Customer id')), null, group)
+
+  // Act
+  const names = assignNames([], draft, [], ['customerId'])
+
+  // Assert
+  expect(names.get('new:Customer id')).toEqual({ shown: 'customerId2', sent: 'customerId2' })
+  expect(levelNames([], draft, 'new:Group', undefined, [], ['customerId']).held.size).toBe(0)
+})

@@ -65,13 +65,23 @@ export function withoutSide(holders: Holder[], baseId: string, schemaName?: stri
   )
 }
 
-// The schema names that the relationships of the bases use, in small letters.
-export function inheritedSchemaNames(bases: Holder[]) {
-  return new Set(
-    bases.flatMap(({ relationships }) =>
-      relationships.map(({ schemaName }) => schemaName.toLowerCase()),
-    ),
-  )
+// The schema names of the relationships of an entity and of those along its chain.
+export function relationshipSchemaNames({
+  relationships,
+  bases,
+  derived,
+}: Pick<Entity, 'relationships' | 'bases' | 'derived'>) {
+  const holders = [{ relationships }, ...bases, ...derived]
+
+  return holders.flatMap((holder) => holder.relationships.map(({ schemaName }) => schemaName))
+}
+
+// The schema names that a new side cannot have, in small letters: relationships and fields share them.
+export function takenSchemaNames(entity: Entity) {
+  const fields = [entity, ...entity.bases].flatMap((holder) => holder.fields)
+  const names = [...relationshipSchemaNames(entity), ...fields.map(({ schemaName }) => schemaName)]
+
+  return names.map((name) => name.toLowerCase())
 }
 
 // The API refuses a relationship name that a base or a derived entity uses, ignoring case and surrounding spaces.

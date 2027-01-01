@@ -173,13 +173,58 @@ public class SchemaNameSafetyEndpointTests
         var customer = await CreateAsync($"Payer {Guid.CreateVersion7():N}");
         var order = await CreateAsync($"Bill {Guid.CreateVersion7():N}");
         await AddAsync(order.Id, Reference(customer.Id, "ManyToOne", "payer"));
-        await RemoveAsync(order.Id, "payer");
+        await RemoveAsync(order.Id, "payerId");
 
         // Act
         var result = await _client.SafeAddEntityReferenceAsync(order.Id, Reference(customer.Id, "ManyToOne", "payer"));
 
         // Assert
         AssertFailed(result, 400);
+    }
+
+    [TestCase("ManyToOne", "payerId")]
+    [TestCase("OneToMany", "payerIds")]
+    public async Task TypedRelationshipName_ShouldGetTheSuffixOfItsType(string type, string expected)
+    {
+        // Arrange
+        var customer = await CreateAsync($"Client {Guid.CreateVersion7():N}");
+        var order = await CreateAsync($"Deal {Guid.CreateVersion7():N}");
+
+        // Act
+        var side = await AddAsync(order.Id, Reference(customer.Id, type, "payer"));
+
+        // Assert
+        side.SchemaName.ShouldBe(expected);
+    }
+
+    [Test]
+    public async Task RelationshipNamedLikeAField_ShouldReturn400()
+    {
+        // Arrange
+        var customer = await CreateAsync($"Holder {Guid.CreateVersion7():N}");
+        var order = await CreateAsync($"Claim {Guid.CreateVersion7():N}", Field("Payer Id", "String"));
+
+        // Act
+        var result = await _client.SafeAddEntityReferenceAsync(order.Id, Reference(customer.Id, "ManyToOne", "payer"));
+
+        // Assert
+        AssertFailed(result, 400);
+    }
+
+    [Test]
+    public async Task FieldNamedLikeARelationship_ShouldBeNumbered()
+    {
+        // Arrange
+        var customer = await CreateAsync($"Member {Guid.CreateVersion7():N}");
+        var order = await CreateAsync($"Invoice {Guid.CreateVersion7():N}");
+        await AddAsync(order.Id, Reference(customer.Id, "ManyToOne", "payer"));
+        var current = (await _client.SafeGetEntityDefinitionAsync(order.Id)).Value;
+
+        // Act
+        var result = await UpdateAsync(current, [Field("Payer Id", "String")]);
+
+        // Assert
+        result.Fields.Single().SchemaName.ShouldBe("payerId2");
     }
 
     private async Task<EntityDefinitionDto> CreateAsync(string displayName, params FieldDefinitionDto[] fields)
