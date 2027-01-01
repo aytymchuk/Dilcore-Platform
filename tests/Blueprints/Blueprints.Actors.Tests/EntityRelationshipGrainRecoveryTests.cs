@@ -12,11 +12,11 @@ namespace Dilcore.Blueprints.Actors.Tests;
 [NonParallelizable]
 public class EntityRelationshipGrainRecoveryTests
 {
-    private CommonClusterFixture<FailingStoreConfigurator> _fixture = null!;
+    private BlueprintsClusterFixture<FailingStoreConfigurator> _fixture = null!;
     private TestCluster Cluster => _fixture.Cluster;
 
     [OneTimeSetUp]
-    public void OneTimeSetUp() => _fixture = new CommonClusterFixture<FailingStoreConfigurator>();
+    public void OneTimeSetUp() => _fixture = new BlueprintsClusterFixture<FailingStoreConfigurator>();
 
     [OneTimeTearDown]
     public void OneTimeTearDown() => _fixture.Dispose();

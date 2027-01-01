@@ -7,9 +7,9 @@ public static class SystemFields
 {
     public static readonly IReadOnlyList<FieldDefinition> All =
     [
-        new() { SchemaName = "id", DisplayName = "Id", Type = FieldType.Identifier },
-        new() { SchemaName = "eTag", DisplayName = "ETag", Type = FieldType.String },
-        new() { SchemaName = "createdAt", DisplayName = "Created At", Type = FieldType.DateTime },
-        new() { SchemaName = "updatedAt", DisplayName = "Updated At", Type = FieldType.DateTime }
+        new() { SchemaName = SystemFieldNames.Id, DisplayName = "Id", Type = FieldType.Identifier },
+        new() { SchemaName = SystemFieldNames.ETag, DisplayName = "ETag", Type = FieldType.String },
+        new() { SchemaName = SystemFieldNames.CreatedAt, DisplayName = "Created At", Type = FieldType.DateTime },
+        new() { SchemaName = SystemFieldNames.UpdatedAt, DisplayName = "Updated At", Type = FieldType.DateTime }
     ];
 }

@@ -1,6 +1,6 @@
 # Blueprints.Core.Tests
 
-Covers entity-definition handlers, schema-name resolution, pipeline behaviors, reading bases and derived entities, and tenant-scoped grain access.
+Covers entity-definition handlers, schema-name resolution, pipeline behaviors, deletion dependency sources, reading bases and derived entities, and tenant-scoped grain access.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

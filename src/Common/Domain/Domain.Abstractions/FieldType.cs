@@ -1,4 +1,4 @@
-namespace Dilcore.Blueprints.Domain.Entities.Fields;
+namespace Dilcore.Domain.Abstractions;
 
 public enum FieldType
 {

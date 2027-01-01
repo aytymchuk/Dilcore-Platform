@@ -50,7 +50,7 @@ public static class ResultExtensions
 
     private static IResult CreateProblemDetails(ResultBase result)
     {
-        var error = result.Errors.First(); // Use primary error for main status
+        var error = result.Errors[0]; // Use primary error for main status
         var (statusCode, title, code) = ResolveProblemDetails(error);
         var extensions = CreateProblemExtensions(result, code);
         AddBlockers(extensions, error);
@@ -110,11 +110,29 @@ public static class ResultExtensions
     // An error about one value is listed under its place, so that an app can show it there.
     private static object DescribeErrors(ResultBase result)
     {
-        if (result.Errors[0] is AppError { Path: { } path } located)
+        if (result.Errors.Any(HasPath))
         {
-            return new Dictionary<string, string[]> { [path] = [located.Message] };
+            return GroupErrorsByPath(result.Errors);
         }
 
-        return result.Errors.Select(e => new { e.Message }).ToArray();
+        return result.Errors.Select(ToErrorMessage).ToArray();
     }
+
+    private static bool HasPath(IError error) =>
+        error is AppError { Path: not null };
+
+    private static Dictionary<string, string[]> GroupErrorsByPath(IReadOnlyList<IError> errors) =>
+        errors.GroupBy(PathOf).ToDictionary(KeyOf, MessagesOf);
+
+    private static string PathOf(IError error) =>
+        error is AppError { Path: { } path } ? path : string.Empty;
+
+    private static string KeyOf(IGrouping<string, IError> group) => group.Key;
+
+    private static string[] MessagesOf(IGrouping<string, IError> group) => group.Select(MessageOf).ToArray();
+
+    private static string MessageOf(IError error) => error.Message;
+
+    private static object ToErrorMessage(IError error) =>
+        new { error.Message };
 }

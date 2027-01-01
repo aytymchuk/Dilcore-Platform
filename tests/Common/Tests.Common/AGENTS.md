@@ -1,6 +1,6 @@
 # Tests.Common
 
-Shared test library: Orleans `CommonClusterFixture`, `ListLogger`, and FluentResults Shouldly helpers. Other test projects reference this instead of copying cluster or logger setup.
+Shared test library: Orleans `CommonClusterFixture`, `ListLogger`, `RequestContextTenantResolver`, and FluentResults Shouldly helpers. Other test projects reference this instead of copying cluster or logger setup.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

@@ -12,6 +12,7 @@
     <ProjectReference Include="..\..\Common\MultiTenant\MultiTenant.Abstractions\MultiTenant.Abstractions.csproj" />
     <ProjectReference Include="..\..\Common\FluentResults\Results.Abstractions\Results.Abstractions.csproj" />
     <ProjectReference Include="..\..\Identity\Identity.Actors.Abstractions\Identity.Actors.Abstractions.csproj" />
+    <ProjectReference Include="..\..\Data\Data.Actors.Abstractions\Data.Actors.Abstractions.csproj" />
     <ProjectReference Include="..\..\Common\Authentication\Authentication.Abstractions\Authentication.Abstractions.csproj" />
     <ProjectReference Include="..\Blueprints.Contracts\Blueprints.Contracts.csproj" />
   </ItemGroup>

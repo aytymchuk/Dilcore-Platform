@@ -1,6 +1,6 @@
 # Data.Core
 
-Use-case orchestration for the Data module. Registers MediatR infrastructure and AutoMapper profiles via `AddDataApplication`.
+Use-case orchestration for the Data module, registered by `AddDataApplication`. `Abstractions` holds `IRecordRepository`, implemented by `Data.Store`. `CreateRecordCommand` runs through `LoadEntitySchemaBehavior` (asks `IEntitySchemaGrain` in Blueprints.Actors.Abstractions, refuses unknown and abstract entities) and `ValidateRecordFieldsBehavior` (validates values against own and inherited fields, returns all errors by path, drops unknown names, and writes numbers, dates and identifiers as Extended JSON), then the handler saves through `IEntityDataGrain` (keyed by the id from the payload, or a new one) and builds the response from the current definition. It does not take the model lock: a lock between record creation and entity deletion is not done yet.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

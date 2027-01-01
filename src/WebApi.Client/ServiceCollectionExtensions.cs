@@ -1,7 +1,9 @@
 using Dilcore.WebApi.Client.Clients;
 using Microsoft.Extensions.DependencyInjection;
+using Newtonsoft.Json;
 using Polly;
 using Polly.Extensions.Http;
+using Refit;
 
 namespace Dilcore.WebApi.Client;
 
@@ -13,7 +15,7 @@ public static class ServiceCollectionExtensions
     /// <summary>
     /// Adds the Platform API clients to the service collection.
     /// Registers <see cref="IIdentityClient"/>, <see cref="ITenancyClient"/>,
-    /// and <see cref="IBlueprintsClient"/> as independent Refit services.
+    /// <see cref="IBlueprintsClient"/>, and <see cref="IDataClient"/> as independent Refit services.
     /// </summary>
     /// <param name="services">The service collection.</param>
     /// <param name="configureOptions">Action to configure client options.</param>
@@ -32,10 +34,20 @@ public static class ServiceCollectionExtensions
         RegisterRefitClient<IIdentityClient>(services, options, configureClient);
         RegisterRefitClient<ITenancyClient>(services, options, configureClient);
         RegisterRefitClient<IBlueprintsClient>(services, options, configureClient);
-        // Register IDataClient here once it defines at least one Refit endpoint.
+        RegisterRefitClient<IDataClient>(services, options, configureClient, CreateDataRefitSettings());
 
         return services;
     }
+
+    /// <summary>
+    /// The settings of <see cref="IDataClient"/>, for one that is made without this registration.
+    /// </summary>
+    public static RefitSettings CreateDataRefitSettings() =>
+        new(new NewtonsoftJsonContentSerializer(new JsonSerializerSettings
+        {
+            DateParseHandling = DateParseHandling.None,
+            FloatParseHandling = FloatParseHandling.Decimal
+        }));
 
     /// <summary>
     /// Registers a Refit client with common configuration.
@@ -43,15 +55,15 @@ public static class ServiceCollectionExtensions
     private static void RegisterRefitClient<TClient>(
         IServiceCollection services,
         ApiSettings options,
-        Action<IHttpClientBuilder>? configureClient)
+        Action<IHttpClientBuilder>? configureClient,
+        RefitSettings? settings = null)
         where TClient : class
     {
         var builder = services
-            .AddRefitClient<TClient>()
+            .AddRefitClient<TClient>(settings)
             .ConfigureHttpClient(ConfigureClient)
             .AddPolicyHandler(GetRetryPolicy(options));
 
-        // Apply common configuration if provided
         configureClient?.Invoke(builder);
 
         void ConfigureClient(HttpClient client)

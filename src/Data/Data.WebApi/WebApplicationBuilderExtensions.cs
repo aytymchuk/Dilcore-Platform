@@ -2,6 +2,7 @@ using Dilcore.Data.Core;
 using Dilcore.Data.Store;
 using FluentValidation;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Dilcore.Data.WebApi;
 

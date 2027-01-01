@@ -392,6 +392,21 @@ test('DeleteEntity_Blocked_ListsWhatIsInTheWay', async () => {
   await expect.element(dialog).not.toBeInTheDocument()
 })
 
+test('DeleteEntity_HasRecords_SaysSoWithoutALink', async () => {
+  // Arrange
+  const items = [{ id: 'order', name: 'Order', kind: 'records' }]
+  const blocked = problem(409, { errorCode: 'CONFLICT', blockers: { total: 1, items } })
+  await open({ respond: changing(blocked) })
+
+  // Act
+  await askToDelete()
+
+  // Assert
+  const dialog = page.getByRole('dialog')
+  await expect.element(dialog.getByText('It has records')).toBeVisible()
+  await expect.element(dialog.getByRole('link')).not.toBeInTheDocument()
+})
+
 test('DeleteEntity_BusyModel_SaysSoAndStaysOpen', async () => {
   // Arrange
   const busy = 'Another change to the model is still in progress. Try again.'

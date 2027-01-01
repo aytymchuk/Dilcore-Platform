@@ -4,6 +4,8 @@ public interface IEntityDefinitionRepository
 {
     Task<Result<EntityDefinition>> StoreAsync(EntityDefinition entity, CancellationToken cancellationToken = default);
     Task<Result<EntityDefinition?>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>The definition with this schema name, ignoring case, or null.</summary>
+    Task<Result<EntityDefinition?>> GetBySchemaNameAsync(string schemaName, CancellationToken cancellationToken = default);
     Task<Result<IReadOnlyList<EntityDefinition>>> GetAllAsync(CancellationToken cancellationToken = default);
 
     Task<Result<IReadOnlyList<EntityDefinition>>> GetByIdsAsync(

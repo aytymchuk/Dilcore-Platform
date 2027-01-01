@@ -94,6 +94,10 @@ A link from one entity definition to another. Each side has its own name and des
 
 An entity definition that connects two others, or one with itself, so that each record of one can relate to many of the other. It has exactly two relationships, both many-to-one. It is an ordinary entity definition in every other way. Screens say that it **Connects** the two.
 
+**Record**
+
+One stored item of an entity definition that is not abstract, in one tenant. It holds values for the entity's own and inherited fields.
+
 **Data setup**
 
 The group of the Admin menu where a workspace works on its Blueprints.
@@ -119,6 +123,10 @@ Choose the current tenant for later work.
 **Define entity**
 
 Create, change, or remove an entity definition in the current tenant.
+
+**Create record**
+
+Add a record to an entity in the current tenant.
 
 **Relate entities**
 

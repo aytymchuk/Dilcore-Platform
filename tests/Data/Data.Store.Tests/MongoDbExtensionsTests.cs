@@ -20,7 +20,7 @@ public class MongoDbExtensionsTests
 
         // Assert
         result.ShouldBe(mongoBuilder.Object);
-        MongoDbExtensions.DatabaseName.ShouldBe("Data");
+        MongoDbExtensions.DatabaseName.ShouldBe(DataStorageNames.DatabaseSuffix);
         databaseBuilder.Verify(x => x.OnCluster("primary"), Times.Once);
         databaseBuilder.Verify(x => x.WithNamespacePrefixResolver<TenantDatabasePrefixResolver>(), Times.Once);
     }

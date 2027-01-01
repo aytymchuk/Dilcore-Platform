@@ -1,6 +1,6 @@
 # Data.WebApi.Tests
 
-Unit tests for `Data.WebApi`, covering `AddDataModule` service registration.
+Unit tests for `Data.WebApi`: module registration and the record endpoints over a test server.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

@@ -15,6 +15,9 @@ internal sealed class InheritanceRepositoryFixture
             .Setup(x => x.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .Returns<Guid, CancellationToken>(FindAsync);
         Repository
+            .Setup(x => x.GetBySchemaNameAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns<string, CancellationToken>(FindBySchemaNameAsync);
+        Repository
             .Setup(x => x.GetByIdsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
             .Returns<IReadOnlyCollection<Guid>, CancellationToken>(FindManyAsync);
         Repository
@@ -71,6 +74,13 @@ internal sealed class InheritanceRepositoryFixture
 
     private Task<Result<EntityDefinition?>> FindAsync(Guid id, CancellationToken token) =>
         Task.FromResult(Result.Ok<EntityDefinition?>(_stored.GetValueOrDefault(id)));
+
+    private Task<Result<EntityDefinition?>> FindBySchemaNameAsync(string schemaName, CancellationToken token)
+    {
+        var found = _stored.Values.FirstOrDefault(
+            x => x.SchemaName.Equals(schemaName, StringComparison.OrdinalIgnoreCase));
+        return Task.FromResult(Result.Ok(found));
+    }
 
     private Task<Result<IReadOnlyList<EntityDefinition>>> FindDerivedOfAnyAsync(
         IReadOnlyCollection<Guid> baseIds, CancellationToken token)

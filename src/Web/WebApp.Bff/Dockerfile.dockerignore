@@ -10,6 +10,7 @@
 !src/Identity/Identity.Contracts
 !src/Tenancy/Tenancy.Contracts
 !src/Blueprints/Blueprints.Contracts
+!src/Data/Data.Contracts
 !src/Web/WebApp.Bff
 !src/Web/WebApp.Spa
 

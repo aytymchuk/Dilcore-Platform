@@ -12,7 +12,7 @@ public static class MongoDbExtensions
     /// Logical database name for the Data module.
     /// Combined with the tenant storage prefix, the physical name is <c>&lt;storage-prefix&gt;_data</c>.
     /// </summary>
-    public const string DatabaseName = "Data";
+    public const string DatabaseName = DataStorageNames.DatabaseSuffix;
 
     /// <summary>
     /// Adds the Data database. The physical database name is prefixed with the current tenant storage identifier.

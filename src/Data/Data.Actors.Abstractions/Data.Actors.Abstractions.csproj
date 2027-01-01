@@ -5,6 +5,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.Orleans.Core.Abstractions" />
+    <PackageReference Include="Microsoft.Orleans.Serialization.NewtonsoftJson" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Data.Domain\Data.Domain.csproj" />

@@ -67,6 +67,42 @@ public class ResultExtensionsTests
     }
 
     [Test]
+    public void ToMinimalApiResult_MultipleErrorsWithPaths_GroupsAllErrorsByPath()
+    {
+        // Arrange
+        var result = Result.Fail(new IError[]
+        {
+            new ValidationError("Expected a number.") { Path = "price" },
+            new ValidationError("Expected a string.") { Path = "address.city" },
+            new ValidationError("Must be positive.") { Path = "price" }
+        });
+
+        // Act
+        var apiResult = result.ToMinimalApiResult();
+
+        // Assert
+        ErrorsOf(apiResult).ShouldBe("{\"price\":[\"Expected a number.\",\"Must be positive.\"],\"address.city\":[\"Expected a string.\"]}");
+    }
+
+    [Test]
+    public void ToMinimalApiResult_MixedLocatedAndUnlocatedErrors_PutsUnlocatedUnderEmptyKey()
+    {
+        // Arrange
+        var result = Result.Fail(new IError[]
+        {
+            new ValidationError("General failure."),
+            new ValidationError("Expected a boolean.") { Path = "isActive" },
+            new Error("Plain failure.")
+        });
+
+        // Act
+        var apiResult = result.ToMinimalApiResult();
+
+        // Assert
+        ErrorsOf(apiResult).ShouldBe("{\"\":[\"General failure.\",\"Plain failure.\"],\"isActive\":[\"Expected a boolean.\"]}");
+    }
+
+    [Test]
     public void ToMinimalApiResult_ConflictErrorWithPath_KeepsItsStatusAndReturnsTheErrorsByPath()
     {
         // Arrange

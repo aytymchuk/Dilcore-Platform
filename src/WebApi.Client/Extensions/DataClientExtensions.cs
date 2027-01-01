@@ -1,4 +1,6 @@
+using Newtonsoft.Json.Linq;
 using Dilcore.WebApi.Client.Clients;
+using FluentResults;
 
 namespace Dilcore.WebApi.Client.Extensions;
 
@@ -7,4 +9,23 @@ namespace Dilcore.WebApi.Client.Extensions;
 /// </summary>
 public static class DataClientExtensions
 {
+    /// <summary>
+    /// Safely creates a record of the specified entity, returning a Result instead of throwing exceptions.
+    /// </summary>
+    /// <param name="client">The data client.</param>
+    /// <param name="entitySchemaName">Schema name of the target entity.</param>
+    /// <param name="record">JSON object containing the record fields.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Result containing the created record JSON object or error information with ProblemDetails.</returns>
+    public static Task<Result<JObject>> SafeCreateRecordAsync(
+        this IDataClient client,
+        string entitySchemaName,
+        JObject record,
+        CancellationToken cancellationToken = default)
+    {
+        return SafeApiInvoker.InvokeAsync(CreateAsync);
+
+        Task<JObject> CreateAsync() =>
+            client.CreateRecordAsync(entitySchemaName, record, cancellationToken);
+    }
 }

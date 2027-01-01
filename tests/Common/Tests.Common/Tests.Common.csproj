@@ -10,4 +10,8 @@
     <PackageReference Include="Microsoft.Orleans.TestingHost" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Common\MultiTenant\MultiTenant.Orleans.Extensions\MultiTenant.Orleans.Extensions.csproj" />
+  </ItemGroup>
+
 </Project>

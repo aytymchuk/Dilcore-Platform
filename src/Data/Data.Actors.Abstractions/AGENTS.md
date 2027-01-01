@@ -1,6 +1,6 @@
 # Data.Actors.Abstractions
 
-Orleans grain interfaces and serializable DTOs for the Data module. Currently an empty scaffold awaiting record operations.
+`IEntityDataGrain` (one per record, keyed by the record id with the tenant system name as the key extension) creates a record and answers with it. `IEntityRecordsGrain` (keyed by the entity definition id) says whether an entity has records; Blueprints uses it before deleting an entity definition. A record crosses grain calls as a `JObject`, so every silo and client that loads these contracts needs `AddRecordSerialization`.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

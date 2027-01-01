@@ -1,0 +1,14 @@
+using Newtonsoft.Json.Linq;
+
+namespace Dilcore.Data.Actors;
+
+public class RecordState
+{
+    public string EntitySchemaName { get; set; } = string.Empty;
+
+    public long ETag { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public JObject Record { get; set; } = [];
+}

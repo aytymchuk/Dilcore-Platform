@@ -11,14 +11,37 @@ import type { Entity } from './entity'
 type Props = { entity: Entity; listPath: string; blockers: Blockers }
 
 function kindOf({ kind, relatedName }: Blocker, entity: Entity) {
+  if (kind === 'records') {
+    return 'It has records'
+  }
+
   return kind === 'basedOn' ? `Based on ${entity.name}` : `Relationship with ${relatedName}`
 }
 
-// Where the person can remove what is in the way.
+// Where the person can remove what is in the way. Records have no page yet.
 function addressOf({ id, kind, relatedId }: Blocker, listPath: string) {
+  if (kind === 'records') {
+    return null
+  }
+
   return kind === 'basedOn'
     ? `${listPath}/${id}/settings`
     : `${listPath}/${relatedId}/relationships`
+}
+
+function OpenLink({ blocker, listPath }: { blocker: Blocker; listPath: string }) {
+  const address = addressOf(blocker, listPath)
+  if (address === null) {
+    return null
+  }
+
+  return (
+    <Button asChild variant="outline" size="sm" className="max-md:h-11">
+      <Link to={address} aria-label={`Open ${blocker.name}`}>
+        Open
+      </Link>
+    </Button>
+  )
 }
 
 function howMany(total: number) {
@@ -49,11 +72,7 @@ export function BlockedDeletion({ entity, listPath, blockers }: Props) {
                 {kindOf(blocker, entity)}
               </p>
             </div>
-            <Button asChild variant="outline" size="sm" className="max-md:h-11">
-              <Link to={addressOf(blocker, listPath)} aria-label={`Open ${blocker.name}`}>
-                Open
-              </Link>
-            </Button>
+            <OpenLink blocker={blocker} listPath={listPath} />
           </li>
         ))}
       </ul>

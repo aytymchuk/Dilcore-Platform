@@ -1,6 +1,5 @@
 using Dilcore.Blueprints.Contracts.EntityDefinitions;
 using Dilcore.Blueprints.Store;
-using Dilcore.Tenancy.Actors.Abstractions;
 using Dilcore.WebApi.Client.Clients;
 using Dilcore.WebApi.Client.Errors;
 using Dilcore.WebApi.Client.Extensions;
@@ -158,11 +157,7 @@ public class EntityDeletionEndpointTests
 
     private async Task<IMongoCollection<BsonDocument>> CollectionAsync(string workspace)
     {
-        using var scope = _factory.Services.CreateScope();
-        var grainFactory = scope.ServiceProvider.GetRequiredService<IGrainFactory>();
-        var tenant = await grainFactory.GetGrain<ITenantGrain>(workspace).GetAsync();
-        var client = new MongoClient(TestContainerFixture.MongoDbConnectionString);
-        var database = client.GetDatabase($"{tenant!.StorageIdentifier}_{MongoDbExtensions.DatabaseName}");
+        var database = await TenantDatabases.OpenAsync(_factory, workspace, MongoDbExtensions.DatabaseName);
         return database.GetCollection<BsonDocument>(MongoDbExtensions.EntityDefinitionsCollectionName);
     }
 
