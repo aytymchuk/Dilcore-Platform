@@ -42,7 +42,7 @@ public class EntityDefinitionGrainFailedSaveTests
         (await ReadNamesAsync(order)).ShouldBeEmpty();
         (await ReadNamesAsync(customer)).ShouldBeEmpty();
 
-        Task ActAsync() => Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer"));
+        Task ActAsync() => Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyerId"));
     }
 
     [Test]
@@ -53,7 +53,7 @@ public class EntityDefinitionGrainFailedSaveTests
         var orderId = Guid.CreateVersion7();
         var order = EntityDefinitionGrainSetup.GetGrain(Cluster, orderId);
         var command = EntityDefinitionGrainCommands.Create(
-            displayName: "Order", references: [Parameter(customerId, "ManyToOne", "buyer")]);
+            displayName: "Order", references: [Parameter(customerId, "ManyToOne", "buyerId")]);
         FailingWrites.FailNext(orderId, 4);
 
         // Act
@@ -94,17 +94,17 @@ public class EntityDefinitionGrainFailedSaveTests
         // Arrange
         var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyerId").Named());
         FailingWrites.FailNext(orderId, 4);
 
         // Act
         await Should.ThrowAsync<OrleansException>(ActAsync);
 
         // Assert
-        (await ReadNamesAsync(order)).ShouldBe(["buyer"]);
-        (await SideAsync(customer, "paidOrders")).Name.ShouldBe("Paid orders");
+        (await ReadNamesAsync(order)).ShouldBe(["buyerId"]);
+        (await SideAsync(customer, "paidOrderIds")).Name.ShouldBe("Paid orders");
 
-        Task ActAsync() => RemoveAsync(Cluster, orderId, "buyer");
+        Task ActAsync() => RemoveAsync(Cluster, orderId, "buyerId");
     }
 
     [Test]
@@ -113,8 +113,8 @@ public class EntityDefinitionGrainFailedSaveTests
         // Arrange
         var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
-        var command = Update(await ETagAsync(order), "buyer");
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyerId").Named());
+        var command = Update(await ETagAsync(order), "buyerId");
         FailingWrites.FailNext(orderId, 4);
 
         // Act
@@ -132,8 +132,8 @@ public class EntityDefinitionGrainFailedSaveTests
         // Arrange
         var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
-        var command = Update(await ETagAsync(order), "buyer");
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyerId").Named());
+        var command = Update(await ETagAsync(order), "buyerId");
         FailingWrites.FailNext(customerId, 4);
 
         // Act
@@ -159,10 +159,10 @@ public class EntityDefinitionGrainFailedSaveTests
 
         // Assert
         result.IsSuccess.ShouldBeTrue(result.ErrorMessage);
-        (await ReadNamesAsync(customer)).ShouldBe(["paidOrders"]);
+        (await ReadNamesAsync(customer)).ShouldBe(["paidOrderIds"]);
 
         Task<EntityDefinitionGrainResult> ActAsync() =>
-            Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
+            Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyerId").Named());
     }
 
     [Test]
@@ -171,19 +171,19 @@ public class EntityDefinitionGrainFailedSaveTests
         // Arrange
         var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (customer, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyerId").Named());
         FailingWrites.FailNext(orderId, 4);
         await Should.ThrowAsync<OrleansException>(ActAsync);
 
         // Act
-        var command = Add(customerId, "Customer", "second") with { RequestedReverseSchemaName = "paidOrders" };
+        var command = Add(customerId, "Customer", "second") with { RequestedReverseSchemaName = "paidOrderIds" };
         var result = await Gate(Cluster).AddAsync(orderId, command);
 
-        // Assert
-        result.IsSuccess.ShouldBeTrue(result.ErrorMessage);
-        (await ReadNamesAsync(customer)).ShouldBe(["paidOrders", "paidOrders2"]);
+        // Assert: the name is taken by the side that stayed, and is not retired.
+        result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.RelatedSchemaNameTakenCode);
+        (await ReadNamesAsync(customer)).ShouldBe(["paidOrderIds"]);
 
-        Task ActAsync() => RemoveAsync(Cluster, orderId, "buyer");
+        Task ActAsync() => RemoveAsync(Cluster, orderId, "buyerId");
     }
 
     [Test]
@@ -215,10 +215,10 @@ public class EntityDefinitionGrainFailedSaveTests
 
     private static async Task AssertOriginalTextsAsync(IEntityDefinitionGrain order, IEntityDefinitionGrain customer)
     {
-        var forward = await SideAsync(order, "buyer");
+        var forward = await SideAsync(order, "buyerId");
         forward.Name.ShouldBe("Buyer");
         forward.Description.ShouldBe("Who pays");
-        var reverse = await SideAsync(customer, "paidOrders");
+        var reverse = await SideAsync(customer, "paidOrderIds");
         reverse.Name.ShouldBe("Paid orders");
         reverse.Description.ShouldBe("Orders to pay");
     }

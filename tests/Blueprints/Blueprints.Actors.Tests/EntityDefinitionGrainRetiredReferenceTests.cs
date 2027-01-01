@@ -25,25 +25,25 @@ public class EntityDefinitionGrainRetiredReferenceTests
         // Arrange
         var (order, customer, customerId) = await CreatePairAsync();
         await Gate(Cluster).AddAsync(order.GetPrimaryKey(), Add(customerId, "Customer"));
-        await RemoveAsync(Cluster, order.GetPrimaryKey(), "orderCustomer");
+        await RemoveAsync(Cluster, order.GetPrimaryKey(), "customerId");
 
         // Act
         await Gate(Cluster).AddAsync(order.GetPrimaryKey(), Add(customerId, "Customer"));
 
         // Assert
-        (await ReadNamesAsync(order)).ShouldBe(["orderCustomer2"]);
-        (await ReadNamesAsync(customer)).ShouldBe(["order2"]);
+        (await ReadNamesAsync(order)).ShouldBe(["customer2Id"]);
+        (await ReadNamesAsync(customer)).ShouldBe(["order2Ids"]);
     }
 
-    [TestCase("buyer", null, EntityDefinitionGrainResult.RetiredSchemaNameCode)]
-    [TestCase("other", "paidOrders", EntityDefinitionGrainResult.RelatedRetiredSchemaNameCode)]
+    [TestCase("buyerId", null, EntityDefinitionGrainResult.RetiredSchemaNameCode)]
+    [TestCase("otherId", "paidOrderIds", EntityDefinitionGrainResult.RelatedRetiredSchemaNameCode)]
     public async Task AddReferenceAsync_RetiredNameAskedForDirectly_ShouldBeRejected(
         string name, string? reverseName, string code)
     {
         // Arrange
         var (order, customer, customerId) = await CreatePairAsync();
-        await Gate(Cluster).AddAsync(order.GetPrimaryKey(), Add(customerId, "Customer", "buyer").Named());
-        await RemoveAsync(Cluster, order.GetPrimaryKey(), "buyer");
+        await Gate(Cluster).AddAsync(order.GetPrimaryKey(), Add(customerId, "Customer", "buyerId").Named());
+        await RemoveAsync(Cluster, order.GetPrimaryKey(), "buyerId");
 
         // Act
         var command = Add(customerId, "Customer", name) with { RequestedReverseSchemaName = reverseName };
@@ -56,16 +56,16 @@ public class EntityDefinitionGrainRetiredReferenceTests
         (await ReadNamesAsync(customer)).ShouldBeEmpty();
     }
 
-    [TestCase("lead", "others", EntityDefinitionGrainResult.RetiredSchemaNameCode)]
-    [TestCase("other", "reports", EntityDefinitionGrainResult.RelatedRetiredSchemaNameCode)]
+    [TestCase("leadId", "otherIds", EntityDefinitionGrainResult.RetiredSchemaNameCode)]
+    [TestCase("otherId", "reportIds", EntityDefinitionGrainResult.RelatedRetiredSchemaNameCode)]
     public async Task AddReferenceAsync_ToItselfWithARetiredName_ShouldSayWhichSide(
         string name, string reverseName, string code)
     {
         // Arrange
         var (person, personId) = await CreateEntityAsync(Cluster, "Person");
         await person.AddReferenceAsync(
-            Add(personId, "Person", "lead") with { RequestedReverseSchemaName = "reports" });
-        await RemoveAsync(Cluster, personId, "lead");
+            Add(personId, "Person", "leadId") with { RequestedReverseSchemaName = "reportIds" });
+        await RemoveAsync(Cluster, personId, "leadId");
 
         // Act
         var result = await person.AddReferenceAsync(
@@ -81,9 +81,9 @@ public class EntityDefinitionGrainRetiredReferenceTests
     {
         // Arrange
         var (order, _, customerId) = await CreatePairAsync();
-        await Gate(Cluster).AddAsync(order.GetPrimaryKey(), Add(customerId, "Customer", "buyer").Named());
-        await RemoveAsync(Cluster, order.GetPrimaryKey(), "buyer");
-        var side = Parameter(customerId, "ManyToOne") with { RequestedReverseSchemaName = "paidOrders" };
+        await Gate(Cluster).AddAsync(order.GetPrimaryKey(), Add(customerId, "Customer", "buyerId").Named());
+        await RemoveAsync(Cluster, order.GetPrimaryKey(), "buyerId");
+        var side = Parameter(customerId, "ManyToOne") with { RequestedReverseSchemaName = "paidOrderIds" };
 
         // Act
         var result = await Gate(Cluster).CreateEntityAsync(
@@ -147,15 +147,21 @@ public class EntityDefinitionGrainRetiredReferenceTests
     {
         // Arrange
         var (order, _, customerId) = await CreatePairAsync();
-        var prefix = new string('a', EntityDefinitionLimits.SchemaNameMaxLength - 2);
-        await AddNumberedSidesAsync(order, customerId, prefix, 10);
+        var name = new string('a', EntityDefinitionLimits.SchemaNameMaxLength);
+        var command = Add(customerId, name);
+        foreach (var number in Enumerable.Range(2, 9))
+        {
+            await AddOldSideAsync(order, customerId, $"{name[..(62 - $"{number}".Length)]}{number}Id");
+        }
+
+        await Gate(Cluster).AddAsync(order.GetPrimaryKey(), command);
 
         // Act
-        var result = await AddOldSideAsync(order, customerId, $"{prefix}11");
+        var result = await Gate(Cluster).AddAsync(order.GetPrimaryKey(), command);
 
         // Assert
         result.IsSuccess.ShouldBeTrue(result.ErrorMessage);
-        (await ReadNamesAsync(order)).ShouldContain($"{prefix}20");
+        (await ReadNamesAsync(order)).ShouldContain($"{name[..60]}11Id");
     }
 
     private static async Task AddNumberedSidesAsync(

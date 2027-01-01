@@ -14,6 +14,7 @@ import { EntityPage, registerEntity } from '.'
 import type { SavedField } from './fieldDraft'
 import { baseOf, contact, savedField, savedFields } from './fieldSamples'
 import { fieldTypeNames, fieldTypes } from './fieldTypes'
+import { relationship } from './relationshipSamples'
 
 type Server = {
   fields: SavedField[]
@@ -1193,4 +1194,21 @@ test('FieldsSection_PhoneInherited_LeadsTheSecondLineWithTheType', async () => {
   await expect.element(tagOf('Email')).toBeVisible()
   await expect.element(row('Email').getByText('Text', { exact: true })).toBeVisible()
   expect(row('Email').getByRole('button').query()).toBeNull()
+})
+
+test('FieldPopup_SchemaNameOfARelationship_IsNumberedAndRefusedWhenTyped', async () => {
+  // Arrange
+  const side = relationship({ schemaName: 'customerId' })
+  await open({ bases: [baseOf('k', 'Party', [], [side])] })
+  await button('Add field').click()
+  await nameBox().fill('Customer id')
+  await expect.element(dialog().getByText('Schema name: customerId2')).toBeVisible()
+  await button('Edit schema name').click()
+
+  // Act
+  await dialog().getByRole('textbox', { name: 'Schema name' }).fill('customerId')
+  await inDialog('Add to the list').click()
+
+  // Assert
+  await expect.element(text('A relationship already has this schema name.')).toBeVisible()
 })

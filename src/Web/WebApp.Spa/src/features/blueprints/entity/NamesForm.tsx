@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { LockableForm } from '@/shared/forms/LockableForm'
 import { UnplacedErrors } from '@/shared/forms/UnplacedErrors'
 
-import { alongChain } from './inherited'
+import { alongChain, sharesChain, takenSchemaNames } from './inherited'
 import { NamesActions } from './NamesActions'
 import { sideKeys } from './relationshipDraft'
 import { type Connection, sideTitles } from './relationshipNames'
@@ -24,6 +24,28 @@ type Props = { adding: Adding; other: Choice; type: RelationshipType }
 
 const placed = Object.values(sideKeys).flatMap((keys) => Object.values(keys))
 
+// Each side is named after the entity that it leads to.
+function schemasOf(
+  entity: Adding['entity'],
+  theirs: ReturnType<typeof useRelatedNames>,
+  { isSelf, type }: Connection,
+) {
+  const ownTaken = takenSchemaNames(entity)
+
+  return {
+    own: {
+      related: isSelf ? entity.schemaName : theirs.schemaName,
+      isMany: type === 'OneToMany',
+      taken: ownTaken,
+    },
+    reverse: {
+      related: entity.schemaName,
+      isMany: type === 'ManyToOne',
+      taken: isSelf ? ownTaken : theirs.taken,
+    },
+  }
+}
+
 function useSides({ adding, other, type }: Props) {
   const { workspace, entity, names, command } = adding
   const theirs = useRelatedNames({ workspace, entity, otherId: other.id })
@@ -42,6 +64,8 @@ function useSides({ adding, other, type }: Props) {
     isConnected: entity.relationships.some(({ entityId }) => entityId === other.id),
     typed: names,
     error: command.error,
+    schemas: schemasOf(entity, theirs, connection),
+    isShared: sharesChain(entity, other.id),
   })
 
   return { connection, sides }

@@ -171,7 +171,7 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         CreateEntityDefinitionGrainCommand command,
         Guid grainId)
     {
-        var fields = FieldSchemaProcessor.GenerateSchemaNames(command.Fields);
+        var fields = FieldSchemaProcessor.GenerateSchemaNames(command.Fields, command.HeldFieldNames(grainId));
         var schemaResolution = RelationshipCreatePlanner.ResolveCreateSchemaName(command);
         if (schemaResolution.Error is not null)
         {
@@ -293,8 +293,9 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
         UpdateEntityDefinitionGrainCommand command,
         Guid grainId)
     {
-        var newFields = MergeUpdatedFields(command.Fields);
-        var fieldError = ValidateUpdatedFields(newFields, command.TakenFieldNames);
+        var taken = TakenByOthers(command.TakenFieldNames);
+        var newFields = MergeUpdatedFields(command.Fields, taken);
+        var fieldError = ValidateUpdatedFields(newFields, taken);
         if (fieldError is not null)
         {
             return fieldError;
@@ -309,15 +310,25 @@ public partial class EntityDefinitionGrain : Grain, IEntityDefinitionGrain
             _state.State.ToGrainDto(), LastFieldChanges.Added, LastFieldChanges.Removed);
     }
 
+    // The names of this entity's relationships, then those along its chain.
+    private TakenFieldName[] TakenByOthers(IReadOnlyList<TakenFieldName> alongChain)
+    {
+        var own = OwnSchemaNames.OfRelationships(
+            _state.State.DisplayName, _state.State.References, _state.State.RetiredReferenceSchemaNames);
+        return [.. own, .. alongChain];
+    }
+
     // An update that sends no fields keeps them. Only an empty list removes them all.
-    private List<FieldDefinitionGrainDto> MergeUpdatedFields(FieldDefinitionGrainDto[]? incoming)
+    private List<FieldDefinitionGrainDto> MergeUpdatedFields(
+        FieldDefinitionGrainDto[]? incoming, IReadOnlyList<TakenFieldName> taken)
     {
         if (incoming is null)
         {
             return _state.State.Fields;
         }
 
-        return FieldSchemaProcessor.MergeWithExisting(incoming, _state.State.Fields, _state.State.RetiredFieldPaths);
+        return FieldSchemaProcessor.MergeWithExisting(
+            incoming, _state.State.Fields, _state.State.RetiredFieldPaths, taken);
     }
 
     private EntityDefinitionGrainResult? ValidateUpdatedFields(

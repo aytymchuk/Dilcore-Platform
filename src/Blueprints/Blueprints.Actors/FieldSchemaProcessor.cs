@@ -4,18 +4,23 @@ namespace Dilcore.Blueprints.Actors;
 
 internal static class FieldSchemaProcessor
 {
-    public static List<FieldDefinitionGrainDto> GenerateSchemaNames(IReadOnlyList<FieldDefinitionGrainDto> fields) =>
-        GenerateLevel(fields, string.Empty);
+    /// <summary>The fields of a new entity, with a generated name for each one that was sent without.</summary>
+    public static List<FieldDefinitionGrainDto> GenerateSchemaNames(
+        IReadOnlyList<FieldDefinitionGrainDto> fields,
+        IReadOnlyList<TakenFieldName>? taken = null) =>
+        MergeWithExisting(fields, [], taken: taken);
 
     /// <summary>
     /// Merges incoming fields with existing fields. A field matched by SchemaName keeps it. A new field gets
-    /// its given name, or one generated from its DisplayName that no removed field has used.
+    /// its given name, or one generated from its DisplayName that no removed field and, at the top, no
+    /// relationship has used.
     /// </summary>
     public static List<FieldDefinitionGrainDto> MergeWithExisting(
         IReadOnlyList<FieldDefinitionGrainDto> incoming,
         IReadOnlyList<FieldDefinitionGrainDto> existing,
-        IReadOnlyCollection<string>? retiredPaths = null) =>
-        MergeLevel(incoming, FieldLevel.Root(existing, retiredPaths ?? []), string.Empty);
+        IReadOnlyCollection<string>? retiredPaths = null,
+        IReadOnlyList<TakenFieldName>? taken = null) =>
+        MergeLevel(incoming, FieldLevel.Root(existing, retiredPaths ?? [], taken ?? []), string.Empty);
 
     /// <summary>The first field whose schema name another field of its level already has.</summary>
     public static FieldEntry? FindDuplicate(IReadOnlyList<FieldDefinitionGrainDto> fields)
@@ -48,29 +53,6 @@ internal static class FieldSchemaProcessor
         IReadOnlyList<FieldDefinitionGrainDto> oldFields,
         IReadOnlyList<FieldDefinitionGrainDto> newFields) =>
         new(Added: NamesMissingFrom(newFields, oldFields), Removed: NamesMissingFrom(oldFields, newFields));
-
-    private static List<FieldDefinitionGrainDto> GenerateLevel(
-        IReadOnlyList<FieldDefinitionGrainDto> fields,
-        string parent)
-    {
-        return fields.Select(GenerateField).ToList();
-
-        FieldDefinitionGrainDto GenerateField(FieldDefinitionGrainDto field, int index) =>
-            GenerateNames(field, FieldLocation.At(parent, index));
-    }
-
-    private static FieldDefinitionGrainDto GenerateNames(FieldDefinitionGrainDto field, string location)
-    {
-        return field with
-        {
-            SchemaName = NameAt(location, ResolveName),
-            Fields = field.Fields is { Length: > 0 }
-                ? GenerateLevel(field.Fields, location).ToArray()
-                : field.Fields
-        };
-
-        string ResolveName() => SchemaNameGenerator.Resolve(field.SchemaName, field.DisplayName);
-    }
 
     private static string NameAt(string location, Func<string> resolve)
     {

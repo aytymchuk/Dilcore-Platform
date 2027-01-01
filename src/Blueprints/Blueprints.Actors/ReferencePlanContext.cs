@@ -8,13 +8,15 @@ internal sealed class ReferencePlanContext
         string schemaName,
         string displayName,
         List<EntityReferenceGrainDto> references,
-        IReadOnlyList<string> retiredReferenceSchemaNames)
+        IReadOnlyList<string> retiredReferenceSchemaNames,
+        IReadOnlyList<TakenFieldName> fields)
     {
         Id = id;
         SchemaName = schemaName;
         DisplayName = displayName;
         References = references;
         RetiredReferenceSchemaNames = retiredReferenceSchemaNames;
+        Fields = fields;
     }
 
     public Guid Id { get; }
@@ -26,6 +28,9 @@ internal sealed class ReferencePlanContext
     public List<EntityReferenceGrainDto> References { get; }
 
     public IReadOnlyList<string> RetiredReferenceSchemaNames { get; }
+
+    /// <summary>The names of the entity's own top-level fields, removed ones too.</summary>
+    public IReadOnlyList<TakenFieldName> Fields { get; }
 
     public bool IsRetired(string referenceSchemaName) =>
         RetiredReferenceSchemaNames.Contains(referenceSchemaName, StringComparer.OrdinalIgnoreCase);
@@ -39,7 +44,8 @@ internal sealed class ReferencePlanContext
             dto.SchemaName,
             dto.DisplayName,
             dto.References.ToList(),
-            dto.RetiredReferenceSchemaNames);
+            dto.RetiredReferenceSchemaNames,
+            OwnSchemaNames.OfFields(dto.DisplayName, dto.Fields, dto.RetiredFieldPaths));
 
     public static ReferencePlanContext FromState(EntityDefinitionState state, Guid id) =>
         new(
@@ -47,5 +53,6 @@ internal sealed class ReferencePlanContext
             state.SchemaName,
             state.DisplayName,
             state.References,
-            state.RetiredReferenceSchemaNames);
+            state.RetiredReferenceSchemaNames,
+            OwnSchemaNames.OfFields(state.DisplayName, state.Fields, state.RetiredFieldPaths));
 }

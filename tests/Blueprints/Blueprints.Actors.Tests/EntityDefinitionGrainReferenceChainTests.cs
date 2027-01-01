@@ -70,8 +70,8 @@ public class EntityDefinitionGrainReferenceChainTests
         // Act
         var result = await Gate(Cluster).AddAsync(orderId, command with
         {
-            Chain = Chain("Employer"),
-            RelatedChain = Chain("Employer")
+            Chain = Chain("Employer", "employerId"),
+            RelatedChain = Chain("Employer", "employerIds")
         });
 
         // Assert
@@ -99,7 +99,7 @@ public class EntityDefinitionGrainReferenceChainTests
         // Arrange
         var (_, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (_, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        var chain = Chain("Customer", "orderCustomer");
+        var chain = Chain("Customer", "customerId");
         var command = Add(customerId, "Customer") with { RelatedEntityDisplayName = "Customer", SchemaName = null };
 
         // Act
@@ -108,7 +108,7 @@ public class EntityDefinitionGrainReferenceChainTests
         // Assert
         var side = result.Entity!.References.Single();
         side.Name.ShouldBe("Customer 2");
-        side.SchemaName.ShouldBe("orderCustomer2");
+        side.SchemaName.ShouldBe("customer2Id");
     }
 
     [TestCase("Employer", "Staff", EntityDefinitionGrainResult.NameTakenCode)]
@@ -118,8 +118,8 @@ public class EntityDefinitionGrainReferenceChainTests
         // Arrange
         var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (_, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer") with { Name = "Buyer" });
-        var command = Update(await ETagAsync(order), "buyer") with { Name = name, ReverseName = reverseName };
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyerId") with { Name = "Buyer" });
+        var command = Update(await ETagAsync(order), "buyerId") with { Name = name, ReverseName = reverseName };
 
         // Act
         var result = await Gate(Cluster).UpdateAsync(orderId, command with
@@ -138,8 +138,8 @@ public class EntityDefinitionGrainReferenceChainTests
         // Arrange
         var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (_, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer"));
-        var command = Update(await ETagAsync(order), "buyer") with { ReverseName = "Orders" };
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyerId"));
+        var command = Update(await ETagAsync(order), "buyerId") with { ReverseName = "Orders" };
 
         // Act
         var result = await Gate(Cluster).UpdateAsync(
@@ -157,12 +157,12 @@ public class EntityDefinitionGrainReferenceChainTests
         // Arrange
         var (_, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (_, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer") with { ReverseName = "Orders" });
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyerId") with { ReverseName = "Orders" });
 
         // Act
         var result = await Gate(Cluster).AddAsync(
             orderId,
-            Add(customerId, "Customer", "payer") with { Name = "Payer", ReverseName = "Orders" });
+            Add(customerId, "Customer", "payerId") with { Name = "Payer", ReverseName = "Orders" });
 
         // Assert
         result.ErrorCode.ShouldBe(EntityDefinitionGrainResult.RelatedNameTakenCode);
@@ -175,7 +175,7 @@ public class EntityDefinitionGrainReferenceChainTests
         // Arrange
         var (_, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (_, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer") with { ReverseName = "Orders" });
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyerId") with { ReverseName = "Orders" });
         var side = Parameter(customerId, "ManyToOne") with { Name = "Client", ReverseName = "Orders" };
         var invoice = EntityDefinitionGrainSetup.GetGrain(Cluster);
 
@@ -197,8 +197,8 @@ public class EntityDefinitionGrainReferenceChainTests
         var (_, customerId) = await CreateEntityAsync(Cluster, "Customer");
         await Gate(Cluster).AddAsync(
             orderId,
-            Add(customerId, "Customer", "buyer") with { Name = "Employer", ReverseName = "Orders" });
-        var command = Update(await ETagAsync(order), "buyer") with { Name = "Employer", ReverseName = "Orders" };
+            Add(customerId, "Customer", "buyerId") with { Name = "Employer", ReverseName = "Orders" });
+        var command = Update(await ETagAsync(order), "buyerId") with { Name = "Employer", ReverseName = "Orders" };
 
         // Act
         var result = await Gate(Cluster).UpdateAsync(orderId, command with
@@ -217,8 +217,8 @@ public class EntityDefinitionGrainReferenceChainTests
         // Arrange
         var (order, orderId) = await CreateEntityAsync(Cluster, "Order");
         var (_, customerId) = await CreateEntityAsync(Cluster, "Customer");
-        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyer"));
-        var command = Update(await ETagAsync(order), "buyer") with { Name = "Peer", ReverseName = "Peer" };
+        await Gate(Cluster).AddAsync(orderId, Add(customerId, "Customer", "buyerId"));
+        var command = Update(await ETagAsync(order), "buyerId") with { Name = "Peer", ReverseName = "Peer" };
 
         // Act
         var result = await Gate(Cluster).UpdateAsync(orderId, command with

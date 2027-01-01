@@ -1,6 +1,6 @@
 namespace Dilcore.Blueprints.Actors.Abstractions;
 
-/// <summary>The bases of an entity and the entities based on it, with the relationship names they use.</summary>
+/// <summary>The bases of an entity and the entities based on it, with the relationship and field names they use.</summary>
 [GenerateSerializer]
 [Immutable]
 public sealed record ReferenceChain
@@ -13,4 +13,7 @@ public sealed record ReferenceChain
 
     [Id(2)]
     public TakenReferenceName[] Taken { get; init; } = [];
+
+    [Id(3)]
+    public TakenFieldName[] Fields { get; init; } = [];
 }

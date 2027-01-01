@@ -91,13 +91,16 @@ public class EntityInheritanceRelationshipEndpointTests
             $"\"{contact.DisplayName}\" already has a relationship called \"Employer\".");
     }
 
-    [TestCase("employer", null, "schemaName")]
-    [TestCase(null, "employer", "reverseSchemaName")]
-    public async Task Add_WithATakenSchemaName_ShouldBeRefusedAtIt(string? schemaName, string? reverse, string key)
+    [TestCase("employer", null, "schemaName", "ManyToOne", "employerId")]
+    [TestCase(null, "employer", "reverseSchemaName", "OneToMany", "employerIds")]
+    public async Task Add_WithATakenSchemaName_ShouldBeRefusedAtIt(
+        string? schemaName, string? reverse, string key, string heldType, string held)
     {
         // Arrange
         var (contact, person, company) = await CreateFamilyAsync();
-        await AddAsync(contact.Id, Named(company.Id, "Employer", "Staff", "employer"));
+        var existing = Named(company.Id, "Employer", "Staff", "employer");
+        existing.ReferenceType = heldType;
+        await AddAsync(contact.Id, existing);
         var other = await CreateAsync("Order", null);
         var (source, target) = key == "schemaName" ? (person, other) : (other, person);
 
@@ -107,7 +110,7 @@ public class EntityInheritanceRelationshipEndpointTests
 
         // Assert
         AssertRefusedAt(result, key,
-            $"\"{contact.DisplayName}\" already has a relationship with the schema name \"employer\".");
+            $"\"{contact.DisplayName}\" already has a relationship with the schema name \"{held}\".");
     }
 
     [Test]
@@ -187,7 +190,7 @@ public class EntityInheritanceRelationshipEndpointTests
         var side = await AddAsync(person.Id, Named(vendor.Id, "Workplace", "People", "workplace"));
 
         // Act
-        var result = await UpdateAsync(person.Id, "workplace", side.ETag, name, reverseName);
+        var result = await UpdateAsync(person.Id, "workplaceId", side.ETag, name, reverseName);
 
         // Assert
         AssertRefused(result, 409, code);
@@ -205,7 +208,7 @@ public class EntityInheritanceRelationshipEndpointTests
         await BaseOnAsync(person.Id, contact.Id);
 
         // Act
-        var result = await UpdateAsync(person.Id, "employer", side.ETag, "Employer", "Workers");
+        var result = await UpdateAsync(person.Id, "employerId", side.ETag, "Employer", "Workers");
 
         // Assert
         result.IsSuccess.ShouldBeTrue();

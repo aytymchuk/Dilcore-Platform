@@ -3,7 +3,7 @@ using Dilcore.Blueprints.Core.Abstractions;
 
 namespace Dilcore.Blueprints.Core.Features.EntityDefinitions.Inheritance;
 
-/// <summary>The relationship names that the sides of a definition cannot newly take.</summary>
+/// <summary>The relationship and field names that the sides of a definition cannot newly take.</summary>
 public class ReferenceChainReader
 {
     private readonly IEntityDefinitionRepository _repository;
@@ -120,7 +120,8 @@ public class ReferenceChainReader
     {
         BaseIds = family.Bases.Select(IdOf).ToArray(),
         DerivedIds = family.Derived.Select(IdOf).ToArray(),
-        Taken = family.Bases.SelectMany(BaseSides).Concat(family.Derived.SelectMany(DerivedSides)).ToArray()
+        Taken = family.Bases.SelectMany(BaseSides).Concat(family.Derived.SelectMany(DerivedSides)).ToArray(),
+        Fields = TakenFieldNamesReader.FieldAndRemovedSideNames(family).ToArray()
     };
 
     private static Guid IdOf(EntityDefinition entity) => entity.Id;

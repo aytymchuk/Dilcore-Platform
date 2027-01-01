@@ -23,6 +23,28 @@ public class TakenFieldNamesReaderTests
     }
 
     [Test]
+    public async Task ReadForCreateAsync_Relationships_ShouldTakeTheActiveAndRemovedOnes()
+    {
+        // Arrange
+        var contact = _stored.Store(
+            "Contact", references: new EntityReference
+            {
+                SchemaName = "ownerId",
+                ReferenceType = EntityReferenceType.ManyToOne,
+                RelatedEntityDefinitionId = Guid.CreateVersion7(),
+                RelatedEntitySchemaName = "owner"
+            });
+        _stored.Replace(contact with { RetiredReferenceSchemaNames = ["buyerId", "OWNERID"] });
+
+        // Act
+        var names = await _stored.TakenNames.ReadForCreateAsync(contact.Id, CancellationToken.None);
+
+        // Assert
+        names.Value.Where(x => x.IsRelationship).Select(Describe)
+            .ShouldBe(["Contact:ownerId:False:False", "Contact:buyerId:False:True"]);
+    }
+
+    [Test]
     public async Task ReadForCreateAsync_MissingBase_ShouldSkipIt()
     {
         // Arrange

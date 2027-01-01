@@ -80,7 +80,7 @@ internal static class RelationshipSagaTestHelpers
         CreateLinkedOrderAndCustomerAsync(TestCluster cluster, Guid tenantId)
     {
         var (order, orderId, customer, customerId) = await CreateOrderAndCustomerAsync(cluster, tenantId);
-        await Gate(cluster, tenantId).AddAsync(orderId, Add(customerId, "Customer", "buyer").Named());
+        await Gate(cluster, tenantId).AddAsync(orderId, Add(customerId, "Customer", "buyerId").Named());
         return (order, orderId, customer, customerId);
     }
 
@@ -89,8 +89,8 @@ internal static class RelationshipSagaTestHelpers
     {
         var (order, orderId, customer, customerId) = await CreateOrderAndCustomerAsync(cluster, tenantId);
         var relId = Guid.CreateVersion7();
-        var forward = BuildReference(customerId, "customer", "buyer", "paidOrders", true, "Buyer", "Who pays", relId);
-        var reverse = BuildReference(orderId, "order", "paidOrders", "buyer", false, "Paid orders", "Orders", relId);
+        var forward = BuildReference(customerId, "customer", "buyerId", "paidOrderIds", true, "Buyer", "Who pays", relId);
+        var reverse = BuildReference(orderId, "order", "paidOrderIds", "buyerId", false, "Paid orders", "Orders", relId);
         await customer.ApplyAddReferenceAsync(reverse);
         PendingStoreSpy.Seed(tenantId, BuildApplyingAdd(tenantId, orderId, customerId, forward, reverse));
         return (order, orderId, customer, customerId);
@@ -99,7 +99,7 @@ internal static class RelationshipSagaTestHelpers
     public static CreateEntityDefinitionGrainCommand OrderWithBuyerCommand(Guid customerId) =>
         EntityDefinitionGrainCommands.Create(
             displayName: "Order",
-            references: [EntityReferencePairs.Parameter(customerId, "ManyToOne", "buyer")]);
+            references: [EntityReferencePairs.Parameter(customerId, "ManyToOne", "buyerId")]);
 
     public static void FailSourceThenTargetUndo(Guid sourceId, Guid targetId, int failures = 4)
     {
@@ -120,25 +120,25 @@ internal static class RelationshipSagaTestHelpers
 
     public static async Task AssertOriginalTextsAsync(IEntityDefinitionGrain order, IEntityDefinitionGrain customer)
     {
-        var forward = await SideInAsync(order, "buyer");
+        var forward = await SideInAsync(order, "buyerId");
         forward.Name.ShouldBe("Buyer");
         forward.Description.ShouldBe("Who pays");
-        var reverse = await SideInAsync(customer, "paidOrders");
+        var reverse = await SideInAsync(customer, "paidOrderIds");
         reverse.Name.ShouldBe("Paid orders");
         reverse.Description.ShouldBe("Orders to pay");
     }
 
     public static async Task AssertUpdatedTextsAsync(IEntityDefinitionGrain order, IEntityDefinitionGrain customer)
     {
-        var forward = await SideInAsync(order, "buyer");
+        var forward = await SideInAsync(order, "buyerId");
         forward.Name.ShouldBe("Payer");
         forward.Description.ShouldBe("Pays the bill");
-        var reverse = await SideInAsync(customer, "paidOrders");
+        var reverse = await SideInAsync(customer, "paidOrderIds");
         reverse.Name.ShouldBe("Bills");
         reverse.Description.ShouldBe("Bills to pay");
     }
 
-    public static UpdateEntityReferenceGrainCommand UpdateBuyer(long eTag) => Update(eTag, "buyer");
+    public static UpdateEntityReferenceGrainCommand UpdateBuyer(long eTag) => Update(eTag, "buyerId");
 
     public static async Task FillReferencesAsync(IEntityDefinitionGrain grain, Guid targetId, int count)
     {
