@@ -52,6 +52,21 @@ public class EntityDataGrain : Grain, IEntityDataGrain
         return UpdateRecordGrainResult.Outdated();
     }
 
+    public async Task<DeleteRecordGrainResult> DeleteAsync(string entitySchemaName, long eTag)
+    {
+        if (await GetAsync(entitySchemaName) is null)
+        {
+            return DeleteRecordGrainResult.NotFound();
+        }
+
+        if (_state.State.ETag == eTag)
+        {
+            return await RemoveAsync();
+        }
+
+        return DeleteRecordGrainResult.Outdated();
+    }
+
     public async Task<RecordGrainResult?> GetAsync(string entitySchemaName)
     {
         if (IsHeld(entitySchemaName))
@@ -101,6 +116,25 @@ public class EntityDataGrain : Grain, IEntityDataGrain
         }
 
         return UpdateRecordGrainResult.Outdated();
+    }
+
+    // The activation is dropped whatever happens: after a delete there is nothing to hold.
+    private async Task<DeleteRecordGrainResult> RemoveAsync()
+    {
+        try
+        {
+            await _state.ClearStateAsync();
+        }
+        catch (InconsistentStateException)
+        {
+            return DeleteRecordGrainResult.Outdated();
+        }
+        finally
+        {
+            DeactivateOnIdle();
+        }
+
+        return DeleteRecordGrainResult.Success();
     }
 
     // Objects are merged at any depth, arrays and nulls replace. The held record is not changed in place,

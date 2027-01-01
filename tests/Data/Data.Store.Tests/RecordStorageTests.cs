@@ -370,6 +370,78 @@ public class RecordStorageTests
         (await DatabaseNamesAsync()).ShouldBe(before, ignoreOrder: true);
     }
 
+    [Test]
+    public async Task DeleteAsync_ShouldRemoveTheRecordAndItsIdClaim()
+    {
+        // Arrange
+        var request = NewRequest();
+        await InsertAsync(request);
+
+        // Act
+        var result = await DeleteAsync("customer", request.Id, 1);
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        (await CountAsync(_first, "customer")).ShouldBe(0);
+        (await CountAsync(_first, "_recordIds")).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task DeleteAsync_ShouldFreeTheIdForAnotherEntity()
+    {
+        // Arrange
+        var request = NewRequest();
+        await InsertAsync(request);
+        await DeleteAsync("customer", request.Id, 1);
+
+        // Act
+        var result = await TryInsertAsync(request with { EntitySchemaName = "order" });
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task DeleteAsync_WithAnOldETag_ShouldBeAConflictAndKeepTheRecordAndItsClaim()
+    {
+        // Arrange
+        var request = NewRequest();
+        await InsertAsync(request);
+        await UpdateAsync(request with { ETag = 2 });
+
+        // Act
+        var result = await DeleteAsync("customer", request.Id, 1);
+
+        // Assert
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ConflictError>();
+        (await CountAsync(_first, "customer")).ShouldBe(1);
+        (await CountAsync(_first, "_recordIds")).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task DeleteAsync_InAnotherTenant_ShouldNotTouchTheRecord()
+    {
+        // Arrange
+        var request = NewRequest();
+        await InsertAsync(request);
+        _tenant.SwitchTo(_second);
+
+        // Act
+        var result = await DeleteAsync("customer", request.Id, 1);
+
+        // Assert
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ConflictError>();
+        (await CountAsync(_first, "customer")).ShouldBe(1);
+        (await CountAsync(_first, "_recordIds")).ShouldBe(1);
+    }
+
+    private async Task<Result> DeleteAsync(string entity, Guid id, long eTag)
+    {
+        using var scope = _services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IRecordRepository>();
+        return await repository.DeleteAsync(entity, id, eTag);
+    }
+
     private static Guid IdOf(BsonDocument document) =>
         document["_id"].AsBsonBinaryData.ToGuid(GuidRepresentation.Standard);
 

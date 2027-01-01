@@ -14,6 +14,10 @@ public interface IEntityDataGrain : IGrainWithGuidCompoundKey
     [Alias("UpdateAsync")]
     Task<UpdateRecordGrainResult> UpdateAsync(UpdateRecordGrainRequest request);
 
+    /// <summary>Deletes the record for good, if it still has this <c>eTag</c>.</summary>
+    [Alias("DeleteAsync")]
+    Task<DeleteRecordGrainResult> DeleteAsync(string entitySchemaName, long eTag);
+
     /// <summary>Null when the entity has no record with the grain's id.</summary>
     [Alias("GetAsync")]
     Task<RecordGrainResult?> GetAsync(string entitySchemaName);

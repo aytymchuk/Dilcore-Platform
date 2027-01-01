@@ -35,7 +35,7 @@ public class GetRecordHandler : IQueryHandler<GetRecordQuery, JObject>
             return Result.Ok(StoredRecordBody.Build(request.Id, stored));
         }
 
-        return Result.Fail<JObject>(new NotFoundError($"Record '{request.Id:D}' was not found."));
+        return Result.Fail<JObject>(RecordErrors.NotFound(request.Id));
     }
 
     private Task<RecordGrainResult?> ReadAsync(string schemaName, Guid id)

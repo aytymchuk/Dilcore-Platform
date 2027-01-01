@@ -4,15 +4,9 @@ Story: https://dilcore.atlassian.net/browse/DLC-88 (epic DLC-83). Blocker DLC-20
 
 Backend only, no UI, no mockups. Branch: `claude/practical-fermi-qpqsmw`.
 
-## Open question
+## A claim left behind (decided: accept)
 
-**A claim left behind.** The record is deleted first, then its id claim. If the second step fails, the answer is 500, the record is gone and the claim stays: the same entity can reuse the id, another cannot, and a retried DELETE returns 404.
-
-- **A (recommended, assumed below):** accept it, as for the claim a failed insert leaves, and say so in `Data.Store/AGENTS.md`.
-- **B:** a DELETE of a missing record also releases this entity's leftover claim, then returns 404.
-- **C:** one MongoDB transaction for both. More code and test setup.
-
-The other order is not an option: a record without a claim would let another entity take its id (DLC-95).
+The record is deleted first, then its id claim. If the second step fails, the answer is 500, the record is gone and the claim stays: the same entity can reuse the id, another cannot, and a retried DELETE returns 404. As for the claim a failed insert leaves, this is accepted and said in `Data.Store/AGENTS.md`. The other order is not an option: a record without a claim would let another entity take its id (DLC-95).
 
 ## Decisions
 
@@ -81,3 +75,7 @@ Task 7 also removes the outdated DLC-95 remark in `Data.Actors/AGENTS.md`.
 ## Baseline
 
 `dotnet test Dilcore.Platform.Api.slnf` at `c154438`, with Docker: 1479 passed (280 of them integration tests), 0 failed, 0 skipped.
+
+## Result
+
+Implemented. With Docker: `Dilcore.Platform.Api.slnf` 1514 passed, `Dilcore.Platform.Client.slnf` passed (292 integration tests in it), 0 failed, 0 skipped. Whitespace check passed.

@@ -132,6 +132,22 @@ public class RecordRepositoryTests
         error.Message.ShouldNotContain("_data");
     }
 
+    [Test]
+    public async Task DeleteAsync_CollectionResolutionFailsWithSensitiveNames_ReturnsSanitizedUnexpectedError()
+    {
+        // Arrange
+        var factory = SetupFailingCollectionFactory("Failed resolving acme-1234_data.customer");
+        var sut = CreateRepository(factory);
+
+        // Act
+        var result = await sut.DeleteAsync("customer", Guid.CreateVersion7(), 1);
+
+        // Assert
+        var error = result.Errors.ShouldHaveSingleItem().ShouldBeOfType<UnexpectedError>();
+        error.Message.ShouldNotContain("acme-1234");
+        error.Message.ShouldNotContain("_data");
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public async Task HasAnyAsync_EvaluatesWhetherCollectionHasAtLeastOneDocument(bool hasDocument)

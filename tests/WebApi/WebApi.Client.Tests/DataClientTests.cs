@@ -78,6 +78,22 @@ public class DataClientTests
     }
 
     [Test]
+    public async Task DeleteRecordAsync_WithAnETag_DeletesTheRecord()
+    {
+        // Arrange
+        var id = Guid.ParseExact("01950000-0000-7000-8000-000000000001", "D");
+        _mockHttp.Expect(HttpMethod.Delete, $"{OrdersPath}/{id:D}")
+            .WithExactQueryString("eTag=1")
+            .Respond(HttpStatusCode.NoContent);
+
+        // Act
+        await _client.DeleteRecordAsync("order", id, "1");
+
+        // Assert
+        _mockHttp.VerifyNoOutstandingExpectation();
+    }
+
+    [Test]
     public async Task CreateRecordAsync_DuplicateId_ThrowsApiException()
     {
         // Arrange
