@@ -2,9 +2,12 @@ using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using Dilcore.Blueprints.Contracts.EntityDefinitions;
+using Dilcore.Blueprints.Contracts.EntityDefinitions.Update;
 using Dilcore.WebApi.Client.Clients;
 using Dilcore.WebApi.Client.Extensions;
 using Dilcore.WebApi.IntegrationTests.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Shouldly;
 using static Dilcore.WebApi.IntegrationTests.EntityDefinitionEndpointDtos;
@@ -104,5 +107,34 @@ public abstract class RecordEndpointTestBase
         var text = await response.Content.ReadAsStringAsync();
         var json = text.Length == 0 ? new JsonObject() : JsonNode.Parse(text)!.AsObject();
         return (response.StatusCode, response.Headers.Location?.ToString(), json);
+    }
+
+    protected static string Text(JObject record) => record.ToString(Formatting.None);
+
+    protected static async Task<(HttpStatusCode Status, string Body)> GetAsync(HttpClient client, string entity, Guid id)
+    {
+        using var response = await client.GetAsync(new Uri($"/data/{entity}/{id}", UriKind.Relative));
+        return (response.StatusCode, await response.Content.ReadAsStringAsync());
+    }
+
+    // So that the next read comes from the database.
+    protected Task DropActivationsAsync() =>
+        _factory.Services.GetRequiredService<IGrainFactory>()
+            .GetGrain<IManagementGrain>(0)
+            .ForceActivationCollection(TimeSpan.Zero);
+
+    protected async Task<EntityDefinitionDto> CreateNamedAsync(string workspace, string name)
+    {
+        using var blueprints = _factory.CreateTypedClient<IBlueprintsClient>(workspace);
+        var created = await blueprints.Client.SafeCreateEntityDefinitionAsync(NewCreateDto(displayName: name));
+        created.IsSuccess.ShouldBeTrue();
+        return created.Value;
+    }
+
+    protected async Task ReplaceFieldsAsync(EntityDefinitionDto entity, List<FieldDefinitionDto> fields)
+    {
+        var request = new UpdateEntityDefinitionDto { ETag = entity.ETag, Fields = fields };
+        var updated = await _blueprints.Client.SafeUpdateEntityDefinitionAsync(entity.Id, request);
+        updated.IsSuccess.ShouldBeTrue();
     }
 }

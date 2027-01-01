@@ -3,6 +3,7 @@ using Dilcore.Data.Core.Features.Records.Create;
 using Dilcore.Data.Core.Features.Records.Create.Behaviors;
 using Dilcore.Data.Core.Features.Records.Get;
 using Dilcore.Data.Core.Features.Records.Shared;
+using Dilcore.Data.Core.Features.Records.Update;
 using Dilcore.MediatR.Extensions;
 using FluentResults;
 using MediatR;
@@ -25,6 +26,7 @@ public static class ServiceCollectionExtensions
         services.AddAutoMapper(AddDataMaps);
         services.AddScoped<EntitySchemaContext>();
         services.AddScoped<CreateRecordContext>();
+        services.AddScoped<UpdateRecordContext>();
 
         return services;
     }
@@ -40,7 +42,13 @@ public static class ServiceCollectionExtensions
             LoadEntitySchemaBehavior<CreateRecordCommand, CreatedRecord>>();
         cfg.AddBehavior<IPipelineBehavior<GetRecordQuery, Result<JObject>>,
             LoadEntitySchemaBehavior<GetRecordQuery, JObject>>();
-        cfg.AddBehavior<RefuseAbstractEntityBehavior>();
+        cfg.AddBehavior<IPipelineBehavior<UpdateRecordCommand, Result<JObject>>,
+            LoadEntitySchemaBehavior<UpdateRecordCommand, JObject>>();
+        cfg.AddBehavior<IPipelineBehavior<CreateRecordCommand, Result<CreatedRecord>>,
+            RefuseAbstractEntityBehavior<CreateRecordCommand, CreatedRecord>>();
         cfg.AddBehavior<ValidateRecordFieldsBehavior>();
+        cfg.AddBehavior<IPipelineBehavior<UpdateRecordCommand, Result<JObject>>,
+            RefuseAbstractEntityBehavior<UpdateRecordCommand, JObject>>();
+        cfg.AddBehavior<ValidateRecordChangesBehavior>();
     }
 }

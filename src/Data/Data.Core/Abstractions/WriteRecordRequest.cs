@@ -2,7 +2,7 @@ using Newtonsoft.Json.Linq;
 
 namespace Dilcore.Data.Core.Abstractions;
 
-public record InsertRecordRequest(
+public record WriteRecordRequest(
     string EntitySchemaName,
     Guid Id,
     long ETag,

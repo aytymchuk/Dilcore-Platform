@@ -1,12 +1,11 @@
 using Dilcore.Data.Actors.Abstractions;
+using Newtonsoft.Json.Linq;
 using Orleans.Storage;
 
 namespace Dilcore.Data.Actors;
 
 public class EntityDataGrain : Grain, IEntityDataGrain
 {
-    private const long FirstETag = 1;
-
     private readonly IPersistentState<RecordState> _state;
     private readonly TimeProvider _timeProvider;
 
@@ -24,12 +23,33 @@ public class EntityDataGrain : Grain, IEntityDataGrain
         _state.State = new RecordState
         {
             EntitySchemaName = request.EntitySchemaName,
-            ETag = FirstETag,
+            ETag = RecordState.FirstETag,
             CreatedAt = now,
             UpdatedAt = now,
             Record = request.Record
         };
-        return await SaveAsync();
+
+        if (await SaveAsync())
+        {
+            return CreateRecordGrainResult.Success(_state.State.ETag, _state.State.CreatedAt, _state.State.Record);
+        }
+
+        return CreateRecordGrainResult.AlreadyExists();
+    }
+
+    public async Task<UpdateRecordGrainResult> UpdateAsync(UpdateRecordGrainRequest request)
+    {
+        if (await GetAsync(request.EntitySchemaName) is null)
+        {
+            return UpdateRecordGrainResult.NotFound();
+        }
+
+        if (_state.State.ETag == request.ETag)
+        {
+            return await ApplyAsync(request.Changes);
+        }
+
+        return UpdateRecordGrainResult.Outdated();
     }
 
     public async Task<RecordGrainResult?> GetAsync(string entitySchemaName)
@@ -44,7 +64,7 @@ public class EntityDataGrain : Grain, IEntityDataGrain
 
     // The key does not name the entity, so the held record is answered only for its own.
     private bool IsHeld(string entitySchemaName) =>
-        _state.State.ETag >= FirstETag && _state.State.EntitySchemaName == entitySchemaName;
+        _state.State.ETag >= RecordState.FirstETag && _state.State.EntitySchemaName == entitySchemaName;
 
     // A missing record is not held: the next call asks the database again.
     private async Task<RecordGrainResult?> LoadAsync(string entitySchemaName)
@@ -69,8 +89,36 @@ public class EntityDataGrain : Grain, IEntityDataGrain
             Record = _state.State.Record
         };
 
+    private async Task<UpdateRecordGrainResult> ApplyAsync(JObject changes)
+    {
+        _state.State.Record = Merge(_state.State.Record, changes);
+        _state.State.ETag++;
+        _state.State.UpdatedAt = NowInMilliseconds();
+
+        if (await SaveAsync())
+        {
+            return UpdateRecordGrainResult.Success(ToResult());
+        }
+
+        return UpdateRecordGrainResult.Outdated();
+    }
+
+    // Objects are merged at any depth, arrays and nulls replace. The held record is not changed in place,
+    // because an earlier answer may still point to it.
+    private static JObject Merge(JObject record, JObject changes)
+    {
+        var merged = (JObject)record.DeepClone();
+        merged.Merge(changes, new JsonMergeSettings
+        {
+            MergeArrayHandling = MergeArrayHandling.Replace,
+            MergeNullValueHandling = MergeNullValueHandling.Merge
+        });
+
+        return merged;
+    }
+
     // After a refused or failed write the state is not what is stored, so the activation is dropped.
-    private async Task<CreateRecordGrainResult> SaveAsync()
+    private async Task<bool> SaveAsync()
     {
         var isSaved = false;
         try
@@ -80,14 +128,14 @@ public class EntityDataGrain : Grain, IEntityDataGrain
         }
         catch (InconsistentStateException)
         {
-            return CreateRecordGrainResult.AlreadyExists();
+            return false;
         }
         finally
         {
             KeepOnlyIf(isSaved);
         }
 
-        return CreateRecordGrainResult.Success(_state.State.ETag, _state.State.CreatedAt, _state.State.Record);
+        return true;
     }
 
     private void KeepOnlyIf(bool isSaved)

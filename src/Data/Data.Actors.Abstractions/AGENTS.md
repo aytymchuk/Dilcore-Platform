@@ -1,6 +1,6 @@
 # Data.Actors.Abstractions
 
-`IEntityDataGrain` (one per record, keyed by the record id with the tenant system name as the key extension) creates a record and answers with it, and gets it for a named entity. `IEntityRecordsGrain` (keyed by the entity definition id) says whether an entity has records; Blueprints uses it before deleting an entity definition. A record crosses grain calls as a `JObject`, so every silo and client that loads these contracts needs `AddRecordSerialization`.
+`IEntityDataGrain` (one per record, keyed by the record id with the tenant system name as the key extension) creates a record and answers with it, gets it for a named entity, and changes some of its values if the caller has the current `eTag`. `IEntityRecordsGrain` (keyed by the entity definition id) says whether an entity has records; Blueprints uses it before deleting an entity definition. A record crosses grain calls as a `JObject`, so every silo and client that loads these contracts needs `AddRecordSerialization`.
 
 Terms: [../../../GLOSSARY.md](../../../GLOSSARY.md)
 

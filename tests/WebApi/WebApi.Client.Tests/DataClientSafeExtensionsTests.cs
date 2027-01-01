@@ -105,6 +105,22 @@ public class DataClientSafeExtensionsTests
         result.Errors[0].ShouldBeOfType<ApiError>().StatusCode.ShouldBe(404);
     }
 
+    [Test]
+    public async Task SafeUpdateRecordAsync_ConflictProblem_ReturnsAnErrorWithStatus409()
+    {
+        // Arrange
+        var id = Guid.CreateVersion7();
+        _mockHttp.When(HttpMethod.Patch, $"{OrdersPath}/{id}")
+            .Respond(HttpStatusCode.Conflict, ProblemDetailsConstants.ContentType, """{"status":409}""");
+
+        // Act
+        var result = await _client.SafeUpdateRecordAsync("order", id, new JObject { ["eTag"] = "1" });
+
+        // Assert
+        result.IsFailed.ShouldBeTrue();
+        result.Errors[0].ShouldBeOfType<ApiError>().StatusCode.ShouldBe(409);
+    }
+
     private void RespondProblem(HttpStatusCode status, string errorCode, string detail)
     {
         var problem = new { status = (int)status, title = "Error", detail, errorCode };

@@ -32,4 +32,19 @@ public interface IDataClient
         string entitySchemaName,
         Guid id,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Changes the fields sent of a record and keeps the rest.
+    /// </summary>
+    /// <param name="entitySchemaName">Schema name of the target entity.</param>
+    /// <param name="id">Id of the record.</param>
+    /// <param name="changes">JSON object with the record's <c>eTag</c> and the fields to change.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The updated flat record JSON object.</returns>
+    [Patch("/data/{entitySchemaName}/{id}")]
+    Task<JObject> UpdateRecordAsync(
+        string entitySchemaName,
+        Guid id,
+        [Body] JObject changes,
+        CancellationToken cancellationToken = default);
 }

@@ -6,7 +6,13 @@ namespace Dilcore.Data.Core.Abstractions;
 public interface IRecordRepository
 {
     /// <summary>Stores a new record and answers it with its <c>id</c>.</summary>
-    Task<Result<JObject>> InsertAsync(InsertRecordRequest request, CancellationToken cancellationToken = default);
+    Task<Result<JObject>> InsertAsync(WriteRecordRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Replaces the record whose <c>eTag</c> is the one before the request's.
+    /// Fails with a conflict when there is none.
+    /// </summary>
+    Task<Result> UpdateAsync(WriteRecordRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>The value is null when the entity has no record with this id.</summary>
     Task<Result<StoredRecord?>> FindAsync(string entitySchemaName, Guid id, CancellationToken cancellationToken = default);

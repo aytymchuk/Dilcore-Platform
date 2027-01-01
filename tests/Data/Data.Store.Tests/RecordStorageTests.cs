@@ -156,6 +156,67 @@ public class RecordStorageTests
     }
 
     [Test]
+    public async Task UpdateAsync_ShouldReplaceTheRecordAndKeepItsTypes()
+    {
+        // Arrange
+        var request = NewRequest();
+        await InsertAsync(request);
+        var found = (await FindAsync("customer", request.Id)).ShouldNotBeNull();
+        found.Record["name"] = "Changed";
+
+        // Act
+        var result = await UpdateAsync(request with { ETag = 2, UpdatedAt = Now.AddHours(1), Record = found.Record });
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        var stored = await SingleAsync(_first);
+        stored.Contains("id").ShouldBeFalse();
+        stored["name"].AsString.ShouldBe("Changed");
+        stored["eTag"].AsInt64.ShouldBe(2L);
+        stored["updatedAt"].ToUniversalTime().ShouldBe(Now.UtcDateTime.AddHours(1));
+        AssertKeptTypes(stored);
+    }
+
+    private static void AssertKeptTypes(BsonDocument stored)
+    {
+        stored["total"].BsonType.ShouldBe(BsonType.Decimal128);
+        stored["address"]["moved"].BsonType.ShouldBe(BsonType.DateTime);
+        stored["owner"].AsBsonBinaryData.SubType.ShouldBe(BsonBinarySubType.UuidStandard);
+    }
+
+    [Test]
+    public async Task UpdateAsync_WithAnOldETag_ShouldBeAConflictAndChangeNothing()
+    {
+        // Arrange
+        var request = NewRequest();
+        await InsertAsync(request);
+        await UpdateAsync(request with { ETag = 2 });
+
+        // Act
+        var result = await UpdateAsync(request with { ETag = 2, Record = Read("""{"name":"Late"}""") });
+
+        // Assert
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ConflictError>();
+        (await SingleAsync(_first))["name"].AsString.ShouldBe("Acme");
+    }
+
+    [Test]
+    public async Task UpdateAsync_InAnotherTenant_ShouldNotTouchTheRecord()
+    {
+        // Arrange
+        var request = NewRequest();
+        await InsertAsync(request);
+        _tenant.SwitchTo(_second);
+
+        // Act
+        var result = await UpdateAsync(request with { ETag = 2 });
+
+        // Assert
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ConflictError>();
+        (await SingleAsync(_first))["eTag"].AsInt64.ShouldBe(1L);
+    }
+
+    [Test]
     public async Task HasAnyAsync_ShouldSeeOnlyTheRecordsOfTheCurrentTenant()
     {
         // Arrange
@@ -312,7 +373,7 @@ public class RecordStorageTests
     private static Guid IdOf(BsonDocument document) =>
         document["_id"].AsBsonBinaryData.ToGuid(GuidRepresentation.Standard);
 
-    private static InsertRecordRequest NewRequest() =>
+    private static WriteRecordRequest NewRequest() =>
         new("customer", Guid.CreateVersion7(), 1L, Now, Now, Read(Values));
 
     private static JObject Read(string json)
@@ -321,7 +382,7 @@ public class RecordStorageTests
         return JObject.Load(reader);
     }
 
-    private async Task InsertAsync(InsertRecordRequest request)
+    private async Task InsertAsync(WriteRecordRequest request)
     {
         using var scope = _services.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IRecordRepository>();
@@ -331,7 +392,14 @@ public class RecordStorageTests
 
     private static bool IsStored(Result<JObject> result) => result.IsSuccess;
 
-    private async Task<Result<JObject>> TryInsertAsync(InsertRecordRequest request)
+    private async Task<Result> UpdateAsync(WriteRecordRequest request)
+    {
+        using var scope = _services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IRecordRepository>();
+        return await repository.UpdateAsync(request);
+    }
+
+    private async Task<Result<JObject>> TryInsertAsync(WriteRecordRequest request)
     {
         using var scope = _services.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IRecordRepository>();

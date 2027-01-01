@@ -48,4 +48,26 @@ public static class DataClientExtensions
         Task<JObject> GetAsync() =>
             client.GetRecordAsync(entitySchemaName, id, cancellationToken);
     }
+
+    /// <summary>
+    /// Safely changes the fields sent of a record, returning a Result instead of throwing exceptions.
+    /// </summary>
+    /// <param name="client">The data client.</param>
+    /// <param name="entitySchemaName">Schema name of the target entity.</param>
+    /// <param name="id">Id of the record.</param>
+    /// <param name="changes">JSON object with the record's <c>eTag</c> and the fields to change.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Result containing the updated record JSON object or error information with ProblemDetails.</returns>
+    public static Task<Result<JObject>> SafeUpdateRecordAsync(
+        this IDataClient client,
+        string entitySchemaName,
+        Guid id,
+        JObject changes,
+        CancellationToken cancellationToken = default)
+    {
+        return SafeApiInvoker.InvokeAsync(UpdateAsync);
+
+        Task<JObject> UpdateAsync() =>
+            client.UpdateRecordAsync(entitySchemaName, id, changes, cancellationToken);
+    }
 }
