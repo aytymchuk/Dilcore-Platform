@@ -219,18 +219,22 @@ public class RecordStorageTests
     }
 
     [Test]
-    public async Task InsertAsync_AfterARecordThatWasNotStored_ShouldAcceptTheIdForTheSameEntity()
+    public async Task InsertAsync_AfterAFailedInsert_ShouldKeepTheIdForTheSameEntity()
     {
-        // Arrange: a claim without a record, as a failed insert leaves it.
+        // Arrange: the id is claimed, then the collection refuses the record.
         var request = NewRequest();
-        await InsertAsync(request);
-        await Records(_first, "customer").DeleteManyAsync(FilterDefinition<BsonDocument>.Empty);
+        await RefuseEveryRecordAsync(_first, "customer");
+        var failed = await TryInsertAsync(request);
+        await Records(_first, "customer").Database.DropCollectionAsync("customer");
 
         // Act
-        var result = await TryInsertAsync(request);
+        var other = await TryInsertAsync(request with { EntitySchemaName = "order" });
+        var retried = await TryInsertAsync(request);
 
         // Assert
-        result.IsSuccess.ShouldBeTrue();
+        failed.Errors.ShouldHaveSingleItem().ShouldBeOfType<UnexpectedError>();
+        other.Errors.ShouldHaveSingleItem().ShouldBeOfType<ConflictError>();
+        retried.IsSuccess.ShouldBeTrue();
     }
 
     [Test]
@@ -278,6 +282,16 @@ public class RecordStorageTests
         using var scope = _services.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IRecordRepository>();
         return await repository.InsertAsync(request);
+    }
+
+    private Task RefuseEveryRecordAsync(string storagePrefix, string entity)
+    {
+        var database = _driver.GetDatabase(DataStorageNames.DatabaseName(storagePrefix));
+        var options = new CreateCollectionOptions<BsonDocument>
+        {
+            Validator = Builders<BsonDocument>.Filter.Exists("neverStored")
+        };
+        return database.CreateCollectionAsync(entity, options);
     }
 
     private IMongoCollection<BsonDocument> Records(string storagePrefix, string entity) =>
