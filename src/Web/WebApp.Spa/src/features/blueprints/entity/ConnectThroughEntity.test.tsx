@@ -617,3 +617,16 @@ test('ConnectThroughEntity_WithABase_NumbersTheSecondListAfterTheFirst', async (
   // Assert
   await expect.element(dialog().getByText('Schema name: orderCustomer2Ids')).toBeVisible()
 })
+
+test('ConnectThroughEntity_TypedNameWithoutItsSuffix_NumbersTheNextSideAfterItsFinalName', async () => {
+  // Arrange
+  await openNames()
+  const first = dialog().getByRole('group', { name: theOrder })
+  await first.getByRole('button', { name: 'Edit schema name' }).click()
+
+  // Act
+  await first.getByRole('textbox', { name: 'Schema name' }).fill('customer')
+
+  // Assert
+  await expect.element(dialog().getByText('Schema name: customer2Id')).toBeVisible()
+})
