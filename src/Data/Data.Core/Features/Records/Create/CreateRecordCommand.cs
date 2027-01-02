@@ -4,4 +4,9 @@ using Newtonsoft.Json.Linq;
 
 namespace Dilcore.Data.Core.Features.Records.Create;
 
-public record CreateRecordCommand(string EntitySchemaName, JObject Record) : ICommand<CreatedRecord>, IEntityRecordRequest;
+public record CreateRecordCommand(string EntitySchemaName, JObject Record) : ICommand<CreatedRecord>, IRecordWriteRequest
+{
+    public JObject Sent => Record;
+
+    public Guid? ChangedId => null;
+}

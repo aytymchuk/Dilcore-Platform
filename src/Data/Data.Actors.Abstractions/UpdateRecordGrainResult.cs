@@ -12,6 +12,15 @@ public sealed record UpdateRecordGrainResult
     [Id(1)]
     public RecordGrainResult? Record { get; init; }
 
+    /// <summary>The other records that the write changed.</summary>
+    [Id(2)]
+    public Guid[] ChangedRecords { get; init; } = [];
+
+    [Id(3)]
+    public LinkRefusal? Refusal { get; init; }
+
+    public static UpdateRecordGrainResult Refused(LinkRefusal refusal) => new() { Refusal = refusal };
+
     public static UpdateRecordGrainResult Success(RecordGrainResult record) => new() { Record = record };
 
     public static UpdateRecordGrainResult Outdated() => new() { IsOutdated = true };

@@ -1,7 +1,9 @@
 using Dilcore.Data.Core.Abstractions;
+using Dilcore.Domain.Abstractions;
 using Dilcore.Results.Abstractions;
 using FluentResults;
 using Microsoft.Extensions.DependencyInjection;
+using Newtonsoft.Json.Linq;
 using Orleans.Storage;
 
 namespace Dilcore.Data.Actors;
@@ -34,10 +36,9 @@ public class RecordGrainStorage : IGrainStorage
         var state = (RecordState)(object)grainState.State!;
 
         using var scope = _scopeFactory.CreateScope();
-        var repository = scope.ServiceProvider.GetRequiredService<IRecordRepository>();
         var request = new WriteRecordRequest(
             state.EntitySchemaName, id, state.ETag, state.CreatedAt, state.UpdatedAt, state.Record);
-        await WriteAsync(repository, request, state);
+        await SaveAsync(scope.ServiceProvider, request, state);
         grainState.RecordExists = true;
     }
 
@@ -53,12 +54,45 @@ public class RecordGrainStorage : IGrainStorage
         grainState.RecordExists = false;
     }
 
+    private static Task SaveAsync(IServiceProvider services, WriteRecordRequest request, RecordState state)
+    {
+        state.ChangedRecords = [];
+        if (state.Links.Count == 0)
+        {
+            return WriteAsync(services.GetRequiredService<IRecordRepository>(), request, state);
+        }
+
+        return WriteLinkedAsync(services.GetRequiredService<IRecordLinkRepository>(), request, state);
+    }
+
+    private static async Task WriteLinkedAsync(
+        IRecordLinkRepository repository, WriteRecordRequest request, RecordState state)
+    {
+        var isNew = state.StoredETag == RecordState.NoETag;
+        long? replaced = isNew ? null : state.StoredETag;
+        var written = await repository.WriteAsync(request, replaced, state.Links);
+        LinkMapping.ThrowIfLinkRefused(written);
+        ThrowIfRefused(written, "write", OutdatedMessage);
+
+        state.Record = WithId(request);
+        state.StoredETag = state.ETag;
+        state.ChangedRecords = written.Value;
+    }
+
+    private static JObject WithId(WriteRecordRequest request)
+    {
+        var record = new JObject { [SystemFieldNames.Id] = request.Id.ToString("D") };
+        record.Merge(request.Record, new JsonMergeSettings { MergeNullValueHandling = MergeNullValueHandling.Merge });
+        return record;
+    }
+
     // A record that is not stored is inserted. A stored one is replaced, if its eTag is still the same.
     private static async Task WriteAsync(IRecordRepository repository, WriteRecordRequest request, RecordState state)
     {
         if (state.StoredETag == RecordState.NoETag)
         {
             var inserted = await repository.InsertAsync(request);
+            LinkMapping.ThrowIfLinkRefused(inserted);
             ThrowIfRefused(inserted, "write", "A record with this id is already stored.");
             state.Record = inserted.Value;
             state.StoredETag = state.ETag;
@@ -66,6 +100,7 @@ public class RecordGrainStorage : IGrainStorage
         }
 
         var updated = await repository.UpdateAsync(request, state.StoredETag);
+        LinkMapping.ThrowIfLinkRefused(updated);
         ThrowIfRefused(updated, "write", OutdatedMessage);
         state.StoredETag = state.ETag;
     }

@@ -1,4 +1,5 @@
 using Dilcore.Data.Actors.Abstractions;
+using Dilcore.Data.Core.Features.Records.Links;
 using Dilcore.Data.Core.Features.Records.Shared;
 using Dilcore.MediatR.Abstractions;
 using Dilcore.MultiTenant.Abstractions;
@@ -15,8 +16,12 @@ public class GetRecordHandler : IQueryHandler<GetRecordQuery, JObject>
     private readonly ITenantContext _tenant;
     private readonly EntitySchemaContext _entity;
 
-    public GetRecordHandler(IGrainFactory grainFactory, ITenantContext tenant, EntitySchemaContext entity)
+    private readonly RecordLinks _links;
+
+    public GetRecordHandler(
+        IGrainFactory grainFactory, ITenantContext tenant, EntitySchemaContext entity, RecordLinks links)
     {
+        _links = links;
         _grainFactory = grainFactory;
         _tenant = tenant;
         _entity = entity;
@@ -32,7 +37,8 @@ public class GetRecordHandler : IQueryHandler<GetRecordQuery, JObject>
         var schema = _entity.Schema;
         if (await ReadAsync(schema.SchemaName, request.Id) is { } stored)
         {
-            return Result.Ok(StoredRecordBody.Build(request.Id, stored));
+            var body = StoredRecordBody.Build(request.Id, stored);
+            return await _links.AddToAsync(request.Id, body, cancellationToken);
         }
 
         return Result.Fail<JObject>(RecordErrors.NotFound(request.Id));

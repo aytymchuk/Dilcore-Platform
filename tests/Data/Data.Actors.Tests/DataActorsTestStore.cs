@@ -9,6 +9,8 @@ internal static class DataActorsTestStore
 
     public static Mock<IRecordRepository> Repository { get; private set; } = new();
 
+    public static Mock<IRecordLinkRepository> Links { get; private set; } = new();
+
     public static ManualTimeProvider Clock { get; private set; } = new();
 
     public static int Resolutions => Volatile.Read(ref _resolutions);
@@ -16,6 +18,7 @@ internal static class DataActorsTestStore
     public static void Reset()
     {
         Repository = new Mock<IRecordRepository>();
+        Links = new Mock<IRecordLinkRepository>();
         Clock = new ManualTimeProvider();
         Interlocked.Exchange(ref _resolutions, 0);
     }

@@ -18,6 +18,10 @@ public interface IEntityDataGrain : IGrainWithGuidCompoundKey
     [Alias("DeleteAsync")]
     Task<DeleteRecordGrainResult> DeleteAsync(string entitySchemaName, long eTag);
 
+    /// <summary>Forgets the held record, after another record's write has changed it.</summary>
+    [Alias("ReloadAsync")]
+    Task ReloadAsync();
+
     /// <summary>Null when the entity has no record with the grain's id.</summary>
     [Alias("GetAsync")]
     Task<RecordGrainResult?> GetAsync(string entitySchemaName);

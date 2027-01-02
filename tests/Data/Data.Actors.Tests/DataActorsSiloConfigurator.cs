@@ -21,8 +21,11 @@ public class DataActorsSiloConfigurator : ISiloConfigurator
         services.AddSingleton<TimeProvider, DelegatingTimeProvider>();
         services.AddSingleton<ITenantContextResolver, RequestContextTenantResolver>();
         services.AddScoped(ResolveRepository);
+        services.AddScoped(ResolveLinks);
     }
 
     private static IRecordRepository ResolveRepository(IServiceProvider _) =>
         DataActorsTestStore.ResolveRepository();
+
+    private static IRecordLinkRepository ResolveLinks(IServiceProvider _) => DataActorsTestStore.Links.Object;
 }

@@ -13,4 +13,7 @@ public sealed record CreateRecordGrainRequest
     /// <summary>The values, with Extended JSON markers where the database has a type of its own.</summary>
     [Id(1)]
     public required JObject Record { get; init; }
+
+    [Id(2)]
+    public InboundLinkSet[] Links { get; init; } = [];
 }

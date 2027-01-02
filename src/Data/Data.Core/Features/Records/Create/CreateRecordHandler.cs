@@ -1,5 +1,6 @@
 using Dilcore.Data.Actors.Abstractions;
 using Dilcore.Data.Core.Features.Records.Create.Validation;
+using Dilcore.Data.Core.Features.Records.Links;
 using Dilcore.Data.Core.Features.Records.Shared;
 using Dilcore.MediatR.Abstractions;
 using Dilcore.Results.Abstractions;
@@ -16,9 +17,19 @@ public class CreateRecordHandler : ICommandHandler<CreateRecordCommand, CreatedR
     private readonly EntitySchemaContext _entity;
     private readonly CreateRecordContext _context;
 
+    private readonly RecordLinksContext _linksContext;
+    private readonly RecordLinks _links;
+
     public CreateRecordHandler(
-        IGrainFactory grainFactory, ITenantContext tenant, EntitySchemaContext entity, CreateRecordContext context)
+        IGrainFactory grainFactory,
+        ITenantContext tenant,
+        EntitySchemaContext entity,
+        CreateRecordContext context,
+        RecordLinksContext linksContext,
+        RecordLinks links)
     {
+        _linksContext = linksContext;
+        _links = links;
         _entity = entity;
         _grainFactory = grainFactory;
         _tenant = tenant;
@@ -37,18 +48,38 @@ public class CreateRecordHandler : ICommandHandler<CreateRecordCommand, CreatedR
         var stored = await CreateAsync(schema.SchemaName, validated);
         if (stored.Succeeded)
         {
-            return Result.Ok(ToCreatedRecord(schema.SchemaName, validated.Id, stored));
+            return await CompleteAsync(schema.SchemaName, validated.Id, stored, cancellationToken);
         }
 
-        return Result.Fail<CreatedRecord>(new ConflictError($"A record with id '{validated.Id:D}' already exists."));
+        return Result.Fail<CreatedRecord>(Refusal(validated.Id, stored));
     }
+
+    private async Task<Result<CreatedRecord>> CompleteAsync(
+        string schemaName, Guid id, CreateRecordGrainResult stored, CancellationToken cancellationToken)
+    {
+        await _links.ReloadAsync(stored.ChangedRecords);
+        var created = ToCreatedRecord(schemaName, id, stored);
+        await _links.AddReadableAsync(id, created.Body, cancellationToken);
+
+        return Result.Ok(created);
+    }
+
+    private static AppError Refusal(Guid id, CreateRecordGrainResult stored) =>
+        stored.Refusal is { } refusal
+            ? RecordErrors.Refused(refusal)
+            : new ConflictError($"A record with id '{id:D}' already exists.");
 
     private Task<CreateRecordGrainResult> CreateAsync(string schemaName, ValidatedRecord validated)
     {
         var tenantName = _tenant.Name ?? throw new TenantNotResolvedException("Tenant name is required.");
         var grain = _grainFactory.GetGrain<IEntityDataGrain>(validated.Id, tenantName);
 
-        return grain.CreateAsync(new CreateRecordGrainRequest { EntitySchemaName = schemaName, Record = validated.Data });
+        return grain.CreateAsync(new CreateRecordGrainRequest
+        {
+            EntitySchemaName = schemaName,
+            Record = validated.Data,
+            Links = _linksContext.Inbound
+        });
     }
 
     // A new record has not been updated, so both times are the time of creation.

@@ -1,3 +1,4 @@
+using Dilcore.Data.Core.Abstractions;
 using Newtonsoft.Json.Linq;
 
 namespace Dilcore.Data.Actors;
@@ -19,4 +20,10 @@ public class RecordState
     public DateTimeOffset UpdatedAt { get; set; }
 
     public JObject Record { get; set; } = [];
+
+    /// <summary>The links to write with the record. Not stored on it.</summary>
+    public IReadOnlyList<InboundLinks> Links { get; set; } = [];
+
+    /// <summary>The other records that the last write changed.</summary>
+    public IReadOnlyList<Guid> ChangedRecords { get; set; } = [];
 }

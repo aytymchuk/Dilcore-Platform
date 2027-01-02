@@ -1,4 +1,5 @@
 using Dilcore.Blueprints.Actors.Abstractions;
+using Dilcore.Data.Core.Features.Records.Links;
 using Dilcore.Data.Core.Features.Records.Shared;
 using Dilcore.Domain.Abstractions;
 using Dilcore.Results.Abstractions;
@@ -13,11 +14,13 @@ public class ValidateRecordChangesBehavior : IPipelineBehavior<UpdateRecordComma
 {
     private readonly EntitySchemaContext _entity;
     private readonly UpdateRecordContext _context;
+    private readonly RecordLinksContext _links;
 
-    public ValidateRecordChangesBehavior(EntitySchemaContext entity, UpdateRecordContext context)
+    public ValidateRecordChangesBehavior(EntitySchemaContext entity, UpdateRecordContext context, RecordLinksContext links)
     {
         _entity = entity;
         _context = context;
+        _links = links;
     }
 
     public Task<Result<JObject>> Handle(
@@ -31,11 +34,12 @@ public class ValidateRecordChangesBehavior : IPipelineBehavior<UpdateRecordComma
         }
 
         var validated = Validate(request.Body, _entity.Schema);
-        if (validated.IsFailed)
+        if (validated.IsFailed || _links.Errors.Count > 0)
         {
-            return Task.FromResult(validated.ToResult<JObject>());
+            return Task.FromResult(Result.Fail<JObject>([.. validated.Errors, .. _links.Errors]));
         }
 
+        _links.AddOwnTo(validated.Value.Data);
         _context.Changes = validated.Value;
         return next(cancellationToken);
     }

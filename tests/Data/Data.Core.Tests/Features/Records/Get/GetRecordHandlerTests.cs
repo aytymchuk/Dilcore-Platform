@@ -1,3 +1,4 @@
+using Dilcore.Data.Core.Tests.Features.Records.Links;
 using Dilcore.Data.Actors.Abstractions;
 using Dilcore.Data.Core.Features.Records.Get;
 using Dilcore.Data.Core.Features.Records.Shared;
@@ -24,10 +25,12 @@ public class GetRecordHandlerTests
         grainFactory.Setup(f => f.GetGrain<IEntityDataGrain>(_recordId, "acme", null)).Returns(_dataGrain.Object);
 
         var schema = RecordTestSchemas.Entity("customerOrder", false, RecordTestSchemas.Scalar("added", FieldType.String));
+        var context = new EntitySchemaContext { Schema = schema };
         _handler = new GetRecordHandler(
             grainFactory.Object,
             new TenantContext(Guid.CreateVersion7(), "acme", "acme_store"),
-            new EntitySchemaContext { Schema = schema });
+            context,
+            new RecordLinksFakes(grainFactory, context).Links);
     }
 
     [Test]

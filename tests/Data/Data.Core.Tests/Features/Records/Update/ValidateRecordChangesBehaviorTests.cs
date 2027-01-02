@@ -1,3 +1,5 @@
+using MediatR;
+using Dilcore.Data.Core.Features.Records.Links;
 using Dilcore.Data.Core.Features.Records.Shared;
 using Dilcore.Data.Core.Features.Records.Update;
 using Dilcore.Data.Core.Tests.Features.Records.Create;
@@ -9,9 +11,14 @@ namespace Dilcore.Data.Core.Tests.Features.Records.Update;
 public class ValidateRecordChangesBehaviorTests
 {
     private UpdateRecordContext _context = null!;
+    private RecordLinksContext _links = null!;
 
     [SetUp]
-    public void SetUp() => _context = new UpdateRecordContext();
+    public void SetUp()
+    {
+        _context = new UpdateRecordContext();
+        _links = new RecordLinksContext();
+    }
 
     [Test]
     public async Task Handle_ValidValues_KeepsOnlyTheValuesSentThatTheEntityHas()
@@ -57,16 +64,60 @@ public class ValidateRecordChangesBehaviorTests
         result.Errors.Select(PathOf).ShouldBe(["eTag", "total", "address.city"]);
     }
 
+    [Test]
+    public async Task Handle_LinkErrors_ReturnsThemWithoutChanges()
+    {
+        // Arrange
+        _links.Errors = [new ValidationError("missing") { Path = "customerId" }];
+
+        // Act
+        var result = await HandleAsync("""{"eTag":"7"}""", NeverNextAsync);
+
+        // Assert
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>().Path.ShouldBe("customerId");
+        _context.Changes.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Handle_StoredLinks_AddsThemToTheChanges()
+    {
+        // Arrange
+        _links.Own = new JObject { ["customerId"] = "stored" };
+
+        // Act
+        await HandleAsync("""{"eTag":"7"}""");
+
+        // Assert
+        _context.Changes!.Data["customerId"]!.Value<string>().ShouldBe("stored");
+    }
+
+    [Test]
+    public async Task Handle_LinkAndFieldErrors_ReturnsBothWithoutCallingNext()
+    {
+        // Arrange
+        _links.Errors = [new ValidationError("missing") { Path = "customerId" }];
+
+        // Act
+        var result = await HandleAsync("""{"eTag":"7","total":"bad"}""", NeverNextAsync);
+
+        // Assert
+        result.Errors.Select(PathOf).ShouldBe(["total", "customerId"]);
+    }
+
     private static string? PathOf(IError error) => ((ValidationError)error).Path;
 
-    private Task<Result<JObject>> HandleAsync(string body)
+    private Task<Result<JObject>> HandleAsync(
+        string body, RequestHandlerDelegate<Result<JObject>>? next = null)
     {
         var schema = RecordTestSchemas.Entity("order", false, RecordTestSchemas.OrderFields());
-        var behavior = new ValidateRecordChangesBehavior(new EntitySchemaContext { Schema = schema }, _context);
+        var behavior = new ValidateRecordChangesBehavior(new EntitySchemaContext { Schema = schema }, _context, _links);
         var command = new UpdateRecordCommand("order", Guid.CreateVersion7(), RecordTestSchemas.Read(body));
 
-        return behavior.Handle(command, OkNextAsync, CancellationToken.None);
+        return behavior.Handle(command, next ?? OkNextAsync, CancellationToken.None);
     }
+
+    private static Task<Result<JObject>> NeverNextAsync(CancellationToken _) =>
+        throw new InvalidOperationException("Next delegate must not run.");
 
     private static Task<Result<JObject>> OkNextAsync(CancellationToken _) => Task.FromResult(Result.Ok(new JObject()));
 }

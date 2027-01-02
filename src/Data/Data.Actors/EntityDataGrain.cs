@@ -8,6 +8,7 @@ public class EntityDataGrain : Grain, IEntityDataGrain
 {
     private readonly IPersistentState<RecordState> _state;
     private readonly TimeProvider _timeProvider;
+    private LinkRefusal? _refusal;
 
     public EntityDataGrain(
         [PersistentState(DataGrainStores.RecordStateName, DataGrainStores.Records)] IPersistentState<RecordState> state,
@@ -19,22 +20,21 @@ public class EntityDataGrain : Grain, IEntityDataGrain
 
     public async Task<CreateRecordGrainResult> CreateAsync(CreateRecordGrainRequest request)
     {
-        var now = NowInMilliseconds();
-        _state.State = new RecordState
-        {
-            EntitySchemaName = request.EntitySchemaName,
-            ETag = ETagAt(now),
-            CreatedAt = now,
-            UpdatedAt = now,
-            Record = request.Record
-        };
-
+        _state.State = NewState(request, NowInMilliseconds());
         if (await SaveAsync())
         {
-            return CreateRecordGrainResult.Success(_state.State.ETag, _state.State.CreatedAt, _state.State.Record);
+            return await CreatedAsync();
         }
 
-        return CreateRecordGrainResult.AlreadyExists();
+        return _refusal is { } refusal
+            ? CreateRecordGrainResult.Refused(refusal)
+            : CreateRecordGrainResult.AlreadyExists();
+    }
+
+    public Task ReloadAsync()
+    {
+        DeactivateOnIdle();
+        return Task.CompletedTask;
     }
 
     public async Task<UpdateRecordGrainResult> UpdateAsync(UpdateRecordGrainRequest request)
@@ -46,7 +46,7 @@ public class EntityDataGrain : Grain, IEntityDataGrain
 
         if (_state.State.ETag == request.ETag)
         {
-            return await ApplyAsync(request.Changes);
+            return await ApplyAsync(request);
         }
 
         return UpdateRecordGrainResult.Outdated();
@@ -77,6 +77,17 @@ public class EntityDataGrain : Grain, IEntityDataGrain
         return await LoadAsync(entitySchemaName);
     }
 
+    private static RecordState NewState(CreateRecordGrainRequest request, DateTimeOffset now) =>
+        new()
+        {
+            EntitySchemaName = request.EntitySchemaName,
+            ETag = ETagAt(now),
+            CreatedAt = now,
+            UpdatedAt = now,
+            Record = request.Record,
+            Links = LinkMapping.ToInbound(request.Links)
+        };
+
     // The key does not name the entity, so the held record is answered only for its own.
     private bool IsHeld(string entitySchemaName) =>
         _state.State.ETag > RecordState.NoETag && _state.State.EntitySchemaName == entitySchemaName;
@@ -104,19 +115,63 @@ public class EntityDataGrain : Grain, IEntityDataGrain
             Record = _state.State.Record
         };
 
-    private async Task<UpdateRecordGrainResult> ApplyAsync(JObject changes)
+    private async Task<CreateRecordGrainResult> CreatedAsync()
     {
-        _state.State.Record = Merge(_state.State.Record, changes);
+        var changed = _state.State.ChangedRecords;
+        await ReadIfChangedAsync(changed);
+        var created = CreateRecordGrainResult.Success(
+            _state.State.ETag, _state.State.CreatedAt, _state.State.Record);
+
+        return created with { ChangedRecords = [.. changed] };
+    }
+
+    // A record that links to itself was written a second time, after the values held here.
+    private async Task ReadIfChangedAsync(IReadOnlyList<Guid> changed)
+    {
+        if (changed.Contains(this.GetPrimaryKey(out _)))
+        {
+            await RereadAsync();
+        }
+    }
+
+    // What is held is out of date after the second write, so it is dropped if it cannot be read again.
+    private async Task RereadAsync()
+    {
+        try
+        {
+            await _state.ReadStateAsync();
+        }
+        catch
+        {
+            DeactivateOnIdle();
+            throw;
+        }
+    }
+
+    private async Task<UpdateRecordGrainResult> ApplyAsync(UpdateRecordGrainRequest request)
+    {
+        _state.State.Record = Merge(_state.State.Record, request.Changes);
+        _state.State.Links = LinkMapping.ToInbound(request.Links);
         var now = NowInMilliseconds();
         _state.State.ETag = Math.Max(ETagAt(now), _state.State.ETag + 1);
         _state.State.UpdatedAt = now;
 
         if (await SaveAsync())
         {
-            return UpdateRecordGrainResult.Success(ToResult());
+            return await UpdatedAsync();
         }
 
-        return UpdateRecordGrainResult.Outdated();
+        return _refusal is { } refusal
+            ? UpdateRecordGrainResult.Refused(refusal)
+            : UpdateRecordGrainResult.Outdated();
+    }
+
+    private async Task<UpdateRecordGrainResult> UpdatedAsync()
+    {
+        var changed = _state.State.ChangedRecords;
+        await ReadIfChangedAsync(changed);
+
+        return UpdateRecordGrainResult.Success(ToResult()) with { ChangedRecords = [.. changed] };
     }
 
     // The activation is dropped whatever happens: after a delete there is nothing to hold.
@@ -158,19 +213,34 @@ public class EntityDataGrain : Grain, IEntityDataGrain
         var isSaved = false;
         try
         {
+            isSaved = await TryWriteAsync();
+        }
+        finally
+        {
+            _state.State.Links = [];
+            KeepOnlyIf(isSaved);
+        }
+
+        return isSaved;
+    }
+
+    private async Task<bool> TryWriteAsync()
+    {
+        _refusal = null;
+        try
+        {
             await _state.WriteStateAsync();
-            isSaved = true;
+            return true;
+        }
+        catch (LinkRefusedException refused)
+        {
+            _refusal = refused.Refusal;
+            return false;
         }
         catch (InconsistentStateException)
         {
             return false;
         }
-        finally
-        {
-            KeepOnlyIf(isSaved);
-        }
-
-        return true;
     }
 
     private void KeepOnlyIf(bool isSaved)
