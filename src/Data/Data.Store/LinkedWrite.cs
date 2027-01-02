@@ -25,6 +25,12 @@ internal class LinkedWrite
     public async Task<IReadOnlyList<Guid>> RunAsync(
         BsonDocument document, long? replacedETag, IReadOnlyList<InboundLinks> links, CancellationToken ct)
     {
+        // A one-to-one link of the record itself may still be held by a record that the write unlinks.
+        foreach (var inbound in links)
+        {
+            await ReleaseOthersAsync(inbound, ct);
+        }
+
         await WriteRecordAsync(document, replacedETag, ct);
         foreach (var inbound in links)
         {
@@ -57,16 +63,22 @@ internal class LinkedWrite
         await _records.InsertOneAsync(_session, document, cancellationToken: ct);
     }
 
+    // The record itself is left for later: changing its eTag now would refuse the write of it.
+    private async Task ReleaseOthersAsync(InboundLinks inbound, CancellationToken ct)
+    {
+        var holders = Collection(inbound.EntitySchemaName);
+        var current = await FindHoldersAsync(holders, inbound, ct);
+        await UnlinkAsync(holders, inbound, current.Where(IsOther), ct);
+
+        bool IsOther(BsonDocument document) => IdOf(document) != _request.Id;
+    }
+
     // The records left out are unlinked first, so that a one-to-one link is free for the new holder.
     private async Task ApplyAsync(InboundLinks inbound, CancellationToken ct)
     {
         var holders = Collection(inbound.EntitySchemaName);
-        var linking = RecordFilters.LinkingTo(inbound.LinkName, [_request.Id]);
-        var current = await holders.Find(_session, linking).ToListAsync(ct);
-        foreach (var document in current.Where(IsLeftOut))
-        {
-            await SetLinkAsync(holders, document, inbound.LinkName, BsonNull.Value, ct);
-        }
+        var current = await FindHoldersAsync(holders, inbound, ct);
+        await UnlinkAsync(holders, inbound, current, ct);
 
         var held = current.Select(IdOf).ToHashSet();
         foreach (var id in inbound.Ids.Where(IsNew))
@@ -74,8 +86,25 @@ internal class LinkedWrite
             await LinkAsync(holders, inbound, id, ct);
         }
 
-        bool IsLeftOut(BsonDocument document) => inbound.Ids.Contains(IdOf(document)) is false;
         bool IsNew(Guid id) => held.Contains(id) is false;
+    }
+
+    private Task<List<BsonDocument>> FindHoldersAsync(
+        IMongoCollection<BsonDocument> holders, InboundLinks inbound, CancellationToken ct) =>
+        holders.Find(_session, RecordFilters.LinkingTo(inbound.LinkName, [_request.Id])).ToListAsync(ct);
+
+    private async Task UnlinkAsync(
+        IMongoCollection<BsonDocument> holders,
+        InboundLinks inbound,
+        IEnumerable<BsonDocument> documents,
+        CancellationToken ct)
+    {
+        foreach (var document in documents.Where(IsLeftOut))
+        {
+            await SetLinkAsync(holders, document, inbound.LinkName, BsonNull.Value, ct);
+        }
+
+        bool IsLeftOut(BsonDocument document) => inbound.Ids.Contains(IdOf(document)) is false;
     }
 
     private async Task LinkAsync(

@@ -53,8 +53,7 @@ public class RecordLinks
     {
         foreach (var field in await _fields.ReadAsync())
         {
-            var added = await AddAsync(id, body, field, cancellationToken);
-            LogIfLeftOut(added, id, field.Name);
+            await TryAddAsync(id, body, field, cancellationToken);
         }
     }
 
@@ -80,11 +79,25 @@ public class RecordLinks
         }
     }
 
+    private async Task TryAddAsync(
+        Guid id, JObject body, RelationshipFieldGrainDto field, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var added = await AddAsync(id, body, field, cancellationToken);
+            LogIfLeftOut(added, id, field.Name);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogRecordLinkLeftOut(exception, id, field.Name);
+        }
+    }
+
     private void LogIfLeftOut(Result<JObject> added, Guid id, string name)
     {
         if (added.IsFailed)
         {
-            _logger.LogRecordLinkLeftOut(id, name);
+            _logger.LogRecordLinkLeftOut(null, id, name);
         }
     }
 

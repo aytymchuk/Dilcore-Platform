@@ -44,6 +44,24 @@ public class RecordLinksTests
     }
 
     [Test]
+    public async Task AddReadableAsync_LookupThrows_LeavesTheFieldOut()
+    {
+        // Arrange
+        var fakes = new RecordLinksFakes(fields: [RecordLinksFakes.Computed(), RecordLinksFakes.Stored()]);
+        fakes.Repository
+            .Setup(x => x.FindLinkingAsync("line", "orderId", new[] { Record }, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new TimeoutException());
+        var body = new JObject();
+
+        // Act
+        await fakes.Links.AddReadableAsync(Record, body, CancellationToken.None);
+
+        // Assert
+        body.ContainsKey("lineIds").ShouldBeFalse();
+        body.ContainsKey("customerId").ShouldBeTrue();
+    }
+
+    [Test]
     public async Task ReloadAsync_ChangedRecords_TellsTheirGrains()
     {
         // Arrange

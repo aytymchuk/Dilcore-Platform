@@ -167,6 +167,29 @@ public class RecordLinkStorageTests
         result.Errors.ShouldHaveSingleItem().ShouldBeOfType<LinkTakenError>();
     }
 
+    [Test]
+    public async Task WriteAsync_BothSidesOfAOneToOneSelfLink_ShouldTakeItFromTheFormerHolder()
+    {
+        // Arrange
+        await Links.EnsureIndexAsync("user", "parentId", true);
+        var record = await InsertAsync("user");
+        var holder = NewRequest("user") with { Record = LinkTo(record) };
+        await Records.InsertAsync(holder);
+        var changed = NewRequest("user", record) with { ETag = 2, Record = LinkTo(record) };
+
+        // Act
+        var result = await Links.WriteAsync(changed, 1, [new InboundLinks("childId", "user", "parentId", [record])]);
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        var holders = await Links.FindLinkingAsync("user", "parentId", [record]);
+        holders.Value.ShouldBe([new LinkHolder(record, record)]);
+        (await Records.FindAsync("user", holder.Id)).Value!.ETag.ShouldBeGreaterThan(1);
+    }
+
+    private static JObject LinkTo(Guid id) =>
+        new() { ["parentId"] = new JObject { ["$uuid"] = id.ToString("D") } };
+
     private static bool IsLinkIndex(BsonDocument index) => index["name"].AsString.StartsWith("link_");
 
     private static InboundLinks Orders(params Guid[] ids) => new("orderIds", "order", "customerId", ids);

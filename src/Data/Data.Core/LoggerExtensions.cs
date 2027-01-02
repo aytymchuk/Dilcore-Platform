@@ -7,7 +7,8 @@ internal static partial class LoggerExtensions
     [LoggerMessage(
         Level = LogLevel.Warning,
         Message = "Record {RecordId} was saved, but its relationship field {Field} could not be read.")]
-    public static partial void LogRecordLinkLeftOut(this ILogger logger, Guid recordId, string field);
+    public static partial void LogRecordLinkLeftOut(
+        this ILogger logger, Exception? exception, Guid recordId, string field);
 
     [LoggerMessage(
         Level = LogLevel.Warning,
